@@ -69,9 +69,10 @@ export function renderCategoryRooms(ctx, params) {
   // 切分类时旧请求可能还在路上：用序号丢弃过期结果，reset 也要能打断在途请求。
   let loadToken = 0;
 
-  async function load(reset) {
+  async function load(reset, spin = false) {
     if (!reset && state.categoryRooms.loading) return;
     const token = ++loadToken;
+    if (spin) setSpinning(true);
     if (reset) {
       state.categoryRooms.items = [];
       state.categoryRooms.page = 0;
@@ -108,6 +109,7 @@ export function renderCategoryRooms(ctx, params) {
       if (token !== loadToken) return;
       state.categoryRooms.error = String(error);
     } finally {
+      if (spin) setSpinning(false);
       // 先复位 loading 再画页脚：renderTail 用 loading 决定显示转圈还是按钮，
       // 顺序反了页脚会一直停在「正在加载更多」。
       if (token === loadToken) {
@@ -117,9 +119,17 @@ export function renderCategoryRooms(ctx, params) {
     }
   }
 
+  // 手动刷新期间图标跟着转，并挡住重复点击。
+  function setSpinning(on) {
+    for (const button of [refreshButton, fab]) {
+      button.classList.toggle('is-loading', on);
+      button.disabled = on;
+    }
+  }
+
   function refresh() {
     toast('正在刷新分类直播…');
-    load(true);
+    load(true, true);
   }
   fab.addEventListener('click', refresh);
   refreshButton.addEventListener('click', refresh);

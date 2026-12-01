@@ -119,8 +119,9 @@ html.is-mobile .rail-btn .ico {
     align-items: center;
     justify-content: flex-start;
     gap: 8px;
-    /* 横屏刘海在侧边，用 safe-left 而不是 safe-bottom。 */
-    padding: calc(var(--safe-top) + 10px) 0 12px var(--safe-left);
+    /* 顶部让出状态栏，那一行由页面底色铺满；横屏刘海在侧边，用 safe-left。 */
+    margin-top: var(--safe-top);
+    padding: 10px 0 12px var(--safe-left);
     border-top: none;
     border-right: 1px solid var(--line);
   }
