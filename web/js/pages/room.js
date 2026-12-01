@@ -524,13 +524,13 @@ export function renderRoom(ctx, params = {}) {
     gesture.active = false;
   }
 
-  // 桌面没有触屏手势，改用滚轮调音量：一格（deltaY 100）约 8%。
+  // 桌面没有触屏手势，改用滚轮调音量：一格（deltaY 100）为 10%。
   function onWheel(event) {
     if (!state.settings.live.gesture) return;
     event.preventDefault();
     const delta = event.deltaMode === 1 ? event.deltaY * 16 : event.deltaY;
     const base = video.muted ? 0 : video.volume;
-    const value = Math.min(1, Math.max(0, base - delta * 0.0008));
+    const value = Math.min(1, Math.max(0, base - delta * 0.001));
     video.volume = value;
     video.muted = value === 0;
     session.lastVolume = value || session.lastVolume;
