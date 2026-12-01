@@ -2253,11 +2253,12 @@ export function renderRoom(ctx, params = {}) {
       // 进出全屏都会改可用空间（全屏时 stage 由 CSS 拉满，不再用这里的像素高度）。
       requestAnimationFrame(relayoutPlayer);
     };
-    // 横竖屏切换是系统直接转窗口，没有补间：先整页淡出，等方向真的变过去再淡回。
+    // 进全屏要跟着转屏：整页先淡出，等方向真的变过去再淡回，盖住系统换窗口的空档。
+    // 退全屏时画面本身要缩回原位，再叠一层淡出只是拖时间，直接切。
     // 方向不变（设置里锁了竖屏、或全局都是竖屏）就不走这段，免得白闪一下。
     const portraitNow = portraitQuery.matches;
     const wantPortrait = !active ? target !== 'landscape' : target === 'portrait';
-    rotateTransition(wantPortrait !== portraitNow, wantPortrait ? 'portrait' : 'landscape', apply);
+    rotateTransition(active && wantPortrait !== portraitNow, wantPortrait ? 'portrait' : 'landscape', apply);
   }
 
   /// 方向切换的过渡：淡出 → 换向 → 等 media query 真的翻过去 → 淡入。

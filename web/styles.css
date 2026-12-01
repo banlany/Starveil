@@ -6,9 +6,14 @@
 
 :root {
   /* 布局尺寸不属于皮肤：换配色不该把侧栏挪位置。 */
-  --rail-width: 88px;
+  --rail-width: clamp(78px, 7vw, 88px);
+  --page-pad: clamp(18px, 1.9vw, 24px);
   --topbar-height: 64px;
   --titlebar-height: 38px;
+  /* 卡片网格：最小列宽与间距固定，列数随窗口宽度单调变化。 */
+  --tile-min: 212px;
+  --tile-gap: 18px;
+  --tile-gap-y: 22px;
 }
 
 * {
@@ -612,8 +617,8 @@ textarea.input {
 
 .room-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
-  gap: 20px 16px;
+  grid-template-columns: repeat(auto-fill, minmax(var(--tile-min), 1fr));
+  gap: var(--tile-gap-y) var(--tile-gap);
   align-content: start;
 }
 
@@ -1388,18 +1393,9 @@ textarea.input {
 }
 
 @media (max-width: 1280px) {
-  :root {
-    --rail-width: 78px;
-  }
-
   .rail-btn {
     width: 46px;
     height: 46px;
-  }
-
-  .room-grid {
-    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
-    gap: 17px 14px;
   }
 
   .platform-tab {

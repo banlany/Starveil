@@ -56,7 +56,7 @@ import {
 } from '../ui.js';
 
 // 兜底版本号，与 tauri.conf.json 一致；运行时优先用 app.getVersion()。
-const FALLBACK_VERSION = '0.8.4';
+const FALLBACK_VERSION = '0.9.0';
 // 本项目自己的仓库（「设置 → 开源主页」与关于页的「项目主页」都指向这里）。
 const PROJECT_REPO = 'https://github.com/banlany/Starveil';
 // 参考项目（原版 dart_simple_live 的 fork），保留在关于页作为致敬入口。
@@ -142,17 +142,36 @@ let wideSelect = null;
 // 两栏布局记住上次看的分区，重绘后回到原处。
 let wideKey = 'appearance';
 
-/// 打开某个二级分区：两栏时换右侧内容，单栏时进二级页。
+/// 打开某个分区：两栏时只换右侧内容，单栏时整页换成该分区。
+/// 分区是设置页内部的一层，不进返回栈，上一级由 settingsUp 处理。
 function openSection(key, ctx) {
   if (wideSelect && ctx.route() === 'settings') {
     wideSelect(key);
     return;
   }
-  ctx.go('settingsDetail', { key });
+  ctx.go('settings', { section: key }, { replace: true });
 }
 
-export function renderSettings(ctx) {
-  if (useWideSettings()) return renderSettingsWide(ctx, wideKey);
+/// 分区 -> 上一级分区。许可与免责声明归在「关于」下，其余回列表。
+function parentSection(section) {
+  return SECTION_PARENT[section] || '';
+}
+
+/// 单栏且开着分区时，返回箭头回到上一级。
+export function settingsHasUp(params = {}) {
+  return Boolean(params.section) && !useWideSettings();
+}
+
+export function settingsUp(ctx, params = {}) {
+  const parent = parentSection(params.section);
+  ctx.go('settings', parent ? { section: parent } : {}, { replace: true });
+  return true;
+}
+
+export function renderSettings(ctx, params = {}) {
+  const section = params.section || '';
+  if (useWideSettings()) return renderSettingsWide(ctx, section || wideKey);
+  if (section) return renderSettingsSection(ctx, section);
   return renderSettingsList(ctx);
 }
 
@@ -184,11 +203,11 @@ function renderSettingsList(ctx) {
       <span class="item-icon">${icon(item.icon, 22)}</span>
       <span class="item-label">${escapeHtml(item.label)}</span>
       <span class="chev">${icon('chevron', 17)}</span>`;
-      row.addEventListener('click', () => ctx.go('settingsDetail', { key: item.key }));
+      row.addEventListener('click', () => openSection(item.key, ctx));
       list.appendChild(row);
     }
   }
-  page.querySelector('#profile-row').addEventListener('click', () => ctx.go('settingsDetail', { key: 'about' }));
+  page.querySelector('#profile-row').addEventListener('click', () => openSection('about', ctx));
   document.getElementById('view').appendChild(page);
   return () => {};
 }
@@ -200,17 +219,28 @@ function renderSettingsWide(ctx, initialKey) {
   const page = document.createElement('section');
   page.className = 'settings-page is-pane';
   page.innerHTML = `
-    <aside class="settings-side">
-      <nav class="side-nav" id="side-nav"></nav>
-    </aside>
-    <div class="settings-pane" id="settings-pane">
-      <header class="pane-head"><h1 id="pane-title"></h1></header>
-      <div class="settings-content" id="pane-content"></div>
+    <div class="settings-frame">
+      <aside class="settings-side">
+        <nav class="side-nav" id="side-nav"></nav>
+      </aside>
+      <div class="settings-pane" id="settings-pane">
+        <header class="pane-head">
+          <button class="icon-btn back-btn is-hidden" id="pane-back" title="返回">${icon('back', 18)}</button>
+          <h1 id="pane-title"></h1>
+        </header>
+        <div class="settings-content" id="pane-content"></div>
+      </div>
     </div>`;
   const nav = page.querySelector('#side-nav');
   const pane = page.querySelector('#settings-pane');
   const content = page.querySelector('#pane-content');
   const title = page.querySelector('#pane-title');
+  // 许可、免责声明挂在「关于」下，两栏里回父分区靠这里的返回箭头。
+  const paneBack = page.querySelector('#pane-back');
+  paneBack.addEventListener('click', () => {
+    const parent = parentSection(wideKey);
+    if (parent) select(parent);
+  });
 
   for (const group of SETTINGS_GROUPS) {
     const label = document.createElement('div');
@@ -221,23 +251,27 @@ function renderSettingsWide(ctx, initialKey) {
       const button = document.createElement('button');
       button.className = 'side-item';
       button.dataset.key = item.key;
-      button.innerHTML = `<span class="side-icon">${icon(item.icon, 18)}</span><span class="side-label">${escapeHtml(item.label)}</span>`;
+      button.innerHTML = `<span class="side-icon">${icon(item.icon, 20)}</span><span class="side-label">${escapeHtml(item.label)}</span>`;
       button.addEventListener('click', () => select(item.key));
       nav.appendChild(button);
     }
   }
 
-  function select(key) {
+  function select(key, syncParams = true) {
     // 换分区回到顶部；同一分区重绘（改选项）由 paintDetail 保持原位。
     const switching = content.dataset.key !== key;
     wideKey = key;
-    const navKey = SECTION_PARENT[key] || key;
+    const navKey = parentSection(key);
     for (const button of nav.querySelectorAll('.side-item')) {
-      const on = button.dataset.key === navKey;
+      const on = button.dataset.key === (navKey || key);
       button.classList.toggle('active', on);
       if (on) button.setAttribute('aria-current', 'page');
       else button.removeAttribute('aria-current');
     }
+    // 分区带父级时给一个返回箭头，两栏里也能回到上一级。
+    paneBack.classList.toggle('is-hidden', !navKey);
+    // 参数跟着走：转成单栏时还停在这个分区。
+    if (syncParams && ctx.params().section !== key) ctx.patchParams({ section: key });
     title.textContent = DETAIL_TITLES[key] || '设置';
     content.dataset.key = key;
     if (switching) pane.scrollTop = 0;
@@ -246,7 +280,7 @@ function renderSettingsWide(ctx, initialKey) {
 
   wideSelect = select;
   document.getElementById('view').appendChild(page);
-  select(startKey);
+  select(startKey, false);
 
   // 雪白的实际色值随明暗档变化，切换后需重绘色块。
   const onTheme = () => {
@@ -260,36 +294,30 @@ function renderSettingsWide(ctx, initialKey) {
   };
 }
 
-export function renderSettingsDetail(ctx, params = {}) {
-  const key = params.key || 'appearance';
-  // 宽屏下二级页也走两栏，避免切换时整页换壳。
-  if (useWideSettings()) return renderSettingsWide(ctx, key);
-  const title = DETAIL_TITLES[key] || '设置';
+/// 单栏下的分区页：只有内容，顶部返回栏由外壳按 header 描述绘制。
+function renderSettingsSection(ctx, key) {
   const page = document.createElement('section');
   page.className = 'subpage detail-page';
-  page.innerHTML = `
-    <header class="subpage-header">
-      <button class="icon-btn back-btn" title="返回">${icon('back', 20)}</button>
-      <h1>${escapeHtml(title)}</h1>
-    </header>
-    <div class="settings-content" id="detail-content"></div>`;
-  page.querySelector('.back-btn').addEventListener('click', () => ctx.back());
+  page.innerHTML = '<div class="settings-content" id="detail-content"></div>';
   const content = page.querySelector('#detail-content');
   const view = document.getElementById('view');
 
   const paint = () => paintDetail(key, content, ctx, view);
 
-  document.getElementById('view').appendChild(page);
+  view.appendChild(page);
   paint();
   // 雪白的实际色值随明暗档变化，切换后需重绘色块。
   const onTheme = () => {
     if (key === 'appearance') paint();
   };
   window.addEventListener('simple-live:theme', onTheme);
-  // 局域网轮询跟随页面生命周期，离页即停。
-  return () => {
-    window.removeEventListener('simple-live:theme', onTheme);
-    stopSyncTimers();
+  return {
+    header: { title: DETAIL_TITLES[key] || '设置' },
+    // 局域网轮询跟随页面生命周期，离页即停。
+    cleanup: () => {
+      window.removeEventListener('simple-live:theme', onTheme);
+      stopSyncTimers();
+    },
   };
 }
 

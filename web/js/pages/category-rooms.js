@@ -26,19 +26,15 @@ export function renderCategoryRooms(ctx, params) {
   const page = document.createElement('section');
   page.className = 'subpage category-rooms-page';
   page.innerHTML = `
-    <header class="subpage-header">
-      <button class="icon-btn back-btn" title="返回">${icon('back', 20)}</button>
-      <h1>${escape(context.name)}</h1>
-      <div class="header-extra">
-        <button class="icon-btn" id="cat-refresh" title="刷新">${icon('refresh', 18)}</button>
-      </div>
-    </header>
     <div class="subpage-body category-rooms-body" id="cat-body"></div>
     <button class="floating-refresh" id="cat-fab" title="刷新">${icon('refresh', 20)}</button>`;
-  page.querySelector('.back-btn').addEventListener('click', () => ctx.back());
   const body = page.querySelector('#cat-body');
   const fab = page.querySelector('#cat-fab');
-  const refreshButton = page.querySelector('#cat-refresh');
+  // 顶栏的刷新由外壳绘制，这里只交出去节点与处理函数。
+  const refreshButton = document.createElement('button');
+  refreshButton.className = 'icon-btn';
+  refreshButton.title = '刷新';
+  refreshButton.innerHTML = icon('refresh', 18);
 
   body.appendChild(skeletonGrid(16));
   const tail = document.createElement('div');
@@ -141,9 +137,12 @@ export function renderCategoryRooms(ctx, params) {
   };
   view.addEventListener('scroll', onScroll, { passive: true });
 
-  return () => {
-    ctx.setPullRefresh(null);
-    view.removeEventListener('scroll', onScroll);
+  return {
+    header: { title: context.name, extra: [refreshButton] },
+    cleanup: () => {
+      ctx.setPullRefresh(null);
+      view.removeEventListener('scroll', onScroll);
+    },
   };
 }
 

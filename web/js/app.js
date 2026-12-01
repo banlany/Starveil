@@ -22,7 +22,7 @@ import { renderCategory } from './pages/category.js';
 import { renderCategoryRooms } from './pages/category-rooms.js';
 import { renderFollow } from './pages/follow.js';
 import { renderSearch } from './pages/search.js';
-import { renderSettings, renderSettingsDetail, useWideSettings } from './pages/settings.js';
+import { renderSettings, settingsHasUp, settingsUp, useWideSettings } from './pages/settings.js';
 import { renderRoom } from './pages/room.js';
 import { importData } from './importer.js';
 import { installLogForwarding } from './log.js';
@@ -40,15 +40,29 @@ const platformTabs = document.getElementById('platform-tabs');
 const searchButton = document.getElementById('topbar-search');
 const refreshButton = document.getElementById('topbar-refresh');
 
+// 每个页面的返回策略（back）：
+//   none —— 一级页面，界面不提供返回，返回键直接回首页；
+//   stack —— 弹返回栈；
+//   up —— 页面内部还有一层，由 hasUp / up 决定（设置页的分区退回列表）；
+//   room —— 退出直播间。
+// rail 为函数时按当前参数算，用于设置页：单栏开着分区时收起底栏。
 const PAGES = {
-  home: { render: renderHome, rail: true, topbar: true, search: true, className: '' },
-  category: { render: renderCategory, rail: true, topbar: true, search: false, className: '' },
-  follow: { render: renderFollow, rail: true, topbar: false, search: false, className: '' },
-  settings: { render: renderSettings, rail: true, topbar: false, search: false, className: '' },
-  settingsDetail: { render: renderSettingsDetail, rail: false, topbar: false, search: false, className: '' },
-  categoryRooms: { render: renderCategoryRooms, rail: false, topbar: false, search: false, className: '' },
-  search: { render: renderSearch, rail: false, topbar: false, search: false, className: '' },
-  room: { render: renderRoom, rail: false, topbar: false, search: false, className: 'is-room' },
+  home: { render: renderHome, rail: true, topbar: true, search: true, className: '', back: 'none' },
+  category: { render: renderCategory, rail: true, topbar: true, search: false, className: '', back: 'none' },
+  follow: { render: renderFollow, rail: true, topbar: false, search: false, className: '', back: 'none' },
+  settings: {
+    render: renderSettings,
+    rail: (params) => !params.section || useWideSettings(),
+    topbar: false,
+    search: false,
+    className: '',
+    back: 'up',
+    hasUp: settingsHasUp,
+    up: (params) => settingsUp(ctx, params),
+  },
+  categoryRooms: { render: renderCategoryRooms, rail: false, topbar: false, search: false, className: '', back: 'stack' },
+  search: { render: renderSearch, rail: false, topbar: false, search: false, className: '', back: 'stack' },
+  room: { render: renderRoom, rail: false, topbar: false, search: false, className: 'is-room', back: 'room' },
 };
 
 const backStack = [];
@@ -78,6 +92,10 @@ const ctx = {
   refresh: () => render({ keepScroll: false, fresh: true }),
   route: () => state.page,
   params: () => state.routeParams,
+  /// 只改当前路由的参数，不重画（页内切换用）。
+  patchParams(patch) {
+    state.routeParams = { ...state.routeParams, ...patch };
+  },
   selectPlatform,
   openRoom,
   openCategoryRooms,
@@ -122,7 +140,21 @@ function go(route, params = {}, options = {}) {
   render({ keepScroll: options.keepScroll });
 }
 
+/// 当前页面是否还有上一层：决定界面是否画返回箭头、返回键是否生效。
+function canGoBack() {
+  const config = PAGES[state.page];
+  if (config?.back === 'room') return true;
+  if (config?.back === 'up' && config.hasUp?.(state.routeParams)) return true;
+  return backStack.length > 0;
+}
+
+/// 全应用唯一的返回出口：返回箭头、Esc、Alt+←、安卓返回键都走这里。
 function back() {
+  const config = PAGES[state.page];
+  if (config?.back === 'up' && config.hasUp?.(state.routeParams)) {
+    config.up?.(state.routeParams);
+    return;
+  }
   const previous = backStack.pop();
   if (!previous) {
     // 栈已经空了：直播间里退出一级页面，其余情况回首页。
@@ -392,8 +424,7 @@ function initPageSlider() {
 
 function renderChrome() {
   const config = PAGES[state.page] || PAGES.home;
-  // 宽屏的二级设置页仍是两栏（左栏是分区导航），必须保留应用侧栏。
-  const keepRail = config.rail || (state.page === 'settingsDetail' && useWideSettings());
+  const keepRail = typeof config.rail === 'function' ? config.rail(state.routeParams) : config.rail;
   rail.classList.toggle('is-hidden', !keepRail);
   topbar.classList.toggle('is-hidden', !config.topbar);
   searchButton.classList.toggle('is-hidden', !config.search);
@@ -401,12 +432,8 @@ function renderChrome() {
   if (refreshButton) refreshButton.hidden = state.page !== 'home';
   topbar.classList.toggle('has-refresh', state.page === 'home');
   view.className = `view ${config.className || ''}`.trim();
-  const activeRail =
-    state.page === 'home' || state.page === 'categoryRooms' || state.page === 'search'
-      ? 'home'
-      : state.page === 'settings' || state.page === 'settingsDetail'
-        ? 'settings'
-        : state.page;
+  // 分类房间与搜索属于首页这一支，导航高亮停在首页。
+  const activeRail = state.page === 'categoryRooms' || state.page === 'search' ? 'home' : state.page;
   for (const button of rail.querySelectorAll('.rail-btn[data-nav]')) {
     button.classList.toggle('active', button.dataset.nav === activeRail);
   }
@@ -493,6 +520,23 @@ function dropCachedPage(cacheKey) {
   runCleanup(entry.cleanup, true);
 }
 
+/// 二级页的标准返回栏：返回箭头 + 标题 + 右侧操作。页面通过 render 返回 header 描述，
+/// 由外壳插到页面最前面，返回动作统一走 back()。
+function subpageHeader({ title, extra }) {
+  const header = document.createElement('header');
+  header.className = 'subpage-header';
+  header.innerHTML = `<button class="icon-btn back-btn" title="返回">${icon('back', 20)}</button><h1></h1>`;
+  header.querySelector('h1').textContent = title || '';
+  if (extra?.length) {
+    const box = document.createElement('div');
+    box.className = 'header-extra';
+    for (const node of extra) box.appendChild(node);
+    header.appendChild(box);
+  }
+  header.querySelector('.back-btn').addEventListener('click', () => back());
+  return header;
+}
+
 function render({ keepScroll = false, dir = 'forward', animate = true, fresh = false } = {}) {
   // 路由切换时关掉可能还没关的浮层，避免它跟着进入下一个页面。
   dismissOverlays();
@@ -526,9 +570,16 @@ function render({ keepScroll = false, dir = 'forward', animate = true, fresh = f
     view.scrollTop = 0;
     const config = PAGES[state.page] || PAGES.home;
     let pageCleanup = null;
+    let pageHeader = null;
     let pageFailed = false;
     try {
-      pageCleanup = config.render(ctx, state.routeParams) || null;
+      // 页面返回清理函数，或 { cleanup, header }：header 交给外壳画。
+      const result = config.render(ctx, state.routeParams);
+      if (typeof result === 'function') pageCleanup = result;
+      else if (result) {
+        pageCleanup = result.cleanup || null;
+        pageHeader = result.header || null;
+      }
     } catch (error) {
       pageFailed = true;
       console.error(error);
@@ -546,6 +597,7 @@ function render({ keepScroll = false, dir = 'forward', animate = true, fresh = f
       cleanup: pageCleanup,
       scroll: 0,
     };
+    if (pageHeader && currentPage.node) currentPage.node.prepend(subpageHeader(pageHeader));
     if (keepScroll) {
       const target = scrollPositions.get(currentKey) || 0;
       requestAnimationFrame(() => {
@@ -610,7 +662,6 @@ function initRail() {
       const mode = toggleTheme();
       themeButton.innerHTML = icon(themeIcon(mode), 20);
       toast(mode === 'light' ? '已切换到浅色模式' : mode === 'system' ? '已跟随系统主题' : '已切换到深色模式');
-      if (state.page === 'settingsDetail') render({ keepScroll: false });
     });
   }
   refreshThemeButton();
@@ -709,7 +760,7 @@ function setSleepTimer(minutes) {
   return sleepTimerState();
 }
 
-/// 安卓返回键：关浮层 → 退全屏 → 出直播间 → 返回栈上一页 → 回首页 → 结束应用。
+/// 安卓返回键：关浮层 → 退全屏 → 交给统一的 back() → 回首页 → 结束应用。
 function handleAndroidBack() {
   const menu = document.querySelector('.menu-overlay:not(.closing)');
   if (menu) {
@@ -730,11 +781,7 @@ function handleAndroidBack() {
     window.dispatchEvent(new CustomEvent('simple-live:exit-theater'));
     return;
   }
-  if (state.page === 'room') {
-    exitRoom();
-    return;
-  }
-  if (backStack.length) {
+  if (canGoBack()) {
     back();
     return;
   }
@@ -758,7 +805,8 @@ function initGlobalShortcuts() {
       event.preventDefault();
       back();
     }
-    if (event.key === 'Escape' && ['settingsDetail', 'categoryRooms', 'search'].includes(state.page)) {
+    // 直播间有自己的 Esc（退全屏 / 退出直播间），不在这里重复处理。
+    if (event.key === 'Escape' && state.page !== 'room' && canGoBack()) {
       // 有浮层开着时 Escape 只关浮层。
       if (document.querySelector('.modal-overlay, .menu-overlay:not(.closing)')) return;
       event.preventDefault();
@@ -860,11 +908,11 @@ function initPullRefresh() {
   view.addEventListener('touchcancel', reset, { passive: true });
 }
 
-/// 横竖屏切换时重排设置页：竖屏是列表进二级页，横屏是两栏。
+/// 横竖屏切换时重排设置页：竖屏是列表与分区页，横屏是两栏。
 function initOrientationLayout() {
   if (!IS_MOBILE) return;
   window.matchMedia?.('(orientation: landscape)').addEventListener?.('change', () => {
-    if (state.page === 'settings' || state.page === 'settingsDetail') render({ keepScroll: false });
+    if (state.page === 'settings') render({ keepScroll: false });
   });
 }
 

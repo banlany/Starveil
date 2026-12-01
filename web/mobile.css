@@ -343,9 +343,11 @@ html.is-mobile .setting-row.clickable:active {
 /* 横屏两栏：手机宽度有限，左栏收窄、字号降一档。 */
 @media (orientation: landscape) {
   html.is-mobile .settings-page.is-pane {
-    grid-template-columns: 172px minmax(0, 1fr);
-    gap: 8px;
     padding: 8px;
+  }
+
+  html.is-mobile .settings-frame {
+    grid-template-columns: 168px minmax(0, 1fr);
   }
 
   html.is-mobile .settings-side {
@@ -353,8 +355,14 @@ html.is-mobile .setting-row.clickable:active {
   }
 
   html.is-mobile .side-item {
+    gap: 9px;
     min-height: 34px;
-    font-size: 12.5px;
+    padding: 0 8px;
+    font-size: 13px;
+  }
+
+  html.is-mobile .side-icon {
+    width: 18px;
   }
 
   html.is-mobile .settings-page.is-pane .pane-head {
