@@ -18,11 +18,15 @@ const FRAME_BUDGET = 4;
 const STROKE_COLOR = 'rgba(0, 0, 0, 1)';
 
 function createCanvas(width, height) {
-  if (typeof OffscreenCanvas === 'function') return new OffscreenCanvas(width, height);
-  const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
-  return canvas;
+  // 主线程用普通 canvas：OffscreenCanvas 的合成是异步提交的，直接 drawImage 它
+  // 会读到未完成的内容，表现为字形扭曲。普通 canvas 的 2D 绘制同步生效。
+  if (typeof document !== 'undefined') {
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    return canvas;
+  }
+  return new OffscreenCanvas(width, height);
 }
 
 export function createTextCache({ dpr = 1 } = {}) {
