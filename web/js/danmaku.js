@@ -66,6 +66,12 @@ export const DANMAKU_PRESETS = {
   dedupeStep: [1, 2, 3, 4, 5, 6, 8, 10],
 };
 
+/// 轨道速度差：最下一轨相对最上一轨多出的速度比例。
+const TRACK_SPEED_RAMP = 0.35;
+
+/// 长弹幕额外加速：宽度达到画布 60% 时相对基础速度多出的比例（更宽的按此封顶）。
+const LENGTH_SPEED_GAIN = 0.35;
+
 /// 单次 drain 最多补发的条数。
 const MAX_PER_DRAIN = 3;
 
@@ -709,6 +715,37 @@ function fitEmoticon(width, height, fontSize, lines = 0) {
     return text;
   }
 
+  /// 按轨道位置与自宽修正滚动速度：越往下越快，长弹幕在基础速度上再快一档。
+  /// 必须在 send() 之后调用——轨道是 send 时才分配的。
+  function applyTrackSpeed(instance) {
+    if (typeof instance?.setSpeed !== 'function') return;
+    const algorithm = session.renderer?.barrageLayoutCalculate?.virtualTrackAlgorithm;
+    const trackHeight = Number(algorithm?.realTrackHeight);
+    const total = Number(algorithm?.realTrackNum);
+    const top = Number(instance.top);
+    const width = Number(instance.width);
+    if (!trackHeight || !total || !Number.isFinite(top) || !Number.isFinite(width)) return;
+    const canvasWidth = Number(session.renderer?.canvasSize?.width) || session.width || 1;
+    const duration = Math.max(3, Math.min(20, Number((session.config || FALLBACK_CONFIG).speed) || 8));
+    // 基础速度与库的固定时长口径一致：这条弹幕原本正好用设定的秒数走完。
+    const base = (canvasWidth + width) / duration;
+    const index = Math.max(0, Math.min(total - 1, Math.round(top / trackHeight)));
+    const trackScale = 1 + (TRACK_SPEED_RAMP * index) / Math.max(1, total - 1);
+    const lengthScale = 1 + LENGTH_SPEED_GAIN * Math.min(1, width / (canvasWidth * 0.6));
+    const speed = base * trackScale * lengthScale;
+    if (!Number.isFinite(speed) || speed <= 0) return;
+    // 库里「追尾限速」以 naturalSpeed 为基准，先同步，免得被当成倍速弹幕压回去。
+    instance.naturalSpeed = speed;
+    instance.setSpeed(speed);
+    const track = algorithm.virtualTracks.find(
+      (item) => Array.isArray(item.barrages) && item.barrages.includes(instance),
+    );
+    if (!track) return;
+    // 同一轨道里追上前面那条会重叠，按库的规则压回不追尾的速度。
+    const previous = track.barrages[track.barrages.indexOf(instance) - 1];
+    if (previous) algorithm.applyCatchUpSpeedLimit(instance, previous);
+  }
+
   /// 尝试上屏，返回 'shown' / 'full'（可重试）/ 'dropped'。
   function emit(message) {
     const config = session.config || FALLBACK_CONFIG;
@@ -771,7 +808,10 @@ function fitEmoticon(width, height, fontSize, lines = 0) {
       return 'full';
     }
     // 补登记相交轨道的占用表。
-    if (barrageType === 'scroll') registerOccupancy(created);
+    if (barrageType === 'scroll') {
+      applyTrackSpeed(created);
+      registerOccupancy(created);
+    }
     // 上屏计数与实例 id 分开，仅统计真正上屏的。
     session.sent += 1;
     return 'shown';

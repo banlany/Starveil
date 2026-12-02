@@ -2403,10 +2403,12 @@ export function renderRoom(ctx, params = {}) {
     }
   }
 
-  function toggleMute() {
+  /// 静音开关；带 tip 时给出与滚轮一致的音量提示。
+  function toggleMute(tip = false) {
     video.muted = !video.muted;
     if (!video.muted && video.volume === 0) video.volume = session.lastVolume || 0.8;
     updateVolumeIcon();
+    if (tip) showHud(`音量 ${Math.round((video.muted ? 0 : video.volume) * 100)}%`);
   }
 
   function updateVolumeIcon() {
@@ -4217,7 +4219,7 @@ export function renderRoom(ctx, params = {}) {
     }
     if (event.key === 's' || event.key === 'S') {
       event.preventDefault();
-      toggleMute();
+      toggleMute(true);
       return;
     }
     if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
