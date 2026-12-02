@@ -73,18 +73,21 @@ export function createScheduler({ maxWait = 1200 } = {}) {
 
   /// 按当前槽高重建分桶，把活跃弹幕重新登记一遍。
   /// 字号变化时调用：只重建索引，不动任何弹幕的位置。
+  /// 固定弹幕（顶部/底部）也登记，滚动弹幕据此避开它们所在的高度。
   function reindex() {
     const slots = slotCount();
     const buckets = new Array(slots);
     for (let i = 0; i < slots; i += 1) buckets[i] = [];
-    for (const item of state.items) {
-      if (item.kind !== 'scroll') continue;
-      const from = Math.max(0, Math.floor(item.top / state.slotH));
-      const to = Math.min(slots - 1, Math.floor((item.top + item.h - 1) / state.slotH));
-      for (let i = from; i <= to; i += 1) buckets[i].push(item);
-    }
+    for (const item of state.items) indexItem(buckets, item);
+    for (const item of state.fixed) indexItem(buckets, item);
     state.buckets = buckets;
     if (state.lastUsed.length !== slots) state.lastUsed = new Array(slots).fill(0);
+  }
+
+  function indexItem(buckets, item) {
+    const from = Math.max(0, Math.floor(item.top / state.slotH));
+    const to = Math.min(buckets.length - 1, Math.floor((item.top + item.h - 1) / state.slotH));
+    for (let i = from; i <= to; i += 1) buckets[i].push(item);
   }
 
   function configure(next) {
@@ -140,6 +143,8 @@ export function createScheduler({ maxWait = 1200 } = {}) {
     for (const prev of others) {
       if (prev === item || prev.exitAt <= at) continue;
       if (prev.top + prev.h <= y || prev.top >= y + item.h) continue;
+      // 顶部/底部弹幕不动，同高度不放滚动弹幕，否则两层文字叠在一起。
+      if (prev.kind !== 'scroll') return false;
       // 被鼠标停住的前车不会让位，同轨道不再放新弹幕。
       if (prev.frozenAt) return false;
       // 前车在 at 时刻的右边界。
@@ -175,37 +180,66 @@ export function createScheduler({ maxWait = 1200 } = {}) {
     item.exitAt = now + ((item.W + item.w) / item.v) * 1000;
     state.items.push(item);
     state.lastUsed[Math.round(bestY / state.slotH)] = now;
-    const from = Math.max(0, Math.floor(bestY / state.slotH));
-    const to = Math.min(state.buckets.length - 1, Math.floor((bestY + item.h - 1) / state.slotH));
-    for (let i = from; i <= to; i += 1) state.buckets[i]?.push(item);
+    indexItem(state.buckets, item);
     return true;
   }
 
-  /// 固定弹幕：顶部自 0 向下堆叠，底部自区域底向上堆叠，互相不重叠。
-  function placeFixed(item, now) {
-    const alive = state.fixed.filter((other) => other.kind === item.kind && other.exitAt > now);
-    let y;
-    if (item.kind === 'top') {
-      alive.sort((a, b) => a.top - b.top);
-      y = 0;
-      for (const other of alive) {
-        if (y + item.h <= other.top + 0.5) break;
-        y = Math.max(y, other.top + other.h);
-      }
-      if (y + item.h > state.regionH + 0.5) return false;
-    } else {
-      alive.sort((a, b) => b.top - a.top);
-      y = state.regionH - item.h;
-      for (const other of alive) {
-        if (y >= other.top + other.h - 0.5) break;
-        y = Math.min(y, other.top - item.h);
-      }
-      if (y < -0.5) return false;
+  /// 高度区间 [y, y+h) 上是否已经有活着的弹幕。
+  function occupied(y, h, now, self) {
+    for (const other of bucketItems(y, y + h)) {
+      if (other === self || other.exitAt <= now) continue;
+      if (other.top + other.h <= y || other.top >= y + h) continue;
+      return true;
     }
+    return false;
+  }
+
+  /// 固定弹幕：先找不与任何弹幕重叠的空档，顶部自上向下、底部自下向上。
+  /// 没有空档时按同类堆叠，宁可压住滚动弹幕也不丢这条。
+  function placeFixed(item, now) {
+    const limit = state.regionH + 0.5;
+    let y = -1;
+    if (item.kind === 'top') {
+      for (let top = 0; top + item.h <= limit; top += state.slotH) {
+        if (!occupied(top, item.h, now, item)) {
+          y = top;
+          break;
+        }
+      }
+    } else {
+      for (let top = state.regionH - item.h; top >= -0.5; top -= state.slotH) {
+        if (!occupied(top, item.h, now, item)) {
+          y = top;
+          break;
+        }
+      }
+    }
+
+    if (y < 0) {
+      if (item.kind === 'top') {
+        y = 0;
+        for (const other of state.fixed) {
+          if (other.kind !== 'top' || other.exitAt <= now) continue;
+          if (y + item.h <= other.top + 0.5) break;
+          y = Math.max(y, other.top + other.h);
+        }
+        if (y + item.h > limit) return false;
+      } else {
+        y = state.regionH - item.h;
+        for (const other of state.fixed) {
+          if (other.kind !== 'bottom' || other.exitAt <= now) continue;
+          if (y >= other.top + other.h - 0.5) break;
+          y = Math.min(y, other.top - item.h);
+        }
+        if (y < -0.5) return false;
+      }
+    }
+
     item.top = y;
     item.born = now;
     item.exitAt = now + FIXED_DURATION;
     state.fixed.push(item);
+    indexItem(state.buckets, item);
     return true;
   }
 

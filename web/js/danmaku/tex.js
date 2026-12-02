@@ -1,5 +1,6 @@
 // 弹幕位图：把一条弹幕（文字段 + 表情段）预渲染成一张位图，绘制时只 drawImage。
 // 重复弹幕（密集房间大量相同的文字）直接命中缓存，不重复光栅化。
+// 位图按设备像素生成，内容原点落在整数设备像素上，绘制端 1:1 贴图即可保持清晰。
 
 /// 缓存条目上限。
 const MAX_ENTRIES = 600;
@@ -90,6 +91,8 @@ export function createTextCache({ dpr = 1 } = {}) {
     return performance.now() - frameStart < FRAME_BUDGET;
   }
 
+  /// 淘汰最久未用的位图。只解除引用：屏上弹幕仍持有自己的位图，不能就地清空画布，
+  /// 否则正在飞的那几条会突然变空白。
   function evict() {
     while (entries.size > MAX_ENTRIES || bytes > MAX_BYTES) {
       const oldest = entries.keys().next().value;
@@ -97,8 +100,6 @@ export function createTextCache({ dpr = 1 } = {}) {
       if (!entry) break;
       entries.delete(oldest);
       bytes -= entry.bytes;
-      entry.canvas.width = 0;
-      entry.canvas.height = 0;
     }
   }
 
@@ -120,12 +121,13 @@ export function createTextCache({ dpr = 1 } = {}) {
     if (cached) return cached;
 
     // 描边向外溢出一半线宽，位图四周留出余量，否则边缘的描边会被裁掉。
-    const pad = Math.min(4, Math.max(0, Math.ceil(style.strokeWidth / 2)));
-    const width = Math.max(1, Math.ceil((size.w + pad * 2) * dpr));
-    const height = Math.max(1, Math.ceil((size.h + pad * 2) * dpr));
+    // 余量取整到设备像素，文字原点才能落在整数像素上。
+    const padDevice = Math.max(0, Math.ceil(((Number(style.strokeWidth) || 0) / 2) * dpr));
+    const width = Math.max(1, Math.ceil(size.w * dpr) + padDevice * 2);
+    const height = Math.max(1, Math.ceil(size.h * dpr) + padDevice * 2);
     const canvas = createCanvas(width, height);
     const ctx = canvas.getContext('2d');
-    ctx.scale(dpr, dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, padDevice, padDevice);
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'left';
     ctx.font = fontOf(style);
@@ -136,22 +138,22 @@ export function createTextCache({ dpr = 1 } = {}) {
       ctx.lineWidth = style.strokeWidth;
     }
     ctx.fillStyle = style.color;
-    let x = pad;
+    let x = 0;
     for (const seg of segs) {
       if (seg.type === 'text') {
-        const y = pad + size.h / 2;
+        const y = size.h / 2;
         if (style.strokeWidth > 0) ctx.strokeText(seg.text, x, y);
         ctx.fillText(seg.text, x, y);
         x += measureText(seg.text, style);
       } else {
         const image = imageOf(seg.url);
-        if (image) ctx.drawImage(image, x, pad + (size.h - seg.h) / 2, seg.w, seg.h);
+        if (image) ctx.drawImage(image, x, (size.h - seg.h) / 2, seg.w, seg.h);
         x += seg.w;
       }
     }
     const entry = {
       canvas,
-      pad,
+      pad: padDevice / dpr,
       w: width / dpr,
       h: height / dpr,
       bytes: width * height * 4,
@@ -172,11 +174,8 @@ export function createTextCache({ dpr = 1 } = {}) {
     return measureCtx.measureText(text).width;
   }
 
+  /// 丢弃全部缓存。屏上弹幕保留自己的位图，直到离场。
   function clear() {
-    for (const entry of entries.values()) {
-      entry.canvas.width = 0;
-      entry.canvas.height = 0;
-    }
     entries.clear();
     bytes = 0;
   }
