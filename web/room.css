@@ -1086,7 +1086,6 @@ body.is-resizing-chat .room-chat {
   min-height: 0;
   overflow-y: auto;
   position: relative;
-  scroll-behavior: smooth;
 }
 
 /* 聊天栏内容层：滚动由 .chat-list 承担，翻页时整层平移。 */
