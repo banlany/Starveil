@@ -124,6 +124,9 @@ export function createEngine({ backend, tex, scheduler, config = null, bodyFont 
       );
       segs.push({ type: 'image', url: hit.url, w: size.w, h: size.h });
       if (onImageNeeded) onImageNeeded(hit.url);
+      // 图由主线程异步加载：先登记占位，`prepare` 才会等图到位再光栅化。
+      // 没有占位时 `prepare` 查不到这个 url，位图会当场按「无图」生成并被缓存，表情永久缺失。
+      if (!images.has(hit.url)) images.set(hit.url, { bitmap: null, ready: false, failed: false });
       cursor = hit.at + hit.key.length;
     }
     if (cursor < text.length) segs.push({ type: 'text', text: text.slice(cursor) });
@@ -205,6 +208,13 @@ export function createEngine({ backend, tex, scheduler, config = null, bodyFont 
     });
   }
 
+  /// 字体栈变化后重做位图。屏上弹幕保留自己的位图直到离场。
+  function resetTextCache() {
+    familyCache = null;
+    tex.clear();
+    backend.clearCache?.();
+  }
+
   const api = {
     /** 画布尺寸与像素比变化时重算轨道。 */
     resize(nextWidth, nextHeight, dpr) {
@@ -212,13 +222,16 @@ export function createEngine({ backend, tex, scheduler, config = null, bodyFont 
       height = Math.max(1, nextHeight);
       pixelRatio = Math.min(3, Math.max(1, Number(dpr) || 1));
       applyConfig();
+      if (clock > 0) scheduler.rescaleWidth(clock);
     },
     /** 应用新的弹幕设置；已上屏的弹幕保持原有快照。 */
     update(next) {
       const previous = settings;
+      const nextBody = String(next?.bodyFont || bodyFamily);
+      const fontChanged = nextBody !== bodyFamily;
       settings = { ...FALLBACK_CONFIG, ...(next || {}) };
-      if (next && next.bodyFont) bodyFamily = String(next.bodyFont);
-      if (previous.fontFamily !== settings.fontFamily) familyCache = null;
+      bodyFamily = nextBody;
+      if (fontChanged || previous.fontFamily !== settings.fontFamily) resetTextCache();
       applyConfig();
     },
     /** 立刻交给调度；放不下时排队，超过等待上限才丢弃。 */
@@ -275,6 +288,8 @@ export function createEngine({ backend, tex, scheduler, config = null, bodyFont 
     },
     setEnabled(value) {
       enabled = Boolean(value);
+      // 关闭期间没有 tick，恢复后入队时间按首帧重算，避免旧时钟把新弹幕判成超时。
+      clock = 0;
       if (!enabled) {
         hovered = null;
         scheduler.clear();
@@ -288,9 +303,7 @@ export function createEngine({ backend, tex, scheduler, config = null, bodyFont 
     },
     /** 字体就绪：位图要按最终字形重新光栅化。 */
     fontsReady() {
-      familyCache = null;
-      tex.clear();
-      backend.clearCache?.();
+      resetTextCache();
     },
     stats() {
       return {
@@ -305,6 +318,7 @@ export function createEngine({ backend, tex, scheduler, config = null, bodyFont 
       destroyed = true;
       scheduler.clear();
       tex.clear();
+      for (const entry of images.values()) entry.bitmap?.close?.();
       images.clear();
       backend.destroy?.();
     },

@@ -45,6 +45,10 @@ function compact(list, keep) {
  * @param {number} options.maxWait 排队上限（毫秒），超时丢弃
  */
 export function createScheduler({ maxWait = 1200 } = {}) {
+  // 相交查询复用同一个数组与递增标记，避免每次判定分配 Set。
+  const scratch = [];
+  let mark = 0;
+
   const state = {
     width: 0,
     height: 0,
@@ -66,8 +70,9 @@ export function createScheduler({ maxWait = 1200 } = {}) {
     lastPrune: 0,
   };
 
+  /// 桶要覆盖整块画布：底部弹幕贴在画布底边，不在显示区域内。
   function slotCount() {
-    return Math.max(1, Math.ceil(state.regionH / state.slotH));
+    return Math.max(1, Math.ceil(Math.max(state.regionH, state.height) / state.slotH));
   }
 
   /// 按当前槽高重建分桶，把活跃弹幕重新登记一遍。
@@ -91,6 +96,7 @@ export function createScheduler({ maxWait = 1200 } = {}) {
   function configure(next) {
     const prevSlot = state.slotH;
     const prevRegion = state.regionH;
+    const prevHeight = state.height;
     if (next.width !== undefined) state.width = next.width;
     if (next.height !== undefined) state.height = next.height;
     if (next.slotH !== undefined) state.slotH = Math.max(8, next.slotH);
@@ -98,7 +104,7 @@ export function createScheduler({ maxWait = 1200 } = {}) {
     if (next.minSpace !== undefined) state.minSpace = Math.max(0, next.minSpace);
     if (next.duration !== undefined) state.duration = Math.max(3, Math.min(20, next.duration));
     if (next.maxWait !== undefined) state.maxWait = Math.max(100, next.maxWait);
-    if (state.slotH !== prevSlot || state.regionH !== prevRegion) reindex();
+    if (state.slotH !== prevSlot || state.regionH !== prevRegion || state.height !== prevHeight) reindex();
   }
 
   /// 基准宽度取最近宽度样本的中位数，抗单条长弹幕干扰。
@@ -122,15 +128,21 @@ export function createScheduler({ maxWait = 1200 } = {}) {
     return base * (1 + LENGTH_GAIN * Math.min(1, item.w / (LENGTH_FULL_RATIO * width)));
   }
 
-  /// 收集与 [y0, y1] 垂直相交的活跃弹幕。
+  /// 收集与 [y0, y1] 垂直相交的活跃弹幕。结果写进复用数组，调用期间不可嵌套查询。
   function bucketItems(y0, y1) {
-    const out = new Set();
+    const out = scratch;
+    out.length = 0;
+    mark += 1;
     const from = Math.max(0, Math.floor(y0 / state.slotH));
     const to = Math.min(state.buckets.length - 1, Math.floor((y1 - 1) / state.slotH));
     for (let i = from; i <= to; i += 1) {
       const bucket = state.buckets[i];
       if (!bucket) continue;
-      for (const item of bucket) out.add(item);
+      for (const item of bucket) {
+        if (item._mark === mark) continue;
+        item._mark = mark;
+        out.push(item);
+      }
     }
     return out;
   }
@@ -186,9 +198,12 @@ export function createScheduler({ maxWait = 1200 } = {}) {
   }
 
   /// 固定弹幕：先找不与任何弹幕重叠的空档，顶部自上向下、底部自下向上。
+  /// 顶部弹幕限制在显示区域内；底部弹幕贴画布底边，不受显示区域与行数限制，
+  /// 否则只开两行时底部弹幕会跑到画面顶上。
   /// 没有空档时按同类堆叠，宁可压住滚动弹幕也不丢这条。
   function placeFixed(item, now) {
-    const limit = state.regionH + 0.5;
+    const base = item.kind === 'top' ? state.regionH : state.height;
+    const limit = base + 0.5;
     let y = -1;
     if (item.kind === 'top') {
       for (let top = 0; top + item.h <= limit; top += state.slotH) {
@@ -198,7 +213,7 @@ export function createScheduler({ maxWait = 1200 } = {}) {
         }
       }
     } else {
-      for (let top = state.regionH - item.h; top >= -0.5; top -= state.slotH) {
+      for (let top = base - item.h; top >= -0.5; top -= state.slotH) {
         if (!occupied(top, item.h, now, item)) {
           y = top;
           break;
@@ -207,18 +222,21 @@ export function createScheduler({ maxWait = 1200 } = {}) {
     }
 
     if (y < 0) {
+      // 堆叠按位置顺序扫描；插入顺序不保证按 top 排列。
+      const same = state.fixed
+        .filter((other) => other.kind === item.kind && other.exitAt > now)
+        .sort((a, b) => a.top - b.top);
       if (item.kind === 'top') {
         y = 0;
-        for (const other of state.fixed) {
-          if (other.kind !== 'top' || other.exitAt <= now) continue;
+        for (const other of same) {
           if (y + item.h <= other.top + 0.5) break;
           y = Math.max(y, other.top + other.h);
         }
         if (y + item.h > limit) return false;
       } else {
-        y = state.regionH - item.h;
-        for (const other of state.fixed) {
-          if (other.kind !== 'bottom' || other.exitAt <= now) continue;
+        y = base - item.h;
+        for (let i = same.length - 1; i >= 0; i -= 1) {
+          const other = same[i];
           if (y >= other.top + other.h - 0.5) break;
           y = Math.min(y, other.top - item.h);
         }
@@ -305,16 +323,43 @@ export function createScheduler({ maxWait = 1200 } = {}) {
   function freeze(item, now) {
     if (item.frozenAt) return;
     item.frozenAt = now;
+    item.frozenExitAt = item.exitAt;
     item.exitAt = Infinity;
   }
 
-  /// 恢复：把出生时间后移暂停时长，离场时间按新出生时间重算，位置连续。
+  /// 恢复：出生时间与离场时间一起后移暂停时长，位置连续。
+  /// 固定弹幕的离场时间是 born + 固定时长，不能按滚动行程重算。
   function unfreeze(item, now) {
     if (!item.frozenAt) return;
     const delta = now - item.frozenAt;
     item.born += delta;
-    item.exitAt = item.born + ((item.W + item.w) / item.v) * 1000;
+    const base = Number.isFinite(item.frozenExitAt)
+      ? item.frozenExitAt
+      : item.born + (item.kind === 'scroll' ? ((item.W + item.w) / item.v) * 1000 : FIXED_DURATION);
+    item.exitAt = base + delta;
     item.frozenAt = 0;
+    item.frozenExitAt = 0;
+  }
+
+  /// 画布宽度变化后重算屏上滚动弹幕的行程，当前 x 保持连续。
+  function rescaleWidth(now) {
+    const W = state.width;
+    for (const item of state.items) {
+      if (item.W === W || (!item.frozenAt && item.exitAt <= now)) continue;
+      const at = item.frozenAt || now;
+      const x = item.W - (item.v * (at - item.born)) / 1000;
+      item.W = W;
+      item.v = speedFor(item);
+      const travelled = Math.max(0, ((W - x) / item.v) * 1000);
+      item.born = at - travelled;
+      const exitAt = item.born + ((W + item.w) / item.v) * 1000;
+      if (item.frozenAt) {
+        item.frozenExitAt = exitAt;
+        item.exitAt = Infinity;
+      } else {
+        item.exitAt = exitAt;
+      }
+    }
   }
 
   /// 命中检测：返回坐标下最上层的一条弹幕。
@@ -348,6 +393,7 @@ export function createScheduler({ maxWait = 1200 } = {}) {
     step,
     prune,
     reindex,
+    rescaleWidth,
     hitTest,
     freeze,
     unfreeze,

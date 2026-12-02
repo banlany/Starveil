@@ -60,9 +60,8 @@ fn fs(input: VSOut) -> @location(0) vec4<f32> {
 /**
  * 创建 WebGPU 后端。不可用时返回 null，调用方回退 2D。
  * @param {OffscreenCanvas} canvas 已从主线程转移的画布
- * @param {{onAtlasReset?: () => void}} [options]
  */
-export async function createBackendWebGPU(canvas, options = {}) {
+export async function createBackendWebGPU(canvas) {
   if (typeof navigator === 'undefined' || !navigator.gpu) return null;
   const adapter = await navigator.gpu.requestAdapter({ powerPreference: 'low-power' }).catch(() => null);
   if (!adapter) return null;
@@ -71,6 +70,7 @@ export async function createBackendWebGPU(canvas, options = {}) {
 
   const format = navigator.gpu.getPreferredCanvasFormat();
   const state = { width: 1, height: 1, dpr: 1, deviceWidth: 1, deviceHeight: 1 };
+  let configured = false;
 
   const module = device.createShaderModule({ code: SHADER });
 
@@ -183,8 +183,8 @@ export async function createBackendWebGPU(canvas, options = {}) {
     if (entry.gpuVersion === version) return;
     let rect = alloc(entry.deviceW, entry.deviceH);
     if (!rect) {
+      // 版本号递增后每条屏上弹幕会在本帧重新上传，无需清空位图缓存。
       buildAtlas();
-      options.onAtlasReset?.();
       rect = alloc(entry.deviceW, entry.deviceH);
       if (!rect) return;
     }
@@ -219,6 +219,8 @@ export async function createBackendWebGPU(canvas, options = {}) {
 
   function resize(width, height, dpr) {
     const next = Math.max(1, Math.min(3, dpr || 1));
+    if (configured && width === state.width && height === state.height && next === state.dpr) return;
+    configured = true;
     state.width = width;
     state.height = height;
     state.dpr = next;
@@ -289,7 +291,6 @@ export async function createBackendWebGPU(canvas, options = {}) {
         opacity,
       );
     }
-    if (!count && !instanceBuffer) return;
     ensureBuffer(count);
     state.count = count;
 

@@ -4,7 +4,7 @@ import { createDanmakuLayer, DANMAKU_PRESETS, FPS_OPTIONS, PERF_OPTIONS } from '
 import { signDouyinDanmaku } from '../douyin-sign.js';
 import { expandDouyinEmoticons } from '../douyin-emoji.js';
 import { createDualPlayback, seekInBuffer } from '../dual.js';
-import { flvBufferOptions, hlsBufferOptions } from '../player-buffer.js';
+import { BUFFER_PRESETS, flvBufferOptions, hlsBufferOptions } from '../player-buffer.js';
 import { icon, PLATFORM_META, platformIcon } from '../icons.js';
 import { IS_MOBILE } from '../platform.js';
 import { openFontPicker, fontLabelOf } from '../font-picker.js';
@@ -3150,6 +3150,18 @@ export function renderRoom(ctx, params = {}) {
         onClick: showScaleMenu,
       },
       {
+        label: '播放缓冲',
+        icon: 'signal',
+        value: BUFFER_PRESETS[state.settings.player.buffer]?.label || '标准',
+        onClick: showBufferMenu,
+      },
+      {
+        label: '立即同步',
+        icon: 'sync',
+        value: session.playerReady ? `落后 ${bufferedAhead().toFixed(1)} 秒` : '未播放',
+        onClick: syncToLiveEdge,
+      },
+      {
         label: '只播放音频',
         icon: 'volume',
         // 同屏时无意义（A 只有声音），入口保留以免菜单长度随状态变化。
@@ -3204,6 +3216,53 @@ export function renderRoom(ctx, params = {}) {
     );
   }
 
+  /// 播放缓冲：和设置页「播放与直播 → 播放缓冲」是同一份配置。
+  /// 缓冲参数只在建播放器时生效，改完按当前线路重开一次。
+  function showBufferMenu() {
+    const current = state.settings.player.buffer;
+    openMenu(
+      $('ctrl-settings'),
+      Object.entries(BUFFER_PRESETS).map(([value, preset]) => ({
+        label: preset.label,
+        active: current === value,
+        onClick: () => {
+          if (state.settings.player.buffer === value) return;
+          state.settings.player.buffer = value;
+          saveSettings();
+          if (session.lines.length) playLine(session.lineIndex);
+          toast(`播放缓冲：${preset.label}`, 'info', 2000);
+        },
+      })),
+      { align: 'end', placement: 'top' }
+    );
+  }
+
+  /// 立即同步：跳到已缓冲末端前 1 秒，把落后的进度一次吃掉。
+  /// 「延迟播放」是用户主动拉开的进度，同步前先关掉，否则一同步就把延迟抹平了。
+  function syncToLiveEdge() {
+    if (!session.playerReady) {
+      toast('还没有开始播放', 'info', 2000);
+      return;
+    }
+    if (Number(session.delaySec) > 0) {
+      toast('正在延迟播放，先关掉延迟再同步', 'info', 2400);
+      return;
+    }
+    const ahead = bufferedAhead();
+    if (ahead <= SYNC_TARGET + 0.2) {
+      toast(`已经在直播进度上，落后约 ${ahead.toFixed(1)} 秒`, 'info', 2000);
+      return;
+    }
+    const target = bufferedEnd() - SYNC_TARGET;
+    if (!(target > video.currentTime)) {
+      toast('当前线路缓冲不足，暂时无法前跳', 'info', 2400);
+      return;
+    }
+    video.currentTime = target;
+    playNow();
+    toast(`已同步到直播，落后约 ${SYNC_TARGET} 秒`, 'info', 2000);
+  }
+
   // ------------------------------------------------------------ 只播放音频
   // api.play 带 audioOnly，代理层（src-tauri/src/flv.rs 的 AudioOnlyFilter）丢弃视频 tag。
 
@@ -3236,6 +3295,8 @@ export function renderRoom(ctx, params = {}) {
   // 靠先攒够 N 秒缓冲再开播实现，代价是起播较慢、画面落后于直播。
 
   const DELAY_MAX = 20;
+  // 「立即同步」后保留的缓冲秒数：贴着直播但不至于一断流就卡。
+  const SYNC_TARGET = 1;
   // 同屏「时间偏移」的上限（秒），正负都取这个值。
   const DUAL_OFFSET_MAX = 20;
 

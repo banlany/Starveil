@@ -169,12 +169,13 @@ export function createTextCache({ dpr = 1 } = {}) {
   }
 
   /// 生成位图。超出本帧预算返回 null，调用方留到下一帧重试。
+  /// 命中缓存不消耗预算：光栅化才是开销，重复弹幕不该占用每帧 3 张的额度。
   function build(segs, style, size, imageOf) {
-    if (!budgetLeft()) return null;
-    frameCount += 1;
     const key = keyOf(segs, style);
     const cached = get(key);
     if (cached) return cached;
+    if (!budgetLeft()) return null;
+    frameCount += 1;
 
     const { ops, widthDevice } = layout(segs, style);
     const radius = strokeDevice(style);

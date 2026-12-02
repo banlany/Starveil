@@ -19,9 +19,7 @@ function post(type, data) {
 async function backendFor(canvas, settings) {
   const want = settings.renderer || 'auto';
   if (want !== '2d') {
-    const gpu = await createBackendWebGPU(canvas, {
-      onAtlasReset: () => engine?.fontsReady(),
-    }).catch(() => null);
+    const gpu = await createBackendWebGPU(canvas).catch(() => null);
     if (gpu) {
       post('backend', { name: 'webgpu' });
       return gpu;
@@ -34,12 +32,40 @@ async function backendFor(canvas, settings) {
   return createBackend2D(canvas);
 }
 
-self.onmessage = async (event) => {
-  try {
-    await handle(event.data);
-  } catch (error) {
-    post('error', { message: String(error && error.message ? error.message : error), stack: String(error && error.stack ? error.stack : '') });
+// 初始化要等 WebGPU 设备，期间主线程已经在推消息；串行队列保证消息顺序且不被丢弃。
+const queue = [];
+let pumping = false;
+
+async function pump() {
+  if (pumping) return;
+  pumping = true;
+  while (queue.length) {
+    const message = queue.shift();
+    try {
+      await handle(message);
+    } catch (error) {
+      post('error', {
+        message: String(error && error.message ? error.message : error),
+        stack: String(error && error.stack ? error.stack : ''),
+      });
+    }
   }
+  pumping = false;
+}
+
+self.onmessage = (event) => {
+  const message = event.data;
+  // 初始化积压的帧只需最后一帧，队列里保留一条。
+  if (message?.type === 'tick') {
+    const index = queue.findIndex((queued) => queued.type === 'tick');
+    if (index >= 0) {
+      queue[index] = message;
+      pump();
+      return;
+    }
+  }
+  queue.push(message);
+  pump();
 };
 
 async function handle(message) {

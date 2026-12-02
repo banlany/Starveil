@@ -1,378 +1,231 @@
-# 自研弹幕引擎设计
+# 弹幕引擎
 
-目标版本 0.10.0。替换 `web/vendor/fly-barrage.js` 与 `web/js/danmaku.js` 里对该库的补丁。
+弹幕的轨道调度、位图光栅化与绘制由本项目实现。`web/js/danmaku.js` 是对外入口，转出
+`createDanmakuLayer` 与设置页共用的档位表。房间页只调用 `send()`、`update()`、`setEnabled()`、
+`clear()`、`destroy()`。
 
-## 1. 目标与非目标
+## 1. 模块
 
-目标：
+| 文件 | 职责 |
+| --- | --- |
+| `danmaku/index.js` | 主线程：画布、尺寸、指针、表情加载、帧驱动、Worker 生命周期 |
+| `danmaku/worker.js` | 渲染线程：串行消息分发、后端选择 |
+| `danmaku/engine.js` | 设置、成条、调度、位图准备、绘制（无 DOM） |
+| `danmaku/scheduler.js` | 队列、分桶避让、速度、回收（无 DOM、无 canvas） |
+| `danmaku/tex.js` | 文本与表情位图、LRU 缓存、每帧光栅化预算 |
+| `danmaku/backend-2d.js` | Canvas 2D 清屏与 `drawImage` |
+| `danmaku/backend-webgpu.js` | 2048² 图集 + 实例化四边形合成 |
+| `danmaku/config.js` | 默认值、档位表、性能档 |
 
-- 弹幕的轨道调度、速度、队列由本项目自己实现，不再读写库的内部字段。
-- 支持现有全部弹幕功能：字体、字号、粗细、描边与描边宽度、不透明度、速度、显示区域、显示行数、安全边距、文本表情与大门情、顶部/底部固定弹幕、开关、帧率上限。
-- 任意参数变更只影响后续弹幕，不重建、不清屏、不闪。
-- 密集房间（120 条/秒）下帧间隔 p95 不超过一帧预算，绘制耗时 1.5ms 内。
+`room.js` 负责安全边距（`.danmaku-layer` 的 `top` / `bottom`）、去重、屏蔽与消息转发；
+弹幕层只处理剩余区域内的轨道。
 
-非目标：
+## 2. 运行模式
 
-- 不换渲染后端。canvas 2D 已实测够用：2600 条并发时每帧 2.4ms，占 16.7ms 预算的 14%。
-- 不支持弹幕发送以外的写操作，不支持弹幕点选、举报等交互。
-- 不实现 `dedupeMode: 'strict'` 之外的过滤逻辑，去重仍在 `room.js` 里做。
+- **Worker**：画布经 `transferControlToOffscreen()` 转入渲染线程，主线程每帧发一条 `tick`。
+  调度、光栅化、绘制都在渲染线程。
+- **主线程回退**：无 `OffscreenCanvas` / `Worker`、渲染线程初始化失败、或 3 秒内未收到 `ready`，
+  换一块新画布，在同一份 `engine.js` 上配 `backend-2d` 渲染。已转移的画布取不到 2D 上下文。
+- **后端**：`auto` 先试 WebGPU，不可用回退 Canvas 2D；`2d` 直接用 Canvas 2D；
+  `webgpu` 只试 GPU，失败回退 2D。WebGPU 与 2D 上下文在同一块画布上互斥，
+  切换 `renderer` 会换画布并重建渲染线程，屏上弹幕随旧线程一起清空。
+- 回退或重建时清空主线程的表情表：已转移的 `ImageBitmap` 不属于新的渲染引擎，需要重新加载。
 
-## 2. 现状问题
+## 3. 时钟与消息
 
-现有实现是在 fly-barrage 外面打补丁，痛点是库把「轨道」的中间状态藏在内部：
+帧时间取主线程 `requestAnimationFrame` 的 `performance.now()`，随 `tick` 送进渲染线程，与视频状态无关。
+渲染线程的 `performance.now()` 是另一套基准；只有位图光栅化预算用它，凡是与 `tick.now` 比较的量
+（入队时间、出生时间、离场时间、冻结时刻）都用传入值。
 
-- 轨道表、`vtToVtsMap`、`gradeToVtsMap`、`realTrackNum` 都是内部字段，字号或尺寸变化后库会清空它们，外层要反射补回，否则弹幕 `show=true` 但 `top=undefined`，整层不显示且不报错。
-- 大表情的跨行避让要靠 `registerOccupancy()` 手工补登记到相交轨道，`dropInstance()` 再摘掉。
-- 满轨实例回收要自己实现（库只增不减），且认「刚发的那条」只能靠发送前后取差集。
-- 字号变化必须整层重建，屏上弹幕闪一下。
-- 速度要在 `send()` 之后按轨道反向 `setSpeed()`，再手工跑一次库的追尾限速。
+渲染线程用串行队列处理消息：`init` 要等 WebGPU 设备，期间到达的 `send` / `config` / `resize` /
+`enabled` 依次排队，初始化完成后按序回放；积压的多条 `tick` 合并成最后一条。主线程收到 `ready`
+前不发 `tick`。
 
-这些都是同一个原因：调度不在自己手里。
+主线程 → 渲染线程：
 
-## 3. 总体架构
+| 消息 | 负载 |
+| --- | --- |
+| `init` | `{ canvas, width, height, dpr, config, bodyFont }` |
+| `config` | 配置快照，附带 `bodyFont` |
+| `send` | `{ message }`，原始弹幕由引擎切段与量尺寸 |
+| `image` / `image-failed` | `{ url, bitmap }`（transfer）/ `{ url }` |
+| `resize` | `{ width, height, dpr }` |
+| `tick` | `{ now }` |
+| `hover` / `hover-leave` | `{ x, y, now }` / `{ now }` |
+| `fonts-ready` | 无负载 |
+| `clear` / `enabled` / `stats` / `destroy` | 无负载 / `{ value }` / 无负载 / 无负载 |
 
-```
-room.js ──► danmaku.js（薄入口，签名不变）
-                │
-                ▼
-        danmaku/index.js        主线程：画布、尺寸、指针、表情加载
-                │  postMessage（init/config/resize/send/hover/tick）
-                ▼
-        danmaku/worker.js       渲染线程：消息分发
-        ├── engine.js           设置、成条、调度、渲染（无 DOM）
-        ├── scheduler.js        轨道分配、队列、速度（纯逻辑）
-        ├── tex.js              文本/表情位图生成与 LRU 缓存
-        ├── backend-2d.js       Canvas 2D 绘制
-        ├── backend-webgpu.js   GPU 合成（图集 + 实例化四边形）
-        └── config.js           默认值与档位表
-```
+渲染线程 → 主线程：
 
-`index.js` 在 `transferControlToOffscreen()` 之后只收发消息，动画与光栅化都不占主线程。
-不支持 `OffscreenCanvas`、或 Worker 起不来时，主线程用同一份 `engine.js` 配 `backend-2d` 直接渲染；
-此时换一块新画布，已转移的旧画布取不到 2D 上下文。
+| 消息 | 负载 |
+| --- | --- |
+| `ready` | `{ backend }` |
+| `backend` | `{ name, fallback? }` |
+| `stats` | 已发、活跃、排队、丢弃、缓存张数 |
+| `image-needed` | `{ url }` |
+| `error` | `{ message, stack }` |
 
-**时钟**：帧时间由主线程的 `requestAnimationFrame` 提供，随 `tick` 消息送进 Worker。
-Worker 自己的 `performance.now()` 与主线程不是同一个基准，凡是要和 `tick` 的 `now` 比较的地方
-（入队时间、光栅化预算）都必须用传入值或线程内自己的时钟，混用会让队列全部超时丢弃。
+帧率上限 `fps` 在主线程按 `interval * 0.9` 抽帧；`fps: 0` 跟随屏幕刷新率。
+`enabled: false` 时主线程停止发 `tick`，渲染线程清屏并清空队列。
 
-**表情**：主线程用 `Image` 加载后 `createImageBitmap`，位图随消息转移给 Worker；
-Worker 里未就绪的弹幕不进轨道。
+## 4. 配置
 
-## 4. 数据模型
+`config.js` 的 `FALLBACK_CONFIG` 是引擎默认值；`store.js` 的 `DEFAULTS.danmaku` 是持久化默认值。
+`DANMAKU_PRESETS` / `FPS_OPTIONS` / `PERF_OPTIONS` / `RENDERER_OPTIONS` 由设置页、直播间设置面板
+与引擎共用。
 
-### 4.1 配置快照
+| 项 | 取值 / 作用 |
+| --- | --- |
+| `font` | 12–48 px，`slotH = max(18, round(font * 1.35))` |
+| `fontFamily` | 空串跟随界面字体；非空时包一层引号再接界面字体栈 |
+| `weight` / `stroke` / `strokeWidth` | 字重、描边开关、描边宽度（设备像素取整） |
+| `opacity` | 绘制时统一乘 `globalAlpha` / 实例 alpha，实时作用于屏上全部弹幕 |
+| `area` / `lines` | 显示区域：`regionH = min(H * area / 100, max(slotH, lines * slotH))` |
+| `speed` | 3–20 秒，横穿基准时长 |
+| `queueWait` | 200–10000 ms，排队超时丢弃 |
+| `fps` | 0 或 60 |
+| `perf` | `balanced` / `smooth` / `ultra`，见下表 |
+| `renderer` | `auto` / `2d` / `webgpu` |
+| `bigEmojiLines` | 1–5，按当前槽数收窄 |
+| `emoji` | 关闭时整条按文本处理 |
+| `safeTop` / `safeBottom` | 房间页写到容器留白，不进引擎 |
+
+| 性能档 | DPR 上限 | `minSpace` | 描边 |
+| --- | --- | --- | --- |
+| `balanced` | 桌面 3 / 移动 2 | 26 | 开 |
+| `smooth` | 1.75 | 22 | 开 |
+| `ultra` | 1.25 | 18 | 关 |
+
+**热更新**：入队时生成样式与尺寸快照，之后只读。改字号、字体、字重、描边、速度、区域、行数、
+表情档位只影响后续弹幕；屏上弹幕按自己的快照跑完。字号变化按新 `slotH` 重建分桶索引，
+不动弹幕位置。界面字体由主线程监听 `documentElement` 行内样式变化，字体栈变化后重做位图缓存。
+`document.fonts.ready` 后也重做一次。
+
+## 5. 数据模型
+
+一条弹幕 Item：
 
 ```js
-// 入队时生成，之后不再变；屏上每条弹幕都持有一份。
 {
-  fontSize, fontFamily, fontWeight,
-  color, strokeWidth,          // strokeWidth = 0 表示不描边
-  slotH,                       // 当次字号对应的行高，px
-  speed,                       // 设置里的秒数
-  opacity,                     // 全局，绘制时乘，不参与快照
+  id,                     // 自增，不复用
+  kind,                    // 'scroll' | 'top' | 'bottom'
+  segs,                    // [{ type:'text', text } | { type:'image', url, w, h }]
+  style,                   // fontSize / fontFamily / weight / color / strokeWidth / slotH
+  size, w, h,              // 量得的像素尺寸
+  W, v,                    // 分配轨道时的画布宽、px/s
+  top, born, exitAt,       // y、入轨时刻、离场时刻
+  frozenAt, frozenExitAt,  // 悬停冻结时刻、冻结前的离场时刻
+  tex, images,             // 位图缓存条目、缺失的表情地址
+  at,                      // 入队时刻
 }
 ```
 
-### 4.2 弹幕 Item
+`born` 取「分配轨道成功的那一刻」。`position: 1` 为顶部、`2` 为底部，其余为滚动。
 
-```js
-{
-  id,                          // 自增，不复用
-  kind: 'scroll' | 'top' | 'bottom',
-  segs: [{ type: 'text', text } | { type: 'image', imgId, w, h }],
-  w, h,                        // 整条像素尺寸（含描边与表情）
-  rows,                        // 占几条槽位；文本弹幕为 1，大门情为 bigEmojiLines
-  v,                           // px/s
-  born,                        // 进入轨道的时刻（ms），不是入队时刻
-  exitAt,                      // born + (W + w) / v * 1000
-  top,                         // 实际 y
-  bitmap,                      // 预渲染位图，就绪前为 null
-}
-```
+## 6. 轨道与避让
 
-`born` 取「分配轨道成功的那一刻」，不用入队时刻。排队 1 秒的弹幕若用入队时刻算位置，上屏瞬间会从画面中间冒出来。
+按真实像素区间避让，不建虚拟轨道。`buckets[k]` 收集与第 k 个槽位相交的活跃弹幕，
+跨行弹幕登记到它覆盖的每个桶；桶数覆盖 `max(regionH, H)`，底部固定弹幕贴在画布底边。
 
-### 4.3 轨道与分桶
-
-不用虚拟轨道。用**真实像素区间**做避让，槽位只是候选 y 的生成方式：
-
-```js
-slotH = lineHeightFor(fontSize)        // max(18, round(fontSize * 1.35))
-regionH = min(H * area / 100, lines * slotH)
-candidates = [0, slotH, 2*slotH, ...]  // 到 regionH - h 为止
-```
-
-分桶加速：`buckets[i]` 存放与第 i 个槽位垂直相交的活跃弹幕（跨行弹幕登记到它覆盖的每个桶）。判定只看目标槽位的桶。
-
-字号变化时桶按新 `slotH` 重建，把活跃弹幕重新登记一遍。这是 O(n) 的索引重建，不动任何渲染状态。
-
-## 5. 轨道分配
-
-### 5.1 可用判定
-
-新弹幕 `i` 在候选 y 上是否可放，等价于「与所有垂直相交的活跃弹幕都不重叠」：
-
-对每个垂直相交的前车 `p`：
+候选 y 为 `0, slotH, 2*slotH …`，到 `regionH - h` 为止。对每个垂直相交的前车 `p`：
 
 ```
-x_i(τ) = W - v_i * (τ - born)
-r_i(τ) = x_i(τ) + w_i
-要求：x_i(τ) - r_p(τ) >= minSpace，τ ∈ [born, p.exitAt]
+x_i(τ) = W - v_i * (τ - born_i)
+gap    = W - (x_p(at) + w_p)
 ```
 
-令 `d(τ) = x_i(born) - r_p(born) - (v_i - v_p)(τ - born)`：
+- `gap < minSpace`：拒绝。
+- `v_i <= v_p`：只需看当前间距。
+- `v_i > v_p`：`tCatch = at + (gap - minSpace) / (v_i - v_p) * 1000`，
+  `tCatch < p.exitAt` 时拒绝。
+- 前车是固定弹幕或处于冻结态：直接拒绝。
 
-- `v_i <= v_p`：最小值在 `τ = born`，只需 `W - r_p(born) >= minSpace`。
-- `v_i > v_p`：追上的时刻 `tCatch = born + (W - r_p(born) - minSpace) / (v_i - v_p)`，
-  要求 `tCatch >= p.exitAt`。
+选轨自上而下取第一条能安全放下的轨道。相交查询复用同一个数组与递增标记，不按次分配集合。
 
-`minSpace` 沿用性能档位的 18 / 22 / 26 px。
-
-### 5.2 选轨顺序
-
-自上而下取**第一条能安全放下的轨道**：从 y=0 起逐槽判定，命中即用。
-
-- 前车还在屏上但间距足够时仍复用该轨，不因为下面有空轨就换轨。稀疏时几条弹幕聚在顶部同一行滚动，不会一条一轨摊成纵向长蛇。
-- 靠前轨道都会撞车时才顺延到下一轨。密集时自然向下铺开，挤满全部轨道才进队列。
-- 同一轨道在「前车尾部距右边界 >= minSpace」之前不放新弹幕，这条约束就是同轨的复用间隔。
-
-### 5.3 队列
-
-- 入队即尝试上屏。分配失败才进 `pending`，FIFO。
-- 排空不在固定间隔上做，而是「每帧尝试一次，能放就放」。旧实现的 `sendGap` 估算 + 单次最多 3 条是节奏不均的直接原因，新引擎不再有发送节流——轨道本身就是限流器。
-- 等待上限由设置 `danmaku.queueWait` 决定，档位 600 / 800 / 1000 / 1200 / 1600 / 2000 / 3000 ms，默认 1200。超时丢弃并计入 `dropped`。迟到的弹幕比丢掉的弹幕更破坏观感。
-- `pending` 上限 500，超出丢最旧。
-- 每帧从 `pending` 尝试分配的条数上限 40，避免一帧内做几万次判定。
-- 不实现「上屏后撤下重排」这条路径（旧实现的 `full` → `dropInstance` → 回队尾）。
-
-## 6. 速度模型
-
-按要求：**所有轨道同一基础速度**，不再做轨道差速；只在基础速度上按弹幕长度给附加速度。
+速度：
 
 ```
 wRef   = 最近 64 条入队弹幕宽度的中位数（不足 8 条时取 W * 0.3）
-vBase  = (W + wRef) / duration                // duration = 设置里的秒数，3~20
+vBase  = (W + wRef) / duration
 v      = vBase * (1 + 0.35 * min(1, w / (0.6 * W)))
 ```
 
-- 宽度等于中位数的弹幕速度与旧版一致，改版不改变既有手感。
-- 宽度达到画布 60% 时长弹幕快 35%，更宽的按 35% 封顶。
-- 短弹幕略慢于 `vBase`？不会：公式只加不减，短弹幕 = `vBase`。
-- 宽度中位数抗单条长弹幕干扰，避免整层速度被拉动。
+所有轨道同一基准，长度达到画布 60% 时最多快 35%。
 
-`speed` 设置改动只影响后续入队弹幕，屏上保持各自的速度。速度逐条不同，追尾判定必须按各条自己的 `v` 计算（见 5.1），不能用一个全局值近似。
+### 固定弹幕
 
-## 7. 热更新：不重建全屏
+顶部从 `0` 向下找空档（不超过 `regionH`），底部从 `H - h` 向上找空档；
+没有空档时按同类位置排序后堆叠，宁可压住滚动弹幕也不丢这条。显示时长 4200 ms，水平居中。
+固定弹幕与滚动弹幕登记在同一套分桶里。
 
-核心规则：**入队即快照，之后只读**。
+### 队列与回收
 
-| 参数 | 生效方式 |
-| --- | --- |
-| `font` 字号 | 新快照 + 槽位网格按新 `slotH` 重建索引；屏上旧的按原 `top`/`rows` 跑完 |
-| `fontFamily` / `weight` | 新快照；文本缓存 key 含字体与粗细，旧缓存自然淘汰 |
-| `stroke` / `strokeWidth` | 新快照 |
-| `speed` | 新快照，屏上保持原速 |
-| `emoji` / `bigEmojiLines` | 新快照，已展开的表情不变 |
-| `area` / `lines` | 只改候选 y 的范围；旧弹幕跑完离场，不移动 |
-| `safeTop` / `safeBottom` | 外层容器留白，尺寸变化走 `resize` |
-| `opacity` | 不走快照，绘制时统一乘 `globalAlpha`，实时生效 |
-| `fps` / `perf` | 调度层实时 |
-| `enabled` | 实时，关闭时清空待发队列，屏上的直接消失 |
+- 每帧最多尝试分配 40 条；位图未就绪或放不下时留在 `pending`。
+- 顶部 / 底部弹幕插到滚动弹幕前面，先准备位图。
+- `pending` 上限 500，超出丢最旧；等待超过 `queueWait` 丢弃并计入 `dropped`。
+- 每 500 ms 原地压缩活跃数组，清除 `exitAt <= now` 的条目，有回收时重建分桶。
+- 画布宽度变化后重算屏上滚动弹幕的 `W` / `v` / `born` / `exitAt`，保持当前 x 连续；
+  冻结中的弹幕保持 `exitAt = Infinity` 并同步更新 `frozenExitAt`。
 
-字号变化的具体流程：
+## 7. 悬停暂停
 
-1. 计算新 `slotH`，重建分桶索引，把活跃弹幕按新桶高重新登记。
-2. 新弹幕的候选 y 用新 `slotH` 生成，避让仍按真实像素区间判定。
-3. 旧弹幕的 `top` 不动、`rows` 不动，跑完为止。
+命中检测在容器父级的 `mousemove` 上做，坐标换算到画布局部坐标后按包围盒匹配，取最后绘制的一条。
+弹幕层保持 `pointer-events: none`。
 
-因此新旧字号可以同屏共存，最多是槽位错开半行，不会重叠、不会闪、不需要清屏。B 站的「改变字号只影响后续弹幕」就是同一套做法。
-
-排队中的弹幕在入队时已经生成快照，出队时沿用旧参数；这样做的好处是排队等待期间参数改动不会让已排队的弹幕突然换尺寸。
-
-## 8. 文本与表情渲染
-
-### 8.1 分段
-
-`text` 里把表情占位替换为图片段，得到 `segs`。文本段宽度用 `ctx.measureText` 量，图片段宽度按 `fitEmoticon` 规则算（大表情高度 = `bigEmojiLines * slotH`，小表情高度 = `fontSize * 1.35 * 0.92`，横条表情按 10 字宽 / 8 字宽限宽等比缩）。
-
-### 8.2 位图缓存
-
-整条弹幕预渲染成一张离屏位图（文字段填充 + 描边，图片段 `drawImage`），绘制时只 `drawImage`。
-
-- 位图按设备像素生成：字号放大到 `fontSize * dpr`，字形直接按目标分辨率光栅化。
-  逐字排版时**累加用精确字宽、只在落笔时取整**：每个字都按取整后的宽度累加，每个字最多少半像素，
-  一句话四十个字能压缩十几个像素，末尾的字挤在一起。
-- 位图四周留余量：不描边时也留一像素，字形抗锯齿会溢出一半分像素，贴着边缘会被裁掉。
-- 描边不用 `strokeText`：线宽居中，向内吃掉的半像素会把「田」这类小格子的空隙填死。
-  改为按上下左右四个方向各填一遍字形副本（等价于网页 `text-shadow`），再由字色覆盖，
-  描边只落在轮廓外。一像素以上才补四个斜向副本——斜向会把小格子的角也填满。
-- key：`fontSize|fontFamily|weight|strokeWidth|color|segs 摘要`。
-- 命中率来自重复弹幕（密集房间大量重复的「666」），同样式同内容的弹幕共用一张位图。
-- 上限：条目 600 张且总字节 32MB，超限按 LRU 淘汰；淘汰只解除缓存引用，不清空画布——
-  屏上弹幕仍持有自己的位图，就地清空会让正在飞的几条变空白。`clear()`（换 DPR、字体就绪）同理。
-- 每帧最多生成 3 张、或累计 4ms 为限，超出的排到下一帧。描边按字形副本铺开，一条长弹幕要几百次填充。
-
-### 8.3 位图未就绪
-
-位图生成完成前弹幕不进入轨道，`born` 在就绪后置位。这样不会出现「先出位置、后出文字」。
-
-## 9. 固定弹幕
-
-顶部（`position: 1`）与底部（`position: 2`）：
-
-- 各自维护一个「已占区间」列表，按 `exitAt` 出队。
-- 顶部从 `0` 向下堆叠，底部从 `regionH - h` 向上堆叠，取第一个没有弹幕的高度区间；
-  轨道全满时按同类堆叠，宁可压住滚动弹幕也不丢这条。
-- 显示时长 4200ms，居中显示，不横向滚动。
-- 固定弹幕与滚动弹幕登记在同一套分桶里：滚动弹幕不会放到固定弹幕占用的高度。
-
-## 9.1 悬停暂停
-
-鼠标移到某条弹幕上，该条停在原处，移开后继续。
-
-- 命中检测在容器父级（`.stage`）的 `mousemove` 上做，坐标换算到画布局部坐标后按包围盒匹配，
-  取最后绘制的一条（最上层）。`.danmaku-layer` 保持 `pointer-events: none`，不影响控制条与双击全屏。
-- 暂停记 `frozenAt`，位置用 `frozenAt` 计算；恢复时把 `born` 与 `exitAt` 一起后移同样的时长，
-  位置连续，回收时机也顺延。
-- 暂停期间其他弹幕照常滚动，新弹幕的追尾判定按前方弹幕的 `exitAt`（已顺延）计算。
+- 冻结记 `frozenAt` 与 `frozenExitAt`，`exitAt` 置 `Infinity`，该条持续占轨。
+- 位置用 `frozenAt` 计算，屏上静止；其他弹幕照常滚动。
+- 恢复时 `born` 后移暂停时长，`exitAt = frozenExitAt + (now - frozenAt)`，位置连续。
+  固定弹幕按冻结前的固定时长顺延，不按滚动行程重算。
 - 鼠标离开播放区时恢复。
 
-## 10. 帧调度与性能
+## 8. 文本、表情与位图
 
-- 驱动：主线程 `requestAnimationFrame` 里按帧率上限过滤后发一条 `tick`，Worker 收到后推进一帧。
-  主线程每帧只做一次 `postMessage`，绘制与光栅化都在渲染线程。
-- 时钟：`performance.now()` 单调墙钟，与视频状态无关（缓冲、断流时弹幕照常滚）。
-- 每帧：`clearRect`（按设备像素整幅清）→ 遍历活跃数组（按 `exitAt` 已过期的不画）→ `drawImage`。
-- 绘制全程在设备像素上做：画布不设缩放变换，位置取整为 `Math.round(x * dpr)`，位图用三元
-  `drawImage(bitmap, dx, dy)` 原尺寸贴上。目的尺寸一旦是分数（例如 `width / dpr` 配 `scale(dpr)`），
-  浏览器会对字形做双线性重采样，细笔画发虚、描边发灰。
-- 画布样式尺寸写成 `deviceWidth / dpr`，设备像素与物理像素保持 1:1。
-- 回收：每 500ms 扫一次活跃数组，原地压缩（尾指针），不 `filter` 新建数组。旧实现每帧 `filter` 是 GC 停顿的来源之一。
-- DPR：`min(devicePixelRatio, 2)`（沿用移动端结论）。
-- 帧率上限：沿用 `danmaku.fps`，用 rAF 计步抽帧，阈值取 `interval * 0.75`（60Hz 屏上的抖动容差）。
+### 分段与尺寸
 
-### 10.1 WebGPU 后端
+正文按表情 key 切成文本段与图片段。大表情只在正文单独一个 key 时生效，高度 = 行数 × 槽高；
+小表情高度 = `fontSize * 1.35 * 0.92`。横条表情按大表情 10 字宽、小表情 8 字宽限宽后等比缩小。
 
-设置里的「渲染后端」有自动、Canvas 2D、WebGPU 三项；自动时先试 WebGPU，不可用回退 2D。
-文字仍由 2D 光栅化成位图（与 2D 后端逐像素一致），差别在合成方式：
+### 位图
 
-- 所有位图放进一张 2048×2048 的图集；每条弹幕一个实例（原点、尺寸、UV、透明度），
-  每帧只写实例缓冲，`draw(4, 条数)` 一次画完。
-- 实例缓冲按 36 字节/条，只增不减；图集放满时整张重建，靠版本号让屏上弹幕重新上传。
-- 图集里每张位图四周留一像素空隙：UV 在边界处的半像素采样误差会取到邻居的颜色，
-  关掉描边后表现为文字边缘出现别的弹幕的彩色杂边。
-- 画布 `alphaMode: 'premultiplied'`，混合用 `one / one-minus-src-alpha`，直接叠在视频上。
-- `copyExternalImageToTexture` 必须带 `premultipliedAlpha: true`：Canvas 2D 的像素本身是预乘的，
-  按默认值上传会被反预乘，字形边缘的覆盖率丢失，混合后每个半透明像素都变成实色。
-  表现为关掉描边时文字边缘全是硬台阶，开着描边时被黑色轮廓盖住、看不出来。
-- 取 `webgpu` 上下文放在初始化的最后一步：拿到之后这块画布不能再退回 2D。
-- 性能档位沿用 `PERF_PROFILES`：只调 DPR 上限、`minSpace`、是否描边。
+- 整条预渲染成一张位图，绘制时只 `drawImage`；key 为
+  `fontSize|weight|fontFamily|strokeWidth|color|segs 摘要`。
+- 位图按设备像素生成：字号放大到 `fontSize * dpr`，逐字排版按精确字宽累加、只在落笔时取整，
+  基线为 `pad + round(contentH / 2)`。四周留描边余量，画布不设缩放变换，
+  用整数设备像素坐标 1:1 贴图。
+- 描边用上下左右四向字形副本，描边 ≥2 设备像素时补四个斜向副本，字色最后覆盖。
+- 每帧最多生成 3 张或累计 4 ms，超出的留到下一帧；命中缓存不消耗预算。
+- 缓存上限 600 张 / 32 MB，LRU 淘汰只解除引用。`clear()` 只用于换 DPR 与字体就绪。
+- 文本缓存命中时仍会调用后端的 `upload()`，WebGPU 用图集版本号短路。
 
-## 11. Worker 化（阶段 B）
+### 表情图
 
-### 11.1 消息协议
+表情由主线程用 `Image` 加载后 `createImageBitmap`，位图 transfer 给渲染线程。
+`Image` 必须带 `crossOrigin = 'anonymous'`：未获 CORS 批准的 `ImageBitmap` 处于跨域污染状态，
+`postMessage` 转移时抛 `DataCloneError`。切段时立刻在引擎里登记占位，位图未就绪的弹幕不上屏；
+加载失败按无表情处理。表情表上限 300 条，销毁时关闭位图。
 
-主线程 → worker：
+## 9. WebGPU 后端
 
-| 消息 | 负载 |
-| --- | --- |
-| `init` | `{ canvas, dpr, config }`，canvas 为 `transferControlToOffscreen()` 的结果 |
-| `config` | 配置快照参数（与 `update()` 入参同构） |
-| `push` | `{ items: [...] }`，`segs` 里的图片用 `imgId` 引用 |
-| `image` | `{ imgId, bitmap }`，`bitmap` 以 transfer 传出 |
-| `resize` | `{ w, h, dpr }` |
-| `clear` / `enabled` | 无负载 / `{ value }` |
+- 2048² 图集，四边各留 1 px gutter；每条弹幕一个实例（原点、尺寸、UV、alpha），
+  一次 `draw(4, 条数)` 画完。实例缓冲按 36 字节/条增长。
+- `copyExternalImageToTexture` 带 `premultipliedAlpha: true`；画布 `alphaMode: 'premultiplied'`，
+  混合为 `one / one-minus-src-alpha`。
+- 图集放满时重建图集并递增版本号，屏上弹幕在下一帧重新上传，不清空位图缓存。
+- `getContext('webgpu')` 在初始化最后一步，拿到后画布不能回退 2D。
+- `resize()` 在尺寸与 DPR 未变时直接返回；无实例时仍提交一次清屏。
 
-worker → 主线程：
+## 10. 调试与校验
 
-| 消息 | 负载 |
-| --- | --- |
-| `stats` | 每 2 秒：活跃条数、队列长度、丢弃数、帧耗时 p95 |
-| `need-image` | `{ url }`，worker 拿不到跨域图片时回退请求 |
+- `document.querySelector('.danmaku-canvas-host').__danmaku`：
+  `items` / `fixed` / `sent` / `active` / `queued` / `dropped` / `cached` / `backend` /
+  `engine`（仅主线程回退）/ `worker` / `hitTest()` / `update()` / `send()` / `clear()` / `stats()`。
+- `stats` 每秒回传一次；Worker 路径的统计是异步快照。
+- `node tools/check-skin.mjs --verbose` 校验组件 CSS 变量契约，弹幕改动不影响它。
+- 前端资源在 dev 也编译进二进制，改完 JS 必须重跑 `cargo build`；只重启 exe 不生效。
 
-### 11.2 表情图
+## 11. 边界
 
-B 站表情没有 CORS 头，worker 里直接 `fetch` 或 `createImageBitmap(url)` 会失败。流程：worker 发现缺图 → 发 `need-image` → 主线程 `fetch(url).blob()` → `createImageBitmap` → transfer 回 worker。
-
-### 11.3 字体与回退
-
-- 主线程 `document.fonts.ready` 后发一次 `config`，让 worker 按最终字体重新光栅化。
-- 初始化失败（无 `OffscreenCanvas` 或 `transferControlToOffscreen`）或 3 秒内没有首帧统计，自动切 `backend-2d`，并打一条 `frontend_log`。
-- 引擎选择：`danmaku.engine = 'auto' | 'main' | 'worker'`，默认 `auto`，设置页只在开发版露出。
-
-## 12. 对外接口
-
-`web/js/danmaku.js` 保留为对外入口，转出 `danmaku/index.js`：
-
-```js
-createDanmakuLayer(container, video, config) -> {
-  update(config), send(message), setEnabled(bool),
-  clear(), reset(), prune(), get sent, destroy()
-}
-```
-
-- `DANMAKU_PRESETS` / `FPS_OPTIONS` / `PERF_OPTIONS` 原样保留，设置页与直播间设置面板继续引用。
-- `reset()` 只用于直播流重连：清空屏上与队列，时钟原点重置。
-
-`send(message)` 的入参沿用现有字段：`text`、`color`、`position`、`user`、`emoticons[{ key, url, width, height, big }]`。
-
-## 13. 文件与迁移
-
-新增：
-
-```
-web/js/danmaku/index.js         对外 API（组装调度、位图、渲染）
-web/js/danmaku/scheduler.js     轨道、队列、速度、回收（不依赖 DOM）
-web/js/danmaku/tex.js           文本与表情位图、LRU
-web/js/danmaku/config.js        默认值、档位表、性能档
-web/js/danmaku/backend-2d.js    主线程渲染
-```
-
-修改：`web/js/danmaku.js`（改为薄入口）、`web/index.html`（去掉库的 `<script>`）、
-`web/js/pages/room.js`（去掉库可用性判断）、`web/js/pages/settings.js`（新增队列等待项、许可表去掉库）、
-`web/js/store.js`（新增 `danmaku.queueWait`）、`web/room.css`（canvas 尺寸）。
-
-删除：`web/vendor/fly-barrage.js`、`danmaku.js` 里所有对库内部字段的补丁。
-
-里程碑（一版直接切，不保留旧库）：
-
-- 新引擎与主线程后端一次性接入，旧库与补丁代码同时删除，不回退两套并存。
-- `danmaku.queueWait` 进设置页「性能」组，作为队列等待上限的可选项。
-- Worker 后端（阶段 B）后续接入：`scheduler` 与 `tex` 不依赖 DOM，迁移时只换后端。
-  跨域表情图需主线程转位图后传入，取图失败的表情按文本降级。
-
-版本号一次改到 0.10.0（`tauri.conf.json`、`Cargo.toml`、`Cargo.lock`、`FALLBACK_VERSION`、`README.md` 徽标），CHANGELOG 开 0.10.0 段。
-
-## 14. 验收
-
-功能：
-
-- 字号、字体、粗细、描边与宽度、不透明度、速度、区域、行数、安全边距逐项可调且即时生效。
-- 文本表情、内嵌小表情、大门情（1~5 行）显示与占轨正确。
-- 顶部 / 底部固定弹幕居中显示，与滚动弹幕互不干扰。
-- 开关、清屏、直播流重连后恢复正常。
-
-热更新（本次重点）：
-
-- 播放中连续改字号 3 次：屏上弹幕不消失、不闪烁、不重排；新弹幕按新字号，旧弹幕跑完。
-- 改速度、描边、粗细、表情开关同样只影响后续弹幕。
-- 改不透明度即时作用于屏上全部弹幕。
-
-性能（斗鱼 6979222，120 条/秒，165Hz 屏）：
-
-- 绘制耗时 p95 ≤ 1.5ms，帧间隔 p95 ≤ 20ms，单帧最差 ≤ 34ms。
-- 活跃条数稳定在 150~250，不随时长增长。
-- 同文本弹幕命中缓存率 ≥ 60%。
-
-平台：
-
-- MuMu arm64 连续播放 30 分钟，内存平稳、无崩溃。
-- 全屏切换、清晰度切换、双窗口切换、聊天区收起展开后坐标正确。
-- 移动端 dpr 2 下文字锐利，无锯齿。
-
-## 15. 风险
-
-- **Worker 首帧延迟**：初始化到首帧之间会有短暂空白，用「初始化完成前不上屏、完成后一次性补齐活跃弹幕」规避；失败自动回退主线程。
-- **表情跨域**：依赖主线程取图后 transfer，主线程 `fetch` 失败时该表情降级为 `[表情名]` 文本。
-- **字体在 worker 内未就绪**：以 `document.fonts.ready` 为准，未就绪期间用系统字体栈，就绪后重建缓存。
-- **新旧字体缓存膨胀**：换字体或字号时旧位图仍在 LRU 里，靠 32MB 上限兜底，不主动清缓存（清了会造成密集房间重新光栅化）。
+- 重复弹幕过滤、屏蔽词、SC 过滤在 `room.js`，不进引擎。
+- `safeTop` / `safeBottom` 由容器留白实现，引擎只感知留白后的尺寸。
+- 渲染后端切换会清空屏上弹幕；字号与样式切换不会。
+- 弹幕绘制不读取视频时间轴：缓冲、暂停、断流时弹幕照常滚动。

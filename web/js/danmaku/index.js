@@ -36,7 +36,7 @@ export function createDanmakuLayer(container, _video, config = null) {
   container.appendChild(host);
 
   let settings = { ...FALLBACK_CONFIG, ...(config || {}) };
-  const bodyFont = themeFontFamily();
+  let bodyFont = themeFontFamily();
   let enabled = true;
   let destroyed = false;
   let raf = 0;
@@ -55,6 +55,10 @@ export function createDanmakuLayer(container, _video, config = null) {
       if (oldest !== url) images.delete(oldest);
     }
     const image = new Image();
+    // 必须走 CORS：未获 CORS 批准的 ImageBitmap 是「被跨域污染」的，postMessage 转移时
+    // 直接抛 DataCloneError，渲染线程永远收不到图，表情弹幕只剩一段空白。
+    // 表情图都在自家 CDN 上，允许跨域；个别不支持时会走 onerror，按无表情处理。
+    image.crossOrigin = 'anonymous';
     image.decoding = 'async';
     image.onload = () => {
       createImageBitmap(image)
@@ -84,6 +88,9 @@ export function createDanmakuLayer(container, _video, config = null) {
   let engine = null;
 
   let surface = canvas;
+  let workerReady = false;
+  let fallbackTimer = 0;
+  let fontObserver = null;
 
   function startInline(target = surface) {
     const dpr = window.devicePixelRatio || 1;
@@ -109,41 +116,89 @@ export function createDanmakuLayer(container, _video, config = null) {
     return next;
   }
 
+  /// 回退主线程渲染。画布转移后取不到 2D 上下文，换一块新的。
+  function useInline(reason) {
+    if (destroyed) return;
+    worker?.terminate();
+    worker = null;
+    workerReady = false;
+    clearTimeout(fallbackTimer);
+    fallbackTimer = 0;
+    // 表情位图已转移给旧线程，重新加载才能交给新的渲染引擎。
+    images.clear();
+    startInline(replaceCanvas());
+    if (reason) console.error('[danmaku] worker unavailable', reason);
+  }
+
+  function launchWorker(target) {
+    const instance = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
+    worker = instance;
+    const offscreen = target.transferControlToOffscreen();
+    worker.onmessage = (event) => {
+      if (worker !== instance) return;
+      const message = event.data;
+      if (message.type === 'ready') {
+        workerReady = true;
+        clearTimeout(fallbackTimer);
+        fallbackTimer = 0;
+      } else if (message.type === 'stats') stats = { ...stats, ...message.data };
+      else if (message.type === 'image-needed') ensureImage(message.data.url);
+      else if (message.type === 'backend') stats.backend = message.data.name;
+      else if (message.type === 'error') console.error('[danmaku]', message.data.message, message.data.stack);
+    };
+    worker.onerror = (event) => {
+      if (worker === instance) useInline(event?.message || '');
+    };
+    worker.postMessage({
+      type: 'init',
+      canvas: offscreen,
+      config: settings,
+      bodyFont,
+      width: Math.max(1, host.clientWidth),
+      height: Math.max(1, host.clientHeight),
+      dpr: window.devicePixelRatio || 1,
+    }, [offscreen]);
+    workerReady = false;
+    clearTimeout(fallbackTimer);
+    // 后端初始化卡住或 worker 脚本起不来时，主线程接管。
+    fallbackTimer = setTimeout(() => {
+      if (!workerReady) useInline('就绪超时');
+    }, 3000);
+  }
+
+  /// 切换渲染后端：WebGPU 与 2D 上下文互斥，必须换画布重建渲染线程。
+  function restartWorker() {
+    if (!worker) return;
+    worker.terminate();
+    worker = null;
+    workerReady = false;
+    clearTimeout(fallbackTimer);
+    images.clear();
+    try {
+      launchWorker(replaceCanvas());
+    } catch (error) {
+      useInline(error);
+    }
+  }
+
   const canOffscreen = typeof canvas.transferControlToOffscreen === 'function' && typeof Worker === 'function';
   if (canOffscreen) {
     try {
-      worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
-      const offscreen = canvas.transferControlToOffscreen();
-      worker.postMessage({
-        type: 'init',
-        canvas: offscreen,
-        config: settings,
-        bodyFont,
-        width: Math.max(1, host.clientWidth),
-        height: Math.max(1, host.clientHeight),
-        dpr: window.devicePixelRatio || 1,
-      }, [offscreen]);
-      worker.onmessage = (event) => {
-        const message = event.data;
-        if (message.type === 'stats') stats = { ...stats, ...message.data };
-        else if (message.type === 'image-needed') ensureImage(message.data.url);
-        else if (message.type === 'backend') stats.backend = message.data.name;
-        else if (message.type === 'error') console.error('[danmaku]', message.data.message, message.data.stack);
-      };
-      worker.onerror = (event) => {
-        // Worker 起不来时退回主线程，保证弹幕不消失。
-        console.error('[danmaku] worker failed', event?.message || '');
-        worker?.terminate();
-        worker = null;
-        startInline(replaceCanvas());
-      };
+      launchWorker(canvas);
     } catch (error) {
-      console.error('[danmaku] worker unavailable', error);
-      worker = null;
-      startInline(replaceCanvas());
+      useInline(error);
     }
   } else {
     startInline();
+  }
+
+  // 界面字体写在根元素的行内样式上，变化时重算弹幕字体栈。
+  if (typeof MutationObserver === 'function') {
+    fontObserver = new MutationObserver(() => {
+      if (themeFontFamily() === bodyFont) return;
+      applyConfig(settings);
+    });
+    fontObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['style'] });
   }
 
   // ------------------------------------------------------------ 帧驱动
@@ -154,6 +209,7 @@ export function createDanmakuLayer(container, _video, config = null) {
     const fps = Number(settings.fps) || 0;
     const interval = fps >= 10 ? 1000 / fps : 0;
     if (interval && lastPaint && now - lastPaint < interval * 0.9) return;
+    if (worker && !workerReady) return;
     lastPaint = now;
     if (worker) {
       worker.postMessage({ type: 'tick', now });
@@ -227,9 +283,16 @@ export function createDanmakuLayer(container, _video, config = null) {
   // ------------------------------------------------------------ 对外接口
 
   function applyConfig(next) {
+    const previousRenderer = settings.renderer;
     settings = { ...FALLBACK_CONFIG, ...(next || {}) };
-    if (worker) worker.postMessage({ type: 'config', config: { ...settings, bodyFont } });
-    else engine?.update({ ...settings, bodyFont });
+    bodyFont = themeFontFamily();
+    if (worker && settings.renderer !== previousRenderer) {
+      restartWorker();
+      return;
+    }
+    const payload = { ...settings, bodyFont };
+    if (worker) worker.postMessage({ type: 'config', config: payload });
+    else engine?.update(payload);
   }
 
   const api = {
@@ -286,7 +349,9 @@ export function createDanmakuLayer(container, _video, config = null) {
     destroy() {
       destroyed = true;
       cancelAnimationFrame(raf);
+      clearTimeout(fallbackTimer);
       if (resizeHandle) cancelAnimationFrame(resizeHandle);
+      fontObserver?.disconnect();
       observer.disconnect();
       hoverTarget.removeEventListener('mousemove', onMove);
       hoverTarget.removeEventListener('mouseleave', onLeave);
@@ -297,7 +362,6 @@ export function createDanmakuLayer(container, _video, config = null) {
       }
       engine?.destroy();
       engine = null;
-      for (const entry of images.values()) entry.bitmap?.close?.();
       images.clear();
       host.remove();
     },
