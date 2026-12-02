@@ -1,6 +1,6 @@
 // 直播间：mpegts 播放、滚动弹幕、聊天面板、清晰度/线路、全屏。
 import { api, canonicalImage, formatOnline, normalizePlatform, roomUrl } from '../api.js';
-import { createDanmakuLayer, DANMAKU_PRESETS, FPS_OPTIONS, flyBarrageAvailable, PERF_OPTIONS } from '../danmaku.js';
+import { createDanmakuLayer, DANMAKU_PRESETS, FPS_OPTIONS, PERF_OPTIONS } from '../danmaku.js';
 import { signDouyinDanmaku } from '../douyin-sign.js';
 import { expandDouyinEmoticons } from '../douyin-emoji.js';
 import { createDualPlayback, seekInBuffer } from '../dual.js';
@@ -565,11 +565,11 @@ export function renderRoom(ctx, params = {}) {
 
   // ------------------------------------------------------------ 弹幕渲染
 
-  // 弹幕渲染交给 fly-barrage；需在容器有尺寸后再创建。
+  // 弹幕渲染由自研引擎接管；需在容器有尺寸后再创建。
   let danmaku = null;
 
   function initDanmaku() {
-    if (danmaku || !flyBarrageAvailable()) return;
+    if (danmaku) return;
     // 初始设置直接交给渲染器，避免建好再重建一次。
     danmaku = createDanmakuLayer(layer, video, state.settings.danmaku);
     danmaku.setEnabled(session.danmakuEnabled);

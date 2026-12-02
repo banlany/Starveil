@@ -56,7 +56,7 @@ import {
 } from '../ui.js';
 
 // 兜底版本号，与 tauri.conf.json 一致；运行时优先用 app.getVersion()。
-const FALLBACK_VERSION = '0.9.1';
+const FALLBACK_VERSION = '0.10.0';
 // 本项目自己的仓库（「设置 → 开源主页」与关于页的「项目主页」都指向这里）。
 const PROJECT_REPO = 'https://github.com/banlany/Starveil';
 // 参考项目（原版 dart_simple_live 的 fork），保留在关于页作为致敬入口。
@@ -1133,6 +1133,7 @@ function detailSections(key, ctx, repaint) {
               desc: '弹幕密集时卡顿就往下调：流畅档降低画布精度，极速档还会关描边并少放一些弹幕',
               valueMap: PERF_MAP,
             },
+            presetRow('danmaku.queueWait', '排队等待上限', DANMAKU_PRESETS.queueWait, (value) => `${(value / 1000).toFixed(1)} 秒`, '轨道全满时弹幕最多等这么久，超时的直接丢弃；调小更跟手，调大保留更多'),
           ],
         },
         {
@@ -2303,7 +2304,6 @@ const LICENSE_LIBS = [
   ['Tauri 2', 'MIT / Apache-2.0', '桌面外壳与 IPC'],
   ['mpegts.js 4.2.8', 'Apache-2.0', 'FLV 解封装 + MSE 播放'],
   ['hls.js 1.x', 'Apache-2.0', 'HLS（m3u8）播放'],
-  ['fly-barrage', 'MIT', '弹幕渲染'],
   ['CryptoJS', 'MIT', '斗鱼 / 抖音签名计算'],
   ['douyin-sign.js', '字节跳动 webmssdk（仅本地随包，非商用）', '抖音弹幕握手签名'],
   ['qrcode', 'MIT', '扫码登录二维码'],

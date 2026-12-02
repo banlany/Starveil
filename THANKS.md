@@ -49,7 +49,6 @@ Starveil 本身以 **GPL-3.0** 发布（见 [LICENSE](LICENSE)）。
 | [Tauri](https://github.com/tauri-apps/tauri) 2 | MIT / Apache-2.0 | 桌面外壳、IPC、窗口管理 | `src-tauri/` |
 | [mpegts.js](https://github.com/xqq/mpegts.js) 4.2.8 | Apache-2.0 | FLV 解封装 + MSE 播放 | `web/vendor/mpegts.js` |
 | [hls.js](https://github.com/video-dev/hls.js) 1.x | Apache-2.0 | HLS（m3u8）播放 | `web/vendor/hls.js` |
-| [fly-barrage](https://github.com/kojika17/fly-barrage) | MIT | 弹幕渲染（虚拟轨道 + Canvas） | `web/vendor/fly-barrage.js` |
 | [CryptoJS](https://github.com/brix/crypto-js) | MIT | 斗鱼签名脚本执行环境 | `web/vendor/cryptojs.js` |
 | [qrcode](https://github.com/soldair/node-qrcode) | MIT | B 站扫码登录二维码 | `web/vendor/qrcode.js` |
 | [reqwest](https://github.com/seanmonstar/reqwest) | MIT / Apache-2.0 | HTTP 客户端 | `live_core` |

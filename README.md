@@ -4,7 +4,7 @@
 推荐、分类、搜索、直播间与播放。界面是纯 HTML / CSS / ES Modules（无前端框架），
 播放走 mpegts.js（FLV）与 hls.js（HLS），协议层是 Rust 的 [`live_core`](src-tauri/vendor/live_core)。
 
-> **0.9.1** · Windows 10/11 x64 · Android 8.0+（arm64-v8a） · GPL-3.0 · 非官方第三方客户端，仅供学习交流
+> **0.10.0** · Windows 10/11 x64 · Android 8.0+（arm64-v8a） · GPL-3.0 · 非官方第三方客户端，仅供学习交流
 
 ![首页](docs/img/home.png)
 
@@ -66,7 +66,7 @@
 | 外壳 | Tauri 2 | Windows 用 WebView2，Android 用系统 WebView |
 | 界面 | HTML / CSS / ES Modules | 无构建步骤，改完刷新即可 |
 | 播放 | mpegts.js / hls.js | FLV over MSE 与 HLS |
-| 弹幕 | fly-barrage | canvas + 虚拟轨道，避免叠字 |
+| 弹幕 | 自研引擎 | canvas 2D，按像素区间避让 |
 | 协议层 | Rust `live_core` | 五站详情、取流、推荐、分类、搜索、弹幕 |
 | 流代理 | 内置 `127.0.0.1` 转发 | 补齐 CDN 需要的 Referer / CORS，到期换上游不断流 |
 
@@ -126,9 +126,9 @@ Starveil/
 │  ├─ room.css              直播间、弹幕、聊天、播放控制
 │  ├─ mobile.css            移动端布局（全部挂在 html.is-mobile 下）
 │  ├─ js/                   app / api / store / danmaku / tooltip / titlebar / pages/
-│  └─ vendor/               mpegts.js、hls.js、fly-barrage、cryptojs、qrcode
+│  └─ vendor/               mpegts.js、hls.js、cryptojs、qrcode
 ├─ tools/                   check-skin / serve / cdp / shot / make_icon
-├─ docs/                    皮肤协议与组件变量、弹幕库改动清单、界面截图
+├─ docs/                    皮肤协议与组件变量、弹幕引擎设计、界面截图
 ├─ dist/                    本机发布产物（可执行文件不入库）
 └─ .github/workflows/       CI：Windows 与 Android 并行构建，手动触发
 ```
@@ -158,7 +158,7 @@ Starveil/
 - [CHANGELOG.md](CHANGELOG.md)：版本变更记录
 - [docs/skins.md](docs/skins.md)：皮肤协议（注册表字段、变量契约、新增皮肤步骤）
 - [docs/skin-components.md](docs/skin-components.md)：按界面区域查组件消费的变量，附常用配方
-- [docs/fly-barrage-changes.md](docs/fly-barrage-changes.md)：弹幕库改动清单与重建步骤
+- [docs/danmaku-engine.md](docs/danmaku-engine.md)：弹幕引擎的数据模型、避让判定与热更新规则
 
 ## 已知限制
 
@@ -209,7 +209,6 @@ Starveil/
 
 依赖：[mpegts.js](https://github.com/xqq/mpegts.js)（Apache-2.0）、
 [hls.js](https://github.com/video-dev/hls.js)（Apache-2.0）、
-[fly-barrage](https://github.com/feiafei27/fly-barrage)（MIT）、
 CryptoJS（MIT）、qrcode-generator（MIT）。
 
 ## 免责声明

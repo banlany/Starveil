@@ -119,6 +119,12 @@
   pointer-events: none;
 }
 
+.danmaku-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
 /* ------------------------------------------------------------ 加载/错误 */
 
 .stage-hint {
