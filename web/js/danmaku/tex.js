@@ -103,26 +103,26 @@ export function createTextCache({ dpr = 1 } = {}) {
     ].join('|');
   }
 
-  /// 排版：逐字推进，每个字的起点取整到设备像素。
-  /// 汉字与拉丁字母都在整数像素上光栅化，长句末尾不会因累积小数而发虚。
+  /// 排版：逐字推进，起始位置保留精确宽度，只在落笔时取整。
+  /// 累加时取整会让每个字最多少半像素，长句末尾能压缩十几个像素，字与字叠在一起。
   function layout(segs, style) {
     useFont(style);
     const ops = [];
-    let x = 0;
+    let cursor = 0;
     for (const seg of segs) {
       if (seg.type === 'text') {
         for (const ch of seg.text) {
-          ops.push({ ch, x });
-          x += Math.round(measureCtx.measureText(ch).width);
+          ops.push({ ch, x: Math.round(cursor) });
+          cursor += measureCtx.measureText(ch).width;
         }
       } else {
         const w = Math.max(1, Math.round(seg.w * dpr));
         const h = Math.max(1, Math.round(seg.h * dpr));
-        ops.push({ seg, x, w, h });
-        x += w;
+        ops.push({ seg, x: Math.round(cursor), w, h });
+        cursor += seg.w * dpr;
       }
     }
-    return { ops, widthDevice: x };
+    return { ops, widthDevice: Math.ceil(cursor) };
   }
 
   /// 量一条弹幕的尺寸。高度按最大段高与行高取大者。
