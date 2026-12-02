@@ -21,7 +21,16 @@ export const FALLBACK_CONFIG = {
   perf: 'balanced',
   bigEmojiLines: 2,
   queueWait: 1200,
+  // auto：能用 WebGPU 就用，否则退回 Canvas 2D。
+  renderer: 'auto',
 };
+
+/// 渲染后端可选值。
+export const RENDERER_OPTIONS = [
+  { value: 'auto', label: '自动（默认）', desc: '支持 WebGPU 时用 GPU 合成' },
+  { value: '2d', label: 'Canvas 2D', desc: '兼容性最好' },
+  { value: 'webgpu', label: 'WebGPU', desc: 'GPU 合成；不可用时自动回退' },
+];
 
 /// 大表情可选行数（1 行 = 一个槽高），设置页与直播间共用。
 export const BIG_EMOJI_LINE_OPTIONS = [1, 2, 3, 4, 5];

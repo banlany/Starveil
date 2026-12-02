@@ -135,9 +135,11 @@ export function createTextCache({ dpr = 1 } = {}) {
     return { w: Math.max(1, Math.ceil(widthDevice / dpr)), h: Math.max(1, Math.ceil(height)) };
   }
 
-  function tick(now) {
+  /// 每帧开始重置光栅化预算。时间取本线程时钟：主线程传入的帧时间与 Worker
+  /// 的时间基准不同，混用会让预算判据永远不成立。
+  function tick() {
     frameCount = 0;
-    frameStart = now;
+    frameStart = performance.now();
   }
 
   function budgetLeft() {
@@ -176,7 +178,8 @@ export function createTextCache({ dpr = 1 } = {}) {
 
     const { ops, widthDevice } = layout(segs, style);
     const radius = strokeDevice(style);
-    const pad = radius;
+    // 不描边时也留一像素：字形抗锯齿会溢出一半分像素，贴着位图边缘会被裁掉。
+    const pad = Math.max(1, radius);
     const contentH = Math.max(1, Math.ceil(size.h * dpr));
     const width = Math.max(1, widthDevice + pad * 2);
     const height = Math.max(1, contentH + pad * 2);

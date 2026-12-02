@@ -244,17 +244,23 @@ export function createScheduler({ maxWait = 1200 } = {}) {
   }
 
   /// 入队。条目由调用方准备好尺寸与样式快照。
-  function push(item) {
-    item.at = performance.now();
+  /// 入队时间必须与 step 的 now 用同一个时钟：渲染线程里 performance.now() 与主线程不同源。
+  function push(item, at = 0) {
+    item.at = Number(at) > 0 ? at : 0;
     if (state.pending.length >= PENDING_LIMIT) {
       state.pending.shift();
       state.dropped += 1;
     }
-    state.pending.push(item);
+    // 顶部/底部弹幕插到滚动弹幕前面：每帧只准备有限张位图，排在队尾要等到超时才上屏。
     if (item.kind === 'scroll') {
+      state.pending.push(item);
       state.widths.push(item.w);
       if (state.widths.length > WIDTH_SAMPLES) state.widths.shift();
       state.widthRefDirty = true;
+    } else {
+      const at = state.pending.findIndex((queued) => queued.kind === 'scroll');
+      if (at < 0) state.pending.push(item);
+      else state.pending.splice(at, 0, item);
     }
   }
 
@@ -283,6 +289,7 @@ export function createScheduler({ maxWait = 1200 } = {}) {
     let budget = DRAIN_PER_FRAME;
     for (let i = 0; i < state.pending.length; i += 1) {
       const item = state.pending[i];
+      if (!item.at) item.at = now;
       if (now - item.at > state.maxWait) {
         state.dropped += 1;
         continue;

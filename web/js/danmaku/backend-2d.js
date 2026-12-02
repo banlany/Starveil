@@ -54,5 +54,5 @@ export function createBackend2D(canvas) {
     ctx.clearRect(0, 0, state.deviceWidth, state.deviceHeight);
   }
 
-  return { resize, render, clear, state };
+  return { name: '2d', resize, render, clear, state };
 }

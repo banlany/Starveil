@@ -1,0 +1,326 @@
+// 弹幕引擎核心：设置、成条、调度、位图与渲染，不碰 DOM。
+// 主线程（回退）与 Worker（默认）共用同一份实现。
+// 时钟由外部驱动：主线程每帧发一次 tick，位置全部按时间戳计算。
+
+import { FALLBACK_CONFIG, BIG_EMOJI_LINE_OPTIONS, LINE_HEIGHT_RATIO, PERF_PROFILES } from './config.js';
+import { createScheduler, lineHeightFor } from './scheduler.js';
+
+/// 默认字体族：取不到界面字体时使用。
+export const FALLBACK_FONT =
+  '"Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", sans-serif';
+
+function clamp(value, min, max) {
+  return Math.min(max, Math.max(min, value));
+}
+
+/**
+ * 创建引擎。
+ * @param {object} options
+ * @param {object} options.backend 渲染后端（2d / webgpu）
+ * @param {object} options.tex 位图缓存
+ * @param {object} options.scheduler 轨道调度
+ * @param {object} options.config 初始设置
+ * @param {string} options.bodyFont 界面字体，作为设置字体不存在时的回退
+ * @param {(images: number) => void} [options.onImageNeeded] 需要主线程加载的表情地址
+ */
+export function createEngine({ backend, tex, scheduler, config = null, bodyFont = '', onImageNeeded = null }) {
+  let settings = { ...FALLBACK_CONFIG, ...(config || {}) };
+  let bodyFamily = bodyFont || FALLBACK_FONT;
+  let enabled = true;
+  let destroyed = false;
+  let seq = 0;
+  let familyCache = null;
+  let hovered = null;
+  // 最近一帧的时间戳，入队时间与调度共用一个时钟。
+  let clock = 0;
+  let width = 1;
+  let height = 1;
+  let pixelRatio = 1;
+
+  /// 表情位图：由主线程加载后转交，未就绪的弹幕不上屏。
+  const images = new Map();
+
+  function profile() {
+    return PERF_PROFILES[settings.perf] || PERF_PROFILES.balanced;
+  }
+
+  function fontFamilyFor() {
+    if (familyCache) return familyCache;
+    const family = String(settings.fontFamily || '').trim();
+    familyCache = family ? `"${family}", ${bodyFamily}` : bodyFamily;
+    return familyCache;
+  }
+
+  function strokeWidthFor() {
+    if (profile().noStroke) return 0;
+    if (!settings.stroke) return 0;
+    return Math.max(0, Number(settings.strokeWidth) || 0);
+  }
+
+  function currentSlotH() {
+    return lineHeightFor(clamp(Number(settings.font) || FALLBACK_CONFIG.font, 12, 48));
+  }
+
+  /// 大表情占几行，按当前可用槽数收窄。
+  function bigEmojiLines(slotH) {
+    const raw = Math.round(Number(settings.bigEmojiLines) || 2);
+    const lines = clamp(raw, 1, BIG_EMOJI_LINE_OPTIONS.length);
+    const capacity = Math.max(1, Math.floor(scheduler.state.regionH / slotH) || 1);
+    return Math.min(lines, capacity);
+  }
+
+  /// 表情尺寸：大表情高 = 行数 × 槽高；小表情缩到一个槽高内。
+  function fitEmoticon(w, h, fontSize, lines, slotH) {
+    const rawWidth = Math.max(1, Number(w) || 20);
+    const rawHeight = Math.max(1, Number(h) || 20);
+    const big = lines > 0;
+    const nextHeight = big ? slotH * lines : Math.max(12, Math.round(fontSize * LINE_HEIGHT_RATIO * 0.92));
+    const nextWidth = (rawWidth / rawHeight) * nextHeight;
+    // 横条表情限宽：大表情 10 字宽、小表情 8 字宽，超出时等比缩小。
+    const maxWidth = fontSize * (big ? 10 : 8);
+    if (nextWidth > maxWidth) {
+      const scale = maxWidth / nextWidth;
+      return { w: Math.max(1, Math.round(maxWidth)), h: Math.max(1, Math.round(nextHeight * scale)) };
+    }
+    return { w: Math.max(1, Math.round(nextWidth)), h: Math.max(1, Math.round(nextHeight)) };
+  }
+
+  /// 把正文切成文本段与表情段；关闭表情时整条按文本处理。
+  function buildSegs(message, fontSize, slotH) {
+    const text = message.text == null ? '' : String(message.text);
+    const list = Array.isArray(message.emoticons) ? message.emoticons : [];
+    if (!text) return [];
+    if (settings.emoji === false || !list.length) return [{ type: 'text', text }];
+
+    const whole = text.trim();
+    const hits = [];
+    for (const emoticon of list) {
+      const key = typeof emoticon?.key === 'string' ? emoticon.key : '';
+      const url = typeof emoticon?.url === 'string' ? emoticon.url : '';
+      if (!key || !url) continue;
+      let from = 0;
+      for (;;) {
+        const at = text.indexOf(key, from);
+        if (at < 0) break;
+        // 仅当正文只有该表情时才按大表情处理。
+        hits.push({ at, key, url, emoticon, big: Boolean(emoticon.big) && whole === key.trim() });
+        from = at + key.length;
+      }
+    }
+    if (!hits.length) return [{ type: 'text', text }];
+    hits.sort((a, b) => a.at - b.at);
+
+    const segs = [];
+    let cursor = 0;
+    for (const hit of hits) {
+      if (hit.at < cursor) continue;
+      if (hit.at > cursor) segs.push({ type: 'text', text: text.slice(cursor, hit.at) });
+      const size = fitEmoticon(
+        hit.emoticon.width,
+        hit.emoticon.height,
+        fontSize,
+        hit.big ? bigEmojiLines(slotH) : 0,
+        slotH,
+      );
+      segs.push({ type: 'image', url: hit.url, w: size.w, h: size.h });
+      if (onImageNeeded) onImageNeeded(hit.url);
+      cursor = hit.at + hit.key.length;
+    }
+    if (cursor < text.length) segs.push({ type: 'text', text: text.slice(cursor) });
+    return segs.filter((seg) => seg.type === 'image' || seg.text);
+  }
+
+  /// 生成一条待上屏的弹幕：样式与尺寸在入队时固定，之后只读。
+  function createItem(message) {
+    const fontSize = clamp(Number(settings.font) || FALLBACK_CONFIG.font, 12, 48);
+    const slotH = lineHeightFor(fontSize);
+    const color =
+      message.color == null
+        ? '#ffffff'
+        : `#${(Number(message.color) & 0xffffff).toString(16).padStart(6, '0')}`;
+    const position = Number(message.position) || 0;
+    const kind = position === 1 ? 'top' : position === 2 ? 'bottom' : 'scroll';
+    const segs = buildSegs(message, fontSize, slotH);
+    if (!segs.length) return null;
+    const style = {
+      fontSize,
+      fontFamily: fontFamilyFor(),
+      weight: String(settings.weight || FALLBACK_CONFIG.weight),
+      color,
+      strokeWidth: strokeWidthFor(),
+      slotH,
+    };
+    const size = tex.measure(segs, style);
+    return {
+      id: ++seq,
+      kind,
+      segs,
+      style,
+      size,
+      w: size.w,
+      h: size.h,
+      // 以下字段在分配轨道时写入。
+      W: 0,
+      v: 0,
+      top: 0,
+      born: 0,
+      exitAt: 0,
+      frozenAt: 0,
+      tex: null,
+      images: segs.filter((seg) => seg.type === 'image').map((seg) => seg.url),
+    };
+  }
+
+  /// 位图就绪才能上屏；表情图未加载或本帧光栅化预算用完时留到下一帧。
+  function prepare(item) {
+    if (item.tex) return true;
+    for (const url of item.images) {
+      const entry = images.get(url);
+      if (entry && !entry.ready && !entry.failed) return false;
+    }
+    const entry = tex.build(item.segs, item.style, item.size, (url) => images.get(url)?.bitmap || null);
+    if (!entry) return false;
+    item.tex = entry;
+    backend.upload?.(entry);
+    return true;
+  }
+
+  function applyConfig() {
+    const slotH = currentSlotH();
+    const area = clamp(Number(settings.area) || 40, 10, 100);
+    const lines = Math.max(1, Number(settings.lines) || 10);
+    const regionH = Math.min((height * area) / 100, Math.max(slotH, lines * slotH));
+    const perf = profile();
+    const dpr = Math.min(pixelRatio, perf.dprCap);
+    tex.setDpr(dpr);
+    backend.resize(width, height, dpr);
+    scheduler.configure({
+      width,
+      height,
+      slotH,
+      regionH,
+      minSpace: perf.minSpace,
+      duration: clamp(Number(settings.speed) || 8, 3, 20),
+      maxWait: clamp(Number(settings.queueWait) || 1200, 200, 10000),
+    });
+  }
+
+  const api = {
+    /** 画布尺寸与像素比变化时重算轨道。 */
+    resize(nextWidth, nextHeight, dpr) {
+      width = Math.max(1, nextWidth);
+      height = Math.max(1, nextHeight);
+      pixelRatio = Math.min(3, Math.max(1, Number(dpr) || 1));
+      applyConfig();
+    },
+    /** 应用新的弹幕设置；已上屏的弹幕保持原有快照。 */
+    update(next) {
+      const previous = settings;
+      settings = { ...FALLBACK_CONFIG, ...(next || {}) };
+      if (next && next.bodyFont) bodyFamily = String(next.bodyFont);
+      if (previous.fontFamily !== settings.fontFamily) familyCache = null;
+      applyConfig();
+    },
+    /** 立刻交给调度；放不下时排队，超过等待上限才丢弃。 */
+    send(message) {
+      if (destroyed || !enabled) return;
+      const item = createItem(message);
+      if (item) scheduler.push(item, clock);
+    },
+    /** 表情图就绪。 */
+    setImage(url, bitmap) {
+      const known = images.get(url);
+      if (known) {
+        known.bitmap = bitmap;
+        known.ready = true;
+      } else {
+        images.set(url, { bitmap, ready: true, failed: false });
+      }
+      if (images.size > 300) {
+        const oldest = images.keys().next().value;
+        if (oldest !== url) images.delete(oldest);
+      }
+    },
+    failImage(url) {
+      const known = images.get(url);
+      if (known) known.failed = true;
+      else images.set(url, { bitmap: null, ready: false, failed: true });
+    },
+    /** 一帧：光栅化预算、调度、绘制。 */
+    tick(now) {
+      if (destroyed || !enabled) return;
+      clock = now;
+      tex.tick(now);
+      scheduler.step(now, prepare);
+      backend.render(
+        scheduler.items,
+        scheduler.fixed,
+        now,
+        clamp((Number(settings.opacity) || 95) / 100, 0.1, 1),
+      );
+    },
+    /** 命中检测坐标相对画布左上角。 */
+    setHover(x, y, now) {
+      if (destroyed || !enabled) return;
+      const hit = scheduler.hitTest(x, y, now);
+      if (hit === hovered) return;
+      if (hovered) scheduler.unfreeze(hovered, now);
+      hovered = hit;
+      if (hovered) scheduler.freeze(hovered, now);
+    },
+    clearHover(now) {
+      if (!hovered) return;
+      scheduler.unfreeze(hovered, now);
+      hovered = null;
+    },
+    setEnabled(value) {
+      enabled = Boolean(value);
+      if (!enabled) {
+        hovered = null;
+        scheduler.clear();
+        backend.clear();
+      }
+    },
+    clear() {
+      hovered = null;
+      scheduler.clear();
+      backend.clear();
+    },
+    /** 字体就绪：位图要按最终字形重新光栅化。 */
+    fontsReady() {
+      familyCache = null;
+      tex.clear();
+      backend.clearCache?.();
+    },
+    stats() {
+      return {
+        sent: scheduler.sent,
+        active: scheduler.items.length + scheduler.fixed.length,
+        queued: scheduler.pending.length,
+        dropped: scheduler.dropped,
+        cached: tex.size,
+      };
+    },
+    destroy() {
+      destroyed = true;
+      scheduler.clear();
+      tex.clear();
+      images.clear();
+      backend.destroy?.();
+    },
+    get items() {
+      return scheduler.items;
+    },
+    get fixed() {
+      return scheduler.fixed;
+    },
+    get settings() {
+      return settings;
+    },
+    hitTest(x, y, now) {
+      return scheduler.hitTest(x, y, now);
+    },
+  };
+
+  return api;
+}

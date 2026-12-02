@@ -143,6 +143,8 @@ export const DEFAULT_SETTINGS = {
     perf: 'balanced',
     // 挤不下时弹幕在队列里最多等待的毫秒数，超时丢弃。
     queueWait: 1200,
+    // 渲染后端：auto 优先 WebGPU，不可用时退回 Canvas 2D。
+    renderer: 'auto',
     // 发送弹幕默认关闭：写操作会用账号 Cookie，让用户主动开启。
     sendEnabled: false,
     // 发送弹幕的解锁结果；设置项在解锁前不显示。

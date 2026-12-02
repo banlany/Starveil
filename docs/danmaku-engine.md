@@ -35,21 +35,28 @@
 room.js ──► danmaku.js（薄入口，签名不变）
                 │
                 ▼
-        danmaku/index.js
-        ├── scheduler.js   轨道分配、队列、速度（纯逻辑，无 canvas）
-        ├── tex.js         文本/表情位图生成与 LRU 缓存
-        ├── config.js      默认值与档位表
-        └── backend-2d.js  主线程渲染（阶段 A）
+        danmaku/index.js        主线程：画布、尺寸、指针、表情加载
+                │  postMessage（init/config/resize/send/hover/tick）
+                ▼
+        danmaku/worker.js       渲染线程：消息分发
+        ├── engine.js           设置、成条、调度、渲染（无 DOM）
+        ├── scheduler.js        轨道分配、队列、速度（纯逻辑）
+        ├── tex.js              文本/表情位图生成与 LRU 缓存
+        ├── backend-2d.js       Canvas 2D 绘制
+        ├── backend-webgpu.js   GPU 合成（图集 + 实例化四边形）
+        └── config.js           默认值与档位表
 ```
 
-分阶段：
+`index.js` 在 `transferControlToOffscreen()` 之后只收发消息，动画与光栅化都不占主线程。
+不支持 `OffscreenCanvas`、或 Worker 起不来时，主线程用同一份 `engine.js` 配 `backend-2d` 直接渲染；
+此时换一块新画布，已转移的旧画布取不到 2D 上下文。
 
-- **A**：主线程 canvas 2D 渲染。`scheduler` 与 `tex` 与具体绘制解耦，
-  接口为 `step(now, prepare)`，为 B 直接复用。
-- **B**：把 `scheduler + tex + 绘制` 整体搬进 Worker，`OffscreenCanvas` 在主线程
-  `transferControlToOffscreen()` 后转交。主线程只负责收发消息与转交位图。
+**时钟**：帧时间由主线程的 `requestAnimationFrame` 提供，随 `tick` 消息送进 Worker。
+Worker 自己的 `performance.now()` 与主线程不是同一个基准，凡是要和 `tick` 的 `now` 比较的地方
+（入队时间、光栅化预算）都必须用传入值或线程内自己的时钟，混用会让队列全部超时丢弃。
 
-`backend-2d` 与 Worker 版共用同一份 `scheduler` / `tex` 源码，不写两套。
+**表情**：主线程用 `Image` 加载后 `createImageBitmap`，位图随消息转移给 Worker；
+Worker 里未就绪的弹幕不进轨道。
 
 ## 4. 数据模型
 
@@ -188,8 +195,10 @@ v      = vBase * (1 + 0.35 * min(1, w / (0.6 * W)))
 
 整条弹幕预渲染成一张离屏位图（文字段填充 + 描边，图片段 `drawImage`），绘制时只 `drawImage`。
 
-- 位图按设备像素生成：字号放大到 `fontSize * dpr`，每个字的起点取整到设备像素，
-  尺寸为 `内容宽 + 2 * 描边余量`。字形直接按目标分辨率光栅化，长句末尾不会因累积小数而发虚。
+- 位图按设备像素生成：字号放大到 `fontSize * dpr`，字形直接按目标分辨率光栅化。
+  逐字排版时**累加用精确字宽、只在落笔时取整**：每个字都按取整后的宽度累加，每个字最多少半像素，
+  一句话四十个字能压缩十几个像素，末尾的字挤在一起。
+- 位图四周留余量：不描边时也留一像素，字形抗锯齿会溢出一半分像素，贴着边缘会被裁掉。
 - 描边不用 `strokeText`：线宽居中，向内吃掉的半像素会把「田」这类小格子的空隙填死。
   改为按上下左右四个方向各填一遍字形副本（等价于网页 `text-shadow`），再由字色覆盖，
   描边只落在轮廓外。一像素以上才补四个斜向副本——斜向会把小格子的角也填满。
@@ -226,6 +235,8 @@ v      = vBase * (1 + 0.35 * min(1, w / (0.6 * W)))
 
 ## 10. 帧调度与性能
 
+- 驱动：主线程 `requestAnimationFrame` 里按帧率上限过滤后发一条 `tick`，Worker 收到后推进一帧。
+  主线程每帧只做一次 `postMessage`，绘制与光栅化都在渲染线程。
 - 时钟：`performance.now()` 单调墙钟，与视频状态无关（缓冲、断流时弹幕照常滚）。
 - 每帧：`clearRect`（按设备像素整幅清）→ 遍历活跃数组（按 `exitAt` 已过期的不画）→ `drawImage`。
 - 绘制全程在设备像素上做：画布不设缩放变换，位置取整为 `Math.round(x * dpr)`，位图用三元
@@ -235,6 +246,19 @@ v      = vBase * (1 + 0.35 * min(1, w / (0.6 * W)))
 - 回收：每 500ms 扫一次活跃数组，原地压缩（尾指针），不 `filter` 新建数组。旧实现每帧 `filter` 是 GC 停顿的来源之一。
 - DPR：`min(devicePixelRatio, 2)`（沿用移动端结论）。
 - 帧率上限：沿用 `danmaku.fps`，用 rAF 计步抽帧，阈值取 `interval * 0.75`（60Hz 屏上的抖动容差）。
+
+### 10.1 WebGPU 后端
+
+设置里的「渲染后端」有自动、Canvas 2D、WebGPU 三项；自动时先试 WebGPU，不可用回退 2D。
+文字仍由 2D 光栅化成位图（与 2D 后端逐像素一致），差别在合成方式：
+
+- 所有位图放进一张 2048×2048 的图集；每条弹幕一个实例（原点、尺寸、UV、透明度），
+  每帧只写实例缓冲，`draw(4, 条数)` 一次画完。
+- 实例缓冲按 36 字节/条，只增不减；图集放满时整张重建，靠版本号让屏上弹幕重新上传。
+- 图集里每张位图四周留一像素空隙：UV 在边界处的半像素采样误差会取到邻居的颜色，
+  关掉描边后表现为文字边缘出现别的弹幕的彩色杂边。
+- 画布 `alphaMode: 'premultiplied'`，混合用 `one / one-minus-src-alpha`，直接叠在视频上。
+- 取 `webgpu` 上下文放在初始化的最后一步：拿到之后这块画布不能再退回 2D。
 - 性能档位沿用 `PERF_PROFILES`：只调 DPR 上限、`minSpace`、是否描边。
 
 ## 11. Worker 化（阶段 B）

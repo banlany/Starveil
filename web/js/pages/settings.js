@@ -33,7 +33,7 @@ import { installSkinPack, removeSkinPack, templatePack } from '../../skins/pack.
 // 外部数据导入（starveil 备份 / 中立同步包）与同步包构建。
 import { buildBundle, bundleScope, importData } from '../importer.js';
 // 弹幕性能/帧率选项由 danmaku.js 提供，与直播间共用。
-import { DANMAKU_PRESETS, FPS_OPTIONS, PERF_OPTIONS } from '../danmaku.js';
+import { DANMAKU_PRESETS, FPS_OPTIONS, PERF_OPTIONS, RENDERER_OPTIONS } from '../danmaku.js';
 // 缓冲档位和播放器参数是同一份定义（player-buffer.js），别再抄一遍数值。
 import { BUFFER_PRESETS } from '../player-buffer.js';
 // 移动端专属设置项（屏幕方向）要按平台显示。
@@ -64,6 +64,7 @@ const REFERENCE_REPO = 'https://github.com/June6699/dart_simple_live';
 
 // select 行要的是 { 值: 文案 }，这里由共享选项表派生，避免手工维护两份。
 const PERF_MAP = Object.fromEntries(PERF_OPTIONS.map((option) => [option.value, option.label]));
+const RENDERER_MAP = Object.fromEntries(RENDERER_OPTIONS.map((option) => [option.value, option.label]));
 const FPS_MAP = Object.fromEntries(FPS_OPTIONS.map((option) => [option.value, option.label]));
 
 /// 档位数组转成 { 值: 文案 }；当前值不在档位里时补一项。
@@ -1134,6 +1135,13 @@ function detailSections(key, ctx, repaint) {
               valueMap: PERF_MAP,
             },
             presetRow('danmaku.queueWait', '排队等待上限', DANMAKU_PRESETS.queueWait, (value) => `${(value / 1000).toFixed(1)} 秒`, '轨道全满时弹幕最多等这么久，超时的直接丢弃；调小更跟手，调大保留更多'),
+            {
+              type: 'select',
+              key: 'danmaku.renderer',
+              title: '渲染后端',
+              desc: '弹幕在独立线程绘制；WebGPU 把每条弹幕作为纹理交给显卡合成，不可用时自动回退 Canvas 2D',
+              valueMap: RENDERER_MAP,
+            },
           ],
         },
         {
