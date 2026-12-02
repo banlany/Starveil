@@ -57,7 +57,6 @@ export function createScheduler({ maxWait = 1200 } = {}) {
     fixed: [],
     pending: [],
     buckets: [],
-    lastUsed: [],
     widths: [],
     widthRef: 0,
     widthRefDirty: true,
@@ -81,7 +80,6 @@ export function createScheduler({ maxWait = 1200 } = {}) {
     for (const item of state.items) indexItem(buckets, item);
     for (const item of state.fixed) indexItem(buckets, item);
     state.buckets = buckets;
-    if (state.lastUsed.length !== slots) state.lastUsed = new Array(slots).fill(0);
   }
 
   function indexItem(buckets, item) {
@@ -159,29 +157,22 @@ export function createScheduler({ maxWait = 1200 } = {}) {
     return true;
   }
 
-  /// 滚动弹幕入轨：可用槽位里取最久未使用的，避免全堆在顶部。
+  /// 滚动弹幕入轨：自上而下找第一条能安全放下的轨道。
+  /// 前车还在跑但安全距离够时仍复用该轨道，稀疏时几条弹幕聚在纵向一小块；
+  /// 只有靠前轨道都会撞车才顺延到下一轨，密集时自然铺开。
   function placeScroll(item, now) {
     const maxY = state.regionH - item.h;
     if (maxY < 0) return false;
-    let bestY = -1;
-    let bestUsed = Infinity;
     for (let y = 0; y <= maxY + 0.5; y += state.slotH) {
-      const slot = Math.round(y / state.slotH);
-      const used = state.lastUsed[slot] || 0;
-      if (used >= bestUsed) continue;
       if (!canPlace(item, y, now)) continue;
-      bestY = y;
-      bestUsed = used;
-      if (!used) break;
+      item.top = y;
+      item.born = now;
+      item.exitAt = now + ((item.W + item.w) / item.v) * 1000;
+      state.items.push(item);
+      indexItem(state.buckets, item);
+      return true;
     }
-    if (bestY < 0) return false;
-    item.top = bestY;
-    item.born = now;
-    item.exitAt = now + ((item.W + item.w) / item.v) * 1000;
-    state.items.push(item);
-    state.lastUsed[Math.round(bestY / state.slotH)] = now;
-    indexItem(state.buckets, item);
-    return true;
+    return false;
   }
 
   /// 高度区间 [y, y+h) 上是否已经有活着的弹幕。
@@ -347,7 +338,6 @@ export function createScheduler({ maxWait = 1200 } = {}) {
     state.items.length = 0;
     state.fixed.length = 0;
     state.pending.length = 0;
-    state.lastUsed.fill(0);
     for (const bucket of state.buckets) bucket.length = 0;
   }
 

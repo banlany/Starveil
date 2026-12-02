@@ -188,9 +188,12 @@ export async function createBackendWebGPU(canvas, options = {}) {
       rect = alloc(entry.deviceW, entry.deviceH);
       if (!rect) return;
     }
+    // premultipliedAlpha 必须为 true：Canvas 2D 的像素本身是预乘的，
+    // 按默认值 false 上传会被反预乘，字形边缘的覆盖率随之丢失，
+    // 混合后每个半透明像素都变成实色，表现为无描边时文字边缘全是硬台阶。
     device.queue.copyExternalImageToTexture(
       { source: entry.canvas },
-      { texture: atlasTexture, origin: [rect.x, rect.y] },
+      { texture: atlasTexture, origin: [rect.x, rect.y], premultipliedAlpha: true },
       { width: entry.deviceW, height: entry.deviceH },
     );
     entry.gpuVersion = version;
