@@ -1098,6 +1098,12 @@ body.is-resizing-chat .room-chat {
   padding: 8px 13px 14px;
 }
 
+/* 虚拟滚动的占位块：撑出未渲染行的长度，高度由脚本写入。 */
+.chat-spacer {
+  flex: none;
+  width: 100%;
+}
+
 /* 横滑时相邻页签的预览层，垫在当前层外侧。 */
 .chat-peek {
   position: absolute;

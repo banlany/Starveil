@@ -34,7 +34,8 @@ import {
 } from '../ui.js';
 import { currentMotion, motionDelay, scrollBehavior } from '../motion.js';
 
-const MAX_MESSAGES = 360;
+// 本场聊天全留在内存里，翻得到进房时的消息；DOM 只渲染其中一段（见聊天窗口）。
+const MAX_MESSAGES = 20000;
 const QUALITY_KEY = 'simple-live.quality.';
 // 标题 / 人气 / 看过 / 大航海的刷新周期。
 const REFRESH_INFO_INTERVAL = 5 * 60 * 1000;
@@ -473,6 +474,17 @@ export function renderRoom(ctx, params = {}) {
     hudTimer = setTimeout(() => gestureHud.classList.remove('show'), 900);
   }
 
+  /// 按百分比改音量并给出提示，滚轮与方向键共用。
+  function nudgeVolume(delta) {
+    const base = video.muted ? 0 : video.volume;
+    const value = Math.min(1, Math.max(0, base + delta / 100));
+    video.volume = value;
+    video.muted = value === 0;
+    session.lastVolume = value || session.lastVolume;
+    updateVolumeIcon();
+    showHud(`音量 ${Math.round(value * 100)}%`);
+  }
+
   function onGestureStart(event) {
     if (!state.settings.live.gesture || event.touches.length !== 1) return;
     if (event.target.closest('.player-controls, .room-topbar, .stage-hint, .pip-close, .sc-float-layer')) {
@@ -524,18 +536,22 @@ export function renderRoom(ctx, params = {}) {
     gesture.active = false;
   }
 
-  // 桌面没有触屏手势，改用滚轮调音量：一格（deltaY 100）为 10%。
+  // 桌面没有触屏手势，改用滚轮调音量：按滚轮「咔哒」的格数步进，与滚动距离无关。
+  let wheelAcc = 0;
   function onWheel(event) {
     if (!state.settings.live.gesture) return;
     event.preventDefault();
-    const delta = event.deltaMode === 1 ? event.deltaY * 16 : event.deltaY;
-    const base = video.muted ? 0 : video.volume;
-    const value = Math.min(1, Math.max(0, base - delta * 0.001));
-    video.volume = value;
-    video.muted = value === 0;
-    session.lastVolume = value || session.lastVolume;
-    updateVolumeIcon();
-    showHud(`音量 ${Math.round(value * 100)}%`);
+    const step = Number(state.settings.live.wheelStep) || 10;
+    // 像素模式一格按 100 像素算；行模式一格约 3 行；页模式每次算一格。
+    // 触控板一次滑动会拆成多个小事件，累计满一格才动，方向反转时重新计。
+    const unit = event.deltaMode === 1 ? 3 : event.deltaMode === 2 ? 1 : 100;
+    const delta = event.deltaY / unit;
+    if (delta * wheelAcc < 0) wheelAcc = 0;
+    wheelAcc += delta;
+    const notches = Math.trunc(wheelAcc);
+    if (!notches) return;
+    wheelAcc -= notches;
+    nudgeVolume(-notches * step);
   }
 
   if (IS_MOBILE) {
@@ -851,7 +867,8 @@ export function renderRoom(ctx, params = {}) {
     // 补进来的历史 SC 只进 SC 页签，不进聊天流。
     if (!entry.historical) {
       session.messages.push(entry);
-      if (session.messages.length > MAX_MESSAGES) session.messages.shift();
+      // 到达上限时整段丢掉最早的一批：逐条 shift 会连行高表一起错位。
+      if (session.messages.length > MAX_MESSAGES) trimMessages();
     }
     if (entry.sc) {
       session.scMessages.push(entry);
@@ -970,11 +987,23 @@ export function renderRoom(ctx, params = {}) {
     return line;
   }
 
-  /// 聊天行只留最近这些条：再往前滚不到，留着纯属拖慢布局。
-  const MAX_CHAT_LINES = 320;
-
   /// 每帧最多上屏多少行（见 flushChatLines）。
   const CHAT_LINES_PER_FRAME = 24;
+
+  /// 聊天窗口：消息全留在 session.messages，DOM 只放视口附近的一段，
+  /// 上下用占位块撑出滚动条长度，向上翻到哪儿就把窗口挪到哪儿。
+  const CHAT_BUFFER_PX = 800; // 视口上下各多留一屏
+  const CHAT_WINDOW_MAX = 320; // 窗口内行数上限
+
+  /// 每条消息实测的占用高度（含间距）；没渲染过的按 rowEstimate 估。
+  let rowHeights = [];
+  let rowEstimate = 26;
+  let windowStart = 0;
+  let windowEnd = 0;
+  let topSpacer = null;
+  let bottomSpacer = null;
+  // 程序自己改 scrollTop 期间不处理滚动事件，否则会反复重算窗口。
+  let chatWindowLock = false;
 
   /// 待上屏的聊天行：攒到下一帧一起插入，插入与滚动每帧只做一次。
   const pendingChatLines = [];
@@ -984,6 +1013,149 @@ export function renderRoom(ctx, params = {}) {
     pendingChatLines.push(message);
     if (chatFlushHandle) return;
     chatFlushHandle = requestAnimationFrame(flushChatLines);
+  }
+
+  /// 消息超过上限时丢最早的一批，行高表跟着一起挪。
+  function trimMessages() {
+    const cut = session.messages.length - MAX_MESSAGES + 2000;
+    if (cut <= 0) return;
+    session.messages.splice(0, cut);
+    rowHeights.splice(0, cut);
+    windowStart = Math.max(0, windowStart - cut);
+    windowEnd = Math.max(0, windowEnd - cut);
+  }
+
+  function rowHeightAt(index) {
+    const height = rowHeights[index];
+    return height > 0 ? height : rowEstimate;
+  }
+
+  /// 第 index 条之前的累计高度。
+  function offsetAt(index) {
+    let sum = 0;
+    const end = Math.min(index, session.messages.length);
+    for (let i = 0; i < end; i += 1) sum += rowHeightAt(i);
+    return sum;
+  }
+
+  /// 内容偏移 offset 落在第几条之前。
+  function indexAtOffset(offset) {
+    let sum = 0;
+    const total = session.messages.length;
+    for (let i = 0; i < total; i += 1) {
+      const height = rowHeightAt(i);
+      if (sum + height > offset) return i;
+      sum += height;
+    }
+    return total;
+  }
+
+  function resetChatWindow() {
+    rowHeights = [];
+    windowStart = 0;
+    windowEnd = 0;
+    topSpacer = null;
+    bottomSpacer = null;
+  }
+
+  /// 量一批行的实际占用高度，写回行高表并刷新估算值。
+  function measureChatRows(nodes, start) {
+    if (!nodes.length) return;
+    let sum = 0;
+    for (let i = 0; i < nodes.length; i += 1) {
+      const next = nodes[i + 1];
+      // 相邻行的 offsetTop 差值自带间距；最后一行没有下一行，用自身高度补。
+      const height = next ? next.offsetTop - nodes[i].offsetTop : nodes[i].offsetHeight + 2;
+      if (height > 0) rowHeights[start + i] = height;
+      sum += height;
+    }
+    rowEstimate = Math.max(14, Math.min(160, sum / nodes.length));
+  }
+
+  /// 画窗口：bottom 为真时贴到底部，否则按 top（内容偏移）定位。
+  function paintChatWindow({ top = null, bottom = false } = {}) {
+    const total = session.messages.length;
+    if (!total) {
+      resetChatWindow();
+      chatPane.replaceChildren(placeholder(chatPlaceholderText(), 'danmaku'));
+      return;
+    }
+    if (!topSpacer || !topSpacer.isConnected) {
+      topSpacer = document.createElement('div');
+      topSpacer.className = 'chat-spacer';
+      bottomSpacer = document.createElement('div');
+      bottomSpacer.className = 'chat-spacer';
+    }
+    const viewport = chatList.clientHeight || 480;
+    const contentTop = bottom ? Math.max(0, offsetAt(total) - viewport) : Math.max(0, top ?? chatList.scrollTop);
+    let start = indexAtOffset(Math.max(0, contentTop - CHAT_BUFFER_PX));
+    let end = start;
+    let filled = 0;
+    const span = viewport + CHAT_BUFFER_PX * 2;
+    while (end < total && filled < span && end - start < CHAT_WINDOW_MAX) {
+      filled += rowHeightAt(end);
+      end += 1;
+    }
+    // 行太短时窗口可能不够长，往前多补一些，滚动条位置才稳。
+    while (start > 0 && filled < span * 1.5 && end - start < CHAT_WINDOW_MAX) {
+      start -= 1;
+      filled += rowHeightAt(start);
+    }
+    const nodes = [];
+    for (let i = start; i < end; i += 1) nodes.push(buildChatLine(session.messages[i]));
+    topSpacer.style.height = `${offsetAt(start)}px`;
+    bottomSpacer.style.height = `${Math.max(0, offsetAt(total) - offsetAt(end))}px`;
+    chatPane.replaceChildren(topSpacer, ...nodes, bottomSpacer);
+    windowStart = start;
+    windowEnd = end;
+    measureChatRows(nodes, start);
+    chatWindowLock = true;
+    chatList.scrollTop = bottom ? chatList.scrollHeight : contentTop;
+    requestAnimationFrame(() => {
+      chatWindowLock = false;
+    });
+    updateChatToBottom();
+  }
+
+  /// 新消息上屏。窗口没覆盖到末尾（用户在上面翻历史）时只加高底部占位。
+  function appendChatRows(batch) {
+    const total = session.messages.length;
+    if (!bottomSpacer || !bottomSpacer.isConnected) {
+      paintChatWindow({ bottom: true });
+      return;
+    }
+    if (windowEnd < total - batch.length) {
+      bottomSpacer.style.height = `${Math.max(0, offsetAt(total) - offsetAt(windowEnd))}px`;
+      updateChatToBottom();
+      return;
+    }
+    // 贴不贴底必须在插入之前量。
+    const pinned = chatGapToBottom() < CHAT_PIN_GAP;
+    const nodes = batch.map(buildChatLine);
+    const fragment = document.createDocumentFragment();
+    for (const node of nodes) fragment.appendChild(node);
+    chatPane.insertBefore(fragment, bottomSpacer);
+    windowEnd = total;
+    measureChatRows(nodes, total - batch.length);
+    // 贴底时把冒头的旧行裁掉，窗口才不会一直长。
+    if (pinned) {
+      while (windowEnd - windowStart > CHAT_WINDOW_MAX) {
+        const first = topSpacer.nextElementSibling;
+        if (!first || first === bottomSpacer) break;
+        first.remove();
+        windowStart += 1;
+      }
+    }
+    topSpacer.style.height = `${offsetAt(windowStart)}px`;
+    bottomSpacer.style.height = `${Math.max(0, offsetAt(total) - offsetAt(windowEnd))}px`;
+    if (pinned) {
+      chatWindowLock = true;
+      chatList.scrollTop = chatList.scrollHeight;
+      requestAnimationFrame(() => {
+        chatWindowLock = false;
+      });
+    }
+    updateChatToBottom();
   }
 
   function flushChatLines() {
@@ -997,14 +1169,8 @@ export function renderRoom(ctx, params = {}) {
     // 每帧最多插入的行数，避免长任务掉帧。
     const batch = pendingChatLines.splice(0, CHAT_LINES_PER_FRAME);
     chatPane.querySelector('.chat-placeholder')?.remove();
-    // 贴不贴底必须在插入之前量。
-    const pinned = chatGapToBottom() < CHAT_PIN_GAP;
-    const fragment = document.createDocumentFragment();
-    for (const message of batch) fragment.appendChild(buildChatLine(message));
-    chatPane.appendChild(fragment);
-    while (chatPane.childElementCount > MAX_CHAT_LINES) chatPane.firstElementChild?.remove();
-    if (pinned) chatList.scrollTop = chatList.scrollHeight;
-    updateChatToBottom();
+    if (!windowEnd) paintChatWindow({ bottom: true });
+    else appendChatRows(batch);
     if (pendingChatLines.length) chatFlushHandle = requestAnimationFrame(flushChatLines);
   }
 
@@ -1014,12 +1180,20 @@ export function renderRoom(ctx, params = {}) {
     pendingChatLines.length = 0;
   }
 
-  /// 整表重画时用：消息都从 session.messages 来，一条一条同步插入即可。
-  function appendChatLine(message, target = chatPane) {
-    target.querySelector('.chat-placeholder')?.remove();
-    target.appendChild(buildChatLine(message));
-    while (target.childElementCount > MAX_CHAT_LINES) target.firstElementChild?.remove();
+  /// 滚动到窗口边缘之外时把窗口挪过去，视口内的内容位置由锚点偏移保持不变。
+  function onChatScroll() {
+    if (session.tab !== 'chat' || chatWindowLock || !windowEnd) return;
+    const scrollTop = chatList.scrollTop;
+    const viewport = chatList.clientHeight;
+    const topOffset = offsetAt(windowStart);
+    const bottomOffset = offsetAt(windowEnd);
+    if (scrollTop > topOffset - CHAT_BUFFER_PX / 2 && scrollTop + viewport < bottomOffset + CHAT_BUFFER_PX / 2) {
+      updateChatToBottom();
+      return;
+    }
+    paintChatWindow({ top: scrollTop });
   }
+  chatList.addEventListener('scroll', onChatScroll, { passive: true });
 
   function placeholder(text, iconName = 'danmaku') {
     const box = document.createElement('div');
@@ -1089,13 +1263,19 @@ export function renderRoom(ctx, params = {}) {
       // 换标签页或重画时先收起悬浮按钮，聊天分支画完再按实际位置决定要不要露出。
       chatToBottom.classList.remove('is-shown');
     }
-    // 从这里开始整表重画，消息本身都在 session.messages 里。
+    // 从这里开始整表重画；聊天页签只重画窗口，SC / 关注 / 设置都是短列表。
     target.innerHTML = '';
     if (tab === 'chat') {
-      if (!session.messages.length) {
+      if (target !== chatPane) {
+        // 横滑预览层：抄一份当前窗口，滑过去时内容与原来一致。
+        target.replaceChildren(...[...chatPane.childNodes].map((node) => node.cloneNode(true)));
+      } else if (!session.messages.length) {
+        resetChatWindow();
         target.appendChild(placeholder(chatPlaceholderText(), 'danmaku'));
       } else {
-        for (const message of session.messages) appendChatLine(message, target);
+        // 窗口自己负责定位与底部按钮，不必再走下面的滚动收尾。
+        paintChatWindow({ bottom: true });
+        return;
       }
     } else if (tab === 'sc') {
       // 一次只渲染一个 SC 列表。
@@ -1470,9 +1650,14 @@ export function renderRoom(ctx, params = {}) {
       if (!chatSlide) return;
       chatSlideRelease();
       if (!commit) return;
-      // 内容已经在预览层里画好，直接搬进来，不重画也不会闪。
-      chatPane.replaceChildren(...inner.childNodes);
       applyChatTab(tab);
+      if (tab === 'chat') {
+        // 预览层是窗口的一份拷贝，搬回来时按当前消息重画到最新位置。
+        paintChatWindow({ bottom: true });
+      } else {
+        // 内容已经在预览层里画好，直接搬进来，不重画也不会闪。
+        chatPane.replaceChildren(...inner.childNodes);
+      }
       chatList.scrollTop = tab === 'chat' ? chatList.scrollHeight : 0;
       updateChatToBottom();
     };
@@ -3637,6 +3822,7 @@ export function renderRoom(ctx, params = {}) {
     // 换一路等于换了个聊天频道：旧消息留着只会让人分不清是谁说的。
     session.messages = [];
     session.scMessages = [];
+    resetChatWindow();
     cancelChatFlush();
     if (session.tab === 'chat' || session.tab === 'sc') renderChatTab();
     try {
@@ -4008,17 +4194,10 @@ export function renderRoom(ctx, params = {}) {
       toggleMute();
       return;
     }
-    if (event.key === 'ArrowUp') {
+    if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
       event.preventDefault();
-      video.volume = Math.min(1, video.volume + 0.05);
-      video.muted = false;
-      updateVolumeIcon();
-      wake();
-    }
-    if (event.key === 'ArrowDown') {
-      event.preventDefault();
-      video.volume = Math.max(0, video.volume - 0.05);
-      updateVolumeIcon();
+      const step = Number(state.settings.live.wheelStep) || 10;
+      nudgeVolume(event.key === 'ArrowUp' ? step : -step);
       wake();
     }
   };

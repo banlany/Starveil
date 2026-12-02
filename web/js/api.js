@@ -206,6 +206,18 @@ export const api = {
     }
     return payload;
   },
+  /// 批量拉一批房间的状态（关注刷新用）：一次 IPC，后端并发跑。
+  async probeRooms(rooms, threads = 0) {
+    const list = rooms.map((room) => ({
+      platform: normalizePlatform(room.platform),
+      room_id: String(room.room_id),
+    }));
+    const details = await call('probe_rooms', { rooms: list, threads: threads || null });
+    for (const detail of details || []) {
+      detail.platform = normalizePlatform(detail.platform);
+    }
+    return details || [];
+  },
   // audioOnly 走代理的纯音频分支，视频 tag 在代理层丢弃。
   // forceHttps 由调用方按设置传入，后端把平台下发的 http 直链换成 https。
   async play(key, index, options = {}) {

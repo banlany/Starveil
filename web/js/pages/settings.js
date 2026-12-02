@@ -56,7 +56,7 @@ import {
 } from '../ui.js';
 
 // 兜底版本号，与 tauri.conf.json 一致；运行时优先用 app.getVersion()。
-const FALLBACK_VERSION = '0.9.0';
+const FALLBACK_VERSION = '0.9.1';
 // 本项目自己的仓库（「设置 → 开源主页」与关于页的「项目主页」都指向这里）。
 const PROJECT_REPO = 'https://github.com/banlany/Starveil';
 // 参考项目（原版 dart_simple_live 的 fork），保留在关于页作为致敬入口。
@@ -556,6 +556,60 @@ function buildRow(config, repaint, ctx) {
     minus.addEventListener('click', () => apply(-1));
     plus.addEventListener('click', () => apply(1));
     control.appendChild(stepper);
+  } else if (config.type === 'stepInput') {
+    // 两侧各一组步进按钮，中间是可填值的输入框；窄屏由样式隐藏大跨度按钮。
+    const wrap = document.createElement('div');
+    wrap.className = 'step-input';
+    const read = () => {
+      const stored = Number(getSetting(config.key, config.min ?? 0));
+      return Number.isFinite(stored) ? stored : config.min ?? 0;
+    };
+    const commit = (next) => {
+      const value = Math.max(config.min ?? 0, Math.min(config.max ?? 100, Math.round(next)));
+      setSetting(config.key, value);
+      input.value = String(value);
+      config.onChange?.(value);
+    };
+    const field = document.createElement('div');
+    field.className = 'step-field';
+    const input = document.createElement('input');
+    input.type = 'number';
+    input.className = 'step-value';
+    input.min = String(config.min ?? 0);
+    input.max = String(config.max ?? 100);
+    input.step = '1';
+    input.value = String(read());
+    input.setAttribute('aria-label', config.title);
+    const readInput = () => {
+      const parsed = Number(input.value);
+      return input.value.trim() !== '' && Number.isFinite(parsed) ? parsed : read();
+    };
+    input.addEventListener('change', () => commit(readInput()));
+    input.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter') return;
+      event.preventDefault();
+      commit(readInput());
+    });
+    field.appendChild(input);
+    if (config.unit) {
+      const unit = document.createElement('span');
+      unit.className = 'step-unit';
+      unit.textContent = config.unit;
+      field.appendChild(unit);
+    }
+    const makeStep = (step) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'step-btn';
+      button.textContent = step > 0 ? `+${step}` : String(step);
+      button.title = `${step > 0 ? '增加' : '减少'} ${Math.abs(step)}${config.unit || ''}`;
+      button.addEventListener('click', () => commit(read() + step));
+      return button;
+    };
+    for (const step of config.steps.filter((step) => step < 0).sort((a, b) => a - b)) wrap.appendChild(makeStep(step));
+    wrap.appendChild(field);
+    for (const step of config.steps.filter((step) => step > 0).sort((a, b) => a - b)) wrap.appendChild(makeStep(step));
+    control.appendChild(wrap);
   } else if (config.type === 'select') {
     const button = document.createElement('button');
     button.className = 'select-btn';
@@ -1000,6 +1054,21 @@ function detailSections(key, ctx, repaint) {
             { type: 'switch', key: 'live.autoSwitchNext', title: '关播后自动换下一个', desc: '当前房间确认下播后，自动切到关注列表里的下一个直播间' },
             { type: 'switch', key: 'live.allowBackground', title: '允许后台继续播放', desc: '窗口失去焦点时保持视频与弹幕连接' },
             { type: 'switch', key: 'live.gesture', title: '手势调节音量 / 亮度', desc: '触屏：左半屏上下滑调亮度，右半屏调音量；桌面：画面上滚动滚轮调音量' },
+            // 滚轮只在桌面生效，移动端不显示这一项。
+            ...(IS_MOBILE
+              ? []
+              : [
+                  {
+                    type: 'stepInput',
+                    key: 'live.wheelStep',
+                    title: '滚轮调音量步进',
+                    desc: '滚轮滚一格增减的音量',
+                    min: 1,
+                    max: 50,
+                    unit: '%',
+                    steps: [-10, -1, 1, 10],
+                  },
+                ]),
             { type: 'switch', key: 'live.hideDanmakuOnMinimize', title: '最小化时隐藏弹幕' },
           ],
         },
@@ -1109,6 +1178,12 @@ function detailSections(key, ctx, repaint) {
               key: 'follow.autoRefresh',
               title: '进入页面自动刷新',
               desc: '打开后每次进入关注页都刷新一次直播状态（并发数见下方）；默认关闭，避免一进页面就打几十个请求。',
+            },
+            {
+              type: 'switch',
+              key: 'follow.refreshOnLaunch',
+              title: '启动应用自动刷新',
+              desc: '每次启动应用后刷新一遍全部关注主播的直播状态；关注多时启动初期会有较多请求。',
             },
             { type: 'info', title: '手动刷新', desc: '点击左上角的刷新按钮，随时刷新全部关注主播的直播状态。', value: '左上角 ↻' },
             { type: 'select', key: 'follow.threads', title: '更新线程数', numeric: true, valueMap: { 0: '自动', 1: '1', 2: '2', 3: '3', 4: '4', 5: '5', 6: '6', 7: '7', 8: '8' } },

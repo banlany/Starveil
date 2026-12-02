@@ -1048,6 +1048,66 @@
   font-size: 12.5px;
 }
 
+/* 可填值的步进控件：两侧各一组加减，中间输入框带单位。 */
+.step-input {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.step-input .step-btn {
+  height: 30px;
+  min-width: 34px;
+  padding: 0 8px;
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 12.5px;
+  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+}
+
+.step-input .step-btn:hover {
+  background: var(--surface-3);
+  color: var(--fg);
+}
+
+.step-input .step-field {
+  display: flex;
+  align-items: center;
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--bg-elev);
+}
+
+.step-input .step-field:focus-within {
+  border-color: var(--accent);
+}
+
+.step-input .step-value {
+  width: 32px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--fg);
+  font-size: 13px;
+  text-align: center;
+  outline: none;
+  appearance: textfield;
+}
+
+.step-input .step-value::-webkit-outer-spin-button,
+.step-input .step-value::-webkit-inner-spin-button {
+  appearance: none;
+  margin: 0;
+}
+
+.step-input .step-unit {
+  color: var(--muted);
+  font-size: 12px;
+}
+
 /* 颜色 */
 
 .swatches {

@@ -1,8 +1,9 @@
 // 关注页：本地关注列表、标签与平台筛选。
 import { api, formatOnline, formatCount } from '../api.js';
 import { icon, PLATFORM_META, platformIcon } from '../icons.js';
-import { applyTheme, followKey, loadFollow, loadLogin, recentVisitCounts, removeFollow, saveFollow, state, updateFollow } from '../store.js';
+import { applyTheme, followKey, loadFollow, loadLogin, recentVisitCounts, removeFollow, state, updateFollow } from '../store.js';
 import { importData } from '../importer.js';
+import { refreshFollowStatus as pullFollowStatus } from '../follow-refresh.js';
 import { IS_MOBILE } from '../platform.js';
 import { avatarHtml, bindImageFallback, confirmDialog, emptyState, escapeHtml, loadMore, openMenu, promptDialog, saveJsonFile, toast } from '../ui.js';
 
@@ -388,52 +389,23 @@ export function renderFollow(ctx) {
   let refreshing = false;
   async function refreshFollowStatus() {
     if (refreshing) return;
-    const list = loadFollow();
-    if (!list.length) {
+    if (!loadFollow().length) {
       toast('还没有关注的主播');
       return;
     }
     refreshing = true;
     const button = page.querySelector('#follow-refresh');
     button?.classList.add('is-loading');
-    let cursor = 0;
-    // 结果攒齐后一次落盘，避免逐条写盘卡顿。
-    const patches = new Map();
-    const worker = async () => {
-      while (cursor < list.length) {
-        const item = list[cursor++];
-        try {
-          const payload = await api.openRoom(item.platform, item.room_id);
-          patches.set(followKey(item.platform, item.room_id), {
-            live: Boolean(payload.detail.live),
-            title: payload.detail.title || item.title,
-            user_name: payload.detail.user_name || item.user_name,
-            avatar: payload.detail.avatar || item.avatar || '',
-            cover: payload.detail.cover || item.cover || '',
-            online: Number(payload.detail.online) || 0,
-          });
-        } catch {
-          /* 单个房间失败不影响其他主播 */
-        }
-      }
-    };
-    // 并发数取设置里的「更新线程数」，0/未设置时按 4 跑。
-    const threads = Math.max(1, Math.min(8, Number(state.settings.follow?.threads) || 4));
-    await Promise.all(Array.from({ length: Math.min(threads, list.length) }, worker));
-    if (patches.size) {
-      saveFollow(
-        list.map((item) => {
-          const patch = patches.get(followKey(item.platform, item.room_id));
-          return patch ? { ...item, ...patch } : item;
-        })
-      );
+    try {
+      await pullFollowStatus();
+    } finally {
+      refreshing = false;
+      if (!alive) return;
+      button?.classList.remove('is-loading');
+      toast('关注直播状态已刷新', 'success');
+      skipAutoRefreshOnce = true;
+      ctx.go('follow');
     }
-    refreshing = false;
-    if (!alive) return;
-    button?.classList.remove('is-loading');
-    toast('关注直播状态已刷新', 'success');
-    skipAutoRefreshOnce = true;
-    ctx.go('follow');
   }
 
   page.querySelector('#follow-refresh').addEventListener('click', refreshFollowStatus);

@@ -2,7 +2,7 @@
 import { api } from '../api.js';
 import { icon } from '../icons.js';
 import { state } from '../store.js';
-import { emptyState, loadMore, roomGrid, skeletonGrid, spinner, toast } from '../ui.js';
+import { emptyState, loadMore, roomCard, skeletonGrid, spinner, toast } from '../ui.js';
 
 export function renderCategoryRooms(ctx, params) {
   const context = {
@@ -39,6 +39,34 @@ export function renderCategoryRooms(ctx, params) {
   body.appendChild(skeletonGrid(16));
   const tail = document.createElement('div');
   body.appendChild(tail);
+
+  // 列表只追加，不整表重建：重建会让所有卡片重新加载封面，看起来是整页闪一下。
+  let grid = null;
+
+  function cardOptions() {
+    return {
+      onOpen: (room) => ctx.openRoom(room.platform || context.platform, room.room_id),
+      favorite: (room) => ctx.isFollowing(room.platform || context.platform, room.room_id),
+      favoriteToggle: (room) => ctx.followFromCard(room),
+    };
+  }
+
+  function appendRooms(rooms) {
+    if (!grid) {
+      grid = document.createElement('div');
+      grid.className = 'room-grid';
+      body.replaceChildren(grid, tail);
+    }
+    if (!rooms.length) return;
+    const options = cardOptions();
+    const fragment = document.createDocumentFragment();
+    rooms.forEach((room, index) => {
+      const card = roomCard(room, options);
+      card.style.setProperty('--card-delay', (2.5 * (1 - Math.pow(0.95, index))).toFixed(4));
+      fragment.appendChild(card);
+    });
+    grid.appendChild(fragment);
+  }
 
   function renderTail() {
     tail.innerHTML = '';
@@ -78,6 +106,7 @@ export function renderCategoryRooms(ctx, params) {
       state.categoryRooms.page = 0;
       state.categoryRooms.done = false;
       state.categoryRooms.error = '';
+      grid = null;
       body.replaceChildren(skeletonGrid(16), tail);
     }
     state.categoryRooms.loading = true;
@@ -97,14 +126,7 @@ export function renderCategoryRooms(ctx, params) {
       state.categoryRooms.items.push(...fresh);
       state.categoryRooms.page = nextPage;
       state.categoryRooms.done = fresh.length < 12;
-      body.replaceChildren(
-        roomGrid(state.categoryRooms.items, {
-          onOpen: (room) => ctx.openRoom(room.platform || context.platform, room.room_id),
-          favorite: (room) => ctx.isFollowing(room.platform || context.platform, room.room_id),
-          favoriteToggle: (room) => ctx.followFromCard(room),
-        }),
-        tail
-      );
+      appendRooms(fresh);
     } catch (error) {
       if (token !== loadToken) return;
       state.categoryRooms.error = String(error);

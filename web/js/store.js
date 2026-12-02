@@ -11,6 +11,8 @@ import { loadSkinPacks, packCss } from '../skins/pack.js';
 loadSkinPacks();
 
 const SETTINGS_KEY = 'simple-live.settings.v2';
+// 一次性迁移记录：做完就不再按旧默认值覆盖用户的选择。
+const MIGRATIONS_KEY = 'starveil.migrations.v1';
 const FOLLOW_KEY = 'simple-live.follow.v2';
 const HISTORY_KEY = 'simple-live.history.v2';
 const SEARCH_KEY = 'simple-live.search.v2';
@@ -58,7 +60,8 @@ export const DEFAULT_SETTINGS = {
   home: {
     platform: 'bilibili',
     cardSize: 'medium',
-    autoRefresh: true,
+    // 回到首页时是否自动换一批推荐，默认关闭：列表只在用户点刷新时重新请求。
+    autoRefresh: false,
     showMore: true,
   },
   appearance: {
@@ -107,6 +110,8 @@ export const DEFAULT_SETTINGS = {
     autoSwitchNext: false,
     allowBackground: true,
     gesture: true,
+    // 桌面滚轮每格增减的音量百分比。
+    wheelStep: 10,
     hideDanmakuOnMinimize: false,
   },
   danmaku: {
@@ -144,6 +149,8 @@ export const DEFAULT_SETTINGS = {
   follow: {
     // 进入关注页时是否自动刷新直播状态，默认关闭。
     autoRefresh: false,
+    // 启动应用时是否自动刷新一次关注状态，默认关闭。
+    refreshOnLaunch: false,
     threads: 0,
     pageSize: 200,
     // 关注页排序窗口（天）。7 = 近 7 天进房次数，0 = 用累计次数。
@@ -236,6 +243,24 @@ export function clone(value) {
   return JSON.parse(JSON.stringify(value));
 }
 
+/// 旧版本默认值的修正。跑过一次就记下来，用户之后怎么选都按用户的来。
+function migrateSettings(settings) {
+  let done = {};
+  try {
+    done = JSON.parse(localStorage.getItem(MIGRATIONS_KEY) || '{}');
+  } catch {
+    done = {};
+  }
+  let changed = false;
+  // 「回到首页时自动刷新」改为默认关闭：旧配置里的 true 来自当时的默认值。
+  if (!done.autoRefreshDefaultOff) {
+    if (settings.home?.autoRefresh === true) settings.home.autoRefresh = false;
+    done.autoRefreshDefaultOff = true;
+    changed = true;
+  }
+  if (changed) localStorage.setItem(MIGRATIONS_KEY, JSON.stringify(done));
+  return settings;
+}
 function loadSettings() {
   let stored = {};
   try {
@@ -294,8 +319,9 @@ function loadSettings() {
   if (settings.danmaku?.fps === 30) settings.danmaku.fps = 60;
   // 日志开关没有接入实现，落盘旧值一并清掉。
   delete settings.other?.log;
-  return settings;
+  return migrateSettings(settings);
 }
+
 
 export function saveSettings() {
   // 顶层 theme/accent 只当镜像：每次落盘从 appearance 回填，保证两条路径一致。

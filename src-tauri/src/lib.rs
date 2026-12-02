@@ -1485,6 +1485,55 @@ async fn open_room_task(
     Ok(payload)
 }
 
+/// 关注列表的批量状态查询：前端发一次请求，后端按线程数并发拉，省掉每个主播一次 IPC。
+#[derive(serde::Deserialize)]
+struct ProbeTarget {
+    platform: String,
+    room_id: String,
+}
+
+#[tauri::command]
+async fn probe_rooms(
+    state: State<'_, AppState>,
+    rooms: Vec<ProbeTarget>,
+    threads: Option<usize>,
+) -> Result<Vec<LiveRoomDetail>, String> {
+    let mut jobs = Vec::with_capacity(rooms.len());
+    for room in rooms {
+        let Ok(platform) = parse_platform(&room.platform) else {
+            continue;
+        };
+        jobs.push((state.core(platform), platform, room.room_id));
+    }
+    if jobs.is_empty() {
+        return Ok(Vec::new());
+    }
+    let limit = threads.unwrap_or(4).clamp(1, 8);
+    tauri::async_runtime::spawn_blocking(move || {
+        let cursor = AtomicUsize::new(0);
+        let results: Mutex<Vec<LiveRoomDetail>> = Mutex::new(Vec::new());
+        std::thread::scope(|scope| {
+            for _ in 0..limit.min(jobs.len()) {
+                scope.spawn(|| loop {
+                    let index = cursor.fetch_add(1, Ordering::Relaxed);
+                    let Some((core, platform, room_id)) = jobs.get(index) else {
+                        break;
+                    };
+                    // 单个房间失败不影响其他主播：失败的条目前端保留原状态。
+                    if let Ok(detail) = core.detail(*platform, room_id.as_str()) {
+                        if let Ok(mut results) = results.lock() {
+                            results.push(detail);
+                        }
+                    }
+                });
+            }
+        });
+        results.into_inner().unwrap_or_default()
+    })
+    .await
+    .map_err(|error| format!("任务执行失败：{error}"))
+}
+
 #[tauri::command]
 async fn douyu_qualities(
     state: State<'_, AppState>,
@@ -3232,6 +3281,7 @@ pub fn run() {
             set_gpu_mode,
             exit_app,
             open_room,
+            probe_rooms,
             douyu_qualities,
             douyu_play,
             play,

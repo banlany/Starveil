@@ -25,6 +25,7 @@ import { renderSearch } from './pages/search.js';
 import { renderSettings, settingsHasUp, settingsUp, useWideSettings } from './pages/settings.js';
 import { renderRoom } from './pages/room.js';
 import { importData } from './importer.js';
+import { refreshFollowStatus } from './follow-refresh.js';
 import { installLogForwarding } from './log.js';
 import { initTitlebar } from './titlebar.js';
 import { bindHorizontalSwipe } from './swipe.js';
@@ -443,8 +444,8 @@ function renderChrome() {
 // 一级列表页按平台各留一份 DOM：切平台、进出二级页都不重建，卡片与滚动位置原样留着。
 const CACHED_PAGES = new Set(['home', 'category']);
 const pageCache = new Map();
-// 5 个平台 × 2 个列表页，再多就淘汰最早的一份。
-const CACHE_LIMIT = 8;
+// 5 个平台 × 2 个列表页全部留住，再超才淘汰最早的一份。
+const CACHE_LIMIT = 12;
 // 当前页：{ route, node, cleanup, scroll, homeRefresh, pullRefresh }。
 let currentPage = null;
 
@@ -1110,6 +1111,11 @@ function init() {
   }
   // 启动时自动拉取云端同步包（默认关闭，需在设置里显式打开）。
   setTimeout(autoPullSync, 1500);
+  // 启动刷新关注状态（默认关闭）：等登录 Cookie 恢复完再发请求。
+  setTimeout(() => {
+    if (!state.settings.follow?.refreshOnLaunch || !loadFollow().length) return;
+    refreshFollowStatus().catch((error) => console.warn('启动刷新关注失败', error));
+  }, 2500);
   // 预加载分类树，切换分类页更快
   setTimeout(() => {
     const slot = categorySlot();
