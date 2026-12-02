@@ -1,6 +1,6 @@
 // 弹幕位图：把一条弹幕（文字段 + 表情段）预渲染成一张位图，绘制时只 drawImage。
 // 重复弹幕（密集房间大量相同的文字）直接命中缓存，不重复光栅化。
-// 位图按设备像素生成，内容原点落在整数设备像素上，绘制端 1:1 贴图即可保持清晰。
+// 位图按设备像素生成：字号放大到设备像素、每个字起点取整，字形落在整数像素网格上。
 
 /// 缓存条目上限。
 const MAX_ENTRIES = 600;
@@ -8,14 +8,14 @@ const MAX_ENTRIES = 600;
 /// 缓存字节上限，按位图实际占用估算。
 const MAX_BYTES = 32 * 1024 * 1024;
 
-/// 每帧最多生成的张数。
-const FRAME_ENTRIES = 6;
+/// 每帧最多生成的张数。描边按字形副本铺开，一张长弹幕要几百次填充。
+const FRAME_ENTRIES = 3;
 
 /// 每帧生成耗时上限（毫秒）。
 const FRAME_BUDGET = 4;
 
 /// 描边颜色固定，与设置里的描边宽度配合。
-const STROKE_COLOR = 'rgba(0, 0, 0, 0.85)';
+const STROKE_COLOR = 'rgba(0, 0, 0, 1)';
 
 function createCanvas(width, height) {
   if (typeof OffscreenCanvas === 'function') return new OffscreenCanvas(width, height);
@@ -31,13 +31,55 @@ export function createTextCache({ dpr = 1 } = {}) {
   let frameCount = 0;
   let frameStart = 0;
 
-  // 量宽度的临时画布，与缓存分开。
+  // 量字宽的临时画布，与缓存分开。
   const measureCanvas = createCanvas(8, 8);
   const measureCtx = measureCanvas.getContext('2d');
   let measureFont = '';
 
+  /// 字号放大到设备像素：字形按目标分辨率光栅化，避免生成后再缩放。
   function fontOf(style) {
-    return `${style.weight || 400} ${style.fontSize}px ${style.fontFamily}`;
+    const size = Math.max(1, Math.round(style.fontSize * dpr));
+    return `${style.weight || 400} ${size}px ${style.fontFamily}`;
+  }
+
+  function useFont(style) {
+    const font = fontOf(style);
+    if (font !== measureFont) {
+      measureCtx.font = font;
+      measureFont = font;
+    }
+  }
+
+  /// 描边宽度取整到设备像素。
+  function strokeDevice(style) {
+    const width = Number(style.strokeWidth) || 0;
+    if (width <= 0) return 0;
+    return Math.max(1, Math.round(width * dpr));
+  }
+
+  /// 画一行文字。描边用字形副本向外铺一圈，等价于网页的 text-shadow：
+  /// 字身内不落黑边，轮廓交界处也不会混出灰边。
+  /// 一像素宽时只铺上下左右：斜向副本会把「田」这类小格子的角填满，字里透不出背景。
+  function paintText(ctx, text, x, y, color, radius) {
+    if (radius <= 0) {
+      ctx.fillStyle = color;
+      ctx.fillText(text, x, y);
+      return;
+    }
+    const offsets = [
+      [-radius, 0],
+      [radius, 0],
+      [0, -radius],
+      [0, radius],
+    ];
+    if (radius > 1) {
+      const diag = Math.round(radius * 0.7);
+      offsets.push([-diag, -diag], [diag, -diag], [-diag, diag], [diag, diag]);
+    }
+    ctx.fillStyle = STROKE_COLOR;
+    for (const [dx, dy] of offsets) ctx.fillText(text, x + dx, y + dy);
+    ctx.fillStyle = color;
+    ctx.fillText(text, x, y);
   }
 
   /// 段摘要：类型与内容决定位图是否可复用。
@@ -61,24 +103,36 @@ export function createTextCache({ dpr = 1 } = {}) {
     ].join('|');
   }
 
-  /// 量一条弹幕的像素尺寸。高度按最大段高与行高取大者。
-  function measure(segs, style) {
-    const font = fontOf(style);
-    if (font !== measureFont) {
-      measureCtx.font = font;
-      measureFont = font;
-    }
-    let width = 0;
-    let height = style.slotH;
+  /// 排版：逐字推进，每个字的起点取整到设备像素。
+  /// 汉字与拉丁字母都在整数像素上光栅化，长句末尾不会因累积小数而发虚。
+  function layout(segs, style) {
+    useFont(style);
+    const ops = [];
+    let x = 0;
     for (const seg of segs) {
       if (seg.type === 'text') {
-        width += measureCtx.measureText(seg.text).width;
+        for (const ch of seg.text) {
+          ops.push({ ch, x });
+          x += Math.round(measureCtx.measureText(ch).width);
+        }
       } else {
-        width += seg.w;
-        height = Math.max(height, seg.h);
+        const w = Math.max(1, Math.round(seg.w * dpr));
+        const h = Math.max(1, Math.round(seg.h * dpr));
+        ops.push({ seg, x, w, h });
+        x += w;
       }
     }
-    return { w: Math.max(1, Math.ceil(width)), h: Math.max(1, Math.ceil(height)) };
+    return { ops, widthDevice: x };
+  }
+
+  /// 量一条弹幕的尺寸。高度按最大段高与行高取大者。
+  function measure(segs, style) {
+    const { widthDevice } = layout(segs, style);
+    let height = style.slotH;
+    for (const seg of segs) {
+      if (seg.type !== 'text') height = Math.max(height, seg.h);
+    }
+    return { w: Math.max(1, Math.ceil(widthDevice / dpr)), h: Math.max(1, Math.ceil(height)) };
   }
 
   function tick(now) {
@@ -120,40 +174,36 @@ export function createTextCache({ dpr = 1 } = {}) {
     const cached = get(key);
     if (cached) return cached;
 
-    // 描边向外溢出一半线宽，位图四周留出余量，否则边缘的描边会被裁掉。
-    // 余量取整到设备像素，文字原点才能落在整数像素上。
-    const padDevice = Math.max(0, Math.ceil(((Number(style.strokeWidth) || 0) / 2) * dpr));
-    const width = Math.max(1, Math.ceil(size.w * dpr) + padDevice * 2);
-    const height = Math.max(1, Math.ceil(size.h * dpr) + padDevice * 2);
+    const { ops, widthDevice } = layout(segs, style);
+    const radius = strokeDevice(style);
+    const pad = radius;
+    const contentH = Math.max(1, Math.ceil(size.h * dpr));
+    const width = Math.max(1, widthDevice + pad * 2);
+    const height = Math.max(1, contentH + pad * 2);
+
     const canvas = createCanvas(width, height);
     const ctx = canvas.getContext('2d');
-    ctx.setTransform(dpr, 0, 0, dpr, padDevice, padDevice);
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'left';
     ctx.font = fontOf(style);
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
-    if (style.strokeWidth > 0) {
-      ctx.strokeStyle = STROKE_COLOR;
-      ctx.lineWidth = style.strokeWidth;
-    }
-    ctx.fillStyle = style.color;
-    let x = 0;
-    for (const seg of segs) {
-      if (seg.type === 'text') {
-        const y = size.h / 2;
-        if (style.strokeWidth > 0) ctx.strokeText(seg.text, x, y);
-        ctx.fillText(seg.text, x, y);
-        x += measureText(seg.text, style);
+    const baseY = pad + Math.round(contentH / 2);
+    for (const op of ops) {
+      const x = pad + op.x;
+      if (op.ch !== undefined) {
+        paintText(ctx, op.ch, x, baseY, style.color, radius);
       } else {
-        const image = imageOf(seg.url);
-        if (image) ctx.drawImage(image, x, (size.h - seg.h) / 2, seg.w, seg.h);
-        x += seg.w;
+        const image = imageOf(op.seg.url);
+        if (image) ctx.drawImage(image, x, pad + Math.round((contentH - op.h) / 2), op.w, op.h);
       }
     }
     const entry = {
       canvas,
-      pad: padDevice / dpr,
+      pad,
+      padCss: pad / dpr,
+      deviceW: width,
+      deviceH: height,
       w: width / dpr,
       h: height / dpr,
       bytes: width * height * 4,
@@ -162,16 +212,6 @@ export function createTextCache({ dpr = 1 } = {}) {
     bytes += entry.bytes;
     evict();
     return entry;
-  }
-
-  /// 单段文本宽度，供生成位图时推进 x。
-  function measureText(text, style) {
-    const font = fontOf(style);
-    if (font !== measureFont) {
-      measureCtx.font = font;
-      measureFont = font;
-    }
-    return measureCtx.measureText(text).width;
   }
 
   /// 丢弃全部缓存。屏上弹幕保留自己的位图，直到离场。

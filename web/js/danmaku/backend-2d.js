@@ -36,17 +36,16 @@ export function createBackend2D(canvas) {
       if (!item.tex || item.exitAt <= now) continue;
       const rawX = item.W - (item.v * ((item.frozenAt || now) - item.born)) / 1000;
       if (rawX > state.width || rawX + item.w < 0) continue;
-      // 位图四周留了描边余量，绘制时向外让出 pad。
+      // 位图四周留了描边余量；文字原点按设备像素取整，贴图位置同步减去余量。
       const pad = item.tex.pad || 0;
-      ctx.drawImage(item.tex.canvas, Math.round((rawX - pad) * dpr), Math.round((item.top - pad) * dpr));
+      ctx.drawImage(item.tex.canvas, Math.round(rawX * dpr) - pad, Math.round(item.top * dpr) - pad);
     }
 
     for (const item of fixed) {
       if (!item.tex || item.exitAt <= now) continue;
-      // 位图左右各留了 pad，居中位图即居中文字。
       const pad = item.tex.pad || 0;
-      const x = Math.round(((state.width - item.tex.w) / 2) * dpr);
-      ctx.drawImage(item.tex.canvas, x, Math.round((item.top - pad) * dpr));
+      const x = Math.round((state.deviceWidth - item.tex.deviceW) / 2);
+      ctx.drawImage(item.tex.canvas, x, Math.round(item.top * dpr) - pad);
     }
     ctx.globalAlpha = 1;
   }
