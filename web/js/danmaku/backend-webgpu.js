@@ -120,6 +120,10 @@ export async function createBackendWebGPU(canvas) {
   let shelfX = 0;
   let shelfY = 0;
   let shelfH = 0;
+  // render 期间图集重建时置位：本轮已写入的 uv 指向旧图集，要重填一轮。
+  let atlasReset = false;
+  // 每帧只允许重建一次；屏上条目总尺寸超过图集时，放不下的条目本帧跳过。
+  let rebuiltThisFrame = false;
 
   const sampler = device.createSampler({
     magFilter: 'nearest',
@@ -183,7 +187,10 @@ export async function createBackendWebGPU(canvas) {
     if (entry.gpuVersion === version) return;
     let rect = alloc(entry.deviceW, entry.deviceH);
     if (!rect) {
-      // 版本号递增后每条屏上弹幕会在本帧重新上传，无需清空位图缓存。
+      // 版本号递增后旧引用失效，render 会据此重填本帧实例数据，无需清空位图缓存。
+      if (rebuiltThisFrame) return;
+      rebuiltThisFrame = true;
+      atlasReset = true;
       buildAtlas();
       rect = alloc(entry.deviceW, entry.deviceH);
       if (!rect) return;
@@ -254,6 +261,8 @@ export async function createBackendWebGPU(canvas) {
 
   function render(items, fixed, now, opacity) {
     const dpr = state.dpr;
+    // 缓冲要在写入前分配：分配会重置实例数组，放到 push 之后会把首帧数据清零。
+    ensureBuffer(items.length + fixed.length);
     let count = 0;
     const push = (entry, x, y, alpha) => {
       if (!entry) return false;
@@ -274,24 +283,34 @@ export async function createBackendWebGPU(canvas) {
       return true;
     };
 
-    for (const item of items) {
-      if (!item.tex || item.exitAt <= now) continue;
-      const rawX = item.W - (item.v * ((item.frozenAt || now) - item.born)) / 1000;
-      if (rawX > state.width || rawX + item.w < 0) continue;
-      const pad = item.tex.pad || 0;
-      push(item.tex, Math.round(rawX * dpr) - pad, Math.round(item.top * dpr) - pad, opacity);
+    const fill = () => {
+      count = 0;
+      for (const item of items) {
+        if (!item.tex || item.exitAt <= now) continue;
+        const rawX = item.W - (item.v * ((item.frozenAt || now) - item.born)) / 1000;
+        if (rawX > state.width || rawX + item.w < 0) continue;
+        const pad = item.tex.pad || 0;
+        push(item.tex, Math.round(rawX * dpr) - pad, Math.round(item.top * dpr) - pad, opacity);
+      }
+      for (const item of fixed) {
+        if (!item.tex || item.exitAt <= now) continue;
+        const pad = item.tex.pad || 0;
+        push(
+          item.tex,
+          Math.round((state.deviceWidth - item.tex.deviceW) / 2),
+          Math.round(item.top * dpr) - pad,
+          opacity,
+        );
+      }
+    };
+
+    // 图集放满时 upload 会重建图集，重建前写入的 uv 指向旧图集；重填一轮即可全部重传。
+    rebuiltThisFrame = false;
+    for (let round = 0; round < 2; round += 1) {
+      atlasReset = false;
+      fill();
+      if (!atlasReset) break;
     }
-    for (const item of fixed) {
-      if (!item.tex || item.exitAt <= now) continue;
-      const pad = item.tex.pad || 0;
-      push(
-        item.tex,
-        Math.round((state.deviceWidth - item.tex.deviceW) / 2),
-        Math.round(item.top * dpr) - pad,
-        opacity,
-      );
-    }
-    ensureBuffer(count);
     state.count = count;
 
     const encoder = device.createCommandEncoder();

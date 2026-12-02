@@ -108,10 +108,10 @@ async function handle(message) {
       engine?.failImage(message.url);
       break;
     case 'hover':
-      engine?.setHover(message.x, message.y, message.now);
+      engine?.setHover(message.x, message.y);
       break;
     case 'hover-leave':
-      engine?.clearHover(message.now);
+      engine?.clearHover();
       break;
     case 'fonts-ready':
       engine?.fontsReady();

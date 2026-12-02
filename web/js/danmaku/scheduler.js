@@ -175,7 +175,9 @@ export function createScheduler({ maxWait = 1200 } = {}) {
   function placeScroll(item, now) {
     const maxY = state.regionH - item.h;
     if (maxY < 0) return false;
-    for (let y = 0; y <= maxY + 0.5; y += state.slotH) {
+    const lanes = Math.floor(maxY / state.slotH) + 1;
+    for (let i = 0; i < lanes; i += 1) {
+      const y = i * state.slotH;
       if (!canPlace(item, y, now)) continue;
       item.top = y;
       item.born = now;
@@ -203,17 +205,21 @@ export function createScheduler({ maxWait = 1200 } = {}) {
   /// 没有空档时按同类堆叠，宁可压住滚动弹幕也不丢这条。
   function placeFixed(item, now) {
     const base = item.kind === 'top' ? state.regionH : state.height;
-    const limit = base + 0.5;
+    const lanes = Math.max(1, Math.floor(base / state.slotH) + 1);
     let y = -1;
     if (item.kind === 'top') {
-      for (let top = 0; top + item.h <= limit; top += state.slotH) {
+      for (let i = 0; i < lanes; i += 1) {
+        const top = i * state.slotH;
+        if (top + item.h > base) break;
         if (!occupied(top, item.h, now, item)) {
           y = top;
           break;
         }
       }
     } else {
-      for (let top = base - item.h; top >= -0.5; top -= state.slotH) {
+      for (let i = 0; i < lanes; i += 1) {
+        const top = base - item.h - i * state.slotH;
+        if (top < 0) break;
         if (!occupied(top, item.h, now, item)) {
           y = top;
           break;
@@ -229,18 +235,18 @@ export function createScheduler({ maxWait = 1200 } = {}) {
       if (item.kind === 'top') {
         y = 0;
         for (const other of same) {
-          if (y + item.h <= other.top + 0.5) break;
+          if (y + item.h <= other.top) break;
           y = Math.max(y, other.top + other.h);
         }
-        if (y + item.h > limit) return false;
+        if (y + item.h > base) return false;
       } else {
         y = base - item.h;
         for (let i = same.length - 1; i >= 0; i -= 1) {
           const other = same[i];
-          if (y >= other.top + other.h - 0.5) break;
+          if (y >= other.top + other.h) break;
           y = Math.min(y, other.top - item.h);
         }
-        if (y < -0.5) return false;
+        if (y < 0) return false;
       }
     }
 
@@ -362,19 +368,25 @@ export function createScheduler({ maxWait = 1200 } = {}) {
     }
   }
 
+  /// 位图四周留描边余量，命中框按 padCss 外扩。
+  function contains(item, left, x, y) {
+    const pad = item.tex?.padCss || 0;
+    return x >= left - pad && x <= left + item.w + pad
+      && y >= item.top - pad && y <= item.top + item.h + pad;
+  }
+
   /// 命中检测：返回坐标下最上层的一条弹幕。
   function hitTest(x, y, now) {
     for (let i = state.fixed.length - 1; i >= 0; i -= 1) {
       const item = state.fixed[i];
       if (item.exitAt <= now) continue;
-      const left = item.kind === 'scroll' ? 0 : (state.width - item.w) / 2;
-      if (x >= left && x <= left + item.w && y >= item.top && y <= item.top + item.h) return item;
+      if (contains(item, (state.width - item.w) / 2, x, y)) return item;
     }
     for (let i = state.items.length - 1; i >= 0; i -= 1) {
       const item = state.items[i];
       if (item.exitAt <= now) continue;
       const left = item.W - (item.v * (((item.frozenAt || now) - item.born))) / 1000;
-      if (x >= left && x <= left + item.w && y >= item.top && y <= item.top + item.h) return item;
+      if (contains(item, left, x, y)) return item;
     }
     return null;
   }

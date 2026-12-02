@@ -33,9 +33,10 @@
 
 ## 3. 时钟与消息
 
-帧时间取主线程 `requestAnimationFrame` 的 `performance.now()`，随 `tick` 送进渲染线程，与视频状态无关。
+帧时间取主线程 `requestAnimationFrame` 回调的时间戳（与 `performance.now()` 同源），随 `tick` 送进渲染线程，与视频状态无关。
 渲染线程的 `performance.now()` 是另一套基准；只有位图光栅化预算用它，凡是与 `tick.now` 比较的量
 （入队时间、出生时间、离场时间、冻结时刻）都用传入值。
+命中检测与解冻用引擎里最近一帧的 `clock`，主线程只送坐标；`clock` 为 0 时不处理悬停。
 
 渲染线程用串行队列处理消息：`init` 要等 WebGPU 设备，期间到达的 `send` / `config` / `resize` /
 `enabled` 依次排队，初始化完成后按序回放；积压的多条 `tick` 合并成最后一条。主线程收到 `ready`
@@ -51,7 +52,7 @@
 | `image` / `image-failed` | `{ url, bitmap }`（transfer）/ `{ url }` |
 | `resize` | `{ width, height, dpr }` |
 | `tick` | `{ now }` |
-| `hover` / `hover-leave` | `{ x, y, now }` / `{ now }` |
+| `hover` / `hover-leave` | `{ x, y }` / 无负载 |
 | `fonts-ready` | 无负载 |
 | `clear` / `enabled` / `stats` / `destroy` | 无负载 / `{ value }` / 无负载 / 无负载 |
 
@@ -127,7 +128,9 @@
 按真实像素区间避让，不建虚拟轨道。`buckets[k]` 收集与第 k 个槽位相交的活跃弹幕，
 跨行弹幕登记到它覆盖的每个桶；桶数覆盖 `max(regionH, H)`，底部固定弹幕贴在画布底边。
 
-候选 y 为 `0, slotH, 2*slotH …`，到 `regionH - h` 为止。对每个垂直相交的前车 `p`：
+候选轨道按整数槽索引 `i` 生成 `y = i * slotH`，条数 `floor((regionH - h) / slotH) + 1`，
+到 `regionH - h` 为止；固定弹幕同理按槽索引向下搜索，边界用精确比较。
+对每个垂直相交的前车 `p`：
 
 ```
 x_i(τ) = W - v_i * (τ - born_i)
@@ -170,13 +173,14 @@ v      = vBase * (1 + 0.35 * min(1, w / (0.6 * W)))
 ## 7. 悬停暂停
 
 命中检测在容器父级的 `mousemove` 上做，坐标换算到画布局部坐标后按包围盒匹配，取最后绘制的一条。
-弹幕层保持 `pointer-events: none`。
+包围盒四边按位图描边余量 `padCss` 外扩，与绘制范围一致。弹幕层保持 `pointer-events: none`。
 
-- 冻结记 `frozenAt` 与 `frozenExitAt`，`exitAt` 置 `Infinity`，该条持续占轨。
+- 命中检测用引擎最近一帧的 `clock`，与屏上位置一致；冻结记 `frozenAt` 与 `frozenExitAt`，
+  `exitAt` 置 `Infinity`，该条持续占轨。
 - 位置用 `frozenAt` 计算，屏上静止；其他弹幕照常滚动。
-- 恢复时 `born` 后移暂停时长，`exitAt = frozenExitAt + (now - frozenAt)`，位置连续。
+- 恢复时 `born` 后移暂停时长，`exitAt = frozenExitAt + (clock - frozenAt)`，位置连续。
   固定弹幕按冻结前的固定时长顺延，不按滚动行程重算。
-- 鼠标离开播放区时恢复。
+- 冻结项所在轨道在冻结期间不再放行新弹幕，其它轨道继续；鼠标离开播放区时恢复。
 
 ## 8. 文本、表情与位图
 
@@ -202,15 +206,17 @@ v      = vBase * (1 + 0.35 * min(1, w / (0.6 * W)))
 表情由主线程用 `Image` 加载后 `createImageBitmap`，位图 transfer 给渲染线程。
 `Image` 必须带 `crossOrigin = 'anonymous'`：未获 CORS 批准的 `ImageBitmap` 处于跨域污染状态，
 `postMessage` 转移时抛 `DataCloneError`。切段时立刻在引擎里登记占位，位图未就绪的弹幕不上屏；
-加载失败按无表情处理。表情表上限 300 条，销毁时关闭位图。
+加载失败按无表情处理。表情表上限 300 条；淘汰、同址覆盖与销毁时关闭位图，
+被 `pending` 条目引用的地址保留。
 
 ## 9. WebGPU 后端
 
 - 2048² 图集，四边各留 1 px gutter；每条弹幕一个实例（原点、尺寸、UV、alpha），
-  一次 `draw(4, 条数)` 画完。实例缓冲按 36 字节/条增长。
+  一次 `draw(4, 条数)` 画完。实例缓冲按 36 字节/条增长，在写入实例数据前分配。
 - `copyExternalImageToTexture` 带 `premultipliedAlpha: true`；画布 `alphaMode: 'premultiplied'`，
   混合为 `one / one-minus-src-alpha`。
-- 图集放满时重建图集并递增版本号，屏上弹幕在下一帧重新上传，不清空位图缓存。
+- 图集放满时重建图集并递增版本号，`render` 在同一帧重填实例数据，让重建前已写入的 UV 按新图集重传；
+  每帧最多重建一次，放不下的条目本帧跳过。位图缓存不清空。
 - `getContext('webgpu')` 在初始化最后一步，拿到后画布不能回退 2D。
 - `resize()` 在尺寸与 DPR 未变时直接返回；无实例时仍提交一次清屏。
 
@@ -220,6 +226,7 @@ v      = vBase * (1 + 0.35 * min(1, w / (0.6 * W)))
   `items` / `fixed` / `sent` / `active` / `queued` / `dropped` / `cached` / `backend` /
   `engine`（仅主线程回退）/ `worker` / `hitTest()` / `update()` / `send()` / `clear()` / `stats()`。
 - `stats` 每秒回传一次；Worker 路径的统计是异步快照。
+- 主线程回退时 `engine.clock` 是最近一帧的时间戳；命中判定按它计算，限帧时与 `performance.now()` 有偏差。
 - `node tools/check-skin.mjs --verbose` 校验组件 CSS 变量契约，弹幕改动不影响它。
 - 前端资源在 dev 也编译进二进制，改完 JS 必须重跑 `cargo build`；只重启 exe 不生效。
 

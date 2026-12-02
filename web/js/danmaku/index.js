@@ -255,9 +255,8 @@ export function createDanmakuLayer(container, _video, config = null) {
     const rect = host.getBoundingClientRect();
     const x = hoverPoint.x - rect.left;
     const y = hoverPoint.y - rect.top;
-    const now = performance.now();
-    if (worker) worker.postMessage({ type: 'hover', x, y, now });
-    else engine?.setHover(x, y, now);
+    if (worker) worker.postMessage({ type: 'hover', x, y });
+    else engine?.setHover(x, y);
   }
   function onMove(event) {
     hoverPoint = { x: event.clientX, y: event.clientY };
@@ -267,8 +266,8 @@ export function createDanmakuLayer(container, _video, config = null) {
   }
   function onLeave() {
     hoverPoint = null;
-    if (worker) worker.postMessage({ type: 'hover-leave', now: performance.now() });
-    else engine?.clearHover(performance.now());
+    if (worker) worker.postMessage({ type: 'hover-leave' });
+    else engine?.clearHover();
   }
   hoverTarget.addEventListener('mousemove', onMove, { passive: true });
   hoverTarget.addEventListener('mouseleave', onLeave, { passive: true });

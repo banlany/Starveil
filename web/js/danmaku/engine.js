@@ -38,7 +38,23 @@ export function createEngine({ backend, tex, scheduler, config = null, bodyFont 
   let pixelRatio = 1;
 
   /// 表情位图：由主线程加载后转交，未就绪的弹幕不上屏。
+  /// 位图所有权在引擎里，淘汰、覆盖与销毁都要 close。
   const images = new Map();
+
+  /// 淘汰最久未用的位图。待上屏条目仍引用的地址保留，避免生成位图时取到空图。
+  function evictImages(keepUrl) {
+    if (images.size <= 300) return;
+    const used = new Set();
+    for (const item of scheduler.pending) {
+      for (const url of item.images) used.add(url);
+    }
+    for (const [url, entry] of images) {
+      if (images.size <= 300) break;
+      if (url === keepUrl || used.has(url)) continue;
+      entry.bitmap?.close?.();
+      images.delete(url);
+    }
+  }
 
   function profile() {
     return PERF_PROFILES[settings.perf] || PERF_PROFILES.balanced;
@@ -244,20 +260,22 @@ export function createEngine({ backend, tex, scheduler, config = null, bodyFont 
     setImage(url, bitmap) {
       const known = images.get(url);
       if (known) {
+        known.bitmap?.close?.();
         known.bitmap = bitmap;
         known.ready = true;
+        known.failed = false;
       } else {
         images.set(url, { bitmap, ready: true, failed: false });
       }
-      if (images.size > 300) {
-        const oldest = images.keys().next().value;
-        if (oldest !== url) images.delete(oldest);
-      }
+      evictImages(url);
     },
     failImage(url) {
       const known = images.get(url);
       if (known) known.failed = true;
-      else images.set(url, { bitmap: null, ready: false, failed: true });
+      else {
+        images.set(url, { bitmap: null, ready: false, failed: true });
+        evictImages(url);
+      }
     },
     /** 一帧：光栅化预算、调度、绘制。 */
     tick(now) {
@@ -272,18 +290,18 @@ export function createEngine({ backend, tex, scheduler, config = null, bodyFont 
         clamp((Number(settings.opacity) || 95) / 100, 0.1, 1),
       );
     },
-    /** 命中检测坐标相对画布左上角。 */
-    setHover(x, y, now) {
-      if (destroyed || !enabled) return;
-      const hit = scheduler.hitTest(x, y, now);
+    /** 命中检测坐标相对画布左上角；时钟取最近一帧，与绘制位置一致。 */
+    setHover(x, y) {
+      if (destroyed || !enabled || clock <= 0) return;
+      const hit = scheduler.hitTest(x, y, clock);
       if (hit === hovered) return;
-      if (hovered) scheduler.unfreeze(hovered, now);
+      if (hovered) scheduler.unfreeze(hovered, clock);
       hovered = hit;
-      if (hovered) scheduler.freeze(hovered, now);
+      if (hovered) scheduler.freeze(hovered, clock);
     },
-    clearHover(now) {
-      if (!hovered) return;
-      scheduler.unfreeze(hovered, now);
+    clearHover() {
+      if (!hovered || clock <= 0) return;
+      scheduler.unfreeze(hovered, clock);
       hovered = null;
     },
     setEnabled(value) {
@@ -330,6 +348,9 @@ export function createEngine({ backend, tex, scheduler, config = null, bodyFont 
     },
     get settings() {
       return settings;
+    },
+    get clock() {
+      return clock;
     },
     hitTest(x, y, now) {
       return scheduler.hitTest(x, y, now);
