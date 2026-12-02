@@ -204,6 +204,8 @@ export function createTextCache({ dpr = 1 } = {}) {
     }
     const entry = {
       canvas,
+      bitmap: null,
+      bitmapDone: false,
       pad,
       padCss: pad / dpr,
       deviceW: width,
@@ -212,6 +214,16 @@ export function createTextCache({ dpr = 1 } = {}) {
       h: height / dpr,
       bytes: width * height * 4,
     };
+    // 固化为不可变位图：2D 后端同帧 drawImage 直接读 OffscreenCanvas 会读到未提交的绘制命令。
+    // 屏上弹幕持有条目，淘汰与 clear 只解除引用，位图由 GC 回收。
+    if (typeof createImageBitmap === 'function') {
+      createImageBitmap(canvas).then(
+        (bitmap) => { entry.bitmap = bitmap; entry.bitmapDone = true; },
+        () => { entry.bitmapDone = true; },
+      );
+    } else {
+      entry.bitmapDone = true;
+    }
     entries.set(key, entry);
     bytes += entry.bytes;
     evict();

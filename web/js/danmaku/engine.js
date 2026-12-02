@@ -198,7 +198,7 @@ export function createEngine({ backend, tex, scheduler, config = null, bodyFont 
       if (entry && !entry.ready && !entry.failed) return false;
     }
     const entry = tex.build(item.segs, item.style, item.size, (url) => images.get(url)?.bitmap || null);
-    if (!entry) return false;
+    if (!entry || !entry.bitmapDone) return false;
     item.tex = entry;
     backend.upload?.(entry);
     return true;

@@ -38,14 +38,14 @@ export function createBackend2D(canvas) {
       if (rawX > state.width || rawX + item.w < 0) continue;
       // 位图四周留了描边余量；文字原点按设备像素取整，贴图位置同步减去余量。
       const pad = item.tex.pad || 0;
-      ctx.drawImage(item.tex.canvas, Math.round(rawX * dpr) - pad, Math.round(item.top * dpr) - pad);
+      ctx.drawImage(item.tex.bitmap || item.tex.canvas, Math.round(rawX * dpr) - pad, Math.round(item.top * dpr) - pad);
     }
 
     for (const item of fixed) {
       if (!item.tex || item.exitAt <= now) continue;
       const pad = item.tex.pad || 0;
       const x = Math.round((state.deviceWidth - item.tex.deviceW) / 2);
-      ctx.drawImage(item.tex.canvas, x, Math.round(item.top * dpr) - pad);
+      ctx.drawImage(item.tex.bitmap || item.tex.canvas, x, Math.round(item.top * dpr) - pad);
     }
     ctx.globalAlpha = 1;
   }

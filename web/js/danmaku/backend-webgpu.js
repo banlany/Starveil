@@ -183,7 +183,8 @@ export async function createBackendWebGPU(canvas) {
 
   /// 位图写进图集。图集放满时整张重建，旧引用由版本号失效后重新上传。
   function upload(entry) {
-    if (!entry || !entry.canvas) return;
+    const source = entry?.bitmap || entry?.canvas;
+    if (!source) return;
     if (entry.gpuVersion === version) return;
     let rect = alloc(entry.deviceW, entry.deviceH);
     if (!rect) {
@@ -199,7 +200,7 @@ export async function createBackendWebGPU(canvas) {
     // 按默认值 false 上传会被反预乘，字形边缘的覆盖率随之丢失，
     // 混合后每个半透明像素都变成实色，表现为无描边时文字边缘全是硬台阶。
     device.queue.copyExternalImageToTexture(
-      { source: entry.canvas },
+      { source },
       { texture: atlasTexture, origin: [rect.x, rect.y], premultipliedAlpha: true },
       { width: entry.deviceW, height: entry.deviceH },
     );
