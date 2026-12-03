@@ -1,0 +1,538 @@
+/* ============================================================
+   直播间：播放器 + 弹幕 + 聊天 + 控制条
+   ============================================================ */
+
+.room-page {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--room-bg);
+  color: var(--fg);
+  overflow: hidden;
+}
+
+.room-main {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  min-width: 0;
+}
+
+.stage {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  background: var(--media-bg);
+  overflow: hidden;
+}
+
+/* 舞台内禁用文字选中，避免双击时出现蓝色选区。 */
+.stage,
+#player,
+#player-b {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-user-drag: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.stage ::selection {
+  background: transparent;
+  color: inherit;
+}
+
+.stage-bg {
+  position: absolute;
+  inset: -30px;
+  background-position: center;
+  background-size: cover;
+  filter: var(--stage-backdrop);
+  transform: scale(1.06);
+  z-index: 0;
+  transition: opacity calc(var(--dur-base) * 2) var(--ease);
+}
+
+.stage-bg.hidden {
+  opacity: 0;
+}
+
+#player {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: transparent;
+  z-index: 1;
+}
+
+.danmaku-layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  /* 弹幕层位于提示卡（5）之上、浮层与控制条（8）之下。 */
+  z-index: 6;
+}
+
+/* 滑动调亮度：一层黑遮罩盖住画面，弹幕在它之上。 */
+.gesture-dim {
+  position: absolute;
+  inset: 0;
+  background: #000; /* skin:allow 亮度遮罩按透明度调，必须纯黑 */
+  opacity: 0;
+  pointer-events: none;
+  z-index: 2;
+}
+
+/* 手势操作时的数值提示。 */
+.gesture-hud {
+  position: absolute;
+  top: 16%;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  border-radius: var(--radius-pill);
+  background: rgba(0, 0, 0, 0.66); /* skin:allow 画面上的 HUD 固定半透明黑 */
+  color: #fff; /* skin:allow 画面上的 HUD 固定白字 */
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dur-fast) var(--ease);
+  z-index: 9;
+}
+
+.gesture-hud.show {
+  opacity: 1;
+}
+
+/* 弹幕层：显式宽高撑满，库会把容器改成 position: relative */
+.danmaku-canvas-host {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.danmaku-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* ------------------------------------------------------------ 加载/错误 */
+
+.stage-hint {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  /* 低于弹幕层（6）：提示卡居中，正好压在弹幕区上，断流时不该把弹幕挡住。 */
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 20px 26px;
+  border-radius: var(--radius-lg);
+  background: var(--media-surface);
+  backdrop-filter: var(--media-blur);
+  color: var(--media-fg-muted);
+  font-size: 13px;
+  text-align: center;
+  max-width: min(460px, 76%);
+  line-height: 1.7;
+}
+
+.stage-hint.hidden {
+  display: none;
+}
+
+.stage-hint .hint-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.stage-hint .btn {
+  background: var(--media-chip-soft);
+  color: var(--media-fg);
+}
+
+.stage-hint .btn.primary {
+  background: var(--media-accent);
+  color: var(--media-on-accent);
+}
+
+.big-spinner {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 2.5px solid var(--media-line);
+  border-top-color: var(--media-accent);
+  animation: spin calc(var(--dur-base) * 4) linear infinite;
+}
+
+/* ------------------------------------------------------------ 顶部浮层 */
+
+.room-topbar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  z-index: 8;
+  min-height: 78px;
+  padding: 12px 18px 20px;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  /* 顶栏默认透明，由 --media-topbar-bg 与 --media-bar-line 控制。 */
+  background: var(--media-topbar-bg);
+  box-shadow: inset 0 -1px 0 var(--media-bar-line);
+  transition: opacity var(--dur-base) var(--ease), transform var(--dur-base) var(--ease);
+}
+
+.room-topbar .back-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: var(--radius-md);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--media-fg);
+  background: var(--media-chip);
+  backdrop-filter: var(--media-blur);
+  flex: none;
+}
+
+.room-topbar .back-btn:hover {
+  background: var(--media-chip-hover);
+}
+
+.room-heading {
+  flex: 1;
+  min-width: 0;
+  padding-top: 1px;
+}
+
+.room-heading h1 {
+  margin: 0;
+  font-size: 15.5px;
+  font-weight: 600;
+  line-height: 1.45;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  /* 标题压在画面上，别用 --fg：浅色模式下会变成黑字。 */
+  color: var(--media-fg);
+  text-shadow: var(--media-text-shadow);
+}
+
+.room-heading .room-sub {
+  margin-top: 6px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--media-fg-muted);
+  font-size: 12px;
+  min-width: 0;
+}
+
+.room-heading .room-sub .name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 40%;
+}
+
+.room-heading .room-sub .dot {
+  opacity: 0.45;
+}
+
+.room-heading .room-sub .area {
+  padding: 2px 7px;
+  border-radius: var(--radius-xs);
+  background: var(--media-chip-soft);
+  color: var(--media-fg);
+  font-size: 10.5px;
+  flex: none;
+}
+
+.room-heading .room-sub .online {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--media-fg-muted);
+}
+
+.room-heading .room-sub .online .ico {
+  color: var(--media-accent);
+}
+
+.room-top-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+
+.overlay-btn {
+  height: 34px;
+  padding: 0 12px;
+  border-radius: var(--radius-md);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--media-fg);
+  background: var(--media-chip);
+  backdrop-filter: var(--media-blur);
+  font-size: 12.5px;
+  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+}
+
+.overlay-btn:hover {
+  background: var(--media-chip-hover);
+}
+
+.overlay-btn.icon-only {
+  width: 36px;
+  padding: 0;
+  justify-content: center;
+}
+
+.overlay-btn.active {
+  color: var(--media-accent);
+  background: var(--media-chip-active);
+}
+
+.overlay-btn.follow-btn.active {
+  background: var(--media-chip-active);
+  color: var(--media-accent);
+}
+
+/* 顶栏的关注按钮压在画面上，取 --media-accent；底栏与聊天头部在页面上，取 --accent。 */
+#room-follow.active {
+  color: var(--media-accent);
+}
+
+#footer-follow.active,
+#chat-follow.active {
+  color: var(--accent);
+}
+
+#footer-follow.active {
+  background: var(--accent-soft);
+}
+
+/* ------------------------------------------------------------ 播放器控制条 */
+
+.player-controls {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 62px;
+  z-index: 8;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 16px;
+  /* 默认是一条向上渐隐的黑幕；不透明浮层的皮肤把 --media-fade-bottom 换成纯色即可 */
+  background: var(--media-fade-bottom);
+  box-shadow: inset 0 1px 0 var(--media-bar-line);
+  transition: opacity var(--dur-base) var(--ease), transform var(--dur-base) var(--ease);
+}
+
+.player-controls .ctrl {
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius-sm);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--media-fg);
+  flex: none;
+}
+
+/* 三段式布局：音量居左、全屏居右，中段可压缩（min-width: 0）。 */
+.player-controls .pc-side {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: none;
+}
+
+.player-controls .pc-mid {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.player-controls .ctrl:hover {
+  color: var(--media-fg);
+  background: var(--media-chip-hover);
+}
+
+.player-controls .ctrl.active {
+  color: var(--media-accent);
+}
+
+.player-controls .ctrl-text {
+  height: 30px;
+  padding: 0 8px;
+  border-radius: var(--radius-sm);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--media-fg);
+  font-size: 12.5px;
+  white-space: nowrap;
+  /* 不参与压缩，保证 scrollWidth 能测出溢出。 */
+  flex: none;
+}
+
+.player-controls .ctrl-text:hover {
+  background: var(--media-chip-hover);
+  color: var(--media-fg);
+}
+
+/* 档位文字单独一层，便于省略号截断；宽度上限见 mobile.css。 */
+.player-controls .ctrl-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.player-controls .clock {
+  color: var(--media-fg-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex: none;
+}
+
+.volume-wrap {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* 音量容器：桌面内联展开，移动端改为浮层。 */
+.volume-pop {
+  display: flex;
+  align-items: center;
+}
+
+.volume-wrap input[type="range"] {
+  width: 0;
+  opacity: 0;
+  transition: width var(--dur-fast) var(--ease), opacity var(--dur-fast) var(--ease);
+}
+
+.volume-wrap:hover input[type="range"],
+.volume-wrap:focus-within input[type="range"] {
+  width: 74px;
+  opacity: 1;
+}
+
+input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 3px;
+  border-radius: var(--radius-pill);
+  background: var(--media-track);
+  outline: none;
+  cursor: pointer;
+}
+
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--media-fg);
+  box-shadow: 0 0 0 3px var(--media-halo);
+}
+
+.ctrl-spacer {
+  flex: 1;
+}
+
+.live-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: linear-gradient(
+    90deg,
+    var(--media-accent),
+    color-mix(in srgb, var(--media-accent) 20%, transparent)
+  );
+}
+
+/* ------------------------------------------------------------ 全屏 */
+
+/* 全屏时隐藏聊天栏、动作栏与折叠按钮；上下浮层由 ui-idle 控制。 */
+.room-page.is-fullscreen .room-chat,
+.room-page.is-fullscreen .room-footer,
+.room-page.is-fullscreen .chat-expand,
+.room-page:fullscreen .room-chat,
+.room-page:fullscreen .room-footer,
+.room-page:fullscreen .chat-expand {
+  display: none;
+}
+
+/* ------------------------------------------------------------ 空闲隐藏 */
+
+/* 窗口模式只隐藏画面区域的光标，全屏才整页隐藏。 */
+.room-page.ui-idle.is-fullscreen,
+.room-page:fullscreen.ui-idle,
+html.is-theater .room-page.ui-idle {
+  cursor: none;
+}
+
+.room-page.ui-idle .stage {
+  cursor: none;
+}
+
+.room-page.ui-idle .room-topbar,
+.room-page.ui-idle .player-controls,
+.room-page.ui-idle .chat-expand {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.room-page.ui-idle .room-topbar {
+  transform: translateY(-8px);
+}
+
+.room-page.ui-idle .player-controls {
+  transform: translateY(8px);
+}
+
+/* 全屏时顶部/底部控件都自动隐藏，鼠标移动后恢复。 */
+
+.room-page.is-paused .room-topbar,
+.room-page.is-paused .player-controls {
+  opacity: 1;
+  pointer-events: auto;
+  transform: none;
+}
+
+/* 安卓全屏下暂停时同样收起上下浮层。 */
+html.is-theater .room-page.ui-idle .room-topbar,
+html.is-theater .room-page.ui-idle .player-controls {
+  opacity: 0;
+  pointer-events: none;
+  transform: none;
+}

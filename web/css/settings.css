@@ -1,0 +1,722 @@
+/* ------------------------------------------------------------ 设置列表 */
+
+.settings-page {
+  padding: 10px var(--page-pad) 60px;
+}
+
+.settings-shell {
+  width: 100%;
+  max-width: 1440px;
+  margin: 0 auto;
+}
+
+.profile-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 4px 24px;
+  cursor: pointer;
+}
+
+.profile-logo {
+  width: 50px;
+  height: 50px;
+  border-radius: var(--radius);
+  overflow: hidden;
+  flex: none;
+  background: var(--logo-bg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.profile-logo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.profile-text h2 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.profile-text p {
+  margin: 5px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.profile-row .chev {
+  margin-left: auto;
+  color: var(--dim);
+}
+
+.settings-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* 一级设置项为独立圆角卡片。 */
+.settings-item {
+  min-height: var(--item-min-h);
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 0 16px 0 14px;
+  color: var(--fg);
+  background: var(--card-bg);
+  border: var(--card-border);
+  border-radius: var(--card-radius);
+  box-shadow: var(--card-shadow);
+  font-size: 16px;
+  text-align: left;
+  transition: background var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease);
+}
+
+.settings-item:hover {
+  background: var(--row-hover);
+  border-color: var(--line-strong);
+}
+
+.settings-item .item-icon {
+  width: 28px;
+  display: flex;
+  justify-content: center;
+  color: var(--muted);
+}
+
+.settings-item .item-label {
+  flex: 1;
+  min-width: 0;
+}
+
+.settings-item .item-value {
+  color: var(--dim);
+  font-size: 12px;
+  margin-right: 4px;
+}
+
+.settings-item .chev {
+  color: var(--dim);
+  margin-right: 2px;
+}
+
+.settings-item.danger .item-label {
+  color: var(--danger);
+}
+
+/* ------------------------------------------------------------ 设置两栏 */
+
+/* 桌面与移动端横屏：分区导航与内容同处一张卡片，中间一条分隔线，两侧各自滚动。 */
+.settings-page.is-pane {
+  height: 100%;
+  min-height: 0;
+  padding: 14px;
+}
+
+.settings-frame {
+  display: grid;
+  grid-template-columns: 172px minmax(0, 1fr);
+  height: 100%;
+  min-height: 0;
+  background: var(--card-bg);
+  border: var(--card-border);
+  border-radius: var(--card-radius);
+  box-shadow: var(--card-shadow);
+  overflow: hidden;
+}
+
+.settings-side,
+.settings-pane {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.settings-pane {
+  border-left: 1px solid var(--line);
+}
+
+.settings-side {
+  display: flex;
+  flex-direction: column;
+  padding: 12px 8px 16px;
+}
+
+.side-group {
+  margin: 14px 10px 5px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.3px;
+}
+
+.side-group:first-child {
+  margin-top: 4px;
+}
+
+.side-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 42px;
+  padding: 0 12px;
+  border-radius: var(--radius-md);
+  color: var(--muted);
+  font-size: 15px;
+  text-align: left;
+  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+}
+
+.side-item:hover {
+  color: var(--fg);
+  background: var(--row-hover);
+}
+
+.side-item.active,
+.side-item.active:hover {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.side-icon {
+  display: flex;
+  width: 20px;
+  justify-content: center;
+  flex: none;
+}
+
+.side-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.settings-pane {
+  min-width: 0;
+}
+
+.pane-head {
+  width: 100%;
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 24px 30px 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* 两栏里回到父分区的返回键，标题左边留出一点位置不压到文字。 */
+.pane-head .back-btn {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  margin-left: -6px;
+}
+
+.settings-page.is-pane .settings-content {
+  width: 100%;
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 14px 30px 40px;
+}
+
+.pane-head h1 {
+  margin: 0;
+  font-size: 21px;
+  font-weight: 600;
+}
+
+/* ------------------------------------------------------------ 设置详情 */
+
+.detail-page {
+  min-height: 100%;
+}
+
+.detail-page .subpage-header h1 {
+  font-size: 16px;
+}
+
+.settings-content {
+  width: 100%;
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 4px var(--page-pad) 60px;
+}
+
+.settings-group-label {
+  margin: var(--group-gap) 2px var(--group-label-bottom);
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 500;
+  letter-spacing: 0.2px;
+}
+
+.settings-group-label:first-child {
+  margin-top: 4px;
+}
+
+.settings-group {
+  background: var(--card-bg);
+  border: var(--card-border);
+  border-radius: var(--card-radius);
+  box-shadow: var(--card-shadow);
+  overflow: hidden;
+}
+
+/* 无标题分组也保持组间距。 */
+.settings-group + .settings-group {
+  margin-top: var(--group-gap);
+}
+
+.setting-row {
+  min-height: var(--row-min-h);
+  padding: var(--row-pad-y) var(--row-pad-x);
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  transition: background var(--dur-fast) var(--ease);
+}
+
+.setting-row + .setting-row {
+  border-top: var(--row-divider);
+}
+
+.setting-row.clickable {
+  cursor: pointer;
+}
+
+.setting-row.clickable:hover {
+  background: var(--row-hover);
+}
+
+.setting-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.setting-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14.5px;
+  color: var(--fg);
+  line-height: 1.4;
+}
+
+.setting-desc {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 11.8px;
+  line-height: 1.55;
+  max-width: 760px;
+}
+
+.setting-control {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.setting-control .value-text {
+  color: var(--muted);
+  min-width: 42px;
+  max-width: 340px;
+  text-align: right;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.setting-control .chev {
+  color: var(--dim);
+}
+
+.setting-row .row-icon {
+  width: 24px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+  flex: none;
+}
+
+/* 皮肤选择：色点为皮肤标识色（来自 skins/registry.js）。 */
+
+.skin-picker {
+  padding: 14px 16px 16px;
+}
+
+.skin-grid {
+  display: grid;
+  /* 上限 380px：只有一套皮肤时也别拉成一整条横幅，卡片就该是卡片的样子。 */
+  grid-template-columns: repeat(auto-fill, minmax(250px, 380px));
+  gap: 10px;
+}
+
+.skin-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 16px;
+  text-align: left;
+  color: var(--fg);
+  background: var(--card-bg);
+  border: 1px solid transparent;
+  border-radius: var(--card-radius);
+  box-shadow: var(--card-shadow);
+  transition: background var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease);
+}
+
+.skin-card:hover {
+  background: var(--row-hover);
+}
+
+.skin-card.is-active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.skin-dot {
+  width: var(--skin-dot-size);
+  height: var(--skin-dot-size);
+  margin-top: 3px;
+  border-radius: var(--skin-dot-radius);
+  flex: none;
+  box-shadow: var(--skin-dot-ring);
+}
+
+.skin-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.skin-text b {
+  font-size: 14.5px;
+  font-weight: 600;
+}
+
+.skin-text small {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.skin-text em {
+  font-style: normal;
+  color: var(--dim);
+  font-size: 11px;
+}
+
+.skin-check {
+  flex: none;
+  margin-top: 2px;
+  color: var(--accent);
+}
+
+.skin-picker-note {
+  margin: 10px 2px 0;
+  color: var(--dim);
+  font-size: 11.5px;
+  line-height: 1.6;
+}
+
+/* 单选 */
+
+.radio {
+  width: var(--radio-size);
+  height: var(--radio-size);
+  border-radius: var(--radio-radius);
+  border: var(--radio-ring) solid var(--radio-line);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+
+.radio.checked {
+  border-color: var(--radio-line-on);
+}
+
+.radio.checked::after {
+  content: "";
+  width: var(--radio-dot);
+  height: var(--radio-dot);
+  border-radius: var(--radio-dot-radius);
+  background: var(--radio-dot-fill);
+}
+
+/* 计数器 */
+
+.stepper {
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  padding: 0 4px;
+  gap: 2px;
+}
+
+.stepper button {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+}
+
+.stepper button:hover {
+  color: var(--fg);
+  background: var(--surface-3);
+}
+
+.stepper .stepper-value {
+  min-width: 40px;
+  text-align: center;
+  color: var(--fg);
+  font-size: 12.5px;
+}
+
+/* 可填值的步进控件：两侧各一组加减，中间输入框带单位。 */
+.step-input {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.step-input .step-btn {
+  height: 30px;
+  min-width: 34px;
+  padding: 0 8px;
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 12.5px;
+  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+}
+
+.step-input .step-btn:hover {
+  background: var(--surface-3);
+  color: var(--fg);
+}
+
+.step-input .step-field {
+  display: flex;
+  align-items: center;
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--bg-elev);
+}
+
+.step-input .step-field:focus-within {
+  border-color: var(--accent);
+}
+
+.step-input .step-value {
+  width: 32px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--fg);
+  font-size: 13px;
+  text-align: center;
+  outline: none;
+  appearance: textfield;
+}
+
+.step-input .step-value::-webkit-outer-spin-button,
+.step-input .step-value::-webkit-inner-spin-button {
+  appearance: none;
+  margin: 0;
+}
+
+.step-input .step-unit {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* 颜色 */
+
+.swatches {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 15px 18px;
+}
+
+.swatch {
+  width: var(--swatch-size);
+  height: var(--swatch-size);
+  border-radius: var(--swatch-radius);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--accent-on);
+  box-shadow: var(--swatch-ring);
+  transition: transform var(--dur-fast) var(--ease);
+}
+
+.swatch:hover {
+  transform: scale(1.06);
+}
+
+/* 自定义色：虚线格子 + 加号；选中后显示当前色并隐藏加号。 */
+.swatch-custom {
+  background: transparent;
+  color: var(--dim);
+  border: 1px dashed var(--line-strong);
+  box-shadow: none;
+}
+
+.swatch-custom:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.swatch-custom.active {
+  color: var(--accent-on);
+  border: 1px solid transparent;
+}
+
+.swatch-custom.active svg {
+  display: none;
+}
+
+.swatch.active::after {
+  content: "";
+  width: var(--swatch-check-w);
+  height: var(--swatch-check-h);
+  border-left: var(--swatch-check-stroke) solid var(--swatch-check-on);
+  border-bottom: var(--swatch-check-stroke) solid var(--swatch-check-on);
+  transform: rotate(-45deg) translate(1px, -1px);
+}
+
+/* 设置里的说明块 */
+
+.settings-note {
+  margin: 14px 2px 0;
+  color: var(--dim);
+  font-size: 11.5px;
+  line-height: 1.7;
+}
+
+.settings-textarea {
+  padding: 12px 18px 16px;
+}
+
+.settings-textarea textarea {
+  min-height: 84px;
+}
+
+.settings-action-card {
+  margin-top: var(--card-gap);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 15px 18px;
+  border-radius: var(--card-radius);
+  border: var(--card-border);
+  background: var(--card-bg);
+  box-shadow: var(--card-shadow);
+}
+
+.settings-action-card .action-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+  flex: none;
+}
+
+.settings-action-card .action-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.settings-action-card .action-text h4 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.settings-action-card .action-text p {
+  margin: 3px 0 0;
+  color: var(--muted);
+  font-size: 11.8px;
+  line-height: 1.5;
+}
+
+.settings-action-card.danger .action-icon {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
+}
+
+/* 关于页 */
+
+.about-card {
+  text-align: center;
+  padding: 34px var(--page-pad) 30px;
+}
+
+.about-logo {
+  width: 74px;
+  height: 74px;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  margin: 0 auto 16px;
+  background: var(--logo-bg);
+}
+
+.about-logo img {
+  width: 100%;
+  height: 100%;
+}
+
+.about-card h2 {
+  margin: 0;
+  font-size: 22px;
+}
+
+.about-card p {
+  margin: 7px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.about-card p.about-vision {
+  color: var(--fg-muted);
+  font-size: 14px;
+  letter-spacing: 0.04em;
+}
+
+.about-version {
+  display: inline-flex;
+  margin-top: 14px;
+  padding: 5px 12px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 12px;
+}

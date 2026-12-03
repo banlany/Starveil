@@ -1,0 +1,611 @@
+import {
+  api,
+  formatCount,
+  formatOnline,
+  listFonts,
+  timeAgo,
+  roomUrl,
+  aggregateStats,
+  applySkin,
+  applyTheme,
+  currentAccentValue,
+  currentSkin,
+  clearHistory,
+  clearLogin,
+  clearStats,
+  collectAccounts,
+  HISTORY_LIMIT,
+  STATS_RANGES,
+  getSetting,
+  loadFollow,
+  loadLogin,
+  loadSearchHistory,
+  loadStats,
+  resetSettings,
+  saveLogin,
+  setAccent,
+  setOverride,
+  setSetting,
+  skinAccentValue,
+  state,
+  icon,
+  PLATFORM_META,
+  platformAsset,
+  SKINS,
+  accentForMode,
+  skinAccents,
+  skinAllowsAccent,
+  skinAllowsFont,
+  skinAllowsOverrides,
+  skinModes,
+  DEFAULT_SKIN_ID,
+  OVERRIDE_GROUPS,
+  formatOverride,
+  addEnterClass,
+  installSkinPack,
+  removeSkinPack,
+  templatePack,
+  buildBundle,
+  bundleScope,
+  importData,
+  DANMAKU_PRESETS,
+  FPS_OPTIONS,
+  PERF_OPTIONS,
+  RENDERER_OPTIONS,
+  BUFFER_PRESETS,
+  IS_MOBILE,
+  openFontPicker,
+  fontLabelOf,
+  avatarHtml,
+  bindImageFallback,
+  confirmDialog,
+  emptyState,
+  escapeHtml,
+  openMenu,
+  openModal,
+  promptDialog,
+  roomGrid,
+  saveJsonFile,
+  toast,
+  loadMore,
+  FALLBACK_VERSION,
+  PROJECT_REPO,
+  REFERENCE_REPO,
+  PERF_MAP,
+  RENDERER_MAP,
+  FPS_MAP,
+  SETTINGS_GROUPS,
+  SECTION_PARENT,
+  DETAIL_TITLES,
+  LICENSE_UPSTREAM,
+  LICENSE_LIBS,
+  presetMap,
+  presetRow,
+  segmented,
+  formatBytes,
+  normalizeHex,
+  formatWatchTime,
+  bundleScopeNote,
+  pickJsonFile,
+  describeImport,
+  describeBundleContents,
+  applyImport,
+  webdavUrl,
+} from '../pages/settings/shared.js';
+
+function paintSyncScope(content, repaint) {
+  const scope = getSetting('sync', {}) || {};
+  const historyOn = scope.includeHistory !== false;
+  const appearanceOn = scope.includeAppearance !== false;
+  const accountsOn = scope.includeAccounts === true;
+
+  const card = document.createElement('div');
+  card.className = 'tool-card';
+  card.innerHTML = `
+    <h3>同步内容</h3>
+    <p>决定「局域网同步」和「WebDAV 同步」打包时带哪些数据。本机备份是导出到自己磁盘上的文件，
+       始终包含全部内容，不受这里影响。</p>
+    <div class="sync-form">
+      <div class="sync-toggles">
+        <div class="sync-toggle"><span>同步观看记录</span>
+          <button class="switch" id="sync-inc-history" aria-checked="${historyOn}"></button></div>
+        <div class="sync-toggle"><span>同步皮肤与高级外观</span>
+          <button class="switch" id="sync-inc-appearance" aria-checked="${appearanceOn}"></button></div>
+        <div class="sync-toggle"><span>同步登录信息（Cookie）</span>
+          <button class="switch" id="sync-inc-accounts" aria-checked="${accountsOn}"></button></div>
+      </div>
+    </div>
+    <div id="sync-inc-note"></div>
+    <div id="sync-inc-warn"></div>`;
+  content.appendChild(card);
+
+  const note = card.querySelector('#sync-inc-note');
+  const paintNote = (on) => {
+    note.innerHTML = on
+      ? ''
+      : `<div class="pill-note">${icon('info', 16)}<div>外观不随包同步：对端保持自己的皮肤、明暗、主题色与高级外观。</div></div>`;
+  };
+  paintNote(appearanceOn);
+
+  const warn = card.querySelector('#sync-inc-warn');
+  const paintWarn = (on) => {
+    if (!on) {
+      warn.innerHTML = '';
+      return;
+    }
+    warn.innerHTML = `<div class="pill-note warn">${icon('info', 16)}<div>
+      登录 Cookie 会写进同步包：WebDAV 上那份 JSON 谁拿到都能用，
+      同一 Wi-Fi 下任何知道你地址的人也能从局域网同步端口<b>整包拉走</b>。
+      只在完全信任的网络与网盘上用。</div></div>`;
+  };
+  paintWarn(accountsOn);
+
+  card.querySelector('#sync-inc-history').addEventListener('click', (event) => {
+    const button = event.currentTarget;
+    const next = button.getAttribute('aria-checked') !== 'true';
+    button.setAttribute('aria-checked', String(next));
+    setSetting('sync.includeHistory', next);
+    repaint();
+  });
+
+  card.querySelector('#sync-inc-appearance').addEventListener('click', (event) => {
+    const button = event.currentTarget;
+    const next = button.getAttribute('aria-checked') !== 'true';
+    button.setAttribute('aria-checked', String(next));
+    setSetting('sync.includeAppearance', next);
+    repaint();
+  });
+
+  card.querySelector('#sync-inc-accounts').addEventListener('click', (event) => {
+    const button = event.currentTarget;
+    const next = button.getAttribute('aria-checked') !== 'true';
+    button.setAttribute('aria-checked', String(next));
+    setSetting('sync.includeAccounts', next);
+    repaint();
+  });
+}
+
+// 「数据同步」页的局域网轮询定时器。页面级单例：进页启动、离页停掉。
+let syncPollTimer = null;
+// 重绘或离页时递增，作废仍在 await 中的启动与轮询流程。
+let syncGeneration = 0;
+function stopSyncTimers() {
+  if (syncPollTimer) {
+    clearInterval(syncPollTimer);
+    syncPollTimer = null;
+  }
+}
+/// 离开「数据同步」页：清定时器并停止局域网服务。
+export function stopLanSync() {
+  syncGeneration += 1;
+  stopSyncTimers();
+  api.lanSyncStop().catch(() => {});
+}
+
+export function paintSync(content, ctx, repaint) {
+  // 重画前先清旧定时器，并作废上一轮尚未返回的请求。
+  stopSyncTimers();
+  const generation = ++syncGeneration;
+  const alive = () => generation === syncGeneration;
+  // ① 本机备份：仍是原来的导出一份 JSON / 导入回来。
+  const backup = document.createElement('div');
+  backup.className = 'tool-card';
+  backup.innerHTML = `
+    <h3>本机数据备份</h3>
+    <p>导出设置、关注列表、观看记录、搜索历史、观看统计和登录信息为一个 JSON 文件；
+       换机器或重装时可以再导入回来。</p>
+    <div class="tool-actions">
+      <button class="btn primary" id="sync-export">${icon('download', 16)} 导出备份</button>
+      <button class="btn" id="sync-import">${icon('upload', 16)} 导入备份</button>
+    </div>
+    <div id="import-report"></div>`;
+  const backupNote = document.createElement('div');
+  backupNote.className = 'pill-note';
+  backupNote.style.marginTop = '14px';
+  backupNote.innerHTML = `${icon('info', 16)}<div>备份文件存在你自己的磁盘上，所以<b>含登录 Cookie 与 WebDAV 口令</b>（同步包不含这两项）。
+      数据平时只在本机 localStorage 里，不上传服务器；导入会覆盖同名类别的数据。</div>`;
+  backup.appendChild(backupNote);
+  content.appendChild(backup);
+
+  backup.querySelector('#sync-export').addEventListener('click', async () => {
+    const payload = {
+      version: 2,
+      app: 'Starveil',
+      exportedAt: new Date().toISOString(),
+      settings: state.settings,
+      // 走 store 读取，避免坏数据导致导出无反应。
+      follows: loadFollow(),
+      history: state.history,
+      // 备份与同步包都带上这两项，否则换机后统计面板为空。
+      search: loadSearchHistory(),
+      stats: loadStats(),
+      // 登录信息（Cookie）一并导出，换机后导入即可恢复登录态。
+      accounts: collectAccounts(),
+    };
+    const filename = `starveil-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    const saved = await saveJsonFile(filename, payload);
+    if (saved) toast('备份已导出', 'success');
+  });
+  backup.querySelector('#sync-import').addEventListener('click', () => pickJsonFile(runImport));
+
+  const report = backup.querySelector('#import-report');
+
+  async function runImport(file) {
+    try {
+      const summary = await applyImport(JSON.parse(await file.text()));
+      report.innerHTML = `<div class="pill-note" style="margin-top:14px">${icon('check', 16)}<div>${escapeHtml(
+        describeImport(summary)
+      )}，正在重新载入…</div></div>`;
+      setTimeout(() => location.reload(), 900);
+    } catch (error) {
+      report.innerHTML = `<div class="pill-note" style="margin-top:14px">${icon('info', 16)}<div>导入失败：${escapeHtml(
+        String(error?.message || error)
+      )}</div></div>`;
+    }
+  }
+
+  // ② 同步内容：决定局域网与 WebDAV 打包时带什么，开关改动后重绘。
+  paintSyncScope(content, repaint);
+
+  // ③ 局域网同步：同一 Wi-Fi 下自动发现并通过本机 HTTP 服务传输（src-tauri/src/lan_sync.rs）。
+  const lan = document.createElement('div');
+  lan.className = 'tool-card';
+  lan.innerHTML = `
+    <h3>局域网同步</h3>
+    <p>同一 Wi-Fi 下打开了本页的设备会自动互相发现。可以直接拉取对方的配置覆盖本机，
+       也可以把自己的配置发过去覆盖对方；数据只在两台设备之间传输。</p>
+    <div class="lan-self" id="lan-self"></div>
+    <div class="lan-peers" id="lan-peers"></div>
+    <div class="lan-manual">
+      <input class="input" id="lan-address" placeholder="没找到？手动填对方地址，如 192.168.1.20:23244" />
+      <button class="btn" id="lan-connect">${icon('link', 16)} 连接</button>
+    </div>
+    <div id="lan-state"></div>`;
+  content.appendChild(lan);
+  const lanScope = document.createElement('div');
+  lanScope.style.marginTop = '14px';
+  lanScope.innerHTML = bundleScopeNote();
+  lan.appendChild(lanScope);
+
+  const lanSelf = lan.querySelector('#lan-self');
+  const lanPeers = lan.querySelector('#lan-peers');
+  const lanState = lan.querySelector('#lan-state');
+  const showLanState = (text, tone = 'info') => {
+    lanState.innerHTML = `<div class="pill-note" style="margin-top:14px">${icon(
+      tone === 'error' ? 'info' : tone === 'success' ? 'check' : 'info',
+      16
+    )}<div>${escapeHtml(text)}</div></div>`;
+  };
+
+  // 发现列表每 2 秒刷新，自身数据每 15 秒发布一次。
+  let lastPublish = 0;
+  let busy = false;
+  /// 手动填地址连上的设备：广播发现不到它，但要能对它拉取 / 发送。
+  let manualPeers = [];
+  const publish = async () => {
+    try {
+      await api.lanSyncPublish(JSON.stringify(buildBundle()));
+      lastPublish = Date.now();
+    } catch (error) {
+      console.warn('发布本机数据失败', error);
+    }
+  };
+
+  const renderPeers = (peers) => {
+    // 手动填地址连上的设备不在广播列表里，单独补进来，否则连完看不到按钮。
+    const merged = [...peers];
+    for (const peer of manualPeers) {
+      if (!merged.some((item) => item.address === peer.address && item.port === peer.port)) {
+        merged.push(peer);
+      }
+    }
+    if (!merged.length) {
+      lanPeers.innerHTML = `<div class="lan-empty">正在搜索同一局域网内的设备…</div>`;
+      return;
+    }
+    lanPeers.innerHTML = '';
+    for (const peer of merged) {
+      const row = document.createElement('div');
+      row.className = 'lan-peer';
+      row.innerHTML = `
+        <div class="lan-peer-main">
+          <div class="lan-peer-name">${escapeHtml(peer.name || '未知设备')}</div>
+          <div class="lan-peer-desc">${escapeHtml(peer.platform || '')}${
+            peer.version ? ` · ${escapeHtml(peer.version)}` : ''
+          } · ${escapeHtml(`${peer.address}:${peer.port}`)}</div>
+        </div>
+        <div class="lan-peer-actions">
+          <button class="btn small" data-act="pull">拉取配置</button>
+          <button class="btn small primary" data-act="push">发送配置</button>
+        </div>`;
+      const peerLabel = peer.name || `${peer.address}:${peer.port}`;
+      row.querySelector('[data-act="pull"]').addEventListener('click', async () => {
+        showLanState(`正在从「${peerLabel}」拉取配置…`);
+        try {
+          const payload = await api.lanSyncPull(peer.address, peer.port, peer.token);
+          if (!payload) throw new Error('浏览器演示模式没有局域网服务');
+          const bundle = JSON.parse(payload);
+          const ok = await confirmDialog({
+            title: '拉取对方的配置',
+            text: `「${peerLabel}」的${describeBundleContents(bundle)}会合并进本机：同名条目以对方为准，本机独有的保留（设置整段按对方覆盖）。`,
+            okLabel: '覆盖本机',
+            danger: true,
+          });
+          if (!ok) {
+            showLanState('已取消，本机数据没有改动');
+            return;
+          }
+          const summary = await applyImport(bundle);
+          setSetting('sync.lastSyncAt', Date.now());
+          showLanState(`已从「${peerLabel}」同步：${describeImport(summary)}，正在重新载入…`, 'success');
+          setTimeout(() => location.reload(), 900);
+        } catch (error) {
+          showLanState(`拉取失败：${String(error?.message || error)}`, 'error');
+        }
+      });
+      row.querySelector('[data-act="push"]').addEventListener('click', async () => {
+        const outgoing = buildBundle();
+        const ok = await confirmDialog({
+          title: '发送配置给对端',
+          text: `本机的${describeBundleContents(outgoing)}会覆盖「${peerLabel}」上的同名数据，对方那边无法撤销。`,
+          okLabel: '发送',
+        });
+        if (!ok) return;
+        showLanState(`正在发送给「${peerLabel}」…`);
+        try {
+          const size = await api.lanSyncPush(
+            peer.address,
+            peer.port,
+            peer.token,
+            JSON.stringify(outgoing)
+          );
+          setSetting('sync.lastSyncAt', Date.now());
+          showLanState(`已发送，对端收到 ${formatBytes(size?.bytes)}`, 'success');
+        } catch (error) {
+          showLanState(`发送失败：${String(error?.message || error)}`, 'error');
+        }
+      });
+      lanPeers.appendChild(row);
+    }
+  };
+
+  // 本机地址要在「一个设备都没发现」时也显示——那正是对方需要手填地址的场景。
+  const renderSelf = (status) => {
+    if (!status?.running) {
+      lanSelf.innerHTML = '';
+      return;
+    }
+    const addresses = status.addresses?.length
+      ? status.addresses.map((ip) => `${ip}:${status.http_port}`).join(' 或 ')
+      : '（没拿到局域网地址）';
+    lanSelf.innerHTML = `<div class="lan-self-line">${icon('wifi', 14)} 本机：${escapeHtml(
+      status.device?.name || '未知设备'
+    )} · ${escapeHtml(addresses)}</div>`;
+  };
+
+  const tick = async () => {
+    if (!alive()) return;
+    try {
+      const status = await api.lanSyncStatus();
+      if (!alive()) return;
+      if (!status) {
+        lanSelf.innerHTML = '';
+        lanPeers.innerHTML = `<div class="lan-empty">浏览器预览模式没有局域网服务，请在应用内使用。</div>`;
+        return;
+      }
+      if (!status.running) {
+        lanPeers.innerHTML = `<div class="lan-empty">${
+          status.error ? escapeHtml(status.error) : '同步服务未启动'
+        }</div>`;
+        lanSelf.innerHTML = '';
+        return;
+      }
+      // 每 15 秒把最新的一份数据交给后端，别人来拉时拿到的是当下的状态。
+      if (Date.now() - lastPublish > 15000) await publish();
+      if (!alive()) return;
+      const peers = (await api.lanSyncPeers()) || [];
+      if (!alive()) return;
+      renderSelf(status);
+      renderPeers(peers);
+      if (busy) return;
+      const inbox = (await api.lanSyncInbox()) || [];
+      if (!alive() || !inbox.length) return;
+      busy = true;
+      const item = inbox[inbox.length - 1];
+      // 先解包：解析失败要在这里就露出来，别卡在 busy=true 上让轮询再也不继续。
+      let incoming;
+      try {
+        incoming = JSON.parse(item.payload);
+      } catch {
+        busy = false;
+        showLanState('收到的配置包不是合法 JSON，已丢弃', 'error');
+        return;
+      }
+      const ok = await confirmDialog({
+        title: '收到配置包',
+        text: `「${item.from || item.address}」发来一份配置（${formatBytes(item.bytes)}）：${describeBundleContents(
+          incoming
+        )}。应用后会覆盖本机同名数据。`,
+        okLabel: '应用',
+        danger: true,
+      });
+      busy = false;
+      if (!alive() || !ok) {
+        if (alive()) showLanState('已忽略这次收到的配置');
+        return;
+      }
+      try {
+        const summary = await applyImport(incoming);
+        if (!alive()) return;
+        setSetting('sync.lastSyncAt', Date.now());
+        showLanState(`已应用对端配置：${describeImport(summary)}，正在重新载入…`, 'success');
+        setTimeout(() => location.reload(), 900);
+      } catch (error) {
+        showLanState(`应用失败：${String(error?.message || error)}`, 'error');
+      }
+    } catch (error) {
+      if (!alive()) return;
+      lanPeers.innerHTML = `<div class="lan-empty">${escapeHtml(String(error?.message || error))}</div>`;
+    }
+  };
+
+  lan.querySelector('#lan-connect').addEventListener('click', async () => {
+    const raw = lan.querySelector('#lan-address').value.trim();
+    if (!raw) return;
+    const [address, portText] = raw.replace(/^https?:\/\//, '').split(':');
+    const port = Number(portText) || 23244;
+    showLanState(`正在连接 ${address}:${port}…`);
+    try {
+      const peer = await api.lanSyncProbe(address, port);
+      if (!peer) throw new Error('浏览器演示模式没有局域网服务');
+      if (!peer.token) throw new Error('对方版本过旧，没有配对令牌，请两边都升级');
+      // 逐个累积：连着连过几台设备时，广播发现不到的那几台都要留在列表里。
+      manualPeers = [
+        ...manualPeers.filter((item) => item.address !== peer.address || item.port !== peer.port),
+        peer,
+      ];
+      showLanState(`已找到「${peer.name || address}」，它下面的按钮可以直接拉取或发送`, 'success');
+      await tick();
+    } catch (error) {
+      showLanState(`连不上 ${address}:${port}：${String(error?.message || error)}`, 'error');
+    }
+  });
+
+  // 启动服务（已在跑就只返回状态），然后开始轮询。离页即停服务与定时器。
+  (async () => {
+    await api.lanSyncStart().catch((error) => {
+      if (alive()) showLanState(String(error?.message || error), 'error');
+    });
+    if (!alive()) return;
+    await tick();
+    if (!alive()) return;
+    if (!syncPollTimer) syncPollTimer = setInterval(tick, 2000);
+  })();
+
+
+  // ④ WebDAV 同步：整包上传/下载，不做字段级合并。
+  const config = state.settings.sync.webdav;
+  const sync = document.createElement('div');
+  sync.className = 'tool-card';
+  sync.innerHTML = `
+    <h3>WebDAV 同步</h3>
+    <p>把整份同步包（内容见本节末尾的清单）传到自己的 WebDAV（群晖、坚果云、Nextcloud 等），
+       多台机器共用同一份数据；跨网络也能用。</p>
+    <div class="sync-form">
+      <label class="sync-field"><span>服务器地址</span>
+        <input class="input" id="dav-url" placeholder="https://nas.local:5006/dav/starveil/" value="${escapeHtml(config.url)}" /></label>
+      <label class="sync-field"><span>文件名</span>
+        <input class="input" id="dav-path" placeholder="starveil-sync.json" value="${escapeHtml(config.path)}" /></label>
+      <label class="sync-field"><span>用户名</span>
+        <input class="input" id="dav-user" value="${escapeHtml(config.username)}" autocomplete="off" /></label>
+      <label class="sync-field"><span>密码</span>
+        <input class="input" id="dav-pass" type="password" value="${escapeHtml(config.password)}" autocomplete="off" /></label>
+      <div class="sync-toggles">
+        <div class="sync-toggle"><span>允许自签证书</span><button class="switch" id="dav-insecure" aria-checked="${config.insecureTls}"></button></div>
+        <div class="sync-toggle"><span>启动时自动拉取远端</span><button class="switch" id="dav-autopull" aria-checked="${config.autoPull}"></button></div>
+      </div>
+    </div>
+    <div class="tool-actions">
+      <button class="btn" id="dav-test">${icon('link', 16)} 测试连接</button>
+      <button class="btn primary" id="dav-upload">${icon('upload', 16)} 上传覆盖云端</button>
+      <button class="btn" id="dav-download">${icon('download', 16)} 下载覆盖本机</button>
+    </div>
+    <div id="dav-state"></div>`;
+  content.appendChild(sync);
+
+  const davState = sync.querySelector('#dav-state');
+  const showState = (text, tone = 'info') => {
+    davState.innerHTML = `<div class="pill-note" style="margin-top:14px">${icon(tone === 'error' ? 'info' : 'check', 16)}<div>${escapeHtml(text)}</div></div>`;
+  };
+  const readForm = () => {
+    const next = {
+      url: sync.querySelector('#dav-url').value.trim(),
+      path: sync.querySelector('#dav-path').value.trim() || 'starveil-sync.json',
+      username: sync.querySelector('#dav-user').value.trim(),
+      password: sync.querySelector('#dav-pass').value,
+      insecureTls: sync.querySelector('#dav-insecure').getAttribute('aria-checked') === 'true',
+      autoPull: sync.querySelector('#dav-autopull').getAttribute('aria-checked') === 'true',
+    };
+    setSetting('sync.webdav', next);
+    return next;
+  };
+  const target = () => webdavUrl(readForm());
+
+  sync.querySelectorAll('.switch').forEach((button) => {
+    button.addEventListener('click', () => {
+      button.setAttribute('aria-checked', String(button.getAttribute('aria-checked') !== 'true'));
+      readForm();
+    });
+  });
+  for (const id of ['#dav-url', '#dav-path', '#dav-user', '#dav-pass']) {
+    sync.querySelector(id).addEventListener('change', readForm);
+  }
+
+  sync.querySelector('#dav-test').addEventListener('click', async () => {
+    const cfg = readForm();
+    try {
+      const info = await api.webdavTest(target(), cfg.username, cfg.password, cfg.insecureTls);
+      // 浏览器演示模式下命令会返回 null，这里给一句明确的提示而不是 TypeError。
+      if (!info) throw new Error('浏览器演示模式没有后端，WebDAV 只能在应用内使用');
+      showState(
+        info.exists
+          ? `连接正常，云端已有同步文件${info.modified ? `（${info.modified}）` : ''}`
+          : '连接正常，云端还没有同步文件，可以直接上传'
+      );
+    } catch (error) {
+      showState(String(error), 'error');
+    }
+  });
+
+  sync.querySelector('#dav-upload').addEventListener('click', async () => {
+    const cfg = readForm();
+    try {
+      const bundle = buildBundle();
+      await api.webdavUpload(target(), cfg.username, cfg.password, JSON.stringify(bundle, null, 2), cfg.insecureTls);
+      setSetting('sync.lastSyncAt', Date.now());
+      showState('已上传，云端文件被本机数据覆盖');
+    } catch (error) {
+      showState(String(error), 'error');
+    }
+  });
+
+  sync.querySelector('#dav-download').addEventListener('click', async () => {
+    const cfg = readForm();
+    // 先下载再确认，确认框列出包内实际内容。
+    showState('正在读取云端文件…');
+    try {
+      const payload = await api.webdavDownload(target(), cfg.username, cfg.password, cfg.insecureTls);
+      const incoming = JSON.parse(payload.content);
+      const ok = await confirmDialog({
+        title: '下载覆盖本机',
+        text: `云端的${describeBundleContents(incoming)}会合并进本机：同名条目以对方为准，本机独有的保留（设置整段按对方覆盖）。`,
+        okLabel: '覆盖',
+        danger: true,
+      });
+      if (!ok) {
+        showState('已取消，本机数据没有改动');
+        return;
+      }
+      const summary = await applyImport(incoming);
+      setSetting('sync.lastSyncAt', Date.now());
+      showState(`已从云端同步：${describeImport(summary)}，正在重新载入…`);
+      setTimeout(() => location.reload(), 900);
+    } catch (error) {
+      showState(String(error), 'error');
+    }
+  });
+
+  const tip = document.createElement('div');
+  tip.className = 'pill-note';
+  tip.style.marginTop = '14px';
+  tip.innerHTML = `${icon('info', 16)}<div>账号密码以明文存在本机设置里，别在公用电脑上保存。
+    冲突处理只有「整包覆盖」，不做字段级合并；自动拉取只在云端比本机新时才应用。</div>`;
+  sync.appendChild(tip);
+
+  const syncScope = document.createElement('div');
+  syncScope.style.marginTop = '10px';
+  syncScope.innerHTML = bundleScopeNote();
+  sync.appendChild(syncScope);
+}
+
+/// 选一个 JSON 文件交给回调处理。

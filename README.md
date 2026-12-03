@@ -113,25 +113,40 @@ exe 同级存在 `portable.txt` 时按便携模式运行，数据与日志改存
 ```
 Starveil/
 ├─ src-tauri/
-│  ├─ src/                  命令层、WebDAV、局域网同步、Windows 集成
-│  ├─ src/lib.rs            推荐 / 搜索 / 分类 / 房间 / 取流 / 弹幕 / 登录
-│  ├─ src/main.rs           桌面入口（安卓入口是 lib.rs 的 mobile_entry_point）
+│  ├─ src/
+│  │  ├─ lib.rs             状态、公共辅助函数、run() 与命令注册
+│  │  ├─ main.rs            桌面入口（安卓入口是 lib.rs 的 mobile_entry_point）
+│  │  ├─ commands/          按域拆分的 IPC 命令
+│  │  │                     catalog / room / platform / danmaku / login / logs / sync / clipboard
+│  │  ├─ lan_sync.rs        局域网同步（UDP 发现 + HTTP 传输）
+│  │  ├─ webdav.rs          WebDAV 同步
+│  │  └─ flv / fonts / logging / win32.rs
 │  ├─ gen/android/          Android 工程，MainActivity.kt 提供方向 / 小窗 / 系统栏桥接
 │  └─ vendor/live_core/     内嵌直播协议层（五站）
 ├─ web/
 │  ├─ index.html            首帧前按皮肤预涂 data-skin / data-theme
-│  ├─ skins/                registry.js + <id>/skin.css（+ 可选 icons.js）
-│  ├─ styles.css            外壳、控件、弹窗（只消费皮肤变量）
-│  ├─ pages.css             首页 / 分类 / 关注 / 设置 / 搜索
-│  ├─ room.css              直播间、弹幕、聊天、播放控制
-│  ├─ mobile.css            移动端布局（全部挂在 html.is-mobile 下）
-│  ├─ js/                   app / api / store / danmaku / tooltip / titlebar / pages/
+│  ├─ css/                  styles（外壳与变量）、pages（列表页）、settings / search / history /
+│  │                        account / sync、room-stage / room-chat / room-panel、mobile
+│  ├─ skins/                base.css 派生层、motion.css、<id>/skin.css
+│  ├─ js/
+│  │  ├─ app.js             路由与页面外壳
+│  │  ├─ api / store / ui / icons / motion / tooltip / titlebar / log.js
+│  │  ├─ pages/             一级页面；pages/settings/ 拆分设置分区
+│  │  ├─ room/              直播间按域拆分：frame / playback / chat-core / chat-window /
+│  │  │                     chat-tabs / menus / layout / sc / danmaku / danmaku-source /
+│  │  │                     dual-panel / delay / room-info / controls / boot / config / format
+│  │  ├─ danmaku/           自研弹幕引擎：调度、位图、2D / WebGPU 后端、Worker
+│  │  ├─ theme/             皮肤注册、皮肤包、覆盖项、皮肤图标
+│  │  └─ sync/              同步包结构与「数据同步」页
 │  └─ vendor/               mpegts.js、hls.js、cryptojs、qrcode
 ├─ tools/                   check-skin / serve / cdp / shot / make_icon
-├─ docs/                    皮肤协议与组件变量、弹幕引擎设计、界面截图
+├─ docs/                    皮肤协议与组件变量、弹幕引擎设计、平台协议
 ├─ dist/                    本机发布产物（可执行文件不入库）
 └─ .github/workflows/       CI：Windows 与 Android 并行构建，手动触发
 ```
+
+直播间以 `web/js/pages/room.js` 为编排入口：先由各 `room/*` 模块把函数注册到共享状态，
+再按固定顺序初始化，页面行为与单文件版本一致。CSS 按加载顺序拼接，拆分不改变层叠关系。
 
 ## 后端命令
 

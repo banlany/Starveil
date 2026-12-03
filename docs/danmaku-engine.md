@@ -1,7 +1,7 @@
 # 弹幕引擎
 
-弹幕的轨道调度、位图光栅化与绘制由本项目实现。`web/js/danmaku.js` 是对外入口，转出
-`createDanmakuLayer` 与设置页共用的档位表。房间页只调用 `send()`、`update()`、`setEnabled()`、
+弹幕的轨道调度、位图光栅化与绘制由本项目实现。`web/js/danmaku/index.js` 是对外入口，转出
+`createDanmakuLayer` 与设置页共用的档位表。`web/js/pages/room.js` 只调用 `send()`、`update()`、`setEnabled()`、
 `clear()`、`destroy()`。
 
 ## 1. 模块
@@ -14,11 +14,11 @@
 | `danmaku/scheduler.js` | 队列、分桶避让、速度、回收（无 DOM、无 canvas） |
 | `danmaku/tex.js` | 文本与表情位图、LRU 缓存、每帧光栅化预算 |
 | `danmaku/backend-2d.js` | Canvas 2D 清屏与 `drawImage` |
-| `danmaku/backend-webgpu.js` | 2048² 图集 + 实例化四边形合成 |
+| `danmaku/backend-webgpu.js` | 1024² 起步、按需扩容的图集 + 实例化四边形合成 |
 | `danmaku/config.js` | 默认值、档位表、性能档 |
 | `danmaku/emoticon-text.js` | 关闭表情时的正文回退文本 |
 
-`room.js` 负责安全边距（`.danmaku-layer` 的 `top` / `bottom`）、去重、屏蔽与消息转发；
+`web/js/room/` 负责安全边距（`.danmaku-layer` 的 `top` / `bottom`）、去重、屏蔽与消息转发；
 弹幕层只处理剩余区域内的轨道。
 
 ## 2. 运行模式
@@ -238,7 +238,7 @@ v      = vBase * (1 + 0.35 * min(1, w / (0.6 * W)))
 
 ## 11. 边界
 
-- 重复弹幕过滤、屏蔽词、SC 过滤在 `room.js`，不进引擎。
+- 重复弹幕过滤、屏蔽词、SC 过滤在 `web/js/room/`，不进引擎。
 - `safeTop` / `safeBottom` 由容器留白实现，引擎只感知留白后的尺寸。
 - 渲染后端切换会清空屏上弹幕；字号与样式切换不会。
 - 弹幕绘制不读取视频时间轴：缓冲、暂停、断流时弹幕照常滚动。

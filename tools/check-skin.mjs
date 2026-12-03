@@ -4,7 +4,7 @@
 // 用法：node tools/check-skin.mjs  [--verbose]
 //
 // 检查项：
-//   1. 组件 CSS（styles/pages/room/mobile）里出现颜色字面量、非零圆角数字、
+//   1. 组件 CSS（web/css/）里出现颜色字面量、非零圆角数字、
 //      非变量字体就报错；确有必要的行尾写 `/* skin:allow 原因 */` 放行。
 //   2. 内置皮肤的 skin.css 必须存在，且定义了自己 id 对应的两块作用域。
 //   3. 组件里 `var(--x)` 用到的每个变量，在 base.css + 皮肤合并后必须有定义。
@@ -15,14 +15,18 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { OVERRIDE_KEYS } from '../web/skins/overrides.js';
+import { OVERRIDE_KEYS } from '../web/js/theme/overrides.js';
 import { MOTION_MODES, sanitizeMotion } from '../web/js/motion.js';
-import { BUILTIN_SKINS, TITLEBAR_MODES, skinAllowsAccent, skinAllowsFont, skinAllowsOverrides } from '../web/skins/registry.js';
-import { PACK_FORMAT, PACK_VERSION, packCss, sanitizeSkinPack } from '../web/skins/pack.js';
+import { BUILTIN_SKINS, TITLEBAR_MODES, skinAllowsAccent, skinAllowsFont, skinAllowsOverrides } from '../web/js/theme/registry.js';
+import { PACK_FORMAT, PACK_VERSION, packCss, sanitizeSkinPack } from '../web/js/theme/pack.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const WEB = path.join(ROOT, 'web');
-const COMPONENT_FILES = ['styles.css', 'pages.css', 'room.css', 'mobile.css'];
+const COMPONENT_FILES = [
+  'css/styles.css', 'css/pages.css', 'css/settings.css', 'css/search.css',
+  'css/history.css', 'css/account.css', 'css/sync.css', 'css/pages-tail.css',
+  'css/room-stage.css', 'css/room-chat.css', 'css/room-panel.css', 'css/mobile.css',
+];
 const VERBOSE = process.argv.includes('--verbose');
 
 /// 运行时由 JS 写进去、或者由布局文件自己声明的变量，不算皮肤契约的一部分。
@@ -39,7 +43,7 @@ const RUNTIME_VARS = new Set([
   '--font-user',
   // room.js 把弹幕字体写到聊天列表上（设置 → 弹幕 → 字体）
   '--dm-font',
-  // styles.css / mobile.css 里的布局尺寸
+  // css/styles.css / css/mobile.css 里的布局尺寸
   '--rail-width',
   '--topbar-height',
   '--titlebar-height',
@@ -47,7 +51,7 @@ const RUNTIME_VARS = new Set([
   '--safe-bottom',
   '--safe-left',
   '--safe-right',
-  // MainActivity 把系统栏与键盘高度注入 root，--safe-* 由 mobile.css 派生
+  // MainActivity 把系统栏与键盘高度注入 root，--safe-* 由 css/mobile.css 派生
   '--sys-safe-top',
   '--sys-safe-bottom',
   '--sys-safe-left',
@@ -208,27 +212,27 @@ const entries = BUILTIN_SKINS.map((skin) => ({
   allowOverrides: skin.allowOverrides,
 }));
 
-if (!entries.length) problems.push('web/skins/registry.js: BUILTIN_SKINS 里没有皮肤');
+if (!entries.length) problems.push('web/js/theme/registry.js: BUILTIN_SKINS 里没有皮肤');
 for (const entry of entries) {
   if (!entry.accent) {
-    problems.push(`web/skins/registry.js: 皮肤 "${entry.id}" 没有声明 accents（第一项就是默认主题色）`);
+    problems.push(`web/js/theme/registry.js: 皮肤 "${entry.id}" 没有声明 accents（第一项就是默认主题色）`);
   }
   if (!TITLEBAR_MODES.includes(entry.titlebar)) {
-    problems.push(`web/skins/registry.js: 皮肤 "${entry.id}" 的 titlebar 不在 TITLEBAR_MODES 里`);
+    problems.push(`web/js/theme/registry.js: 皮肤 "${entry.id}" 的 titlebar 不在 TITLEBAR_MODES 里`);
   }
   for (const key of ['allowAccent', 'allowUserFont', 'allowOverrides']) {
     if (entry[key] !== undefined && typeof entry[key] !== 'boolean') {
-      problems.push(`web/skins/registry.js: 皮肤 "${entry.id}" 的 ${key} 只能是布尔值或省略`);
+      problems.push(`web/js/theme/registry.js: 皮肤 "${entry.id}" 的 ${key} 只能是布尔值或省略`);
     }
   }
   if (skinAllowsAccent(entry.id) !== (entry.allowAccent !== false)) {
-    problems.push(`web/skins/registry.js: 皮肤 "${entry.id}" 的 allowAccent 与 skinAllowsAccent() 不一致`);
+    problems.push(`web/js/theme/registry.js: 皮肤 "${entry.id}" 的 allowAccent 与 skinAllowsAccent() 不一致`);
   }
   if (skinAllowsFont(entry.id) !== (entry.allowUserFont !== false)) {
-    problems.push(`web/skins/registry.js: 皮肤 "${entry.id}" 的 allowUserFont 与 skinAllowsFont() 不一致`);
+    problems.push(`web/js/theme/registry.js: 皮肤 "${entry.id}" 的 allowUserFont 与 skinAllowsFont() 不一致`);
   }
   if (skinAllowsOverrides(entry.id) !== (entry.allowOverrides !== false)) {
-    problems.push(`web/skins/registry.js: 皮肤 "${entry.id}" 的 allowOverrides 与 skinAllowsOverrides() 不一致`);
+    problems.push(`web/js/theme/registry.js: 皮肤 "${entry.id}" 的 allowOverrides 与 skinAllowsOverrides() 不一致`);
   }
 }
 
@@ -253,10 +257,10 @@ if (!fs.existsSync(baseFile)) {
 
 for (const entry of entries) {
   if (!/^[a-z0-9][a-z0-9-]*$/.test(entry.id)) {
-    problems.push(`web/skins/registry.js: 皮肤 id "${entry.id}" 只能用小写字母、数字、短横线`);
+    problems.push(`web/js/theme/registry.js: 皮肤 id "${entry.id}" 只能用小写字母、数字、短横线`);
   }
   if (!entry.modes.length) {
-    problems.push(`web/skins/registry.js: 皮肤 "${entry.id}" 没有声明 modes`);
+    problems.push(`web/js/theme/registry.js: 皮肤 "${entry.id}" 没有声明 modes`);
   }
   const file = path.join(WEB, 'skins', entry.id, 'skin.css');
   if (!fs.existsSync(file)) {
@@ -283,11 +287,11 @@ for (const entry of entries) {
   }
   // 标了 icons: true 的皮肤必须真的有图标表，否则运行时只会静默退回基础图标。
   if (entry.icons) {
-    const iconFile = path.join(WEB, 'skins', entry.id, 'icons.js');
+    const iconFile = path.join(WEB, 'js', 'theme', `icons-${entry.id}.js`);
     if (!fs.existsSync(iconFile)) {
-      problems.push(`web/skins/${entry.id}/icons.js 不存在（registry 里这套皮肤标了 icons: true）`);
+      problems.push(`web/js/theme/icons-${entry.id}.js 不存在（registry 里这套皮肤标了 icons: true）`);
     } else if (!/ICON_PATHS/.test(read(iconFile))) {
-      problems.push(`web/skins/${entry.id}/icons.js: 必须导出 ICON_PATHS（只写要覆盖的图标名）`);
+      problems.push(`web/js/theme/icons-${entry.id}.js: 必须导出 ICON_PATHS（只写要覆盖的图标名）`);
     }
   }
   // 收集所有 skin 里定义过的变量（含浅色块）
@@ -354,7 +358,7 @@ for (const [name, where] of usedVars) {
 
 for (const key of OVERRIDE_KEYS) {
   if (!definedVars.has(key)) {
-    problems.push(`web/skins/overrides.js: ${key} 没有定义：皮肤里补上，或从覆盖层移除`);
+    problems.push(`web/js/theme/overrides.js: ${key} 没有定义：皮肤里补上，或从覆盖层移除`);
   }
 }
 
@@ -391,11 +395,11 @@ if (fs.existsSync(iconsFile)) {
 }
 if (baseIconNames.size) {
   for (const entry of entries) {
-    const skinIcons = path.join(WEB, 'skins', entry.id, 'icons.js');
+    const skinIcons = path.join(WEB, 'js', 'theme', `icons-${entry.id}.js`);
     if (!fs.existsSync(skinIcons)) continue;
     for (const m of read(skinIcons).matchAll(ICON_NAME)) {
       if (!baseIconNames.has(m[1])) {
-        problems.push(`web/skins/${entry.id}/icons.js: "${m[1]}" 不是 js/icons.js 里的图标名（写错名字会静默不生效）`);
+        problems.push(`web/js/theme/icons-${entry.id}.js: "${m[1]}" 不是 js/icons.js 里的图标名（写错名字会静默不生效）`);
       }
     }
   }
@@ -429,22 +433,22 @@ const samplePack = {
 
 const valid = sanitizeSkinPack(samplePack);
 if (!valid.ok) {
-  problems.push(`web/skins/pack.js: 合法皮肤包被拒：${valid.error}`);
+  problems.push(`web/js/theme/pack.js: 合法皮肤包被拒：${valid.error}`);
 } else {
   const css = packCss(valid.pack);
   if (!css.includes('html[data-skin-pack="oled"]') || !css.includes('[data-theme="light"]')) {
-    problems.push('web/skins/pack.js: packCss 缺少深色或浅色作用域');
+    problems.push('web/js/theme/pack.js: packCss 缺少深色或浅色作用域');
   }
   if (!css.includes('--accent: #6f9dff')) {
-    problems.push('web/skins/pack.js: packCss 没有补上首帧 --accent');
+    problems.push('web/js/theme/pack.js: packCss 没有补上首帧 --accent');
   }
   if (valid.pack.allowAccent !== true || valid.pack.allowUserFont !== true || valid.pack.allowOverrides !== true) {
-    problems.push('web/skins/pack.js: 皮肤包缺省应开放主题色、界面字体与高级外观');
+    problems.push('web/js/theme/pack.js: 皮肤包缺省应开放主题色、界面字体与高级外观');
   }
 }
 const lockedPack = sanitizeSkinPack({ ...samplePack, allowAccent: false, allowUserFont: false, allowOverrides: false });
 if (!lockedPack.ok || lockedPack.pack.allowAccent !== false || lockedPack.pack.allowUserFont !== false || lockedPack.pack.allowOverrides !== false) {
-  problems.push('web/skins/pack.js: 皮肤包显式锁定主题色、字体与高级外观没有生效');
+  problems.push('web/js/theme/pack.js: 皮肤包显式锁定主题色、字体与高级外观没有生效');
 }
 
 for (const [label, raw] of [

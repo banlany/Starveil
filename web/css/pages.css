@@ -1,0 +1,555 @@
+/* ============================================================
+   一级页面：首页 / 分类 / 关注 / 设置 / 搜索
+   ============================================================ */
+
+/* ------------------------------------------------------------ 首页 */
+
+.page-pad {
+  padding: 4px var(--page-pad) 42px;
+}
+
+.home-page {
+  min-height: 100%;
+}
+
+.home-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px var(--page-pad) 2px;
+  color: var(--dim);
+  font-size: 12px;
+}
+
+.home-status .dot-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.dot-live::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--success);
+  box-shadow: 0 0 0 3px var(--success-soft);
+}
+
+/* 请求失败：红灯 + 灯后跟错误摘要，占位卡片不动。 */
+.home-status.is-error .dot-live {
+  color: var(--muted);
+}
+
+.home-status.is-error .dot-live::before {
+  background: var(--danger);
+  box-shadow: 0 0 0 3px var(--danger-soft);
+}
+
+.home-status .status-retry {
+  color: var(--accent);
+  font-size: 12px;
+}
+
+.home-status .status-retry[hidden] {
+  display: none;
+}
+
+.home-status .sort {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.home-status-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.page-error {
+  margin: 20px 24px;
+  padding: 18px 20px;
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--danger) 8%, transparent);
+  border: 1px solid color-mix(in srgb, var(--danger) 16%, transparent);
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.7;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.page-error .btn {
+  margin-left: auto;
+  flex: none;
+}
+
+/* ------------------------------------------------------------ 分类 */
+
+.category-page {
+  padding: 6px var(--page-pad) 60px;
+}
+
+.category-section {
+  padding: 22px 0 8px;
+}
+
+.category-section + .category-section {
+  border-top: 1px solid var(--line);
+}
+
+.category-title {
+  margin: 0 0 18px;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+}
+
+.category-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  gap: 20px 8px;
+}
+
+.category-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  padding: 4px 2px;
+  border-radius: var(--tile-radius);
+  color: var(--muted);
+  transition: color var(--dur-fast) var(--ease), background var(--dur-fast) var(--ease);
+}
+
+.category-item:hover {
+  color: var(--fg);
+  background: var(--surface);
+}
+
+.category-icon {
+  width: 50px;
+  height: 50px;
+  border-radius: var(--tile-radius);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--surface);
+  color: var(--dim);
+  font-size: 18px;
+  font-weight: 600;
+  flex: none;
+}
+
+.category-icon img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.category-name {
+  max-width: 96px;
+  font-size: 12.5px;
+  line-height: 1.35;
+  text-align: center;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  min-height: 17px;
+}
+
+.category-more {
+  min-height: 50px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+  font-size: 12.5px;
+  border-radius: var(--radius-md);
+}
+
+.category-more:hover {
+  color: var(--fg);
+  background: var(--surface);
+}
+
+/* ------------------------------------------------------------ 次级页面外壳 */
+
+.subpage {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+
+.subpage-header {
+  position: sticky;
+  top: 0;
+  z-index: 12;
+  height: 62px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  backdrop-filter: var(--panel-blur);
+}
+
+.subpage-header h1 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  max-width: 58%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.subpage-header .back-btn {
+  position: absolute;
+  left: 18px;
+}
+
+.subpage-header .header-extra {
+  position: absolute;
+  right: 18px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.subpage-body {
+  flex: 1;
+  padding: 4px var(--page-pad) 46px;
+  min-height: 0;
+}
+
+/* ------------------------------------------------------------ 分类房间 */
+
+.floating-refresh {
+  position: fixed;
+  right: 30px;
+  bottom: 30px;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: var(--shadow-2);
+  z-index: 20;
+  transition: transform var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease), background var(--dur-fast) var(--ease);
+}
+
+.floating-refresh:hover {
+  color: var(--fg);
+  background: var(--surface-3);
+  transform: rotate(24deg);
+}
+
+/* ------------------------------------------------------------ 关注 */
+
+.follow-page {
+  min-height: 100%;
+  padding-bottom: 50px;
+}
+
+/* 吸顶零高度哨兵：它的可见性决定顶栏要不要加分隔阴影 */
+.follow-sticky-sentinel {
+  height: 0;
+  overflow: hidden;
+}
+
+/* 头部与工具栏吸顶，背景需不透明。 */
+.follow-sticky {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: var(--bg);
+  border-bottom: 1px solid transparent;
+  transition: border-color var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease);
+}
+
+.follow-sticky.is-stuck {
+  border-bottom-color: var(--line);
+  box-shadow: var(--shadow-line);
+}
+
+.follow-header {
+  height: 62px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 22px 0 14px;
+}
+
+.follow-header h1 {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.follow-header .header-left,
+.follow-header .header-right {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  z-index: 1;
+}
+
+.follow-toolbar {
+  padding: 4px var(--page-pad) 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.follow-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.follow-label {
+  color: var(--dim);
+  font-size: 12px;
+  min-width: 28px;
+}
+
+.follow-count {
+  margin-left: auto;
+  color: var(--dim);
+  font-size: 12px;
+}
+
+/* 关注页顶部的常驻搜索框 */
+.follow-search-row {
+  gap: 12px;
+}
+
+.follow-search-row .follow-count {
+  margin-left: auto;
+}
+
+.follow-search {
+  position: relative;
+  flex: 1;
+  max-width: 320px;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+}
+
+.follow-search input {
+  width: 100%;
+  height: 34px;
+  padding: 0 36px 0 14px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--fg);
+  font-size: 13px;
+  outline: none;
+  transition: border-color var(--dur-fast) var(--ease), background var(--dur-fast) var(--ease);
+}
+
+.follow-search input::placeholder {
+  color: var(--dim);
+}
+
+.follow-search input:focus {
+  border-color: var(--accent);
+  background: var(--bg-elev);
+}
+
+.follow-search-go {
+  position: absolute;
+  right: 3px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+}
+
+.follow-search-go:hover {
+  color: var(--fg);
+  background: var(--surface-2);
+}
+
+/* 搜索条件 chip 末尾的清除图标 */
+.follow-search-chip .ico {
+  opacity: 0.55;
+}
+
+.follow-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--tile-min), 1fr));
+  gap: var(--tile-gap);
+  padding: 0 var(--page-pad);
+}
+
+.follow-card {
+  position: relative;
+  min-height: 178px;
+  border-radius: var(--card-radius);
+  background: var(--card-bg);
+  border: var(--card-border);
+  box-shadow: var(--card-shadow);
+  padding: 20px 16px 13px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease);
+}
+
+.follow-card:hover {
+  background: var(--row-hover);
+  transform: translateY(-2px);
+}
+
+.follow-card .avatar {
+  width: 62px;
+  height: 62px;
+  border: 2px solid var(--line-strong);
+  margin-bottom: 10px;
+}
+
+.follow-name {
+  max-width: 100%;
+  font-size: 14.5px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 名字 + 状态/平台/标签一组：卡片模式竖排居中，列表模式靠左并占满中间那一列。 */
+.follow-text {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.follow-meta {
+  margin-top: 7px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 11.5px;
+}
+
+.follow-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.follow-status::before {
+  content: "";
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--dim);
+}
+
+.follow-status.live::before {
+  background: var(--success);
+}
+
+.follow-actions {
+  margin-top: auto;
+  padding-top: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 22px;
+  color: var(--dim);
+}
+
+.follow-actions button {
+  color: var(--dim);
+  display: flex;
+  padding: 4px;
+}
+
+.follow-actions button:hover {
+  color: var(--fg);
+}
+
+.follow-actions button.active {
+  color: var(--accent);
+}
+
+.follow-actions .remove-btn:hover {
+  color: var(--danger);
+}
+
+.follow-card .card-platform {
+  position: absolute;
+  right: 11px;
+  top: 11px;
+}
+
+.follow-card .card-platform .platform-img {
+  width: 17px;
+  height: 17px;
+}
+
+.follow-list-view {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 var(--page-pad);
+}
+
+.follow-list-view .follow-card {
+  min-height: 72px;
+  padding: 10px 16px;
+  flex-direction: row;
+  align-items: center;
+  gap: 14px;
+}
+
+.follow-list-view .follow-card .avatar {
+  width: 44px;
+  height: 44px;
+  margin: 0;
+}
+
+/* 列表模式：头像 | 名称与状态（竖排） | 右侧操作按钮。 */
+.follow-list-view .follow-text {
+  align-items: flex-start;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.follow-list-view .follow-meta {
+  margin-top: 4px;
+}
+
+/* 列表模式隐藏平台角标（名称里已含平台），卡片模式保留。 */
+.follow-list-view .follow-card .card-platform {
+  display: none;
+}
+
+.follow-list-view .follow-actions {
+  margin: 0 0 0 auto;
+  padding: 0;
+}

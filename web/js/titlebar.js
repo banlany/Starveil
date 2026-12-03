@@ -3,7 +3,7 @@
 import { macIcon, winIcon } from './icons.js';
 import { IS_MOBILE } from './platform.js';
 import { currentSkin } from './store.js';
-import { TITLEBAR_MODES } from '../skins/registry.js';
+import { TITLEBAR_MODES } from './theme/registry.js';
 
 const windowApi = () => window.__TAURI__?.window;
 

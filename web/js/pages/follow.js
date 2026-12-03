@@ -2,7 +2,7 @@
 import { api, formatOnline, formatCount } from '../api.js';
 import { icon, PLATFORM_META, platformIcon } from '../icons.js';
 import { applyTheme, followKey, loadFollow, loadLogin, recentVisitCounts, removeFollow, state, updateFollow } from '../store.js';
-import { importData } from '../importer.js';
+import { importData } from '../sync/bundle.js';
 import { refreshFollowStatus as pullFollowStatus } from '../follow-refresh.js';
 import { IS_MOBILE } from '../platform.js';
 import { avatarHtml, bindImageFallback, confirmDialog, emptyState, escapeHtml, loadMore, openMenu, promptDialog, saveJsonFile, toast } from '../ui.js';

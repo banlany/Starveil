@@ -1,0 +1,149 @@
+/* ------------------------------------------------------------ 观看记录 */
+
+.history-grid .room-title {
+  font-size: 14px;
+}
+
+.history-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 12px;
+}
+
+/* ------------------------------------------------------------ 观看统计 */
+
+/* 分段切换的淡入；填充用 backwards。 */
+@keyframes pane-in {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.pane-in {
+  animation: pane-in var(--dur-base) var(--ease) backwards;
+}
+
+/* 分段控件的外观在 styles.css（与关注页 chip、SC 页签共用）。
+   一组独占一行：观看记录页的「记录/统计」与时间范围分成两行，避免两组挤成一条。 */
+.segmented {
+  display: flex;
+  flex-wrap: wrap;
+  width: fit-content;
+  margin-bottom: 12px;
+}
+
+.stats-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.stats-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 16px;
+  background: var(--card-bg);
+  border: var(--card-border);
+  border-radius: var(--card-radius);
+  box-shadow: var(--card-shadow);
+}
+
+.stats-card span {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.stats-card strong {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--fg);
+}
+
+.stats-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.stats-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 14px;
+  text-align: left;
+  color: var(--fg);
+  background: var(--card-bg);
+  border: var(--card-border);
+  border-radius: var(--card-radius);
+  transition: background var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease);
+}
+
+.stats-row:hover {
+  background: var(--row-hover);
+  border-color: var(--line-strong);
+}
+
+.stats-rank {
+  width: 20px;
+  flex: none;
+  color: var(--dim);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.stats-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.stats-main b {
+  font-size: 13.5px;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stats-bar {
+  height: 5px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-3);
+  overflow: hidden;
+}
+
+.stats-bar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+}
+
+.stats-value {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+}
+
+.stats-value b {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--fg);
+}
+
+.stats-value small {
+  color: var(--dim);
+  font-size: 11.5px;
+}

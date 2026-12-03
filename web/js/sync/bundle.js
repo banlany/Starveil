@@ -1,10 +1,10 @@
 // 外部数据导入与同步包构建。
 // 支持的输入：starveil 备份、中立同步包。
 
-import { canonicalImage, ENABLED_PLATFORMS, normalizePlatform, roomUrl } from './api.js';
-import { hasSkin } from '../skins/registry.js';
-import { sanitizeOverrides } from '../skins/overrides.js';
-import { sanitizeMotion } from './motion.js';
+import { canonicalImage, ENABLED_PLATFORMS, normalizePlatform, roomUrl } from '../api.js';
+import { hasSkin } from '../theme/registry.js';
+import { sanitizeOverrides } from '../theme/overrides.js';
+import { sanitizeMotion } from '../motion.js';
 import {
   ACCOUNT_PLATFORMS,
   applyTheme,
@@ -24,7 +24,7 @@ import {
   saveLogin,
   saveSettings,
   state,
-} from './store.js';
+} from '../store.js';
 
 /// 同步包版本号；v2 起含搜索历史与观看统计。
 const BUNDLE_VERSION = 2;

@@ -7,7 +7,7 @@
 //   desc           设置页说明
 //   accents        主题色清单，第一项为默认色；可选 `light` 指定浅色档下的替代色值
 //   modes          支持的明暗档位，只有一项时表示锁定该档
-//   icons          为 true 时加载 `skins/<id>/icons.js` 的 ICON_PATHS；皮肤包用图标表对象
+//   icons          为 true 时加载 `js/theme/icons-<id>.js` 的 ICON_PATHS；皮肤包用图标表对象
 //   titlebar       'traffic' 表示 macOS 红绿灯，缺省为 Windows 右侧三键
 //   allowAccent    缺省开放主题色；false 锁定为 accents 第一项
 //   allowUserFont  缺省开放界面字体；false 锁定为皮肤自带字体栈
@@ -41,7 +41,7 @@ export const BUILTIN_SKINS = [
     modes: ['light'],
     // 左侧 macOS 红绿灯，颜色由 skin.css 的 --traffic-* 决定。
     titlebar: 'traffic',
-    // 自带 `skins/apple/icons.js` 图标表。
+    // 自带 `js/theme/icons-apple.js` 图标表。
     icons: true,
     // 系统蓝与系统字体是这套皮肤的一部分，主题色与界面字体都固定。
     allowAccent: false,

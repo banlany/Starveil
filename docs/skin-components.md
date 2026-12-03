@@ -138,13 +138,13 @@ SC 浮卡的文字不走 `--media-*`：卡片底色是平台档位色，字色�
 | `--icon-stroke-thin` | 窗口按钮那 10×10 的小图标线宽 |
 | `--icon-cap` `--icon-join` | 线端与拐角（`round` / `square` / `butt`） |
 
-图形本身也能整套换：`skins/<id>/icons.js` 导出 `ICON_PATHS`，只写要覆盖的名字，
+图形本身也能整套换：`js/theme/icons-<id>.js` 导出 `ICON_PATHS`，只写要覆盖的名字，
 并在 `registry.js` 里给这套皮肤标 `icons: true`。切皮肤时会就地重画已渲染的图标
 （侧栏、标题栏这些外壳不会跟着页面重渲染，靠的是这个就地重画）。
 
 会用到 `--icon-stroke` 的地方：侧栏四项（首页 / 关注 / 分类 / 设置）、页面标题的返回、
 列表行与设置行的箭头、控制条的播放/音量/弹幕/小窗/全屏、画面上的更多/分享/关注、
-聊天栏标签页、`settings.js` 里各分组的小图标。**换图形只改 `ICON_PATHS`，不要动这些组件。**
+聊天栏标签页、`pages/settings/` 里各分组的小图标。**换图形只改 `ICON_PATHS`，不要动这些组件。**
 
 可以覆盖的名字以 `web/js/icons.js` 的 `PATHS` 为准（`home` `follow` `followFilled` `category`
 `categoryFilled` `settings` `search` `back` `chevron` `refresh` `play` `volume` `fullscreen` `screen`
@@ -152,7 +152,7 @@ SC 浮卡的文字不走 `--media-*`：卡片底色是平台档位色，字色�
 `account` `sync` `moon` `sun` `contrast` `download` `upload` `shield` `info` `live`…）。
 写了不存在的名字不会生效，`check-skin` 会直接报错。
 
-苹果皮肤的 `skins/apple/icons.js` 是一份现成例子：关注是心形而不是四角星、
+苹果皮肤的 `js/theme/icons-apple.js` 是一份现成例子：关注是心形而不是四角星、
 返回只留一条 chevron、更多是横排三点、分享是「方块 + 上箭头」、设置齿轮改成平齿。
 
 ## 九、字体与动效

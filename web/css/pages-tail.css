@@ -1,0 +1,164 @@
+/* ------------------------------------------------------------ 详情页补充 */
+
+.setting-row.stack {
+  flex-wrap: wrap;
+  align-items: flex-start;
+}
+
+.setting-row.stack .setting-control {
+  display: none;
+}
+
+.setting-row.stack .settings-textarea {
+  flex-basis: 100%;
+  width: 100%;
+  padding: 8px 0 0;
+}
+
+.setting-control .value-text {
+  min-width: 48px;
+  max-width: 46vw;
+}
+
+.select-btn {
+  height: 30px;
+  padding: 0 8px;
+  border-radius: var(--radius-sm);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.select-btn:hover {
+  color: var(--fg);
+  background: var(--surface-2);
+}
+
+.select-btn .ico {
+  color: var(--dim);
+}
+
+.info-table {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  border-radius: var(--card-radius);
+  overflow: hidden;
+  border: var(--card-border);
+  background: var(--card-bg);
+}
+
+.info-table > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 14px;
+  background: var(--card-bg);
+  font-size: 12.5px;
+}
+
+.info-table > div + div {
+  border-top: var(--row-divider);
+}
+
+.info-table span {
+  color: var(--muted);
+}
+
+.info-table b {
+  color: var(--fg);
+  font-weight: 500;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+/* ------------------------------------------------------------ 卡片尺寸/密度 */
+
+body[data-card-size="small"] .room-grid {
+  --tile-min: 168px;
+  --tile-gap: 12px;
+  --tile-gap-y: 15px;
+}
+
+body[data-card-size="large"] .room-grid {
+  --tile-min: 252px;
+  --tile-gap: 18px;
+  --tile-gap-y: 24px;
+}
+
+/* ------------------------------------------------------------ 高级外观 */
+
+.override-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+input[type="range"].override-slider {
+  width: 132px;
+  height: 3px;
+  background: var(--surface-3);
+  border-radius: var(--radius-pill);
+}
+
+input[type="range"].override-slider::-webkit-slider-thumb {
+  width: 12px;
+  height: 12px;
+  background: var(--accent);
+  box-shadow: none;
+}
+
+.override-value {
+  min-width: 46px;
+  text-align: right;
+  font-size: 13px;
+  color: var(--fg-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.override-reset {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--radius-pill);
+  color: var(--muted);
+}
+
+.override-reset:hover {
+  background: var(--wash-2);
+  color: var(--fg);
+}
+
+.override-reset[hidden] {
+  display: none;
+}
+
+/* ------------------------------------------------------------ 首页尾部 */
+
+.home-tail {
+  min-height: 20px;
+}
+
+/* ------------------------------------------------------------ 响应式 */
+
+@media (max-width: 1080px) {
+  .room-title {
+    font-size: 14px;
+  }
+
+  .platform-tab {
+    padding: 0 8px;
+    font-size: 13.5px;
+    gap: 6px;
+  }
+
+  .platform-tab .platform-img {
+    width: 20px;
+    height: 20px;
+  }
+}

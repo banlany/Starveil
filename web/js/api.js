@@ -1,5 +1,5 @@
 // Tauri 命令封装。浏览器里直接打开 web/ 时退化为演示数据，方便单独调样式。
-import { douyinMsToken, signDouyinQuery } from './douyin-sign.js';
+import { douyinMsToken, signDouyinQuery } from './douyin-sign-bridge.js';
 
 const TAURI = window.__TAURI__;
 const hasTauri = Boolean(TAURI?.core?.invoke);

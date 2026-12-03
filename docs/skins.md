@@ -30,7 +30,7 @@
 
 | | 皮肤包 | 内置皮肤 |
 | --- | --- | --- |
-| 载体 | 一个 JSON 文件 | `web/skins/<id>/skin.css` + `registry.js` 一条记录 |
+| 载体 | 一个 JSON 文件 | `web/skins/<id>/skin.css` + `web/js/theme/registry.js` 一条记录 |
 | 改代码 | 不需要 | 需要 |
 | 分发 | 「设置 → 外观 → 皮肤包」导入 / 导出 | 随应用发布 |
 | 变量来源 | 指向一套内置皮肤作基底（`base`），只写差异项 | 自己写全量 |
@@ -153,7 +153,7 @@
 
 ## 4. 元数据字段
 
-`内置` 一列是 `web/skins/registry.js` 的 `BUILTIN_SKINS` 记录字段；`皮肤包` 一列是 JSON 字段。
+`内置` 一列是 `web/js/theme/registry.js` 的 `BUILTIN_SKINS` 记录字段；`皮肤包` 一列是 JSON 字段。
 
 | 字段 | 皮肤包 | 内置 | 取值 / 约束 | 作用 |
 | --- | --- | --- | --- | --- |
@@ -170,7 +170,7 @@
 | `allowUserFont` | 可选 | 可选 | 布尔，缺省 `true` | 用户能否改界面字体 |
 | `allowOverrides` | 可选 | 可选 | 布尔，缺省 `true` | 用户能否调整高级外观（形状 / 间距 / 动效 / 密度） |
 | `vars` | 必填 | — | `{ dark: {}, light: {} }` | 差异变量，见 §7 |
-| `icons` | 可选 | 可选 | 图标名 → SVG 片段；内置侧写 `icons: true` + `icons.js` | 图形覆盖，见 §11 |
+| `icons` | 可选 | 可选 | 图标名 → SVG 片段；内置侧写 `icons: true` + `js/theme/icons-<id>.js` | 图形覆盖，见 §11 |
 
 `accents` 每一项：
 
@@ -561,7 +561,7 @@ appearance.accents[皮肤 id] ──> resolveAccentValue() ──> accentForMode
   `--font-user: "<字体>", var(--font)`，标题的 `--font-display` 也接 `var(--font-user, …)`；
 - `allowUserFont: false` 或选「跟随皮肤」：不写 `--font-user`，整条链落到皮肤 `--font`。
 - 皮肤里**不定义** `--font-user`。`--dm-font` 是弹幕设置写到聊天列表上的，和皮肤无关。
-- 弹幕走 canvas，拿不到 CSS 变量，`danmaku.js` 读 `getComputedStyle(document.body).fontFamily`；
+- 弹幕走 canvas，拿不到 CSS 变量，`web/js/danmaku/index.js` 读 `getComputedStyle(document.body).fontFamily`；
   没单独设弹幕字体时，改 `--font` 就等于改弹幕字体。
 
 ---
@@ -601,7 +601,7 @@ appearance.accents[皮肤 id] ──> resolveAccentValue() ──> accentForMode
 | `--icon-cap` / `--icon-join` | 端点 / 拐角；「机械感」用 `square` / `miter` |
 | `--icon-stroke-thin` | 窗口按钮那三个 10px 图形的细线档 |
 
-想连图形一起换：内置皮肤在 `skins/<id>/icons.js` 导出 `ICON_PATHS`（只写要覆盖的名字）
+想连图形一起换：内置皮肤在 `js/theme/icons-<id>.js` 导出 `ICON_PATHS`（只写要覆盖的名字）
 并在注册表标 `icons: true`；皮肤包在 `icons` 里写同名对象。切皮肤时会就地重画已渲染的图标。
 
 可覆盖的名字（以 `web/js/icons.js` 的 `PATHS` 为全集，当前 66 个）：
@@ -638,7 +638,7 @@ Windows 没有系统标题栏（`decorations: false`），顶部那条自己画�
 
 ## 13. 用户覆盖层与密度
 
-`web/skins/overrides.js` 的 `OVERRIDE_GROUPS` 是唯一白名单，设置页「外观 → 高级外观」
+`web/js/theme/overrides.js` 的 `OVERRIDE_GROUPS` 是唯一白名单，设置页「外观 → 高级外观」
 按它生成滑杆。值存在 `appearance.overrides`，只记改过的项。
 
 「高级外观」顶部的总开关是 `appearance.overridesEnabled`（缺省 `true`）。关闭后覆盖项保留在
@@ -666,20 +666,21 @@ Windows 没有系统标题栏（`decorations: false`），顶部那条自己画�
 ```
 web/
   skins/
-    registry.js          内置皮肤清单 + 运行时注册表
-    overrides.js         用户变量覆盖层白名单
-    pack.js              皮肤包格式、清洗与 CSS 生成
     base.css             圆角 / 时长 / 阴影的阶梯派生层
     motion.css           动效档位覆盖层
     default/
       skin.css           星幕：深色 + 浅色
     apple/
       skin.css           苹果：只有浅色，两个作用域写在一起
-      icons.js           苹果图标表
     cinema/
       skin.css           OLED 影院：只有深色，两个作用域写在一起
-      icons.js           OLED 影院图标表
-  styles.css / pages.css / room.css / mobile.css   组件样式（只消费变量）
+  js/theme/
+    registry.js          内置皮肤清单 + 运行时注册表
+    overrides.js         用户变量覆盖层白名单
+    pack.js              皮肤包格式、清洗与 CSS 生成
+    icons-apple.js       苹果图标表
+    icons-cinema.js      OLED 影院图标表
+  css/                   组件样式（只消费皮肤变量），按域拆分
   js/motion.js          动效档位数据与 JS helper
 ```
 
@@ -688,7 +689,7 @@ web/
 1. 建 `web/skins/<id>/skin.css`（`<id>` 只允许小写字母、数字、短横线）；
 2. 复制 `default/skin.css` 的两块作用域，把 `<id>` 换掉，按 §7 改值；
    组件用到的 213 项必须在深色块里有定义（浅色块可以只覆盖差异项）；
-3. 在 `web/skins/registry.js` 的 `BUILTIN_SKINS` 里加一条：
+3. 在 `web/js/theme/registry.js` 的 `BUILTIN_SKINS` 里加一条：
 
    ```js
    {
@@ -700,7 +701,7 @@ web/
        { id: 'mint', name: '荧光绿', color: '#5ef2a8' },
      ],
      modes: ['dark'],
-     icons: true,          // 自带 icons.js 才写
+     icons: true,          // 自带 js/theme/icons-<id>.js 才写
      titlebar: 'windows',  // 或 'traffic'
      // 缺省开放主题色、界面字体与高级外观；要锁定才写下面三行
      // allowAccent: false,
@@ -711,7 +712,7 @@ web/
 
 4. 把 `skin.css` 的静态 `--accent` 写成第 3 步 `accents[0].color`；
 5. 跑 `node tools/check-skin.mjs`；
-6. 需要随包发布的图标表按 §11 放 `skins/<id>/icons.js`。
+6. 需要随包发布的图标表按 §11 放 `js/theme/icons-<id>.js`。
 
 设置页不需要改：它读运行时 `SKINS`（内置 + 已注册的皮肤包）与 `skinAccents()`，
 多一套自动多一张卡片；主题色与字体的可操作性由 §5 的两个能力字段决定。
@@ -740,8 +741,8 @@ node tools/check-skin.mjs --verbose  # 附带皮肤数、变量数、组件消�
 6. `allowAccent` / `allowUserFont` / `allowOverrides` 不是布尔值，或与
    `skinAllowsAccent()` / `skinAllowsFont()` / `skinAllowsOverrides()` 不一致；
 7. 皮肤包缺省没开放三项能力、显式锁定没生效；
-8. 注册表缺 `accents`、标了 `icons: true` 却没有 `icons.js`、
-   `icons.js` 写了基础表不存在的图标名；
+8. 注册表缺 `accents`、标了 `icons: true` 却没有 `icons-<id>.js`、
+   `icons-<id>.js` 写了基础表不存在的图标名；
 9. `js/icons.js` 的 `icon()` 把线宽写回标签或丢了 `data-icon`；
 10. 组件里 `var(--x)` 用到但 `base.css` + 皮肤合并后仍没有定义；
 11. `base.css` 缺失或写了非变量规则、皮肤 `titlebar` 不在 `TITLEBAR_MODES`、
@@ -768,7 +769,7 @@ node tools/check-skin.mjs --verbose  # 附带皮肤数、变量数、组件消�
 | 高级外观没有滑杆 | 皮肤写了 `allowOverrides: false`，两项都只给只读说明 | 需要调整就换开放的皮肤；设计上就固定则保留 |
 | `check-skin` 报 `var(--x) 没有定义` | 拼错变量名，或某块作用域漏了这一项 | 按 §7 补齐 213 项 |
 | 卡片选中时尺寸跳一下 | `--chip-line` 与 `--chip-on-line` 描边宽度不同 | 写成同一宽度 |
-| 切皮肤后侧栏图标还是旧图形 | 图标没走 `data-icon` 就地重画 | 检查 `icon()` 输出与 `icons.js` |
+| 切皮肤后侧栏图标还是旧图形 | 图标没走 `data-icon` 就地重画 | 检查 `icon()` 输出与 `icons-<id>.js` |
 
 ---
 

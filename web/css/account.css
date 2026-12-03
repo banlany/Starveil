@@ -1,0 +1,96 @@
+/* ------------------------------------------------------------ 登录弹窗 */
+
+.login-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.login-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 3px;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  align-self: flex-start;
+}
+
+.login-tab {
+  height: 30px;
+  padding: 0 14px;
+  border-radius: var(--radius-xs);
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.login-tab.active {
+  color: var(--fg);
+  background: var(--surface-3);
+}
+
+.login-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 11px;
+  padding: 6px 0 2px;
+}
+
+.login-qr-box {
+  width: 216px;
+  height: 216px;
+  border-radius: var(--radius);
+  background: var(--qr-bg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  box-shadow: var(--shadow-2);
+}
+
+.login-qr-box svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.login-status {
+  color: var(--muted);
+  font-size: 12.5px;
+  min-height: 18px;
+  text-align: center;
+}
+
+.login-hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.login-hint strong {
+  color: var(--fg);
+}
+
+.login-cookie {
+  min-height: 126px;
+  resize: vertical;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  line-height: 1.6;
+}
+
+.login-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  width: 100%;
+}
+
+.login-error {
+  padding: 14px;
+  color: var(--danger);
+  font-size: 12px;
+  line-height: 1.6;
+  text-align: center;
+}

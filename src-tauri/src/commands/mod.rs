@@ -1,0 +1,18 @@
+// 命令按域分文件；lib.rs 保留状态、公共辅助函数与 run()。
+mod catalog;
+mod clipboard;
+mod danmaku;
+mod login;
+mod logs;
+mod platform;
+mod room;
+mod sync;
+
+pub(crate) use catalog::*;
+pub(crate) use clipboard::*;
+pub(crate) use danmaku::*;
+pub(crate) use login::*;
+pub(crate) use logs::*;
+pub(crate) use platform::*;
+pub(crate) use room::*;
+pub(crate) use sync::*;

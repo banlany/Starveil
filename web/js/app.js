@@ -24,7 +24,7 @@ import { renderFollow } from './pages/follow.js';
 import { renderSearch } from './pages/search.js';
 import { renderSettings, settingsHasUp, settingsUp, useWideSettings } from './pages/settings.js';
 import { renderRoom } from './pages/room.js';
-import { importData } from './importer.js';
+import { importData } from './sync/bundle.js';
 import { refreshFollowStatus } from './follow-refresh.js';
 import { installLogForwarding } from './log.js';
 import { initTitlebar } from './titlebar.js';

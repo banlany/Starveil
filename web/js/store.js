@@ -2,10 +2,10 @@
 import { api, canonicalImage, roomUrl } from './api.js';
 import { setIconOverrides } from './icons.js';
 import { IS_MOBILE } from './platform.js';
-import { DEFAULT_SKIN_ID, SKINS, accentForMode, getSkin, skinAccent, skinAllowsAccent, skinAllowsFont, skinAllowsOverrides, skinBase, skinHref, skinModes } from '../skins/registry.js';
-import { resolvedOverrides, sanitizeOverrides } from '../skins/overrides.js';
+import { DEFAULT_SKIN_ID, SKINS, accentForMode, getSkin, skinAccent, skinAllowsAccent, skinAllowsFont, skinAllowsOverrides, skinBase, skinHref, skinModes } from './theme/registry.js';
+import { resolvedOverrides, sanitizeOverrides } from './theme/overrides.js';
 import { defaultMotion, sanitizeMotion } from './motion.js';
-import { loadSkinPacks, packCss } from '../skins/pack.js';
+import { loadSkinPacks, packCss } from './theme/pack.js';
 
 // 注册本机皮肤包，loadSettings() 里校验 appearance.skin 时才能认出它们。
 loadSkinPacks();
@@ -65,7 +65,7 @@ export const DEFAULT_SETTINGS = {
     showMore: true,
   },
   appearance: {
-    // 皮肤：配色风格，独立于明暗。清单见 web/skins/registry.js。
+    // 皮肤：配色风格，独立于明暗。清单见 web/js/theme/registry.js。
     skin: DEFAULT_SKIN_ID,
     theme: 'dark',
     // 主题色按皮肤各记一份，键为皮肤 id；缺省表示跟随该皮肤的默认色。
@@ -485,7 +485,7 @@ export async function loadSkinIcons(id = currentSkin().id) {
     return;
   }
   try {
-    const mod = await import(`../skins/${skin.id}/icons.js`);
+    const mod = await import(`./theme/icons-${skin.id}.js`);
     setIconOverrides(mod.ICON_PATHS || mod.default || null);
   } catch (error) {
     console.warn('皮肤图标表加载失败，沿用默认图标：', skin.id, error);

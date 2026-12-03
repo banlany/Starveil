@@ -1,0 +1,598 @@
+/* ------------------------------------------------------------ 聊天设置 */
+
+.room-settings-modal {
+  max-height: 66vh;
+  overflow: auto;
+  padding-right: 2px;
+}
+
+.room-settings-modal .chat-settings {
+  padding: 0 0 4px;
+}
+
+.chat-settings {
+  padding: 10px 2px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.chat-settings-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 9px 10px;
+  border-radius: var(--card-radius);
+  border: var(--card-border);
+  background: var(--card-bg);
+  box-shadow: var(--card-shadow);
+}
+
+.chat-settings-group h4 {
+  margin: 3px 4px 6px;
+  color: var(--fg);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+/* 设置页数值项：按钮 + openMenu 的自绘下拉。 */
+.chat-setting-select {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--line-strong);
+  background: var(--room-field);
+  color: var(--fg);
+  font-size: 11.5px;
+  padding: 0 6px 0 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  text-align: left;
+  cursor: pointer;
+  outline: none;
+}
+
+.chat-setting-select:hover {
+  border-color: var(--dim);
+}
+
+.chat-setting-value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat-setting-select .ico {
+  flex: none;
+  color: var(--dim);
+}
+
+.chat-setting-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 4px;
+  color: var(--fg-muted);
+  font-size: 12px;
+}
+
+.chat-setting-textarea {
+  width: 100%;
+  min-height: 62px;
+  resize: vertical;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line-strong);
+  background: var(--wash-2);
+  color: var(--fg);
+  padding: 7px 8px;
+  font-size: 11.5px;
+  line-height: 1.5;
+  outline: none;
+}
+
+.chat-setting-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  padding: 0 4px;
+  color: var(--fg-muted);
+  font-size: 12px;
+}
+
+.chat-setting-row > span {
+  width: 62px;
+  flex: none;
+}
+
+/* 直播间设置面板全部使用下拉框（见 room.js 的 CS_PRESETS）。 */
+
+/* 开关开态色由 --switch-on 决定。 */
+
+.chat-setting-select:focus,
+.chat-setting-textarea:focus {
+  border-color: var(--accent);
+}
+
+.chat-setting-row .switch {
+  margin-left: auto;
+}
+
+.chat-settings-note {
+  margin: 6px 4px 2px;
+  color: var(--dim);
+  font-size: 10.5px;
+  line-height: 1.6;
+}
+
+/* ------------------------------------------------------------ 底部动作栏 */
+
+.room-footer {
+  flex: none;
+  height: 46px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 14px;
+  background: var(--room-bar);
+  border-top: 1px solid var(--room-line);
+  color: var(--muted);
+}
+
+.footer-action {
+  height: 32px;
+  padding: 0 11px;
+  border-radius: var(--radius-sm);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+.footer-action:hover {
+  color: var(--fg);
+  background: var(--wash-2);
+}
+
+.footer-action.active {
+  color: var(--accent);
+}
+
+.room-footer .footer-right {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+/* 聊天折叠后的展开按钮 */
+
+.chat-expand {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 9;
+  width: 36px;
+  height: 54px;
+  border-radius: var(--radius-md);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--media-fg);
+  background: var(--media-chip);
+  backdrop-filter: var(--media-blur);
+  transition:
+    opacity var(--dur-fast) var(--ease),
+    color var(--dur-fast) var(--ease),
+    background var(--dur-fast) var(--ease);
+}
+
+/* 压在画面上的控件统一用 --media-chip：与顶栏按钮同一套质感。 */
+.chat-expand:hover {
+  background: var(--media-chip-hover);
+}
+
+/* 折叠箭头的两套图标由 CSS 按屏幕方向切换。 */
+.dir-landscape {
+  display: flex;
+  align-items: center;
+}
+
+.dir-portrait {
+  display: none;
+}
+
+/* 竖屏折叠按钮带「聊天」文字。 */
+.ce-label {
+  display: none;
+}
+
+@media (orientation: portrait) {
+  html.is-mobile .dir-landscape {
+    display: none;
+  }
+
+  html.is-mobile .dir-portrait {
+    display: flex;
+    align-items: center;
+  }
+}
+
+/* ------------------------------------------------------------ 响应式 */
+
+@media (max-width: 1180px) {
+  .room-chat {
+    width: var(--chat-width, 280px);
+  }
+
+  .room-top-actions .label {
+    display: none;
+  }
+
+  .room-heading h1 {
+    font-size: 14.5px;
+  }
+
+  .player-controls {
+    gap: 6px;
+    padding: 0 10px;
+  }
+}
+
+@media (max-width: 940px) {
+  .room-chat {
+    width: var(--chat-width, 250px);
+  }
+
+  .chat-tab {
+    font-size: 11.5px;
+  }
+
+  .footer-action span:last-child {
+    display: none;
+  }
+}
+
+/* ------------------------------------------------------------ 同屏播放 */
+
+/* 第二路画面：默认完全不可见。同屏时由 is-main / is-pip 决定它铺满还是缩成小窗。 */
+#player-b {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: var(--media-bg);
+  z-index: 2;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* 同屏时两路可见：主画面铺满，另一路为小窗。
+   需同时挂两个 class 才能压过 #player / #player-b 的 ID 规则。 */
+.room-page.is-dual #player,
+.room-page.is-dual #player-b {
+  opacity: 1;
+  visibility: visible;
+}
+
+.room-page.is-dual #player.is-main,
+.room-page.is-dual #player-b.is-main {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 2;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  /* 主画面不接事件：点击继续落到舞台上（唤醒控制条、双击全屏）。 */
+  pointer-events: none;
+}
+
+/* 小窗外观；位置与尺寸由 JS 写入 inline style，层级介于弹幕层与控制条之间。 */
+.room-page.is-dual #player.is-pip,
+.room-page.is-dual #player-b.is-pip {
+  position: absolute;
+  inset: auto;
+  z-index: 7;
+  object-fit: cover;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--media-line-strong);
+  box-shadow: var(--media-shadow);
+  background: var(--media-bg);
+  cursor: grab;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.room-page.is-dual #player.is-pip.is-dragging,
+.room-page.is-dual #player-b.is-pip.is-dragging {
+  cursor: grabbing;
+  border-color: var(--media-accent);
+}
+
+/* 小窗关掉后那一路不显示，但声音照常（声音归 muted / volume 管）。 */
+.room-page.is-dual #player.is-hidden,
+.room-page.is-dual #player-b.is-hidden {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* 小窗的关闭按钮：位置跟着小窗走，同样由 JS 写 inline style。 */
+.pip-close {
+  position: absolute;
+  z-index: 8;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid var(--media-line-strong);
+  background: var(--media-surface-strong);
+  color: var(--media-fg);
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease);
+}
+
+.pip-close:hover {
+  background: var(--media-surface-hover);
+  border-color: var(--media-fg-dim);
+}
+
+.pip-close[hidden] {
+  display: none;
+}
+
+.dual-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+}
+
+.dual-block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dual-input-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.dual-input-row .dual-input {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--bg-elev);
+  color: var(--fg);
+  font-size: 13px;
+  outline: none;
+  transition: border-color var(--dur-fast) var(--ease);
+}
+
+.dual-input-row .dual-input:focus {
+  border-color: var(--accent);
+}
+
+.dual-input::placeholder {
+  color: var(--dim);
+}
+
+.dual-tip {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.65;
+  color: var(--muted);
+}
+
+.dual-tip.is-error {
+  color: var(--danger);
+}
+
+.dual-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.dual-row-label {
+  flex: none;
+  width: 56px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.dual-row-hint {
+  font-size: 11.5px;
+  color: var(--dim);
+}
+
+.dual-choices {
+  display: flex;
+  gap: 6px;
+}
+
+.dual-choice {
+  height: 30px;
+  padding: 0 13px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--line-strong);
+  background: transparent;
+  color: var(--muted);
+  font-size: 12.5px;
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease);
+}
+
+.dual-choice[aria-pressed="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-on);
+}
+
+.dual-choice:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.dual-offset-input {
+  width: 78px;
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--bg-elev);
+  color: var(--fg);
+  font-size: 13px;
+  text-align: center;
+  outline: none;
+}
+
+.dual-offset-input:focus {
+  border-color: var(--accent);
+}
+
+.dual-unit {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.dual-note {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.75;
+  color: var(--dim);
+}
+
+.dual-close {
+  align-self: flex-start;
+  color: var(--danger);
+  border-color: var(--danger-line);
+}
+
+/* ------------------------------------------------------------ 只播放音频 */
+
+/* 无视频轨时显示画面占位与退出标记。 */
+.room-page.is-audio-only #player {
+  opacity: 0;
+}
+
+.audio-only-badge {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%) scale(0.96);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 15px;
+  border-radius: var(--radius-pill);
+  background: var(--media-surface-strong);
+  border: 1px solid var(--media-line);
+  color: var(--media-fg);
+  font-size: 13px;
+  cursor: pointer;
+  z-index: 4;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease);
+}
+
+.audio-only-badge em {
+  font-style: normal;
+  font-size: 11.5px;
+  color: var(--media-fg-dim);
+}
+
+.room-page.is-audio-only:not(.is-dual) .audio-only-badge {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translate(-50%, -50%) scale(1);
+}
+
+/* 控制条收起来时把标记也一起淡掉，别在黑屏上单留一个胶囊。 */
+.room-page.is-audio-only.ui-idle:not(.is-dual) .audio-only-badge {
+  opacity: 0.35;
+}
+
+/* 步进控件，延迟播放与同屏时间偏移共用。 */
+.delay-stepper {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.delay-stepper .dual-offset-input {
+  width: 84px;
+}
+
+/* 声音：A / B 各一条滑块。A 就是主音量，B 独立。 */
+.dual-volumes {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dual-volume {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.dual-vol-tag {
+  flex: none;
+  width: 13px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  text-align: center;
+}
+
+.dual-range {
+  flex: 1;
+  min-width: 0;
+  height: 3px;
+  border-radius: var(--radius-pill);
+  background: var(--line-strong);
+  cursor: pointer;
+}
+
+.dual-range::-webkit-slider-thumb {
+  width: 12px;
+  height: 12px;
+  background: var(--accent);
+  box-shadow: 0 0 0 3px var(--media-halo);
+}
+
+.dual-range:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.dual-vol-num {
+  flex: none;
+  width: 26px;
+  font-size: 11.5px;
+  color: var(--dim);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
