@@ -1,45 +1,8 @@
-// chat-window：函数注册与初始化。
-// 直播间：mpegts 播放、滚动弹幕、聊天面板、清晰度/线路、全屏。
-import { api, canonicalImage, formatOnline, normalizePlatform, roomUrl } from '../api.js';
-import { createDanmakuLayer } from '../danmaku/index.js';
-import { DANMAKU_PRESETS, FPS_OPTIONS, PERF_OPTIONS } from '../danmaku/config.js';
-import { signDouyinDanmaku } from '../douyin-sign-bridge.js';
-import { expandDouyinEmoticons } from '../douyin-emoji.js';
-import { plainEmoticonText } from '../danmaku/emoticon-text.js';
-import { createDualPlayback, seekInBuffer } from '../dual-player.js';
-import { BUFFER_PRESETS, flvBufferOptions, hlsBufferOptions } from '../player-buffer.js';
-import { icon, PLATFORM_META, platformIcon } from '../icons.js';
-import { IS_MOBILE } from '../platform.js';
-import { openFontPicker, fontLabelOf } from '../font-picker.js';
-import { bindHorizontalSwipe } from '../swipe.js';
-import {
-  addWatchTime,
-  DEFAULT_SETTINGS,
-  isFollowing,
-  loadFollow,
-  loadLogin,
-  recordHistory,
-  saveSettings,
-  state,
-  toggleFollow,
-  touchFollowVisit,
-  updateFollow,
-} from '../store.js';
-import {
-  avatarHtml,
-  bindImageFallback,
-  confirmDialog,
-  escapeHtml,
-  openMenu,
-  openModal,
-  promptDialog,
-  toast,
-} from '../ui.js';
-import { currentMotion, motionDelay } from '../motion.js';
+// 聊天列表的虚拟窗口。
 
 import * as cfg from './config.js';
-import { presetChoices, fixedChoices, platformBadge } from './format.js';
-const { MAX_MESSAGES, QUALITY_KEY, REFRESH_INFO_INTERVAL, SC_BACKFILL_MIN_MS, SC_FLOAT_MIN_MS, SC_PRICE_FULL, SC_FLOAT_MAX_CHOICES, SC_FLOAT_MAX_DEFAULT, CS_PRESETS, SCALE_MODES } = cfg;
+
+const { MAX_MESSAGES } = cfg;
 
 export function registerChatWindow(S) {
   function queueChatLine(message) {
@@ -215,7 +178,6 @@ export function registerChatWindow(S) {
 export function initChatWindow(S) {
   S.CHAT_LINES_PER_FRAME = 24;
 
-  /// 聊天窗口：消息全留在 session.messages，DOM 只放视口附近的一段，
   /// 上下用占位块撑出滚动条长度，向上翻到哪儿就把窗口挪到哪儿。
   S.CHAT_BUFFER_PX = 800; // 视口上下各多留一屏
   S.CHAT_WINDOW_MAX = 320; // 窗口内行数上限
@@ -227,7 +189,7 @@ export function initChatWindow(S) {
   S.windowEnd = 0;
   S.topSpacer = null;
   S.bottomSpacer = null;
-  // 程序自己改 scrollTop 期间不处理滚动事件，否则会反复重算窗口。
+  // 程序修改 scrollTop 期间忽略滚动事件。
   S.chatWindowLock = false;
   // 是否跟随底部。由用户滚动与「回到底部」改写，不再逐条消息量距离：
   // 快速滚动或新消息插入时量到的距离偏大，会把跟随判成「用户在看历史」。
@@ -239,28 +201,10 @@ export function initChatWindow(S) {
   S.pendingChatLines = [];
   S.chatFlushHandle = 0;
 
-
-  /// 消息超过上限时丢最早的一批，行高表跟着一起挪。
-
-
-  /// 第 index 条之前的累计高度。
-
-  /// 内容偏移 offset 落在第几条之前。
-
-
-  /// 量一批行的实际占用高度，写回行高表并刷新估算值。
-
-  /// 画窗口：bottom 为真时贴到底部，否则按 top（内容偏移）定位。
-
-  /// 新消息上屏。用户在上面翻历史时只加高底部占位。
-
-
-
   /// 滚动到窗口边缘之外时把窗口挪过去，视口内的内容位置由锚点偏移保持不变。
   S.chatList.addEventListener('scroll', S.onChatScroll, { passive: true });
 
-  // 聊天栏尺寸变化（收起后展开、缩放窗口、铺满）后按新视口重画窗口，
-  // 否则窗口仍按旧视口铺的行数，露出的部分没有内容。
+  // 聊天栏尺寸变化（收起后展开、缩放窗口、铺满）后按新视口重画窗口。
   S.chatResizeHandle = 0;
   S.chatResizeObserver = new ResizeObserver(() => {
     if (S.chatResizeHandle) return;

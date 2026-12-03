@@ -2,7 +2,7 @@
 import { api, categoryImage } from '../api.js';
 import { icon } from '../icons.js';
 import { categorySlot } from '../store.js';
-import { emptyState, escapeHtml, skeletonCategoryLines, toast } from '../ui.js';
+import { emptyState, escapeHtml, skeletonCategoryLines } from '../ui.js';
 import { scrollBehavior } from '../motion.js';
 
 const COLLAPSED_COUNT = 15;

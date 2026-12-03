@@ -1,45 +1,10 @@
-// sc：函数注册与初始化。
-// 直播间：mpegts 播放、滚动弹幕、聊天面板、清晰度/线路、全屏。
-import { api, canonicalImage, formatOnline, normalizePlatform, roomUrl } from '../api.js';
-import { createDanmakuLayer } from '../danmaku/index.js';
-import { DANMAKU_PRESETS, FPS_OPTIONS, PERF_OPTIONS } from '../danmaku/config.js';
-import { signDouyinDanmaku } from '../douyin-sign-bridge.js';
-import { expandDouyinEmoticons } from '../douyin-emoji.js';
-import { plainEmoticonText } from '../danmaku/emoticon-text.js';
-import { createDualPlayback, seekInBuffer } from '../dual-player.js';
-import { BUFFER_PRESETS, flvBufferOptions, hlsBufferOptions } from '../player-buffer.js';
-import { icon, PLATFORM_META, platformIcon } from '../icons.js';
-import { IS_MOBILE } from '../platform.js';
-import { openFontPicker, fontLabelOf } from '../font-picker.js';
-import { bindHorizontalSwipe } from '../swipe.js';
-import {
-  addWatchTime,
-  DEFAULT_SETTINGS,
-  isFollowing,
-  loadFollow,
-  loadLogin,
-  recordHistory,
-  saveSettings,
-  state,
-  toggleFollow,
-  touchFollowVisit,
-  updateFollow,
-} from '../store.js';
-import {
-  avatarHtml,
-  bindImageFallback,
-  confirmDialog,
-  escapeHtml,
-  openMenu,
-  openModal,
-  promptDialog,
-  toast,
-} from '../ui.js';
-import { currentMotion, motionDelay } from '../motion.js';
+// SC 列表、悬浮层与撤下计时。
 
+import { icon } from '../icons.js';
+import { state } from '../store.js';
+import { avatarHtml, bindImageFallback, escapeHtml } from '../ui.js';
 import * as cfg from './config.js';
-import { presetChoices, fixedChoices, platformBadge } from './format.js';
-const { MAX_MESSAGES, QUALITY_KEY, REFRESH_INFO_INTERVAL, SC_BACKFILL_MIN_MS, SC_FLOAT_MIN_MS, SC_PRICE_FULL, SC_FLOAT_MAX_CHOICES, SC_FLOAT_MAX_DEFAULT, CS_PRESETS, SCALE_MODES } = cfg;
+const { SC_FLOAT_MIN_MS, SC_PRICE_FULL, SC_FLOAT_MAX_DEFAULT } = cfg;
 
 export function registerSc(S) {
   function scTierColors(sc) {
@@ -200,26 +165,4 @@ export function registerSc(S) {
     bindImageFallback(layer);
   }
   Object.assign(S, { scTierColors, paintScChatLine, clearScTimer, removeScMessage, scheduleScRemoval, clearScFloatTimer, dismissScFloat, scFloatLifetime, scheduleScFloatHide, purgeExpiredSc, renderScOverlay });
-}
-
-export function initSc(S) {
-
-  /// 聊天区 SC 行：把两个档位色写成 CSS 变量，深浅主题的配色由 room.css 决定。
-
-
-  /// 从“正在显示”的 SC 里移除，并归档到历史 SC（带结束时间与原因）。
-
-
-
-  /// 悬浮层的 ×：只撤这一张浮动卡，SC 列表与历史不受影响。
-
-  /// 浮动卡停留时长（毫秒）。关闭均衡化返回 0，交给平台到期时间。
-  /// 开启时只看金额：按对数曲线落在 [下限, 上限]，低价 SC 不会一闪而过。
-
-  /// 安排浮动卡撤下时间；只影响悬浮层，SC 页签仍按平台到期时间。
-
-
-  /// SC 悬浮层：按时间堆叠，展开状态记在 `entry.scOpen`。
-  /// 历史 SC 与手动关闭的卡不进入。
-
 }

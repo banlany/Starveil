@@ -1,7 +1,7 @@
 // 直播间常量。
 import { DANMAKU_PRESETS } from '../danmaku/config.js';
-
 // 本场聊天全留在内存里，翻得到进房时的消息；DOM 只渲染其中一段（见聊天窗口）。
+
 export const MAX_MESSAGES = 10000;
 export const QUALITY_KEY = 'simple-live.quality.';
 // 标题 / 人气 / 看过 / 大航海的刷新周期。

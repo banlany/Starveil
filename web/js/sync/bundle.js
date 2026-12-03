@@ -69,7 +69,7 @@ export function bundleScope() {
     // 按平台记的「第几档清晰度」：桌面存 1080 搬到手机上会直接卡死。
     '各平台记住的清晰度',
   ];
-  // 自己关掉的几项排在前面，免得用户以为漏了。
+  // 关闭的项排在前面。
   if (!includeAccounts) excluded.unshift('登录 Cookie（已关闭）');
   if (!includeAppearance) excluded.unshift('皮肤与高级外观（已关闭）');
   if (!includeHistory) excluded.unshift('观看记录（已关闭）');

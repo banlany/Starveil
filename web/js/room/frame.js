@@ -1,48 +1,8 @@
-// frame：函数注册与初始化。
-// 直播间：mpegts 播放、滚动弹幕、聊天面板、清晰度/线路、全屏。
-import { api, canonicalImage, formatOnline, normalizePlatform, roomUrl } from '../api.js';
-import { createDanmakuLayer } from '../danmaku/index.js';
-import { DANMAKU_PRESETS, FPS_OPTIONS, PERF_OPTIONS } from '../danmaku/config.js';
-import { signDouyinDanmaku } from '../douyin-sign-bridge.js';
-import { expandDouyinEmoticons } from '../douyin-emoji.js';
-import { plainEmoticonText } from '../danmaku/emoticon-text.js';
-import { createDualPlayback, seekInBuffer } from '../dual-player.js';
-import { BUFFER_PRESETS, flvBufferOptions, hlsBufferOptions } from '../player-buffer.js';
-import { icon, PLATFORM_META, platformIcon } from '../icons.js';
-import { IS_MOBILE } from '../platform.js';
-import { openFontPicker, fontLabelOf } from '../font-picker.js';
-import { bindHorizontalSwipe } from '../swipe.js';
-import {
-  addWatchTime,
-  DEFAULT_SETTINGS,
-  isFollowing,
-  loadFollow,
-  loadLogin,
-  recordHistory,
-  saveSettings,
-  state,
-  toggleFollow,
-  touchFollowVisit,
-  updateFollow,
-} from '../store.js';
-import {
-  avatarHtml,
-  bindImageFallback,
-  confirmDialog,
-  escapeHtml,
-  openMenu,
-  openModal,
-  promptDialog,
-  toast,
-} from '../ui.js';
-import { currentMotion, motionDelay } from '../motion.js';
+// 直播间骨架：DOM 结构、共享状态与双路播放器。
 
-import * as cfg from './config.js';
-import { presetChoices, fixedChoices, platformBadge } from './format.js';
-const { MAX_MESSAGES, QUALITY_KEY, REFRESH_INFO_INTERVAL, SC_BACKFILL_MIN_MS, SC_FLOAT_MIN_MS, SC_PRICE_FULL, SC_FLOAT_MAX_CHOICES, SC_FLOAT_MAX_DEFAULT, CS_PRESETS, SCALE_MODES } = cfg;
-
-export function registerFrame(S) {
-}
+import { createDualPlayback } from '../dual-player.js';
+import { icon } from '../icons.js';
+import { state } from '../store.js';
 
 export function initFrame(S) {
   S.platform = S.params.platform || state.platform;

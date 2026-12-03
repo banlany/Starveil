@@ -3,7 +3,7 @@
 // 时钟由外部驱动：主线程每帧发一次 tick，位置全部按时间戳计算。
 
 import { FALLBACK_CONFIG, BIG_EMOJI_LINE_OPTIONS, LINE_HEIGHT_RATIO, PERF_PROFILES } from './config.js';
-import { createScheduler, lineHeightFor } from './scheduler.js';
+import { lineHeightFor } from './scheduler.js';
 import { plainEmoticonText } from './emoticon-text.js';
 
 /// 默认字体族：取不到界面字体时使用。

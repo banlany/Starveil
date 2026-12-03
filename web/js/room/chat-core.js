@@ -1,45 +1,10 @@
-// chat-core：函数注册与初始化。
-// 直播间：mpegts 播放、滚动弹幕、聊天面板、清晰度/线路、全屏。
-import { api, canonicalImage, formatOnline, normalizePlatform, roomUrl } from '../api.js';
-import { createDanmakuLayer } from '../danmaku/index.js';
-import { DANMAKU_PRESETS, FPS_OPTIONS, PERF_OPTIONS } from '../danmaku/config.js';
-import { signDouyinDanmaku } from '../douyin-sign-bridge.js';
+// 消息入队与聊天行构造。
+
 import { expandDouyinEmoticons } from '../douyin-emoji.js';
 import { plainEmoticonText } from '../danmaku/emoticon-text.js';
-import { createDualPlayback, seekInBuffer } from '../dual-player.js';
-import { BUFFER_PRESETS, flvBufferOptions, hlsBufferOptions } from '../player-buffer.js';
-import { icon, PLATFORM_META, platformIcon } from '../icons.js';
-import { IS_MOBILE } from '../platform.js';
-import { openFontPicker, fontLabelOf } from '../font-picker.js';
-import { bindHorizontalSwipe } from '../swipe.js';
-import {
-  addWatchTime,
-  DEFAULT_SETTINGS,
-  isFollowing,
-  loadFollow,
-  loadLogin,
-  recordHistory,
-  saveSettings,
-  state,
-  toggleFollow,
-  touchFollowVisit,
-  updateFollow,
-} from '../store.js';
-import {
-  avatarHtml,
-  bindImageFallback,
-  confirmDialog,
-  escapeHtml,
-  openMenu,
-  openModal,
-  promptDialog,
-  toast,
-} from '../ui.js';
-import { currentMotion, motionDelay } from '../motion.js';
-
+import { state } from '../store.js';
 import * as cfg from './config.js';
-import { presetChoices, fixedChoices, platformBadge } from './format.js';
-const { MAX_MESSAGES, QUALITY_KEY, REFRESH_INFO_INTERVAL, SC_BACKFILL_MIN_MS, SC_FLOAT_MIN_MS, SC_PRICE_FULL, SC_FLOAT_MAX_CHOICES, SC_FLOAT_MAX_DEFAULT, CS_PRESETS, SCALE_MODES } = cfg;
+const { MAX_MESSAGES, SC_BACKFILL_MIN_MS } = cfg;
 
 export function registerChatCore(S) {
   function pushMessage(message, platform = S.session.platform) {
@@ -51,7 +16,7 @@ export function registerChatCore(S) {
     const text = message.text == null ? '' : String(message.text);
     const entry = {
       user: message.user || '',
-      // 不要写成 `message.text || ''`：数字 0 之类的假值会被吞掉。
+      // 用 == null 判断而非 ||：数字 0 是有效正文。
       text,
       color: message.color,
       system: Boolean(message.system),
@@ -95,6 +60,7 @@ export function registerChatCore(S) {
     if (!entry.system && !entry.sc) S.spawnDanmaku(entry);
     if (S.session.tab === 'chat') S.queueChatLine(entry);
   }
+  /// 进房补齐尚未到期的 SC（B 站 getInfoByRoom），只进 SC 页签列表。
   function backfillSuperChats(list) {
     if (!Array.isArray(list) || !list.length) return;
     const now = Date.now();
@@ -103,8 +69,9 @@ export function registerChatCore(S) {
       .sort((a, b) => (Number(a?.sc?.start_time) || 0) - (Number(b?.sc?.start_time) || 0));
     for (const item of pending) pushMessage({ ...item, historical: true });
   }
+  /// 表情 key 自带 `[` `]`，拼进正则前先转义。
   function escapeRegExp(text) {
-    return text.replace(/[.*+?^S.${}()|[\]\\]/g, '\\$&');
+    return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   }
   function chatEmojiImage(key, url, big = false) {
     const image = document.createElement('img');
@@ -113,7 +80,7 @@ export function registerChatCore(S) {
     image.src = url;
     image.alt = key;
     image.loading = 'lazy';
-    // 图片挂了就退回文字，不要把整条弹幕变空白。
+    // 图片加载失败时换成文字。
     image.addEventListener('error', () => image.replaceWith(document.createTextNode(key)));
     return image;
   }
@@ -185,18 +152,4 @@ export function registerChatCore(S) {
     return line;
   }
   Object.assign(S, { pushMessage, backfillSuperChats, escapeRegExp, chatEmojiImage, fillChatText, buildChatLine });
-}
-
-export function initChatCore(S) {
-
-  /// 进房补齐尚未到期的 SC（B 站 getInfoByRoom），只进 SC 页签列表。
-
-  // 正则里的特殊字符要转义：表情 key 自带 `[` `]`，不转义会被当成字符组。
-
-
-  /// 聊天行正文：把表情占位符换成图标，按聊天区字号缩放。
-
-  /// 造一条聊天行，只建 DOM 不插入聊天列表。
-
-  /// 每帧最多上屏多少行（见 flushChatLines）。
 }

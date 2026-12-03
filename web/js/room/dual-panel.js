@@ -1,45 +1,8 @@
-// dual-panel：函数注册与初始化。
-// 直播间：mpegts 播放、滚动弹幕、聊天面板、清晰度/线路、全屏。
-import { api, canonicalImage, formatOnline, normalizePlatform, roomUrl } from '../api.js';
-import { createDanmakuLayer } from '../danmaku/index.js';
-import { DANMAKU_PRESETS, FPS_OPTIONS, PERF_OPTIONS } from '../danmaku/config.js';
-import { signDouyinDanmaku } from '../douyin-sign-bridge.js';
-import { expandDouyinEmoticons } from '../douyin-emoji.js';
-import { plainEmoticonText } from '../danmaku/emoticon-text.js';
-import { createDualPlayback, seekInBuffer } from '../dual-player.js';
-import { BUFFER_PRESETS, flvBufferOptions, hlsBufferOptions } from '../player-buffer.js';
-import { icon, PLATFORM_META, platformIcon } from '../icons.js';
-import { IS_MOBILE } from '../platform.js';
-import { openFontPicker, fontLabelOf } from '../font-picker.js';
-import { bindHorizontalSwipe } from '../swipe.js';
-import {
-  addWatchTime,
-  DEFAULT_SETTINGS,
-  isFollowing,
-  loadFollow,
-  loadLogin,
-  recordHistory,
-  saveSettings,
-  state,
-  toggleFollow,
-  touchFollowVisit,
-  updateFollow,
-} from '../store.js';
-import {
-  avatarHtml,
-  bindImageFallback,
-  confirmDialog,
-  escapeHtml,
-  openMenu,
-  openModal,
-  promptDialog,
-  toast,
-} from '../ui.js';
-import { currentMotion, motionDelay } from '../motion.js';
+// 同屏双路：面板、小窗与布局。
 
-import * as cfg from './config.js';
-import { presetChoices, fixedChoices, platformBadge } from './format.js';
-const { MAX_MESSAGES, QUALITY_KEY, REFRESH_INFO_INTERVAL, SC_BACKFILL_MIN_MS, SC_FLOAT_MIN_MS, SC_PRICE_FULL, SC_FLOAT_MAX_CHOICES, SC_FLOAT_MAX_DEFAULT, CS_PRESETS, SCALE_MODES } = cfg;
+import { PLATFORM_META } from '../icons.js';
+import { state } from '../store.js';
+import { escapeHtml, openModal, toast } from '../ui.js';
 
 export function registerDualPanel(S) {
   function openDualPanel() {
@@ -257,7 +220,7 @@ export function registerDualPanel(S) {
     S.session.dualOffset = 0;
     S.session.dualDelayA = 0;
     S.session.dualDelayB = 0;
-    // 弹幕还连在 B 上时先交回 A，否则关闭后聊天栏无数据。
+    // 弹幕连在 B 上时先交回 A，关闭同屏后聊天栏仍有数据。
     if (S.session.danmakuSource === 'b') S.switchDanmakuSource('a');
     // 关掉同屏能不能恢复画面，取决于「只播放音频」那个开关还在不在。
     S.syncAudioOnly();
@@ -439,31 +402,4 @@ export function registerDualPanel(S) {
     if (!error) S.lastDualError = '';
   }
   Object.assign(S, { openDualPanel, dualTip, renderDualPanel, bindDualPanel, loadDual, closeDual, applyDualLayout, pipBox, positionDualPip, placePipClose, clearPipStyle, toggleDualFlip, setDualPip, ensureAHasVideo, bindPipDrag, renderDualState });
-}
-
-export function initDualPanel(S) {
-
-
-
-
-
-
-  /// 同屏布局由 class 切换，不移动 DOM（移动会掉源）。
-
-  /// 小窗位置与大小：x/y 为左上角占舞台的百分比。
-
-
-  /// 关闭按钮钉在小窗右上角。它是舞台的直接子元素（video 不能有子元素）。
-
-
-  /// 点小窗 = 和主画面互换。
-
-
-  /// 小窗要真有画面，A 就不能是纯音频流：把这个开关关掉，重取带视频的地址。
-
-  /// 拖动 + 点击：位移小于 4px 视为点击；单击互换延迟 240ms 以避让双击全屏。
-
-  /// B 的状态变化：面板开着就重画；错误除了写面板，也弹一次（面板常常是关着的）。
-
-  /// 换一路弹幕：后端只有一个槽位，先停旧的再连新的。
 }

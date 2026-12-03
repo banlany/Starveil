@@ -1,4 +1,4 @@
-// 运行日志。命令名是前后端契约，移动文件不改名字。
+// 运行日志。
 use crate::*;
 
 /// 前端初始化完成后调用，便于确认页面真的跑起来了。
@@ -98,7 +98,7 @@ pub(crate) fn open_log_dir(app: AppHandle) -> Result<String, String> {
         .ok_or_else(|| "日志目录异常".to_string())?
         .to_path_buf();
     let _ = std::fs::create_dir_all(&dir);
-    // 文件还不存在时先写一行：否则安卓分享拿到空文件，桌面打开的是空文件夹。
+    // 日志文件不存在时先建一个，供安卓分享与桌面打开目录使用。
     if !file.exists() {
         // 记录关闭时不会再生成日志，也没有可分享的内容。
         if !logging::enabled() {

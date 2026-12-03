@@ -1,5 +1,5 @@
 // 通用 UI：卡片、提示、弹窗、空态、骨架屏。
-import { avatarImage, canonicalImage, coverImage, formatOnline } from './api.js';
+import { avatarImage, coverImage, formatOnline } from './api.js';
 import { icon, platformIcon } from './icons.js';
 import { motionDelay, showOnNextFrame } from './motion.js';
 

@@ -1,45 +1,8 @@
-// danmaku：函数注册与初始化。
-// 直播间：mpegts 播放、滚动弹幕、聊天面板、清晰度/线路、全屏。
-import { api, canonicalImage, formatOnline, normalizePlatform, roomUrl } from '../api.js';
-import { createDanmakuLayer } from '../danmaku/index.js';
-import { DANMAKU_PRESETS, FPS_OPTIONS, PERF_OPTIONS } from '../danmaku/config.js';
-import { signDouyinDanmaku } from '../douyin-sign-bridge.js';
-import { expandDouyinEmoticons } from '../douyin-emoji.js';
-import { plainEmoticonText } from '../danmaku/emoticon-text.js';
-import { createDualPlayback, seekInBuffer } from '../dual-player.js';
-import { BUFFER_PRESETS, flvBufferOptions, hlsBufferOptions } from '../player-buffer.js';
-import { icon, PLATFORM_META, platformIcon } from '../icons.js';
-import { IS_MOBILE } from '../platform.js';
-import { openFontPicker, fontLabelOf } from '../font-picker.js';
-import { bindHorizontalSwipe } from '../swipe.js';
-import {
-  addWatchTime,
-  DEFAULT_SETTINGS,
-  isFollowing,
-  loadFollow,
-  loadLogin,
-  recordHistory,
-  saveSettings,
-  state,
-  toggleFollow,
-  touchFollowVisit,
-  updateFollow,
-} from '../store.js';
-import {
-  avatarHtml,
-  bindImageFallback,
-  confirmDialog,
-  escapeHtml,
-  openMenu,
-  openModal,
-  promptDialog,
-  toast,
-} from '../ui.js';
-import { currentMotion, motionDelay } from '../motion.js';
+// 弹幕层：创建、样式应用与发送。
 
-import * as cfg from './config.js';
-import { presetChoices, fixedChoices, platformBadge } from './format.js';
-const { MAX_MESSAGES, QUALITY_KEY, REFRESH_INFO_INTERVAL, SC_BACKFILL_MIN_MS, SC_FLOAT_MIN_MS, SC_PRICE_FULL, SC_FLOAT_MAX_CHOICES, SC_FLOAT_MAX_DEFAULT, CS_PRESETS, SCALE_MODES } = cfg;
+import { createDanmakuLayer } from '../danmaku/index.js';
+import { icon } from '../icons.js';
+import { saveSettings, state } from '../store.js';
 
 export function registerDanmaku(S) {
   function initDanmaku() {
@@ -71,7 +34,7 @@ export function registerDanmaku(S) {
     const footerButton = S.$('ctrl-danmaku');
     footerButton.innerHTML = icon(S.session.danmakuEnabled ? 'danmaku' : 'danmakuOff', 21);
     footerButton.title = S.session.danmakuEnabled ? '关闭弹幕（D）' : '开启弹幕（D）';
-    // 重新开启必须调用 setEnabled(true)，否则渲染循环不会恢复。
+    // 重新开启需要调用 setEnabled(true) 恢复渲染循环。
     S.danmaku?.setEnabled(S.session.danmakuEnabled);
     syncEnabledSwitches();
     if (S.session.tab === 'chat' || S.session.tab === 'sc') S.renderChatTab();
@@ -129,19 +92,5 @@ export function registerDanmaku(S) {
 
 export function initDanmaku(S) {
   S.danmaku = null;
-
-
-
-  /// 大表情高度通过 CSS 变量 --big-emoji-lines 下发，改档位后已渲染的表情同步变化。
-
-  /// 弹幕开关只有这一条逻辑：底部控件、右侧设置面板、全屏设置弹窗都走这里。
-
-  /// 设置面板的开关与底部控件共用同一份状态。
-
-  /// 只按关键词屏蔽。
-
-  /// 弹幕去重。`dedupeStep` 是窗口内同一 key 允许保留的条数：达到第 step 条起丢弃，
-  /// 所以 2 表示只留一条。窗口由 `dedupeWindow` 秒决定。
-
 
 }

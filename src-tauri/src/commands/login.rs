@@ -1,4 +1,4 @@
-// 账号与登录。命令名是前后端契约，移动文件不改名字。
+// 账号与登录。
 use crate::*;
 
 #[tauri::command]
@@ -29,15 +29,14 @@ pub(crate) async fn open_login_window(app: AppHandle, platform: String) -> Resul
     let (url, title, _) = login_page(platform)
         .ok_or_else(|| format!("{}暂不支持账号登录", platform.name()))?;
     let label = login_window_label(platform);
-    // 重复打开时先关掉旧的，否则同 label 建窗会直接报错。
+    // 同一 label 只能有一个窗口，先关掉旧的那个。
     if let Some(existing) = app.get_webview_window(&label) {
         let _ = existing.close();
     }
     let parsed: tauri::Url = url
         .parse()
         .map_err(|error| format!("登录地址无效：{error}"))?;
-    // `additional_browser_args` 与 `center` 只在桌面端存在（移动端窗口由系统管），
-    // 所以这两个调用单独按平台加。
+    // `additional_browser_args` 与 `center` 只在桌面端存在，按平台分别加。
     #[allow(unused_mut)]
     let mut builder =
         tauri::WebviewWindowBuilder::new(&app, label, tauri::WebviewUrl::External(parsed))

@@ -1,45 +1,15 @@
-// chat-tabs：函数注册与初始化。
-// 直播间：mpegts 播放、滚动弹幕、聊天面板、清晰度/线路、全屏。
-import { api, canonicalImage, formatOnline, normalizePlatform, roomUrl } from '../api.js';
-import { createDanmakuLayer } from '../danmaku/index.js';
-import { DANMAKU_PRESETS, FPS_OPTIONS, PERF_OPTIONS } from '../danmaku/config.js';
-import { signDouyinDanmaku } from '../douyin-sign-bridge.js';
-import { expandDouyinEmoticons } from '../douyin-emoji.js';
-import { plainEmoticonText } from '../danmaku/emoticon-text.js';
-import { createDualPlayback, seekInBuffer } from '../dual-player.js';
-import { BUFFER_PRESETS, flvBufferOptions, hlsBufferOptions } from '../player-buffer.js';
-import { icon, PLATFORM_META, platformIcon } from '../icons.js';
+// 聊天页签、设置面板与发送框。
+import { api } from '../api.js';
+import { FPS_OPTIONS, PERF_OPTIONS } from '../danmaku/config.js';
+import { icon, PLATFORM_META } from '../icons.js';
 import { IS_MOBILE } from '../platform.js';
 import { openFontPicker, fontLabelOf } from '../font-picker.js';
-import { bindHorizontalSwipe } from '../swipe.js';
-import {
-  addWatchTime,
-  DEFAULT_SETTINGS,
-  isFollowing,
-  loadFollow,
-  loadLogin,
-  recordHistory,
-  saveSettings,
-  state,
-  toggleFollow,
-  touchFollowVisit,
-  updateFollow,
-} from '../store.js';
-import {
-  avatarHtml,
-  bindImageFallback,
-  confirmDialog,
-  escapeHtml,
-  openMenu,
-  openModal,
-  promptDialog,
-  toast,
-} from '../ui.js';
+import { loadFollow, saveSettings, state, updateFollow } from '../store.js';
+import { avatarHtml, bindImageFallback, escapeHtml, openMenu, toast } from '../ui.js';
 import { currentMotion, motionDelay } from '../motion.js';
-
+import { presetChoices, fixedChoices } from './format.js';
 import * as cfg from './config.js';
-import { presetChoices, fixedChoices, platformBadge } from './format.js';
-const { MAX_MESSAGES, QUALITY_KEY, REFRESH_INFO_INTERVAL, SC_BACKFILL_MIN_MS, SC_FLOAT_MIN_MS, SC_PRICE_FULL, SC_FLOAT_MAX_CHOICES, SC_FLOAT_MAX_DEFAULT, CS_PRESETS, SCALE_MODES } = cfg;
+const { SC_FLOAT_MAX_CHOICES, SC_FLOAT_MAX_DEFAULT, CS_PRESETS } = cfg;
 
 export function registerChatTabs(S) {
   function placeholder(text, iconName = 'danmaku') {
@@ -93,13 +63,14 @@ export function registerChatTabs(S) {
     if (S.session.tab === 'follow') renderChatTab();
     toast('关注直播状态已刷新', 'success');
   }
+  /// options.scroll 为 false 时只画内容、不动滚动，供横滑时预渲染相邻页签。
   function renderChatTab(target = S.chatPane, tab = S.session.tab, options = {}) {
     // 记录滚动位置，重渲染后还原。
     const keepScroll = S.chatList.scrollTop;
     // 只有重画当前层才作废攒着的聊天行；横滑时预渲染邻页不影响正在显示的聊天。
     if (options.scroll !== false) {
       S.cancelChatFlush();
-      // 换标签页或重画时先收起悬浮按钮，聊天分支画完再按实际位置决定要不要露出。
+      // 换标签页或重画时先收起悬浮按钮，聊天页画完再按位置决定显隐。
       S.chatToBottom.classList.remove('is-shown');
     }
     // 从这里开始整表重画；聊天页签只重画窗口，SC / 关注 / 设置都是短列表。
@@ -479,6 +450,7 @@ export function registerChatTabs(S) {
     if (ms) setTimeout(done, ms);
     else done();
   }
+  /// options.slide：点标签时走一次滑动；横滑手势自己开层。
   function applyChatTab(tab) {
     S.session.tab = tab;
     for (const button of S.page.querySelectorAll('.chat-tab')) {
@@ -507,7 +479,7 @@ export function registerChatTabs(S) {
     S.chatTabUnderline.style.width = `${Math.max(0, active.offsetWidth - inset * 2)}px`;
     S.chatTabUnderline.style.transform = `translateX(${active.offsetLeft + inset}px)`;
     if (!S.chatTabUnderlineReady) {
-      // 首次定位不要动画，否则进房间时会看到色条从左边滑过来。
+      // 首次定位不加动画。
       void S.chatTabUnderline.offsetWidth;
       S.chatTabUnderline.style.transition = '';
       S.chatTabUnderlineReady = true;
@@ -541,25 +513,11 @@ export function registerChatTabs(S) {
 
 export function initChatTabs(S) {
 
-  /// 聊天栏空态文案，需随弹幕连接状态更新。
-
-  /// 状态变化时就地改占位文案（不整页重绘，免得把滚动位置和输入框弄乱）。
-
-
-  /// 画某个页签的内容到 target（默认当前内容层）。
-  /// options.scroll 为 false 时只画内容、不动滚动，供横滑时预渲染相邻页签。
-
-
-
-
   // ------------------------------------------------------------ 回到底部
 
   // 往上翻历史时新弹幕还在往下堆，底部会越来越远，给一个悬浮按钮直接跳回去。
   S.CHAT_PIN_GAP = 80; // 滚动后距底这么近就恢复跟随，新消息自动跟着滚
   S.CHAT_BUTTON_GAP = 160; // 拉开这么远才浮出按钮，免得轻微滚动就一直闪
-
-
-
 
   // ------------------------------------------------------------ 聊天栏翻页
 
@@ -567,20 +525,6 @@ export function initChatTabs(S) {
   S.CHAT_TABS = ['chat', 'sc', 'follow', 'settings'];
   S.CHAT_SETTLE_MS = 220;
   S.chatSlide = null;
-
-
-  /// 相邻页签：left 是下一个。
-
-
-
-  /// 开一层聊天栏翻页：目标页签先画进侧边的预览层，点开时直接滑到位。
-
-
-  /// 收尾：提交时把预览层的内容整块换进来，回弹就丢掉。
-
-  /// 只改状态与视觉，不碰内容。
-
-  /// options.slide：点标签时走一次滑动；横滑手势自己开层。
 
   // 标签下方的主色条，切换标签或计数变化时重新量宽度。
   S.chatTabUnderline = S.page.querySelector('.chat-tab-underline');
@@ -609,7 +553,6 @@ export function initChatTabs(S) {
 
   // ------------------------------------------------------------ 竖屏画面尺寸
 
-  /// 手机竖屏：舞台高度 = min(按视频比例撑满的高度, 可用高度)，宽度始终 100%。
   /// 聊天区未折叠时预留 220px（矮屏按 35%）。
   S.MOBILE_CHAT_RESERVE = 220;
 

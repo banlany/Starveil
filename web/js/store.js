@@ -415,12 +415,6 @@ export function currentAccentValue() {
   return resolveAccentValue(currentSkin(), state.settings.appearance || {});
 }
 
-/// 当前皮肤正在用的主题色（按 <html data-theme> 换算过）。
-export function currentAccent() {
-  const mode = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
-  return accentForMode(currentSkin().id, currentAccentValue(), mode);
-}
-
 /// 皮肤是否锁死了明暗（只提供一套配色）。
 export function skinLockedMode() {
   const modes = skinModes(currentSkin().id);

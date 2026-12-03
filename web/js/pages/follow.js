@@ -1,5 +1,5 @@
 // 关注页：本地关注列表、标签与平台筛选。
-import { api, formatOnline, formatCount } from '../api.js';
+import { api } from '../api.js';
 import { icon, PLATFORM_META, platformIcon } from '../icons.js';
 import { applyTheme, followKey, loadFollow, loadLogin, recentVisitCounts, removeFollow, state, updateFollow } from '../store.js';
 import { importData } from '../sync/bundle.js';

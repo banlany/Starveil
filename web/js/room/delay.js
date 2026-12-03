@@ -1,45 +1,8 @@
-// delay：函数注册与初始化。
-// 直播间：mpegts 播放、滚动弹幕、聊天面板、清晰度/线路、全屏。
-import { api, canonicalImage, formatOnline, normalizePlatform, roomUrl } from '../api.js';
-import { createDanmakuLayer } from '../danmaku/index.js';
-import { DANMAKU_PRESETS, FPS_OPTIONS, PERF_OPTIONS } from '../danmaku/config.js';
-import { signDouyinDanmaku } from '../douyin-sign-bridge.js';
-import { expandDouyinEmoticons } from '../douyin-emoji.js';
-import { plainEmoticonText } from '../danmaku/emoticon-text.js';
-import { createDualPlayback, seekInBuffer } from '../dual-player.js';
-import { BUFFER_PRESETS, flvBufferOptions, hlsBufferOptions } from '../player-buffer.js';
-import { icon, PLATFORM_META, platformIcon } from '../icons.js';
-import { IS_MOBILE } from '../platform.js';
-import { openFontPicker, fontLabelOf } from '../font-picker.js';
-import { bindHorizontalSwipe } from '../swipe.js';
-import {
-  addWatchTime,
-  DEFAULT_SETTINGS,
-  isFollowing,
-  loadFollow,
-  loadLogin,
-  recordHistory,
-  saveSettings,
-  state,
-  toggleFollow,
-  touchFollowVisit,
-  updateFollow,
-} from '../store.js';
-import {
-  avatarHtml,
-  bindImageFallback,
-  confirmDialog,
-  escapeHtml,
-  openMenu,
-  openModal,
-  promptDialog,
-  toast,
-} from '../ui.js';
-import { currentMotion, motionDelay } from '../motion.js';
-
-import * as cfg from './config.js';
-import { presetChoices, fixedChoices, platformBadge } from './format.js';
-const { MAX_MESSAGES, QUALITY_KEY, REFRESH_INFO_INTERVAL, SC_BACKFILL_MIN_MS, SC_FLOAT_MIN_MS, SC_PRICE_FULL, SC_FLOAT_MAX_CHOICES, SC_FLOAT_MAX_DEFAULT, CS_PRESETS, SCALE_MODES } = cfg;
+// 延迟播放、只播放音频与立即同步。
+import { api } from '../api.js';
+import { seekInBuffer } from '../dual-player.js';
+import { state } from '../store.js';
+import { openModal, toast } from '../ui.js';
 
 export function registerDelay(S) {
   function syncToLiveEdge() {
@@ -73,6 +36,7 @@ export function registerDelay(S) {
     if (S.dualPanelBody) S.renderDualPanel();
     toast(next ? '只播放音频，点画面上的标记可恢复' : '已恢复画面', 'info', 2000);
   }
+  /// 本次进房是否需要视频；切换时换代理分支并重取流。
   function syncAudioOnly() {
     const want = S.session.audioOnlyUser;
     // 开着「只播放音频」时小窗必然是一块黑，直接收掉。
@@ -148,6 +112,7 @@ export function registerDelay(S) {
       if (ahead > 0.4 && ahead < target * 0.5) holdForDelay(target);
     }, 2000);
   }
+  /// 改延迟：变大就压住补缓冲，变小就往前跳一段（直播没有快进，跳掉的就看不到了）。
   function applyDelay(next) {
     const target = Math.max(0, Math.min(S.DELAY_MAX, Math.round((Number(next) || 0) * 10) / 10));
     const previous = Number(S.session.delaySec) || 0;
@@ -159,7 +124,7 @@ export function registerDelay(S) {
     if (target <= 0) {
       stopDelayGate();
       S.setHint(null);
-      // 关掉延迟就是回到直播：缓冲里那一段不要了，直接跳到缓冲边上。
+      // 关掉延迟回到直播位置，直接跳到已缓冲末端。
       const ahead = bufferedAhead();
       if (ahead > 1.2) seekInBuffer(S.video, ahead - 0.8);
       if (S.video.paused) S.playNow();
@@ -253,10 +218,6 @@ export function initDelay(S) {
   // ------------------------------------------------------------ 只播放音频
   // api.play 带 audioOnly，代理层（src-tauri/src/flv.rs 的 AudioOnlyFilter）丢弃视频 tag。
 
-  /// 用户按下的那个开关，只对本次进房有效（退出直播间就恢复画面）。
-
-  /// 本次进房是否需要视频；切换时换代理分支并重取流。
-
   // ------------------------------------------------------------ 延迟播放
   // 靠先攒够 N 秒缓冲再开播实现，代价是起播较慢、画面落后于直播。
 
@@ -266,20 +227,7 @@ export function initDelay(S) {
   // 同屏「时间偏移」的上限（秒），正负都取这个值。
   S.DUAL_OFFSET_MAX = 20;
 
-
-  /// 当前播放点之后已缓冲的秒数；时间轴不从 0 起时按缓冲起点计算。
-
-
-  /// 压住播放，等缓冲攒到 target 秒再放。
-
-  /// 已缓冲不足目标一半时重新压回缓冲。
-
-  /// 改延迟：变大就压住补缓冲，变小就往前跳一段（直播没有快进，跳掉的就看不到了）。
-
   S.delayPanelBody = null;
-
-
-
 
   // ------------------------------------------------------------ 同屏播放
   // 默认 B 铺满、A 为可拖动小窗，两路各有独立音量；小窗可关闭，只留 B 的画面与 A 的声音。

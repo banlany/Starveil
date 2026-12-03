@@ -1,7 +1,7 @@
 // 直播间纯函数：选项表与平台角标。
 import { platformIcon } from '../icons.js';
-
 /// 数值项的选项表；当前值不在预设里时补一项。
+
 export function presetChoices(values, current, format = (value) => String(value)) {
   const list = [...values];
   const value = Number(current);

@@ -1,5 +1,6 @@
 // 设置页分区共用：外部依赖重导出 + 共享常量与工具。
-export { api, formatCount, formatOnline, listFonts, timeAgo, roomUrl } from '../../api.js';
+
+export { api, formatCount, formatOnline, listFonts, roomUrl } from '../../api.js';
 export { aggregateStats, applySkin, applyTheme, currentAccentValue, currentSkin, clearHistory, clearLogin, clearStats, collectAccounts, HISTORY_LIMIT, STATS_RANGES, getSetting, loadFollow, loadLogin, loadSearchHistory, loadStats, resetSettings, saveLogin, setAccent, setOverride, setSetting, skinAccentValue, state } from '../../store.js';
 export { icon, PLATFORM_META, platformAsset } from '../../icons.js';
 export { SKINS, accentForMode, skinAccents, skinAllowsAccent, skinAllowsFont, skinAllowsOverrides, skinModes, DEFAULT_SKIN_ID } from '../../theme/registry.js';
@@ -110,7 +111,7 @@ export function segmented(options, active, onPick) {
   return bar;
 }
 
-/// 局域网同步里显示包体大小：几百字节的包写成「0 KB」会让人以为什么都没收到。
+/// 字节数转可读大小，小于 1 KB 用「字节」。
 export function formatBytes(bytes) {
   const value = Number(bytes) || 0;
   if (value < 1024) return `${value} 字节`;
@@ -149,7 +150,7 @@ export function bundleScopeNote() {
   </div></div>`;
 }
 
-/// 「同步内容」卡片：控制同步包是否带观看记录与登录信息，不影响本机备份。
+/// 选一个本地 JSON 文件，交给回调处理。
 export function pickJsonFile(onPick) {
   const input = document.createElement('input');
   input.type = 'file';
@@ -163,7 +164,7 @@ export function pickJsonFile(onPick) {
 
 /// 把导入摘要翻成一句人话。
 export function describeImport(summary) {
-  // 0 条的项不列：关了「同步观看记录」时还写「观看记录 0 条」会让人以为被清空了。
+  // 0 条的项不列。
   const parts = [];
   if (summary.follows) parts.push(`关注 ${summary.follows} 个`);
   if (summary.history) parts.push(`观看记录 ${summary.history} 条`);

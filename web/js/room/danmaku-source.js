@@ -1,45 +1,9 @@
-// danmaku-source：函数注册与初始化。
-// 直播间：mpegts 播放、滚动弹幕、聊天面板、清晰度/线路、全屏。
-import { api, canonicalImage, formatOnline, normalizePlatform, roomUrl } from '../api.js';
-import { createDanmakuLayer } from '../danmaku/index.js';
-import { DANMAKU_PRESETS, FPS_OPTIONS, PERF_OPTIONS } from '../danmaku/config.js';
+// 弹幕连接、来源切换与消息解析。
+import { api, roomUrl } from '../api.js';
 import { signDouyinDanmaku } from '../douyin-sign-bridge.js';
-import { expandDouyinEmoticons } from '../douyin-emoji.js';
-import { plainEmoticonText } from '../danmaku/emoticon-text.js';
-import { createDualPlayback, seekInBuffer } from '../dual-player.js';
-import { BUFFER_PRESETS, flvBufferOptions, hlsBufferOptions } from '../player-buffer.js';
-import { icon, PLATFORM_META, platformIcon } from '../icons.js';
-import { IS_MOBILE } from '../platform.js';
-import { openFontPicker, fontLabelOf } from '../font-picker.js';
-import { bindHorizontalSwipe } from '../swipe.js';
-import {
-  addWatchTime,
-  DEFAULT_SETTINGS,
-  isFollowing,
-  loadFollow,
-  loadLogin,
-  recordHistory,
-  saveSettings,
-  state,
-  toggleFollow,
-  touchFollowVisit,
-  updateFollow,
-} from '../store.js';
-import {
-  avatarHtml,
-  bindImageFallback,
-  confirmDialog,
-  escapeHtml,
-  openMenu,
-  openModal,
-  promptDialog,
-  toast,
-} from '../ui.js';
-import { currentMotion, motionDelay } from '../motion.js';
-
-import * as cfg from './config.js';
-import { presetChoices, fixedChoices, platformBadge } from './format.js';
-const { MAX_MESSAGES, QUALITY_KEY, REFRESH_INFO_INTERVAL, SC_BACKFILL_MIN_MS, SC_FLOAT_MIN_MS, SC_PRICE_FULL, SC_FLOAT_MAX_CHOICES, SC_FLOAT_MAX_DEFAULT, CS_PRESETS, SCALE_MODES } = cfg;
+import { seekInBuffer } from '../dual-player.js';
+import { state } from '../store.js';
+import { toast } from '../ui.js';
 
 export function registerDanmakuSource(S) {
   async function switchDanmakuSource(source, { force = false } = {}) {
@@ -49,7 +13,7 @@ export function registerDanmakuSource(S) {
       toast('B 没有可用的弹幕');
       return;
     }
-    // 换一路等于换了个聊天频道：旧消息留着只会让人分不清是谁说的。
+    // 换路时清空旧消息：两路不属于同一个聊天频道。
     S.session.messages = [];
     S.session.scMessages = [];
     S.resetChatWindow();
@@ -63,6 +27,7 @@ export function registerDanmakuSource(S) {
     await startDanmaku(next);
     S.renderDualPanel();
   }
+  /// 时间偏移：正数让 B 慢，负数让 A 慢；按差值相对 seek 并记录实际位移。
   function applyDualOffset(next) {
     if (!S.dual.state.open) {
       toast('先载入 B');
@@ -157,6 +122,7 @@ export function registerDanmakuSource(S) {
     const { signature, userId } = await signDouyinDanmaku(roomInnerId);
     return { signature, userId };
   }
+  /// 当前弹幕该连哪一路：key / 平台 / 详情都由此取。
   function danmakuTarget(source) {
     if (source === 'b') {
       const other = S.dual.state;
@@ -177,7 +143,7 @@ export function registerDanmakuSource(S) {
     }
     S.session.danmakuStatus = { state: 'connecting', reason: '正在连接弹幕服务器…' };
     renderDanmakuStatus();
-    // 重试时会再进这里：先把上一轮的监听摘掉，否则每重试一次就多一份监听。
+    // 重试会再次进入这里，先摘掉上一轮的监听。
     if (typeof state.unlistenDanmaku === 'function') state.unlistenDanmaku();
     if (typeof state.unlistenDanmakuStatus === 'function') state.unlistenDanmakuStatus();
     state.unlistenDanmaku = null;
@@ -217,9 +183,6 @@ export function registerDanmakuSource(S) {
 }
 
 export function initDanmakuSource(S) {
-  /// `force` 用于 B 换了房间但来源没变的情况，此时必须重连到新的 key。
-
-  /// 时间偏移：正数让 B 慢，负数让 A 慢；按差值相对 seek 并记录实际位移。
 
   // ------------------------------------------------------------ 数据连接
 
@@ -228,13 +191,7 @@ export function initDanmakuSource(S) {
   /// 聊天栏顶部的弹幕连接状态横幅。
   S.statusHideTimer = 0;
 
-  /// 抖音需要先算握手签名，其余平台直接连。
-
-  /// 当前弹幕该连哪一路：key / 平台 / 详情都由此取。
-
-  // 监听注册是异步的：连续切源时只让最后一次落地，否则会留下两份监听。
+  // 监听注册是异步的，连续切源时只让最后一次落地。
   S.danmakuRequest = 0;
-
-  /// source 为 'a' / 'b'；后端只有一个弹幕槽位，切换即重连。
 
 }

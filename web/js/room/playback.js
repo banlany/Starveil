@@ -1,51 +1,19 @@
-// playback：函数注册与初始化。
-// 直播间：mpegts 播放、滚动弹幕、聊天面板、清晰度/线路、全屏。
-import { api, canonicalImage, formatOnline, normalizePlatform, roomUrl } from '../api.js';
-import { createDanmakuLayer } from '../danmaku/index.js';
-import { DANMAKU_PRESETS, FPS_OPTIONS, PERF_OPTIONS } from '../danmaku/config.js';
-import { signDouyinDanmaku } from '../douyin-sign-bridge.js';
-import { expandDouyinEmoticons } from '../douyin-emoji.js';
-import { plainEmoticonText } from '../danmaku/emoticon-text.js';
-import { createDualPlayback, seekInBuffer } from '../dual-player.js';
-import { BUFFER_PRESETS, flvBufferOptions, hlsBufferOptions } from '../player-buffer.js';
-import { icon, PLATFORM_META, platformIcon } from '../icons.js';
+// 播放器与线路：取流、换线、清晰度与观看时长。
+import { api, roomUrl } from '../api.js';
+import { flvBufferOptions, hlsBufferOptions } from '../player-buffer.js';
+import { icon } from '../icons.js';
 import { IS_MOBILE } from '../platform.js';
-import { openFontPicker, fontLabelOf } from '../font-picker.js';
-import { bindHorizontalSwipe } from '../swipe.js';
-import {
-  addWatchTime,
-  DEFAULT_SETTINGS,
-  isFollowing,
-  loadFollow,
-  loadLogin,
-  recordHistory,
-  saveSettings,
-  state,
-  toggleFollow,
-  touchFollowVisit,
-  updateFollow,
-} from '../store.js';
-import {
-  avatarHtml,
-  bindImageFallback,
-  confirmDialog,
-  escapeHtml,
-  openMenu,
-  openModal,
-  promptDialog,
-  toast,
-} from '../ui.js';
+import { addWatchTime, state } from '../store.js';
+import { toast } from '../ui.js';
 import { currentMotion, motionDelay } from '../motion.js';
-
 import * as cfg from './config.js';
-import { presetChoices, fixedChoices, platformBadge } from './format.js';
-const { MAX_MESSAGES, QUALITY_KEY, REFRESH_INFO_INTERVAL, SC_BACKFILL_MIN_MS, SC_FLOAT_MIN_MS, SC_PRICE_FULL, SC_FLOAT_MAX_CHOICES, SC_FLOAT_MAX_DEFAULT, CS_PRESETS, SCALE_MODES } = cfg;
+const { REFRESH_INFO_INTERVAL } = cfg;
 
 export function registerPlayback(S) {
   function destroyPlayer() {
     // 换线/重连会先把旧播放器拆掉，这里先结算这一段观看时长。
     stopWatchClock();
-    // 延迟播放的攒缓冲循环跟着播放器一起停，否则换线后它还在数旧缓冲。
+    // 延迟播放的攒缓冲循环随播放器一起停。
     S.stopDelayGate();
     if (S.session.player) {
       try {
@@ -103,6 +71,7 @@ export function registerPlayback(S) {
     }
     flushWatch();
   }
+  /// 页面隐藏时停掉纯界面定时器，回到前台按原间隔恢复。
   function pauseUiTimers() {
     for (const name of ['clockTimer', 'scSweep', 'infoTimer', 'watchTimer']) {
       if (!S.session[name]) continue;
@@ -162,7 +131,7 @@ export function registerPlayback(S) {
       } catch {
         /* 续签失败不打扰用户：代理那边旧连接还能撑一会儿，下次刷新会再来 */
       }
-      // 无论这次成没成都要排下一轮，否则一次网络抖动就再也不会续签了。
+      // 本轮失败也排下一轮，续签不中断。
       if (!S.session.destroyed) startStreamRenew(nextExpires);
     }, delay);
   }
@@ -276,7 +245,7 @@ export function registerPlayback(S) {
     // 换线路重开一轮尝试，清除「已放弃自动重连」标记。
     S.session.streamDead = false;
     S.setQualityLabel();
-    // 换线/重取流时不要 reset() 弹幕层。
+    // 换线、重取流不重置弹幕层。
     S.setHint({ spinner: true, text: '正在连接视频流…' });
     destroyPlayer();
     if (line.protocol === 'hls') {
@@ -336,6 +305,7 @@ export function registerPlayback(S) {
       bindHintActions();
     }
   }
+  /// 用户主动刷新：先清除「已放弃重连」标记再重取流。
   function manualRefreshStream() {
     S.session.stallRetries = 0;
     S.session.streamDead = false;
@@ -372,7 +342,7 @@ export function registerPlayback(S) {
       if (S.session.destroyed || request !== S.streamRequest) return;
       S.session.lines = buildLines(payload);
       S.session.headers = payload.headers || [];
-      // 切档、切音频不该顺手把用户手选的线路重置回第 1 条。
+      // 切档、切音频不改动用户手选的线路。
       S.session.lineIndex = Math.min(keepLine, Math.max(0, S.session.lines.length - 1));
       S.session.lineFailures = 0;
       S.setQualityLabel();
@@ -435,7 +405,7 @@ export function registerPlayback(S) {
       S.page.classList.toggle('is-theater', active);
       document.documentElement.classList.toggle('is-theater', active);
       S.$('ctrl-fullscreen').innerHTML = icon(active ? 'fullscreenExit' : 'fullscreen', 21);
-      // 顶部返回按钮在全屏里表示「退全屏」，标题跟着改，免得点了才发现不是退出直播间。
+      // 全屏时顶部返回按钮表示「退全屏」，标题一并改。
       const back = S.$('room-back');
       back.title = active ? '退出全屏' : '返回';
       api.setImmersive(active).catch(() => {});
@@ -447,7 +417,7 @@ export function registerPlayback(S) {
     };
     // 进全屏要跟着转屏：整页先淡出，等方向真的变过去再淡回，盖住系统换窗口的空档。
     // 退全屏时画面本身要缩回原位，再叠一层淡出只是拖时间，直接切。
-    // 横竖方向不变时不走这段，免得白闪一下。
+    // 方向不变时跳过转场。
     const portraitNow = S.portraitQuery.matches;
     const wantPortrait = !active ? target !== 'landscape' : target === 'portrait';
     rotateTransition(active && wantPortrait !== portraitNow, wantPortrait ? 'portrait' : 'landscape', apply);
@@ -502,7 +472,7 @@ export function registerPlayback(S) {
     } catch (error) {
       toast(`全屏失败：${error}`);
     }
-    // 进出全屏都先唤出控制条；退出后不要让上一轮的全屏隐藏状态残留。
+    // 进出全屏都唤出控制条，退出时清掉全屏期间的隐藏状态。
     S.page.classList.remove('ui-idle');
     S.wake();
   }
@@ -572,13 +542,7 @@ export function initPlayback(S) {
   // ------------------------------------------------------------ 观看时长统计
   // 只累计真正播放的时间；结算值暂存 watchPending，由心跳写入 localStorage。
 
-
-
   S.session.watchTimer = setInterval(S.tickWatchClock, 30000);
-
-
-  /// 页面隐藏时停掉纯界面定时器，回到前台按原间隔恢复。
-
 
   // 关窗/切页时同步补一次，靠 pagehide 而不是 beforeunload（后者在 WebView2 里不保证触发）。
   S.flushWatchOnHide = () => S.stopWatchClock();
@@ -612,48 +576,20 @@ export function initPlayback(S) {
   document.addEventListener('visibilitychange', S.onVisibilityChange);
 
   // 线路播放失败：先自动重连/换线，放弃后显示错误页（FLV 与 HLS 共用）。
-  /// 自动重连一轮，返回 false 表示已放弃。连发的 ERROR 由 `reconnecting` 去重。
-  /// 退避 700ms × 次数，第三轮失败后交给用户。
 
-  /// 斗鱼直链在 `expire` 到期前重新签名续期。
   /// 只更新代理里同一 token 的地址，播放器与 HTTP 流不中断。
   S.STREAM_RENEW_FALLBACK_S = 40 * 60;
   /// 提前量：一次请求 + 握手的时间，外加 CDN 时钟误差余量。
   S.STREAM_RENEW_LEAD_S = 45;
 
-
-
   // HLS 线路：优先 hls.js（MSE），没有 MSE 时退回原生 HLS（iOS/WKWebView 那条路）。
 
   // 自动播放被拦截时静音兜底。
-  /// skipDelay 供 hls.js 使用，避免重复等待起播。
-
-
-
-  /// 用户主动刷新：先清除「已放弃重连」标记再重取流。
-
 
   // FLV 走本机代理，HLS 直连，按此顺序作为线路。
 
   // 取流请求序号：连点清晰度、卡顿重取与手动刷新会并发，只认最后一次的结果。
   S.streamRequest = 0;
-
-
-  /// 静音开关；带 tip 时给出与滚轮一致的音量提示。
-
-
-  /// 手机上的音量浮层开关（桌面不用，靠 :hover）。
-
-  /// 点浮层外收起音量条；按钮本身不算外。
-
-
-  /// 是否处于铺满画面状态：桌面看 Fullscreen API，安卓看 html.is-theater。
-
-  /// 退出铺满状态（不离开直播间）。
-
-  /// 安卓全屏：html.is-theater 铺满画面，set_immersive 隐藏系统栏，方向由重力感应开关决定。
-
-  /// 方向切换的过渡：淡出 → 换向 → 等 media query 真的翻过去 → 淡入。
 
   /// 双击切全屏要跳过的区域：控制条、顶栏、错误卡、SC 卡与小窗。
   S.STAGE_NO_DBLCLICK = [
@@ -670,9 +606,6 @@ export function initPlayback(S) {
     'select',
     'a',
   ].join(', ');
-
-
-
 
   /// PiP 模式：只保留视频铺满，并每秒轮询系统状态以便退出时还原布局。
 
@@ -722,7 +655,7 @@ export function initPlayback(S) {
   });
   // 直播不提供暂停：单击唤出控制条，双击切全屏。双击挂在舞台上以覆盖所有画面元素。
   S.video.addEventListener('click', S.wake);
-  // 拦截双击默认动作以免选中 video；对控件不生效。
+  // 拦掉双击的默认动作（选中文字），控件上不生效。
   S.stage.addEventListener('mousedown', (event) => {
     if (event.detail > 1 && !S.isStageControl(event.target)) event.preventDefault();
   });
@@ -740,5 +673,4 @@ export function initPlayback(S) {
   // 斗鱼的贵宾是贵族人数，用人群图标；B 站 / 虎牙是付费守护，用船锚。
   S.GUARD_ICON = { douyu: 'users' };
 
-  /// 观众数据格的文案与数值；无数据返回 null。
 }

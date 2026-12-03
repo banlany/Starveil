@@ -5,7 +5,6 @@ import {
   ACCOUNT_PLATFORMS,
   applyTheme,
   categorySlot,
-  followKey,
   isFollowing,
   loadFollow,
   loadLogin,

@@ -1,4 +1,4 @@
-// 目录、搜索与输入解析。命令名是前后端契约，移动文件不改名字。
+// 目录、搜索与输入解析。
 use crate::*;
 
 #[tauri::command]
@@ -15,8 +15,7 @@ pub(crate) async fn search_anchors(
         return Err("请输入主播昵称或 ID".to_string());
     }
     let cookie = state.cookie(platform.id());
-    // 抖音那个分支要用 LiveCore，而 `State` 的生命周期进不了 'static 的阻塞任务，
-    // 所以先把 Arc<LiveCore> 取出来（其它分支自己建 HttpSession，用不到它）。
+    // 抖音分支要 LiveCore；`State` 的生命周期进不了 'static 的阻塞任务，先取出 Arc<LiveCore>。
     let core = state.core(platform);
     tauri::async_runtime::spawn_blocking(move || match platform {
         Platform::Bilibili => {

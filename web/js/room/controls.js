@@ -1,45 +1,8 @@
-// controls：函数注册与初始化。
-// 直播间：mpegts 播放、滚动弹幕、聊天面板、清晰度/线路、全屏。
-import { api, canonicalImage, formatOnline, normalizePlatform, roomUrl } from '../api.js';
-import { createDanmakuLayer } from '../danmaku/index.js';
-import { DANMAKU_PRESETS, FPS_OPTIONS, PERF_OPTIONS } from '../danmaku/config.js';
-import { signDouyinDanmaku } from '../douyin-sign-bridge.js';
-import { expandDouyinEmoticons } from '../douyin-emoji.js';
-import { plainEmoticonText } from '../danmaku/emoticon-text.js';
-import { createDualPlayback, seekInBuffer } from '../dual-player.js';
-import { BUFFER_PRESETS, flvBufferOptions, hlsBufferOptions } from '../player-buffer.js';
-import { icon, PLATFORM_META, platformIcon } from '../icons.js';
-import { IS_MOBILE } from '../platform.js';
-import { openFontPicker, fontLabelOf } from '../font-picker.js';
-import { bindHorizontalSwipe } from '../swipe.js';
-import {
-  addWatchTime,
-  DEFAULT_SETTINGS,
-  isFollowing,
-  loadFollow,
-  loadLogin,
-  recordHistory,
-  saveSettings,
-  state,
-  toggleFollow,
-  touchFollowVisit,
-  updateFollow,
-} from '../store.js';
-import {
-  avatarHtml,
-  bindImageFallback,
-  confirmDialog,
-  escapeHtml,
-  openMenu,
-  openModal,
-  promptDialog,
-  toast,
-} from '../ui.js';
-import { currentMotion, motionDelay } from '../motion.js';
+// 控制条：密度、自动隐藏、音量与手势。
 
-import * as cfg from './config.js';
-import { presetChoices, fixedChoices, platformBadge } from './format.js';
-const { MAX_MESSAGES, QUALITY_KEY, REFRESH_INFO_INTERVAL, SC_BACKFILL_MIN_MS, SC_FLOAT_MIN_MS, SC_PRICE_FULL, SC_FLOAT_MAX_CHOICES, SC_FLOAT_MAX_DEFAULT, CS_PRESETS, SCALE_MODES } = cfg;
+import { IS_MOBILE } from '../platform.js';
+import { bindHorizontalSwipe } from '../swipe.js';
+import { state } from '../store.js';
 
 export function registerControls(S) {
   function applyControlDensity() {
@@ -59,6 +22,7 @@ export function registerControls(S) {
     if (S.video.paused && !S.isPlayerFullscreen()) return false;
     return true;
   }
+  /// 记一次操作：立刻恢复上下控件，并重排空闲定时器。
   function wake(fromPress = false) {
     if (fromPress && S.page.classList.contains('ui-idle')) {
       S.wakeClickGuard = true;
@@ -83,6 +47,7 @@ export function registerControls(S) {
     clearTimeout(S.hudTimer);
     S.hudTimer = setTimeout(() => S.gestureHud.classList.remove('show'), 900);
   }
+  /// 按百分比改音量并给出提示，滚轮与方向键共用。
   function nudgeVolume(delta) {
     const base = S.video.muted ? 0 : S.video.volume;
     const value = Math.min(1, Math.max(0, base + delta / 100));
@@ -178,7 +143,7 @@ export function initControls(S) {
     }
     S.toggleMute();
   });
-  // 点别处收起音量浮层。用捕获阶段，免得被控制条/画面上的别的处理截走。
+  // 点别处收起音量浮层；监听挂在捕获阶段，先于控制条的处理。
   document.addEventListener('pointerdown', S.onVolumeOutside, true);
   S.volumeRange.addEventListener('input', () => {
     S.video.volume = Number(S.volumeRange.value) / 100;
@@ -204,7 +169,7 @@ export function initControls(S) {
     pipObserver.observe(S.stage);
     S.session.pipObserver = pipObserver;
   }
-  // 「只播放音频」标记本身是退出入口；阻止冒泡以免触发画面的点击行为。
+  // 「只播放音频」标记是退出入口，阻止冒泡到画面的点击。
   S.audioOnlyBadge.addEventListener('click', (event) => {
     event.stopPropagation();
     S.setAudioOnlyByUser(false);
@@ -249,10 +214,6 @@ export function initControls(S) {
   S.wakeClickGuard = false;
   S.wakeClickTimer = 0;
 
-  /// 当前是否允许收起顶部浮层与底部控制条：有浮层或弹窗挡着、或窗口态暂停时不收。
-
-  /// 记一次操作：立刻恢复上下控件，并重排空闲定时器。
-
   // 按下类事件才需要挡穿透；鼠标移动与滚轮唤醒后按钮照常可点。
   S.onActivity = (event) => S.wake(event.type === 'touchstart' || event.type === 'mousedown');
   S.stageEvents = ['mousemove', 'mousedown', 'touchstart', 'wheel'];
@@ -276,13 +237,6 @@ export function initControls(S) {
   S.gesture = { pending: false, active: false, x: 0, y: 0, side: 'right', base: 0 };
   S.hudTimer = 0;
   S.brightness = 1;
-
-
-
-  /// 按百分比改音量并给出提示，滚轮与方向键共用。
-
-
-
 
   // 桌面没有触屏手势，改用滚轮调音量：按滚轮「咔哒」的格数步进，与滚动距离无关。
   S.wheelAcc = 0;

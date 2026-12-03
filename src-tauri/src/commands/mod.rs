@@ -1,4 +1,6 @@
 // 命令按域分文件；lib.rs 保留状态、公共辅助函数与 run()。
+// 命令名是前后端契约，移动文件不改名字。
+
 mod catalog;
 mod clipboard;
 mod danmaku;

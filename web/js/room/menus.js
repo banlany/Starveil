@@ -1,45 +1,12 @@
-// menus：函数注册与初始化。
-// 直播间：mpegts 播放、滚动弹幕、聊天面板、清晰度/线路、全屏。
-import { api, canonicalImage, formatOnline, normalizePlatform, roomUrl } from '../api.js';
-import { createDanmakuLayer } from '../danmaku/index.js';
-import { DANMAKU_PRESETS, FPS_OPTIONS, PERF_OPTIONS } from '../danmaku/config.js';
-import { signDouyinDanmaku } from '../douyin-sign-bridge.js';
-import { expandDouyinEmoticons } from '../douyin-emoji.js';
-import { plainEmoticonText } from '../danmaku/emoticon-text.js';
-import { createDualPlayback, seekInBuffer } from '../dual-player.js';
-import { BUFFER_PRESETS, flvBufferOptions, hlsBufferOptions } from '../player-buffer.js';
-import { icon, PLATFORM_META, platformIcon } from '../icons.js';
+// 控制条与房间头部的弹出菜单。
+import { formatOnline, roomUrl } from '../api.js';
+import { BUFFER_PRESETS } from '../player-buffer.js';
+import { icon, PLATFORM_META } from '../icons.js';
 import { IS_MOBILE } from '../platform.js';
-import { openFontPicker, fontLabelOf } from '../font-picker.js';
-import { bindHorizontalSwipe } from '../swipe.js';
-import {
-  addWatchTime,
-  DEFAULT_SETTINGS,
-  isFollowing,
-  loadFollow,
-  loadLogin,
-  recordHistory,
-  saveSettings,
-  state,
-  toggleFollow,
-  touchFollowVisit,
-  updateFollow,
-} from '../store.js';
-import {
-  avatarHtml,
-  bindImageFallback,
-  confirmDialog,
-  escapeHtml,
-  openMenu,
-  openModal,
-  promptDialog,
-  toast,
-} from '../ui.js';
-import { currentMotion, motionDelay } from '../motion.js';
-
+import { saveSettings, state } from '../store.js';
+import { escapeHtml, openMenu, openModal, toast } from '../ui.js';
 import * as cfg from './config.js';
-import { presetChoices, fixedChoices, platformBadge } from './format.js';
-const { MAX_MESSAGES, QUALITY_KEY, REFRESH_INFO_INTERVAL, SC_BACKFILL_MIN_MS, SC_FLOAT_MIN_MS, SC_PRICE_FULL, SC_FLOAT_MAX_CHOICES, SC_FLOAT_MAX_DEFAULT, CS_PRESETS, SCALE_MODES } = cfg;
+const { SCALE_MODES } = cfg;
 
 export function registerMenus(S) {
   function sleepTimerItem() {
@@ -312,7 +279,7 @@ export function registerMenus(S) {
       {
         label: '只播放音频',
         icon: 'volume',
-        // 同屏时无意义（A 只有声音），入口保留以免菜单长度随状态变化。
+        // 同屏时 A 只有声音，这一项保留，菜单长度不随状态变化。
         value: S.session.audioOnlyUser ? '开启' : '关闭',
         active: S.session.audioOnlyUser,
         onClick: () => S.setAudioOnlyByUser(!S.session.audioOnlyUser),
@@ -377,27 +344,4 @@ export function registerMenus(S) {
     );
   }
   Object.assign(S, { sleepTimerItem, showSleepTimerMenu, applySleepTimer, showMoreMenu, showPlaybackStats, showRoomInfo, openDanmakuSettingsModal, openQuickSettings, shortDualTitle, applyScaleMode, showScaleMenu, showBufferMenu });
-}
-
-export function initMenus(S) {
-
-
-
-
-  /// 播放统计弹窗：每秒刷新，关闭时清除定时器。
-
-
-
-  /// 控制条齿轮：只放直播间独有的设置与画面尺寸切换。
-
-  /// 菜单右侧的值只放得下几个字。
-
-  /// 画面尺寸：和设置页「播放 → 画面尺寸」写同一份配置，改完立刻作用于当前画面。
-
-
-  /// 播放缓冲：和设置页「播放与直播 → 播放缓冲」是同一份配置。
-  /// 缓冲参数只在建播放器时生效，改完按当前线路重开一次。
-
-  /// 立即同步：跳到已缓冲末端前 1 秒，把落后的进度一次吃掉。
-  /// 「延迟播放」是用户主动拉开的进度，同步前先关掉，否则一同步就把延迟抹平了。
 }

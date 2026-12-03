@@ -1,47 +1,13 @@
-// layout：函数注册与初始化。
-// 直播间：mpegts 播放、滚动弹幕、聊天面板、清晰度/线路、全屏。
-import { api, canonicalImage, formatOnline, normalizePlatform, roomUrl } from '../api.js';
-import { createDanmakuLayer } from '../danmaku/index.js';
-import { DANMAKU_PRESETS, FPS_OPTIONS, PERF_OPTIONS } from '../danmaku/config.js';
-import { signDouyinDanmaku } from '../douyin-sign-bridge.js';
-import { expandDouyinEmoticons } from '../douyin-emoji.js';
-import { plainEmoticonText } from '../danmaku/emoticon-text.js';
-import { createDualPlayback, seekInBuffer } from '../dual-player.js';
-import { BUFFER_PRESETS, flvBufferOptions, hlsBufferOptions } from '../player-buffer.js';
-import { icon, PLATFORM_META, platformIcon } from '../icons.js';
-import { IS_MOBILE } from '../platform.js';
-import { openFontPicker, fontLabelOf } from '../font-picker.js';
-import { bindHorizontalSwipe } from '../swipe.js';
-import {
-  addWatchTime,
-  DEFAULT_SETTINGS,
-  isFollowing,
-  loadFollow,
-  loadLogin,
-  recordHistory,
-  saveSettings,
-  state,
-  toggleFollow,
-  touchFollowVisit,
-  updateFollow,
-} from '../store.js';
-import {
-  avatarHtml,
-  bindImageFallback,
-  confirmDialog,
-  escapeHtml,
-  openMenu,
-  openModal,
-  promptDialog,
-  toast,
-} from '../ui.js';
-import { currentMotion, motionDelay } from '../motion.js';
+// 舞台尺寸、聊天栏宽度与画质线路菜单。
 
+import { IS_MOBILE } from '../platform.js';
+import { state } from '../store.js';
+import { escapeHtml, openMenu, toast } from '../ui.js';
 import * as cfg from './config.js';
-import { presetChoices, fixedChoices, platformBadge } from './format.js';
-const { MAX_MESSAGES, QUALITY_KEY, REFRESH_INFO_INTERVAL, SC_BACKFILL_MIN_MS, SC_FLOAT_MIN_MS, SC_PRICE_FULL, SC_FLOAT_MAX_CHOICES, SC_FLOAT_MAX_DEFAULT, CS_PRESETS, SCALE_MODES } = cfg;
+const { QUALITY_KEY } = cfg;
 
 export function registerLayout(S) {
+  /// 舞台尺寸和控制条密度是一对：画面宽高变了，能塞下的按钮也跟着变。
   function applyStageSize() {
     if (!IS_MOBILE) return;
     // 剧场（CSS 全屏）里 stage 是 100vw/100vh，别让这里的像素值掺和进去。
@@ -86,6 +52,7 @@ export function registerLayout(S) {
     // 收起/展开聊天栏会改画面宽度（横屏与平板）或高度（竖屏），重新量一次。
     requestAnimationFrame(relayoutPlayer);
   }
+  /// 窗口变窄时聊天栏不能把视频挤没，留至少 360px 给画面。
   function maxChatWidth() {
     return Math.max(S.MIN_CHAT_WIDTH, Math.min(S.MAX_CHAT_WIDTH, window.innerWidth - 360));
   }
@@ -131,7 +98,7 @@ export function registerLayout(S) {
     });
     window.addEventListener('mousemove', onMove);
     window.addEventListener('mouseup', onUp);
-    // 离开直播间后要摘掉全局监听，否则监听会一直挂着。
+    // 离开直播间时摘掉全局监听。
     S.session.resizerCleanup = () => {
       window.removeEventListener('mousemove', onMove);
       window.removeEventListener('mouseup', onUp);
@@ -239,9 +206,6 @@ export function registerLayout(S) {
 
 export function initLayout(S) {
 
-  /// 舞台尺寸和控制条密度是一对：画面宽高变了，能塞下的按钮也跟着变。
-
-
   // ------------------------------------------------------------ 聊天栏宽度
 
   // 聊天栏宽度可以拖左边缘调整，记住上次的选择。
@@ -249,23 +213,6 @@ export function initLayout(S) {
   S.MIN_CHAT_WIDTH = 240;
   S.MAX_CHAT_WIDTH = 560;
 
-  /// 窗口变窄时聊天栏不能把视频挤没，留至少 360px 给画面。
-
-
-
-
   // ------------------------------------------------------------ 播放器
-
-
-  /// 把毫秒格式化成 `H:MM:SS`。
-
-  /// 左下角显示的是“这场直播已经播了多久”，拿不到开播时间时退回本次观看时长。
-
-
-
-
-
-
-  /// 把「默认清晰度」映射到当前平台的档位：按关键词从高到低匹配，失败时用平台默认档。
 
 }

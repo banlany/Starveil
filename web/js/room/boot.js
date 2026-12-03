@@ -1,45 +1,10 @@
-// boot：函数注册与初始化。
-// 直播间：mpegts 播放、滚动弹幕、聊天面板、清晰度/线路、全屏。
-import { api, canonicalImage, formatOnline, normalizePlatform, roomUrl } from '../api.js';
-import { createDanmakuLayer } from '../danmaku/index.js';
-import { DANMAKU_PRESETS, FPS_OPTIONS, PERF_OPTIONS } from '../danmaku/config.js';
-import { signDouyinDanmaku } from '../douyin-sign-bridge.js';
-import { expandDouyinEmoticons } from '../douyin-emoji.js';
-import { plainEmoticonText } from '../danmaku/emoticon-text.js';
-import { createDualPlayback, seekInBuffer } from '../dual-player.js';
-import { BUFFER_PRESETS, flvBufferOptions, hlsBufferOptions } from '../player-buffer.js';
-import { icon, PLATFORM_META, platformIcon } from '../icons.js';
-import { IS_MOBILE } from '../platform.js';
-import { openFontPicker, fontLabelOf } from '../font-picker.js';
-import { bindHorizontalSwipe } from '../swipe.js';
-import {
-  addWatchTime,
-  DEFAULT_SETTINGS,
-  isFollowing,
-  loadFollow,
-  loadLogin,
-  recordHistory,
-  saveSettings,
-  state,
-  toggleFollow,
-  touchFollowVisit,
-  updateFollow,
-} from '../store.js';
-import {
-  avatarHtml,
-  bindImageFallback,
-  confirmDialog,
-  escapeHtml,
-  openMenu,
-  openModal,
-  promptDialog,
-  toast,
-} from '../ui.js';
-import { currentMotion, motionDelay } from '../motion.js';
-
+// 直播间入口：加载、断流重连、键盘与退出清理。
+import { api, normalizePlatform } from '../api.js';
+import { icon } from '../icons.js';
+import { loadLogin, recordHistory, state, touchFollowVisit } from '../store.js';
+import { toast } from '../ui.js';
 import * as cfg from './config.js';
-import { presetChoices, fixedChoices, platformBadge } from './format.js';
-const { MAX_MESSAGES, QUALITY_KEY, REFRESH_INFO_INTERVAL, SC_BACKFILL_MIN_MS, SC_FLOAT_MIN_MS, SC_PRICE_FULL, SC_FLOAT_MAX_CHOICES, SC_FLOAT_MAX_DEFAULT, CS_PRESETS, SCALE_MODES } = cfg;
+const { QUALITY_KEY, REFRESH_INFO_INTERVAL } = cfg;
 
 export function registerBoot(S) {
   async function boot() {
@@ -164,7 +129,7 @@ export function registerBoot(S) {
         if (S.session.stallRetries > 3) {
           S.session.stallRetries = 0;
           S.session.streamDead = true;
-          // 弹幕是另一条连接，直播流停了不代表它停了——按实际状态说话，不要瞎猜。
+          // 弹幕是另一条连接，按弹幕连接自身的状态判断。
           const danmakuAlive = S.session.danmakuStatus?.state === 'connected';
           S.setHint({
             text: danmakuAlive
@@ -212,7 +177,7 @@ export function initBoot(S) {
     if (event.key === 'Escape') {
       // 桌面全屏交给浏览器自己处理 Esc（它会退出 Fullscreen API）。
       if (document.fullscreenElement) return;
-      // 有弹窗或菜单开着时让浮层自己关，别顺手把直播间退了。
+      // 有弹窗或菜单时先关浮层，Esc 只退一层。
       if (document.querySelector('.modal-overlay, .menu-overlay')) return;
       event.preventDefault();
       // 安卓剧场模式没有浏览器那一层，Esc（外接键盘）自己退全屏，别一把退出直播间。
