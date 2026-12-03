@@ -27,7 +27,10 @@ export function paintHistory(content, ctx) {
 
   const paint = ({ animate = true } = {}) => {
     content.innerHTML = '';
-    content.appendChild(
+    // 顶栏：视图切换在左，清空入口在右。列表可能很长，清空固定在顶部。
+    const toolbar = document.createElement('div');
+    toolbar.className = 'history-toolbar';
+    toolbar.appendChild(
       segmented(
         [
           ['records', '观看记录'],
@@ -40,8 +43,9 @@ export function paintHistory(content, ctx) {
         }
       )
     );
-    if (view === 'stats') paintStats();
-    else paintRecords();
+    content.appendChild(toolbar);
+    if (view === 'stats') paintStats(toolbar);
+    else paintRecords(toolbar);
     if (!animate) return;
     // 重放动画 class 以重新触发过渡。
     content.classList.remove('pane-in');
@@ -49,13 +53,14 @@ export function paintHistory(content, ctx) {
     addEnterClass(content, 'pane-in');
   };
 
-  function paintRecords() {
+  function paintRecords(toolbar) {
     // 重新渲染前清掉上一次画的内容，避免叠加。
     while (content.childElementCount > 1) content.lastElementChild.remove();
-    const head = document.createElement('div');
-    head.className = 'history-actions';
-    head.innerHTML = `<button class="btn small ghost">${icon('close', 15)} 清空记录</button>`;
-    head.querySelector('button').addEventListener('click', async () => {
+    toolbar.querySelector('.history-actions')?.remove();
+    const actions = document.createElement('div');
+    actions.className = 'history-actions';
+    actions.innerHTML = `<button class="btn small ghost">${icon('close', 15)} 清空观看记录</button>`;
+    actions.querySelector('button').addEventListener('click', async () => {
       if (!state.history.length) return;
       const ok = await confirmDialog({ title: '清空观看记录', text: '只会删除本机记录，不影响平台账号。', okLabel: '清空', danger: true });
       if (!ok) return;
@@ -68,7 +73,7 @@ export function paintHistory(content, ctx) {
       );
       return;
     }
-    content.appendChild(head);
+    toolbar.appendChild(actions);
     const hint = document.createElement('div');
     hint.className = 'search-hint';
     hint.innerHTML = `共 <strong>${state.history.length}</strong> 条记录，最多保留最近 ${HISTORY_LIMIT} 条`;
@@ -89,8 +94,20 @@ export function paintHistory(content, ctx) {
     }
   }
 
-  function paintStats() {
+  function paintStats(toolbar) {
     const data = aggregateStats(range);
+    if (data.rooms.length) {
+      const actions = document.createElement('div');
+      actions.className = 'history-actions';
+      actions.innerHTML = `<button class="btn small ghost">${icon('close', 15)} 清空统计</button>`;
+      actions.querySelector('button').addEventListener('click', async () => {
+        const ok = await confirmDialog({ title: '清空观看统计', text: '时长与次数会一起清掉，观看记录不受影响。', okLabel: '清空', danger: true });
+        if (!ok) return;
+        clearStats();
+        paint();
+      });
+      toolbar.appendChild(actions);
+    }
     content.appendChild(
       segmented(
         STATS_RANGES.map((item) => [item.value, item.label]),
@@ -149,17 +166,6 @@ export function paintHistory(content, ctx) {
     }
     content.appendChild(list);
     bindImageFallback(list);
-
-    const actions = document.createElement('div');
-    actions.className = 'history-actions';
-    actions.innerHTML = `<button class="btn small ghost">${icon('close', 15)} 清空统计</button>`;
-    actions.querySelector('button').addEventListener('click', async () => {
-      const ok = await confirmDialog({ title: '清空观看统计', text: '时长与次数会一起清掉，观看记录不受影响。', okLabel: '清空', danger: true });
-      if (!ok) return;
-      clearStats();
-      paint();
-    });
-    content.appendChild(actions);
   }
 
   // 首次进来不额外淡入：页面本身已经有入场动画，叠两层反而显得慢。

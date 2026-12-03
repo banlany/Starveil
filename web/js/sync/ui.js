@@ -22,14 +22,32 @@ import {
   webdavUrl,
 } from '../pages/settings/shared.js';
 
-const NOTE_CLASS = { error: ' error', warn: ' warn', success: ' success' };
+const NOTE_TONE = {
+  error: { cls: ' error', icon: 'info' },
+  warn: { cls: ' warn', icon: 'info' },
+  success: { cls: ' success', icon: 'check' },
+  pending: { cls: ' pending', icon: 'refresh' },
+};
 
-/// 页内结果提示：失败红、警告黄、成功绿，说明类用默认底色。
+/// 页内结果提示：失败红、警告黄、成功绿、进行中转圈，说明类用默认底色。
 function paintNote(container, text, tone = 'info') {
-  container.innerHTML = `<div class="pill-note${NOTE_CLASS[tone] || ''}">${icon(
-    tone === 'success' ? 'check' : 'info',
-    16
-  )}<div>${escapeHtml(text)}</div></div>`;
+  const { cls, icon: name } = NOTE_TONE[tone] || { cls: '', icon: 'info' };
+  container.innerHTML = `<div class="pill-note${cls}">${icon(name, 16)}<div>${escapeHtml(text)}</div></div>`;
+}
+
+/// 请求期间禁用按钮并显示转圈图标，返回后恢复原文案。
+async function withBusy(button, label, task) {
+  const html = button.innerHTML;
+  button.disabled = true;
+  button.classList.add('is-loading');
+  button.innerHTML = `${icon('refresh', 16)} ${label}`;
+  try {
+    return await task();
+  } finally {
+    button.disabled = false;
+    button.classList.remove('is-loading');
+    button.innerHTML = html;
+  }
 }
 
 /// 异常转一句可读原因：去掉 Error 前缀，把请求库与 JSON 解析的原文换成直白说法。
@@ -59,7 +77,7 @@ function paintSyncScope(content, repaint) {
        始终包含全部内容，不受这里影响。</p>
     <div class="sync-form">
       <div class="sync-toggles">
-        <div class="sync-toggle"><span>同步观看记录</span>
+        <div class="sync-toggle"><span>同步观看记录与统计</span>
           <button class="switch" id="sync-inc-history" aria-checked="${historyOn}"></button></div>
         <div class="sync-toggle"><span>同步皮肤与高级外观</span>
           <button class="switch" id="sync-inc-appearance" aria-checked="${appearanceOn}"></button></div>
@@ -262,7 +280,7 @@ export function paintSync(content, ctx, repaint) {
         </div>`;
       const peerLabel = peer.name || `${peer.address}:${peer.port}`;
       row.querySelector('[data-act="pull"]').addEventListener('click', async () => {
-        paintNote(lanState, `正在从「${peerLabel}」拉取配置…`);
+        paintNote(lanState, `正在从「${peerLabel}」拉取配置…`, 'pending');
         try {
           const payload = await api.lanSyncPull(peer.address, peer.port, peer.token);
           if (!payload) throw new Error('浏览器演示模式没有局域网服务');
@@ -293,7 +311,7 @@ export function paintSync(content, ctx, repaint) {
           okLabel: '发送',
         });
         if (!ok) return;
-        paintNote(lanState, `正在发送给「${peerLabel}」…`);
+        paintNote(lanState, `正在发送给「${peerLabel}」…`, 'pending');
         try {
           const size = await api.lanSyncPush(
             peer.address,
@@ -396,7 +414,7 @@ export function paintSync(content, ctx, repaint) {
     if (!raw) return;
     const [address, portText] = raw.replace(/^https?:\/\//, '').split(':');
     const port = Number(portText) || 23244;
-    paintNote(lanState, `正在连接 ${address}:${port}…`);
+    paintNote(lanState, `正在连接 ${address}:${port}…`, 'pending');
     try {
       const peer = await api.lanSyncProbe(address, port);
       if (!peer) throw new Error('浏览器演示模式没有局域网服务');
@@ -480,10 +498,13 @@ export function paintSync(content, ctx, repaint) {
     sync.querySelector(id).addEventListener('change', readForm);
   }
 
-  sync.querySelector('#dav-test').addEventListener('click', async () => {
+  sync.querySelector('#dav-test').addEventListener('click', async (event) => {
     const cfg = readForm();
+    paintNote(davState, '正在连接服务器…', 'pending');
     try {
-      const info = await api.webdavTest(target(), cfg.username, cfg.password, cfg.insecureTls);
+      const info = await withBusy(event.currentTarget, '连接中…', () =>
+        api.webdavTest(target(), cfg.username, cfg.password, cfg.insecureTls)
+      );
       // 浏览器演示模式下命令会返回 null，这里给一句明确的提示而不是 TypeError。
       if (!info) throw new Error('浏览器演示模式没有后端，WebDAV 只能在应用内使用');
       paintNote(
@@ -498,11 +519,14 @@ export function paintSync(content, ctx, repaint) {
     }
   });
 
-  sync.querySelector('#dav-upload').addEventListener('click', async () => {
+  sync.querySelector('#dav-upload').addEventListener('click', async (event) => {
     const cfg = readForm();
+    paintNote(davState, '正在上传…', 'pending');
     try {
       const bundle = buildBundle();
-      await api.webdavUpload(target(), cfg.username, cfg.password, JSON.stringify(bundle, null, 2), cfg.insecureTls);
+      await withBusy(event.currentTarget, '上传中…', () =>
+        api.webdavUpload(target(), cfg.username, cfg.password, JSON.stringify(bundle, null, 2), cfg.insecureTls)
+      );
       setSetting('sync.lastSyncAt', Date.now());
       paintNote(davState, '已上传，云端文件被本机数据覆盖', 'success');
     } catch (error) {
@@ -510,12 +534,14 @@ export function paintSync(content, ctx, repaint) {
     }
   });
 
-  sync.querySelector('#dav-download').addEventListener('click', async () => {
+  sync.querySelector('#dav-download').addEventListener('click', async (event) => {
     const cfg = readForm();
     // 先下载再确认，确认框列出包内实际内容。
-    paintNote(davState, '正在读取云端文件…');
+    paintNote(davState, '正在读取云端文件…', 'pending');
     try {
-      const payload = await api.webdavDownload(target(), cfg.username, cfg.password, cfg.insecureTls);
+      const payload = await withBusy(event.currentTarget, '读取中…', () =>
+        api.webdavDownload(target(), cfg.username, cfg.password, cfg.insecureTls)
+      );
       if (!payload) throw new Error('浏览器演示模式没有后端，WebDAV 只能在应用内使用');
       let incoming;
       try {

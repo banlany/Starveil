@@ -51,9 +51,9 @@ export function bundleScope() {
     ? '设置（不含同步通道配置）'
     : '设置（不含皮肤与高级外观、同步通道配置）';
   const included = [settingsNote, '关注列表'];
-  if (includeHistory) included.push('观看记录');
+  if (includeHistory) included.push('观看记录与统计');
   if (includeAppearance) included.push('皮肤与高级外观');
-  included.push('搜索历史', '观看统计');
+  included.push('搜索历史');
   // 平台名从 ACCOUNT_PLATFORMS 派生。
   const accountNames = ACCOUNT_PLATFORMS.map((platform) => PLATFORM_LABELS[platform] || platform).join(' / ');
   if (includeAccounts) included.push(`登录 Cookie（${accountNames}）`);
@@ -72,7 +72,7 @@ export function bundleScope() {
   // 关闭的项排在前面。
   if (!includeAccounts) excluded.unshift('登录 Cookie（已关闭）');
   if (!includeAppearance) excluded.unshift('皮肤与高级外观（已关闭）');
-  if (!includeHistory) excluded.unshift('观看记录（已关闭）');
+  if (!includeHistory) excluded.unshift('观看记录与统计（已关闭）');
   return { included, excluded };
 }
 
@@ -80,7 +80,7 @@ export function bundleScope() {
 function bundleOptions() {
   const sync = state.settings?.sync ?? {};
   return {
-    // 观看记录与外观默认跟着走，只有显式关掉才不带。
+    // 观看记录与统计、外观默认跟着走，只有显式关掉才不带。
     includeHistory: sync.includeHistory !== false,
     includeAppearance: sync.includeAppearance !== false,
     // Cookie 默认不带，需用户显式开启。
@@ -132,13 +132,13 @@ export function buildBundle() {
       clicks: Number(item.clicks) || 0,
       lastVisit: Number(item.lastVisit) || 0,
     })),
-    // 搜索历史与观看统计从 0.6.2 起进入同步包。
+    // 搜索历史始终带上；观看记录与统计由同步内容开关决定。
     search: loadSearchHistory(),
-    stats: loadStats(),
   };
 
   // 关闭时整段不写，导入侧据此保持本机原样。
   if (includeHistory) {
+    bundle.stats = loadStats();
     bundle.history = loadHistory().map((item) => ({
       platform: item.platform,
       roomId: String(item.room_id ?? ''),
