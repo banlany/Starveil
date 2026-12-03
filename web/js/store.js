@@ -81,6 +81,8 @@ export const DEFAULT_SETTINGS = {
     font: '',
     // 仅移动端生效：auto / portrait / landscape（桌面端命令是空实现）。
     orientation: 'auto',
+    // 全屏时按重力选正向或反向横屏；关闭后沿用屏幕方向设置。
+    gravityRotation: true,
   },
   player: {
     autoFullscreen: false,

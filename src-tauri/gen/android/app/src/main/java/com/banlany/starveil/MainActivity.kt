@@ -189,7 +189,7 @@ class MainActivity : TauriActivity() {
         /** 剧院模式（视频铺满）时连导航栏一起藏，其余时候只藏状态栏。 */
         private var theater = false
 
-        /** 屏幕方向：ActivityInfo 的 0 = LANDSCAPE、1 = PORTRAIT、-1 = UNSPECIFIED。 */
+        /** 屏幕方向：ActivityInfo 的 0 = LANDSCAPE、1 = PORTRAIT、6 = SENSOR_LANDSCAPE、-1 = UNSPECIFIED。 */
         @JvmStatic
         fun setOrientation(value: Int): Boolean {
             val activity = instance ?: return false

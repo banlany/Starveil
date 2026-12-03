@@ -1116,11 +1116,11 @@ async fn list_fonts() -> Vec<fonts::FontEntry> {
         .unwrap_or_default()
 }
 
-/// 屏幕方向：auto / portrait / landscape，通过 `Activity.setRequestedOrientation` 设置。
+/// 屏幕方向：auto / portrait / landscape / sensor_landscape，通过 `Activity.setRequestedOrientation` 设置。
 #[tauri::command]
 fn set_screen_orientation(app: AppHandle, mode: String) -> Result<(), String> {
     let mode = mode.trim().to_ascii_lowercase();
-    if !matches!(mode.as_str(), "auto" | "portrait" | "landscape") {
+    if !matches!(mode.as_str(), "auto" | "portrait" | "landscape" | "sensor_landscape") {
         return Err(format!("未知的屏幕方向：{mode}"));
     }
     apply_screen_orientation(&app, &mode)
@@ -1128,10 +1128,12 @@ fn set_screen_orientation(app: AppHandle, mode: String) -> Result<(), String> {
 
 #[cfg(target_os = "android")]
 fn apply_screen_orientation(app: &AppHandle, mode: &str) -> Result<(), String> {
-    // ActivityInfo 常量：LANDSCAPE = 0、PORTRAIT = 1、UNSPECIFIED = -1。
+    // ActivityInfo 常量：LANDSCAPE = 0、PORTRAIT = 1、SENSOR_LANDSCAPE = 6、UNSPECIFIED = -1。
+    // SENSOR_LANDSCAPE 按重力选正向或反向横屏，不受系统方向锁定限制。
     let requested = match mode {
         "landscape" => 0i32,
         "portrait" => 1i32,
+        "sensor_landscape" => 6i32,
         _ => -1i32,
     };
     run_on_main_activity(app, move || call_activity_static("setOrientation", &[requested]).map(|_| ()))

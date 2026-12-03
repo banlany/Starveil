@@ -2448,10 +2448,12 @@ export function renderRoom(ctx, params = {}) {
     if (page.classList.contains('is-theater')) setTheater(false);
   }
 
-  /// 安卓全屏：html.is-theater 铺满画面，set_immersive 隐藏系统栏，并切到横屏。
+  /// 安卓全屏：html.is-theater 铺满画面，set_immersive 隐藏系统栏，方向由重力感应开关决定。
   function setTheater(active) {
     const setting = state.settings.appearance?.orientation || 'auto';
-    const target = active ? (setting === 'portrait' ? 'portrait' : 'landscape') : setting;
+    const gravityRotation = state.settings.appearance?.gravityRotation !== false;
+    const lockedMode = setting === 'portrait' ? 'portrait' : 'landscape';
+    const target = active ? (gravityRotation ? 'sensor_landscape' : lockedMode) : setting;
     const apply = () => {
       page.classList.toggle('is-theater', active);
       document.documentElement.classList.toggle('is-theater', active);
@@ -2468,7 +2470,7 @@ export function renderRoom(ctx, params = {}) {
     };
     // 进全屏要跟着转屏：整页先淡出，等方向真的变过去再淡回，盖住系统换窗口的空档。
     // 退全屏时画面本身要缩回原位，再叠一层淡出只是拖时间，直接切。
-    // 方向不变（设置里锁了竖屏、或全局都是竖屏）就不走这段，免得白闪一下。
+    // 横竖方向不变时不走这段，免得白闪一下。
     const portraitNow = portraitQuery.matches;
     const wantPortrait = !active ? target !== 'landscape' : target === 'portrait';
     rotateTransition(active && wantPortrait !== portraitNow, wantPortrait ? 'portrait' : 'landscape', apply);

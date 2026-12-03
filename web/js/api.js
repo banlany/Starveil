@@ -344,7 +344,8 @@ export const api = {
   exitApp() {
     return call('exit_app');
   },
-  /// 屏幕方向：`auto` / `portrait` / `landscape`。桌面端是空实现，不报错。
+  /// 屏幕方向：`auto` / `portrait` / `landscape` / `sensor_landscape`，后者按重力选正向或反向横屏。
+  /// 桌面端是空实现，不报错。
   setScreenOrientation(mode) {
     return call('set_screen_orientation', { mode });
   },

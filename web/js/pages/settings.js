@@ -955,6 +955,12 @@ function detailSections(key, ctx, repaint) {
                   api.setScreenOrientation(value).catch((error) => console.warn('设置屏幕方向失败', error));
                 },
               },
+              {
+                type: 'switch',
+                key: 'appearance.gravityRotation',
+                title: '启用重力感应旋屏',
+                desc: '可通过重力感应翻转全屏画面；另一条长边朝下时自动反向，关闭后固定一个方向',
+              },
             ],
           }]
           : [{ label: '窗口', rows: [{ type: 'switch', key: 'other.rememberWindow', title: '记住窗口大小和位置', desc: '下次启动时恢复上次的窗口尺寸' }] }]),
