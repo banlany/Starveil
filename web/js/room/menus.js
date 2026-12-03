@@ -9,6 +9,9 @@ import * as cfg from './config.js';
 const { SCALE_MODES } = cfg;
 
 export function registerMenus(S) {
+  // 弹幕性能浮窗拖动后的位置，重开时沿用。
+  let perfPos = null;
+
   function sleepTimerItem() {
     const info = S.ctx.sleepTimer?.() || { enabled: false, minutes: 0, remaining: 0 };
     const minutes = Math.ceil(info.remaining / 60000);
@@ -80,6 +83,7 @@ export function registerMenus(S) {
       { separator: true },
       { label: '房间信息', icon: 'info', onClick: showRoomInfo },
       { label: '播放统计', icon: 'stats', onClick: showPlaybackStats },
+      { label: '弹幕性能', icon: 'perf', onClick: showDanmakuStats },
     );
     openMenu(anchor, items);
   }
@@ -190,6 +194,102 @@ export function registerMenus(S) {
         clearInterval(S.session.statsTimer);
         S.session.statsTimer = 0;
       },
+    });
+  }
+  /// 弹幕性能：主线程帧率、画布尺寸、渲染线程耗时与视频丢帧。
+  function showDanmakuStats() {
+    if (!S.danmaku) {
+      toast('弹幕还没有初始化', 'info');
+      return;
+    }
+    closeDanmakuStats();
+    const panel = document.createElement('div');
+    panel.className = 'perf-float';
+    panel.innerHTML = `
+      <div class="perf-float-head">
+        <span>${icon('perf', 15)}弹幕性能</span>
+        <button class="icon-btn perf-float-close" aria-label="关闭">${icon('close', 16)}</button>
+      </div>
+      <div class="info-table"></div>`;
+    const table = panel.querySelector('.info-table');
+    S.session.danmakuStatsPanel = panel;
+
+    function paint() {
+      const stats = S.danmaku.sampleStats();
+      const backend = stats.backend === 'webgpu' ? 'WebGPU' : stats.backend === '2d' ? 'Canvas 2D' : '未知';
+      const canvas = stats.canvasWidth
+        ? `${stats.canvasWidth} × ${stats.canvasHeight}（像素比 ${stats.dpr}）`
+        : '—';
+      const video = stats.videoWidth ? `${stats.videoWidth} × ${stats.videoHeight}` : '未知';
+      const videoDrop = stats.videoFrames ? `${stats.videoDropped} / ${stats.videoFrames}` : '—';
+      table.innerHTML = `
+        <div><span>渲染后端</span><b>${escapeHtml(backend)}</b></div>
+        <div><span>主线程帧率</span><b>${stats.fps ? `${stats.fps} 帧/秒` : '未渲染'}</b></div>
+        <div><span>慢帧（超过 34 ms）</span><b>${stats.slow} 帧/秒</b></div>
+        <div><span>最长帧间隔</span><b>${stats.maxGap} ms</b></div>
+        <div><span>弹幕画布</span><b>${escapeHtml(canvas)}</b></div>
+        <div><span>渲染线程耗时</span><b>${stats.tick} ms/帧</b></div>
+        <div><span>视频画面</span><b>${escapeHtml(video)}</b></div>
+        <div><span>视频丢帧</span><b>${videoDrop}</b></div>
+        <div><span>屏上弹幕</span><b>${stats.active} 条</b></div>
+        <div><span>排队</span><b>${stats.queued} 条</b></div>
+        <div><span>丢弃</span><b>${stats.dropped} 条</b></div>
+        <div><span>位图缓存</span><b>${stats.cached} 张</b></div>`;
+    }
+
+    paint();
+    document.body.appendChild(panel);
+    place(perfPos ? perfPos.left : window.innerWidth - panel.offsetWidth - 24, perfPos ? perfPos.top : 84);
+    bindPerfDrag(panel);
+    panel.querySelector('.perf-float-close').addEventListener('click', closeDanmakuStats);
+
+    S.session.danmakuStatsTimer = setInterval(() => {
+      if (S.session.destroyed) {
+        closeDanmakuStats();
+        return;
+      }
+      paint();
+    }, 1000);
+  }
+  function closeDanmakuStats() {
+    clearInterval(S.session.danmakuStatsTimer);
+    S.session.danmakuStatsTimer = 0;
+    S.session.danmakuStatsPanel?.remove();
+    S.session.danmakuStatsPanel = null;
+  }
+  /// 浮窗位置夹在视口内，窗口缩放后重新打开也不会露到屏幕外。
+  function place(left, top) {
+    const panel = S.session.danmakuStatsPanel;
+    if (!panel) return;
+    const maxLeft = Math.max(8, window.innerWidth - panel.offsetWidth - 8);
+    const maxTop = Math.max(8, window.innerHeight - panel.offsetHeight - 8);
+    perfPos = {
+      left: Math.min(Math.max(8, left), maxLeft),
+      top: Math.min(Math.max(8, top), maxTop),
+    };
+    panel.style.left = `${perfPos.left}px`;
+    panel.style.top = `${perfPos.top}px`;
+  }
+  function bindPerfDrag(panel) {
+    const head = panel.querySelector('.perf-float-head');
+    head.addEventListener('pointerdown', (event) => {
+      if (event.button !== 0 || event.target.closest('button')) return;
+      event.preventDefault();
+      const rect = panel.getBoundingClientRect();
+      const offsetX = event.clientX - rect.left;
+      const offsetY = event.clientY - rect.top;
+      head.classList.add('dragging');
+      head.setPointerCapture(event.pointerId);
+      const move = (moveEvent) => place(moveEvent.clientX - offsetX, moveEvent.clientY - offsetY);
+      const stop = () => {
+        head.classList.remove('dragging');
+        head.removeEventListener('pointermove', move);
+        head.removeEventListener('pointerup', stop);
+        head.removeEventListener('pointercancel', stop);
+      };
+      head.addEventListener('pointermove', move);
+      head.addEventListener('pointerup', stop);
+      head.addEventListener('pointercancel', stop);
     });
   }
   function showRoomInfo() {

@@ -596,3 +596,65 @@
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
+
+/* ------------------------------------------------------------ 弹幕性能浮窗 */
+
+.perf-float {
+  position: fixed;
+  z-index: 3100;
+  width: min(280px, calc(100vw - 24px));
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--card-radius);
+  border: var(--card-border);
+  background: var(--card-bg);
+  box-shadow: var(--card-shadow);
+  overflow: hidden;
+}
+
+.perf-float-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 6px 6px 12px;
+  border-bottom: var(--row-divider);
+  background: var(--surface-2);
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+}
+
+.perf-float-head.dragging {
+  cursor: grabbing;
+}
+
+.perf-float-head > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--fg);
+}
+
+.perf-float-head > span .ico {
+  color: var(--dim);
+}
+
+.perf-float-head .icon-btn {
+  width: 24px;
+  height: 24px;
+}
+
+.perf-float .info-table {
+  border: 0;
+  border-radius: 0;
+  padding: 2px 0;
+}
+
+.perf-float .info-table > div {
+  padding: 5px 12px;
+  font-size: 12px;
+  background: transparent;
+}

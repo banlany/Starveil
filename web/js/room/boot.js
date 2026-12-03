@@ -265,6 +265,10 @@ export function initBoot(S) {
     S.stage.removeEventListener('touchcancel', S.onGestureEnd);
     clearInterval(S.session.clockTimer);
     clearInterval(S.session.statsTimer);
+    clearInterval(S.session.danmakuStatsTimer);
+    // 浮窗挂在 body 上，离开房间要一并摘掉。
+    S.session.danmakuStatsPanel?.remove();
+    S.session.danmakuStatsPanel = null;
     clearInterval(S.session.infoTimer);
     clearInterval(S.session.stallTimer);
     clearTimeout(S.session.renewTimer);

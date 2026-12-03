@@ -24,10 +24,10 @@ function themeFontFamily() {
 /**
  * 创建一个弹幕层。
  * @param {HTMLElement} container 弹幕容器（.danmaku-layer）
- * @param {HTMLVideoElement} _video 播放器元素，保留参数以兼容调用方
+ * @param {HTMLVideoElement} video 播放器元素，用于读取丢帧统计
  * @param {object} config 初始弹幕设置，避免建好再重建一次
  */
-export function createDanmakuLayer(container, _video, config = null) {
+export function createDanmakuLayer(container, video, config = null) {
   const host = document.createElement('div');
   host.className = 'danmaku-canvas-host';
   const canvas = document.createElement('canvas');
@@ -44,6 +44,13 @@ export function createDanmakuLayer(container, _video, config = null) {
   let lastStats = 0;
   let running = false;
   let idle = false;
+  // 主线程帧统计：性能面板每秒取一次。
+  let frameCount = 0;
+  let frameSlow = 0;
+  let frameMax = 0;
+  let frameLast = 0;
+  let frameSample = { fps: 0, slow: 0, maxGap: 0 };
+  let lastFrameWall = 0;
   // 停帧期间累计的墙钟时长；引擎只看到连续的帧时钟，恢复后弹幕不跳位。
   let clockOffset = 0;
   let pauseStarted = null;
@@ -258,17 +265,29 @@ export function createDanmakuLayer(container, _video, config = null) {
       return;
     }
     raf = requestAnimationFrame(loop);
+    frameCount += 1;
+    lastFrameWall = performance.now();
+    if (frameLast) {
+      const gap = now - frameLast;
+      if (gap > 34) frameSlow += 1;
+      if (gap > frameMax) frameMax = gap;
+    }
+    frameLast = now;
     const frameNow = now - clockOffset;
     const fps = Number(settings.fps) || 0;
     const interval = fps >= 10 ? 1000 / fps : 0;
     if (interval && lastPaint && frameNow - lastPaint < interval * 0.9) return;
     lastPaint = frameNow;
+    if (frameNow - lastStats > 1000) {
+      lastStats = frameNow;
+      frameSample = { fps: frameCount, slow: frameSlow, maxGap: Math.round(frameMax) };
+      frameCount = 0;
+      frameSlow = 0;
+      frameMax = 0;
+      if (worker) worker.postMessage({ type: 'stats' });
+    }
     if (worker) {
       worker.postMessage({ type: 'tick', now: frameNow });
-      if (frameNow - lastStats > 1000) {
-        lastStats = frameNow;
-        worker.postMessage({ type: 'stats' });
-      }
     } else {
       idle = engine?.tick(frameNow) ?? true;
       if (idle) {
@@ -395,6 +414,30 @@ export function createDanmakuLayer(container, _video, config = null) {
       if (worker) worker.postMessage({ type: 'stats' });
       return stats;
     },
+    /** 性能面板：主线程帧率、画布尺寸、视频丢帧与渲染线程统计。 */
+    sampleStats() {
+      const quality = video?.getVideoPlaybackQuality?.() || {};
+      // 停帧超过 1.2 秒视为没有在渲染：弹幕关闭、屏上无弹幕或页面隐藏。
+      const idleNow = performance.now() - lastFrameWall > 1200;
+      return {
+        backend: stats.backend || '',
+        active: stats.active,
+        queued: stats.queued,
+        dropped: stats.dropped,
+        cached: stats.cached,
+        tick: stats.tick ?? 0,
+        fps: idleNow ? 0 : frameSample.fps,
+        slow: idleNow ? 0 : frameSample.slow,
+        maxGap: idleNow ? 0 : frameSample.maxGap,
+        canvasWidth: stats.canvasWidth || 0,
+        canvasHeight: stats.canvasHeight || 0,
+        dpr: stats.dpr || window.devicePixelRatio || 1,
+        videoWidth: video?.videoWidth || 0,
+        videoHeight: video?.videoHeight || 0,
+        videoDropped: Number(quality.droppedVideoFrames) || 0,
+        videoFrames: Number(quality.totalVideoFrames) || 0,
+      };
+    },
     get sent() {
       return stats.sent;
     },
@@ -484,6 +527,9 @@ export function createDanmakuLayer(container, _video, config = null) {
     },
     stats() {
       return api.requestStats();
+    },
+    sampleStats() {
+      return api.sampleStats();
     },
   };
 

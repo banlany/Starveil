@@ -49,6 +49,8 @@ const PATHS = {
     '<path d="M7.2 3.8h9.6l4.2 5.4L12 20.4 3 9.2l4.2-5.4Z"/><path d="M3 9.2h18M9.6 3.8 7.8 9.2 12 20.4M14.4 3.8l1.8 5.4L12 20.4"/>',
   signal: '<path d="M4 20v-4M9.3 20v-8M14.6 20V7.5M20 20V4"/>',
   danmaku: '<path d="M4 5.5h16v11H9l-4 3.2V5.5Z"/><path d="M8 9.5h8M8 12.5h5"/>',
+  // 弹幕性能：表盘加指针，与 signal 的柱状图区分。
+  perf: '<path d="M4 17.4a8 8 0 0 1 16 0"/><path d="m12 17.4 3.9-4.5"/><circle cx="12" cy="17.4" r="1.35" fill="currentColor" stroke="none"/>',
   // 弹幕关闭：同一枚气泡划一道斜线。
   danmakuOff: '<path d="M4 5.5h16v11H9l-4 3.2V5.5Z"/><path d="m3.4 3.4 17.2 17.2"/>',
   more: '<circle cx="5" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.3" fill="currentColor" stroke="none"/>',

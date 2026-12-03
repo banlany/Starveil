@@ -160,6 +160,8 @@ export function initFrame(S) {
     idleTimer: 0,
     clockTimer: 0,
     statsTimer: 0,
+    danmakuStatsTimer: 0,
+    danmakuStatsPanel: null,
     infoTimer: 0,
     refreshTimer: 0,
     scMessages: [],

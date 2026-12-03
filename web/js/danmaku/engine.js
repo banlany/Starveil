@@ -10,6 +10,10 @@ import { plainEmoticonText } from './emoticon-text.js';
 export const FALLBACK_FONT =
   '"Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", sans-serif';
 
+/// 弹幕画布的设备像素上限。4K 屏按 dpr 2 建画布是 830 万像素，
+/// 与视频一起每帧合成时占满显存带宽；超过上限就降 dpr，最低 1。
+const MAX_CANVAS_PIXELS = 2_400_000;
+
 function clamp(value, min, max) {
   return Math.min(max, Math.max(min, value));
 }
@@ -37,6 +41,8 @@ export function createEngine({ backend, tex, scheduler, config = null, bodyFont 
   let width = 1;
   let height = 1;
   let pixelRatio = 1;
+  // 上一帧的渲染耗时，弹幕性能面板读取。
+  let lastTickMs = 0;
 
   /// 表情位图：由主线程加载后转交，未就绪的弹幕不上屏。
   /// 位图所有权在引擎里，淘汰、覆盖与销毁都要 close。
@@ -212,7 +218,10 @@ export function createEngine({ backend, tex, scheduler, config = null, bodyFont 
     const lines = Math.max(1, Number(settings.lines) || 10);
     const regionH = Math.min((height * area) / 100, Math.max(slotH, lines * slotH));
     const perf = profile();
-    const dpr = Math.min(pixelRatio, perf.dprCap);
+    // 先按像素比与档位取要，再按画布总像素回收，避免大屏上建出过大的合成层。
+    const wanted = Math.min(pixelRatio, perf.dprCap);
+    const fit = Math.sqrt(MAX_CANVAS_PIXELS / Math.max(1, width * height));
+    const dpr = Math.max(1, Math.min(wanted, fit));
     tex.setPerf?.(settings.perf);
     tex.setDpr(dpr);
     backend.resize(width, height, dpr);
@@ -283,6 +292,7 @@ export function createEngine({ backend, tex, scheduler, config = null, bodyFont 
     /** 一帧：光栅化预算、调度、绘制。返回屏上与队列是否全空。 */
     tick(now) {
       if (destroyed || !enabled) return true;
+      const started = performance.now();
       clock = now;
       tex.tick(now);
       scheduler.step(now, prepare);
@@ -292,6 +302,7 @@ export function createEngine({ backend, tex, scheduler, config = null, bodyFont 
         now,
         clamp((Number(settings.opacity) || 95) / 100, 0.1, 1),
       );
+      lastTickMs = performance.now() - started;
       return (
         scheduler.items.length === 0 &&
         scheduler.fixed.length === 0 &&
@@ -338,6 +349,10 @@ export function createEngine({ backend, tex, scheduler, config = null, bodyFont 
         queued: scheduler.pending.length,
         dropped: scheduler.dropped,
         cached: tex.size,
+        tick: Math.round(lastTickMs * 10) / 10,
+        canvasWidth: backend.state?.deviceWidth || 0,
+        canvasHeight: backend.state?.deviceHeight || 0,
+        dpr: backend.state?.dpr || 1,
       };
     },
     destroy() {
