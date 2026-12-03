@@ -106,15 +106,40 @@
   font-weight: 600;
 }
 
-/* 风险提示：开了「同步登录信息」才出现，得比普通说明显眼一点 */
+/* 结果提示按语义分色：失败红、警告黄、成功绿。 */
+.pill-note.error {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.pill-note.error .ico {
+  color: var(--danger);
+}
+
 .pill-note.warn {
   margin-top: 12px;
-  background: color-mix(in srgb, var(--danger) 12%, var(--surface-2));
-  color: var(--fg);
+  background: var(--warning-soft);
+  color: var(--warning);
 }
 
 .pill-note.warn .ico {
-  color: var(--danger);
+  color: var(--warning);
+}
+
+.pill-note.success {
+  background: var(--success-soft);
+  color: var(--success);
+}
+
+.pill-note.success .ico {
+  color: var(--success);
+}
+
+/* 结果条接在按钮或设备列表后面，与上文留出版间距 */
+#import-report .pill-note,
+#lan-state .pill-note,
+#dav-state .pill-note {
+  margin-top: 14px;
 }
 
 /* ------------------------------------------------------------ 局域网同步 */

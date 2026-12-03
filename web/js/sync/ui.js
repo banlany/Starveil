@@ -1,90 +1,19 @@
 import {
   api,
-  formatCount,
-  formatOnline,
-  listFonts,
-  timeAgo,
-  roomUrl,
-  aggregateStats,
-  applySkin,
-  applyTheme,
-  currentAccentValue,
-  currentSkin,
-  clearHistory,
-  clearLogin,
-  clearStats,
   collectAccounts,
-  HISTORY_LIMIT,
-  STATS_RANGES,
   getSetting,
   loadFollow,
-  loadLogin,
   loadSearchHistory,
   loadStats,
-  resetSettings,
-  saveLogin,
-  setAccent,
-  setOverride,
   setSetting,
-  skinAccentValue,
   state,
   icon,
-  PLATFORM_META,
-  platformAsset,
-  SKINS,
-  accentForMode,
-  skinAccents,
-  skinAllowsAccent,
-  skinAllowsFont,
-  skinAllowsOverrides,
-  skinModes,
-  DEFAULT_SKIN_ID,
-  OVERRIDE_GROUPS,
-  formatOverride,
-  addEnterClass,
-  installSkinPack,
-  removeSkinPack,
-  templatePack,
   buildBundle,
-  bundleScope,
-  importData,
-  DANMAKU_PRESETS,
-  FPS_OPTIONS,
-  PERF_OPTIONS,
-  RENDERER_OPTIONS,
-  BUFFER_PRESETS,
-  IS_MOBILE,
-  openFontPicker,
-  fontLabelOf,
-  avatarHtml,
-  bindImageFallback,
   confirmDialog,
-  emptyState,
   escapeHtml,
-  openMenu,
-  openModal,
-  promptDialog,
-  roomGrid,
   saveJsonFile,
   toast,
-  loadMore,
-  FALLBACK_VERSION,
-  PROJECT_REPO,
-  REFERENCE_REPO,
-  PERF_MAP,
-  RENDERER_MAP,
-  FPS_MAP,
-  SETTINGS_GROUPS,
-  SECTION_PARENT,
-  DETAIL_TITLES,
-  LICENSE_UPSTREAM,
-  LICENSE_LIBS,
-  presetMap,
-  presetRow,
-  segmented,
   formatBytes,
-  normalizeHex,
-  formatWatchTime,
   bundleScopeNote,
   pickJsonFile,
   describeImport,
@@ -92,6 +21,29 @@ import {
   applyImport,
   webdavUrl,
 } from '../pages/settings/shared.js';
+
+const NOTE_CLASS = { error: ' error', warn: ' warn', success: ' success' };
+
+/// 页内结果提示：失败红、警告黄、成功绿，说明类用默认底色。
+function paintNote(container, text, tone = 'info') {
+  container.innerHTML = `<div class="pill-note${NOTE_CLASS[tone] || ''}">${icon(
+    tone === 'success' ? 'check' : 'info',
+    16
+  )}<div>${escapeHtml(text)}</div></div>`;
+}
+
+/// 异常转一句可读原因：去掉 Error 前缀，把请求库与 JSON 解析的原文换成直白说法。
+function failureReason(error) {
+  const raw = String(error?.message ?? error ?? '').replace(/^Error:\s*/, '');
+  if (!raw) return '未知错误';
+  if (/is not valid JSON|Unexpected token/i.test(raw)) return '内容不是 JSON';
+  if (/error sending request|error trying to connect|dns error|connection refused/i.test(raw)) {
+    const url = raw.match(/https?:\/\/[^\s)）：，。]+/)?.[0];
+    return url ? `连不上 ${url}，检查地址与网络` : '连不上服务器，检查地址与网络';
+  }
+  if (/timed? ?out/i.test(raw)) return '等待响应超时';
+  return raw;
+}
 
 function paintSyncScope(content, repaint) {
   const scope = getSetting('sync', {}) || {};
@@ -233,14 +185,10 @@ export function paintSync(content, ctx, repaint) {
   async function runImport(file) {
     try {
       const summary = await applyImport(JSON.parse(await file.text()));
-      report.innerHTML = `<div class="pill-note" style="margin-top:14px">${icon('check', 16)}<div>${escapeHtml(
-        describeImport(summary)
-      )}，正在重新载入…</div></div>`;
+      paintNote(report, `${describeImport(summary)}，正在重新载入…`, 'success');
       setTimeout(() => location.reload(), 900);
     } catch (error) {
-      report.innerHTML = `<div class="pill-note" style="margin-top:14px">${icon('info', 16)}<div>导入失败：${escapeHtml(
-        String(error?.message || error)
-      )}</div></div>`;
+      paintNote(report, `导入失败：${failureReason(error)}`, 'error');
     }
   }
 
@@ -270,12 +218,6 @@ export function paintSync(content, ctx, repaint) {
   const lanSelf = lan.querySelector('#lan-self');
   const lanPeers = lan.querySelector('#lan-peers');
   const lanState = lan.querySelector('#lan-state');
-  const showLanState = (text, tone = 'info') => {
-    lanState.innerHTML = `<div class="pill-note" style="margin-top:14px">${icon(
-      tone === 'error' ? 'info' : tone === 'success' ? 'check' : 'info',
-      16
-    )}<div>${escapeHtml(text)}</div></div>`;
-  };
 
   // 发现列表每 2 秒刷新，自身数据每 15 秒发布一次。
   let lastPublish = 0;
@@ -320,7 +262,7 @@ export function paintSync(content, ctx, repaint) {
         </div>`;
       const peerLabel = peer.name || `${peer.address}:${peer.port}`;
       row.querySelector('[data-act="pull"]').addEventListener('click', async () => {
-        showLanState(`正在从「${peerLabel}」拉取配置…`);
+        paintNote(lanState, `正在从「${peerLabel}」拉取配置…`);
         try {
           const payload = await api.lanSyncPull(peer.address, peer.port, peer.token);
           if (!payload) throw new Error('浏览器演示模式没有局域网服务');
@@ -332,15 +274,15 @@ export function paintSync(content, ctx, repaint) {
             danger: true,
           });
           if (!ok) {
-            showLanState('已取消，本机数据没有改动');
+            paintNote(lanState, '已取消，本机数据没有改动');
             return;
           }
           const summary = await applyImport(bundle);
           setSetting('sync.lastSyncAt', Date.now());
-          showLanState(`已从「${peerLabel}」同步：${describeImport(summary)}，正在重新载入…`, 'success');
+          paintNote(lanState, `已从「${peerLabel}」同步：${describeImport(summary)}，正在重新载入…`, 'success');
           setTimeout(() => location.reload(), 900);
         } catch (error) {
-          showLanState(`拉取失败：${String(error?.message || error)}`, 'error');
+          paintNote(lanState, `拉取失败：${failureReason(error)}`, 'error');
         }
       });
       row.querySelector('[data-act="push"]').addEventListener('click', async () => {
@@ -351,7 +293,7 @@ export function paintSync(content, ctx, repaint) {
           okLabel: '发送',
         });
         if (!ok) return;
-        showLanState(`正在发送给「${peerLabel}」…`);
+        paintNote(lanState, `正在发送给「${peerLabel}」…`);
         try {
           const size = await api.lanSyncPush(
             peer.address,
@@ -360,9 +302,9 @@ export function paintSync(content, ctx, repaint) {
             JSON.stringify(outgoing)
           );
           setSetting('sync.lastSyncAt', Date.now());
-          showLanState(`已发送，对端收到 ${formatBytes(size?.bytes)}`, 'success');
+          paintNote(lanState, `已发送，对端收到 ${formatBytes(size?.bytes)}`, 'success');
         } catch (error) {
-          showLanState(`发送失败：${String(error?.message || error)}`, 'error');
+          paintNote(lanState, `发送失败：${failureReason(error)}`, 'error');
         }
       });
       lanPeers.appendChild(row);
@@ -418,7 +360,7 @@ export function paintSync(content, ctx, repaint) {
         incoming = JSON.parse(item.payload);
       } catch {
         busy = false;
-        showLanState('收到的配置包不是合法 JSON，已丢弃', 'error');
+        paintNote(lanState, '收到的配置包内容不是 JSON，已丢弃', 'error');
         return;
       }
       const ok = await confirmDialog({
@@ -431,21 +373,21 @@ export function paintSync(content, ctx, repaint) {
       });
       busy = false;
       if (!alive() || !ok) {
-        if (alive()) showLanState('已忽略这次收到的配置');
+        if (alive()) paintNote(lanState, '已忽略这次收到的配置');
         return;
       }
       try {
         const summary = await applyImport(incoming);
         if (!alive()) return;
         setSetting('sync.lastSyncAt', Date.now());
-        showLanState(`已应用对端配置：${describeImport(summary)}，正在重新载入…`, 'success');
+        paintNote(lanState, `已应用对端配置：${describeImport(summary)}，正在重新载入…`, 'success');
         setTimeout(() => location.reload(), 900);
       } catch (error) {
-        showLanState(`应用失败：${String(error?.message || error)}`, 'error');
+        paintNote(lanState, `应用失败：${failureReason(error)}`, 'error');
       }
     } catch (error) {
       if (!alive()) return;
-      lanPeers.innerHTML = `<div class="lan-empty">${escapeHtml(String(error?.message || error))}</div>`;
+      lanPeers.innerHTML = `<div class="lan-empty">${escapeHtml(failureReason(error))}</div>`;
     }
   };
 
@@ -454,7 +396,7 @@ export function paintSync(content, ctx, repaint) {
     if (!raw) return;
     const [address, portText] = raw.replace(/^https?:\/\//, '').split(':');
     const port = Number(portText) || 23244;
-    showLanState(`正在连接 ${address}:${port}…`);
+    paintNote(lanState, `正在连接 ${address}:${port}…`);
     try {
       const peer = await api.lanSyncProbe(address, port);
       if (!peer) throw new Error('浏览器演示模式没有局域网服务');
@@ -464,17 +406,17 @@ export function paintSync(content, ctx, repaint) {
         ...manualPeers.filter((item) => item.address !== peer.address || item.port !== peer.port),
         peer,
       ];
-      showLanState(`已找到「${peer.name || address}」，它下面的按钮可以直接拉取或发送`, 'success');
+      paintNote(lanState, `已找到「${peer.name || address}」，它下面的按钮可以直接拉取或发送`, 'success');
       await tick();
     } catch (error) {
-      showLanState(`连不上 ${address}:${port}：${String(error?.message || error)}`, 'error');
+      paintNote(lanState, `连接失败：${failureReason(error)}`, 'error');
     }
   });
 
   // 启动服务（已在跑就只返回状态），然后开始轮询。离页即停服务与定时器。
   (async () => {
     await api.lanSyncStart().catch((error) => {
-      if (alive()) showLanState(String(error?.message || error), 'error');
+      if (alive()) paintNote(lanState, `局域网服务启动失败：${failureReason(error)}`, 'error');
     });
     if (!alive()) return;
     await tick();
@@ -514,9 +456,6 @@ export function paintSync(content, ctx, repaint) {
   content.appendChild(sync);
 
   const davState = sync.querySelector('#dav-state');
-  const showState = (text, tone = 'info') => {
-    davState.innerHTML = `<div class="pill-note" style="margin-top:14px">${icon(tone === 'error' ? 'info' : 'check', 16)}<div>${escapeHtml(text)}</div></div>`;
-  };
   const readForm = () => {
     const next = {
       url: sync.querySelector('#dav-url').value.trim(),
@@ -547,13 +486,15 @@ export function paintSync(content, ctx, repaint) {
       const info = await api.webdavTest(target(), cfg.username, cfg.password, cfg.insecureTls);
       // 浏览器演示模式下命令会返回 null，这里给一句明确的提示而不是 TypeError。
       if (!info) throw new Error('浏览器演示模式没有后端，WebDAV 只能在应用内使用');
-      showState(
+      paintNote(
+        davState,
         info.exists
           ? `连接正常，云端已有同步文件${info.modified ? `（${info.modified}）` : ''}`
-          : '连接正常，云端还没有同步文件，可以直接上传'
+          : '连接正常，云端还没有同步文件，可以直接上传',
+        'success'
       );
     } catch (error) {
-      showState(String(error), 'error');
+      paintNote(davState, `测试连接失败：${failureReason(error)}`, 'error');
     }
   });
 
@@ -563,19 +504,26 @@ export function paintSync(content, ctx, repaint) {
       const bundle = buildBundle();
       await api.webdavUpload(target(), cfg.username, cfg.password, JSON.stringify(bundle, null, 2), cfg.insecureTls);
       setSetting('sync.lastSyncAt', Date.now());
-      showState('已上传，云端文件被本机数据覆盖');
+      paintNote(davState, '已上传，云端文件被本机数据覆盖', 'success');
     } catch (error) {
-      showState(String(error), 'error');
+      paintNote(davState, `上传失败：${failureReason(error)}`, 'error');
     }
   });
 
   sync.querySelector('#dav-download').addEventListener('click', async () => {
     const cfg = readForm();
     // 先下载再确认，确认框列出包内实际内容。
-    showState('正在读取云端文件…');
+    paintNote(davState, '正在读取云端文件…');
     try {
       const payload = await api.webdavDownload(target(), cfg.username, cfg.password, cfg.insecureTls);
-      const incoming = JSON.parse(payload.content);
+      if (!payload) throw new Error('浏览器演示模式没有后端，WebDAV 只能在应用内使用');
+      let incoming;
+      try {
+        incoming = JSON.parse(payload.content);
+      } catch {
+        paintNote(davState, '云端文件内容不是 JSON，可能被网盘改写成了网页', 'error');
+        return;
+      }
       const ok = await confirmDialog({
         title: '下载覆盖本机',
         text: `云端的${describeBundleContents(incoming)}会合并进本机：同名条目以对方为准，本机独有的保留（设置整段按对方覆盖）。`,
@@ -583,15 +531,15 @@ export function paintSync(content, ctx, repaint) {
         danger: true,
       });
       if (!ok) {
-        showState('已取消，本机数据没有改动');
+        paintNote(davState, '已取消，本机数据没有改动');
         return;
       }
       const summary = await applyImport(incoming);
       setSetting('sync.lastSyncAt', Date.now());
-      showState(`已从云端同步：${describeImport(summary)}，正在重新载入…`);
+      paintNote(davState, `已从云端同步：${describeImport(summary)}，正在重新载入…`, 'success');
       setTimeout(() => location.reload(), 900);
     } catch (error) {
-      showState(String(error), 'error');
+      paintNote(davState, `下载失败：${failureReason(error)}`, 'error');
     }
   });
 
