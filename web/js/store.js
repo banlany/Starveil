@@ -186,6 +186,8 @@ export const DEFAULT_SETTINGS = {
   },
   other: {
     rememberWindow: true,
+    // 自绘标题栏；关闭后改用系统标题栏。仅桌面端。
+    customTitlebar: true,
   },
 };
 

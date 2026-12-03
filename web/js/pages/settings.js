@@ -85,6 +85,7 @@ import { paintLink } from './settings/link.js';
 import { paintAbout, paintLicenses, paintDisclaimer } from './settings/about.js';
 import { paintAccount } from './settings/account.js';
 import { paintSync, stopLanSync } from '../sync/ui.js';
+import { applyCustomTitlebar } from '../titlebar.js';
 
 
 /// 宽屏（桌面、移动端横屏）用左导航 + 右内容两栏；移动端竖屏保留列表进二级页。
@@ -916,7 +917,19 @@ function detailSections(key, ctx, repaint) {
               },
             ],
           }]
-          : [{ label: '窗口', rows: [{ type: 'switch', key: 'other.rememberWindow', title: '记住窗口大小和位置', desc: '下次启动时恢复上次的窗口尺寸' }] }]),
+          : [{
+            label: '窗口',
+            rows: [
+              { type: 'switch', key: 'other.rememberWindow', title: '记住窗口大小和位置', desc: '下次启动时恢复上次的窗口尺寸' },
+              {
+                type: 'switch',
+                key: 'other.customTitlebar',
+                title: '自绘标题栏',
+                desc: '跟随主题配色；关闭后改用系统标题栏，由系统绘制边框与标题',
+                onChange: () => applyCustomTitlebar(),
+              },
+            ],
+          }]),
       ];
     }
     case 'home':

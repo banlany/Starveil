@@ -93,6 +93,7 @@ import {
   webdavUrl,
 } from './shared.js';
 import { openLogPanel } from './log.js';
+import { applyCustomTitlebar } from '../../titlebar.js';
 
 export function paintAbout(content, ctx) {
   const card = document.createElement('div');
@@ -209,6 +210,7 @@ export function paintAbout(content, ctx) {
     const ok = await confirmDialog({ title: '重置设置', text: '所有设置将恢复默认值，确定继续吗？', okLabel: '重置', danger: true });
     if (!ok) return;
     resetSettings();
+    applyCustomTitlebar();
     // GPU 模式存在数据目录里，重置设置时一并回到自动。
     if (!IS_MOBILE) api.setGpuMode('auto').catch(() => {});
     applyTheme();

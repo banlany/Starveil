@@ -2,7 +2,7 @@
 
 import { macIcon, winIcon } from './icons.js';
 import { IS_MOBILE } from './platform.js';
-import { currentSkin } from './store.js';
+import { currentSkin, getSetting } from './store.js';
 import { TITLEBAR_MODES } from './theme/registry.js';
 
 const windowApi = () => window.__TAURI__?.window;
@@ -10,6 +10,27 @@ const windowApi = () => window.__TAURI__?.window;
 let appWindow = null;
 let maximized = false;
 let wired = false;
+
+function windowHandle() {
+  if (appWindow) return appWindow;
+  const api = windowApi();
+  if (!api?.getCurrentWindow) return null;
+  appWindow = api.getCurrentWindow();
+  return appWindow;
+}
+
+/// 自绘标题栏开关：关闭时隐藏自绘标题栏与缩放热区，窗口边框交给系统绘制。
+export function applyCustomTitlebar() {
+  if (IS_MOBILE) {
+    document.body.classList.add('no-titlebar');
+    return;
+  }
+  const custom = getSetting('other.customTitlebar') !== false;
+  document.body.classList.toggle('no-titlebar', !custom);
+  const win = windowHandle();
+  if (!win?.setDecorations) return;
+  win.setDecorations(!custom).catch((error) => console.warn('切换窗口边框失败', error));
+}
 
 /// 窗口按钮形态取皮肤声明的枚举值，缺省为 Windows 右侧三键。
 function titlebarMode() {
@@ -51,15 +72,12 @@ function applyTitlebarSkin() {
 
 /// 浏览器演示模式与移动端不注册自绘标题栏。
 export function initTitlebar() {
-  if (IS_MOBILE) {
-    document.body.classList.add('no-titlebar');
-    return;
-  }
+  applyCustomTitlebar();
+  if (IS_MOBILE) return;
   applyTitlebarSkin();
   // 切皮肤会改变按钮形态，需跟随主题事件重画。
   window.addEventListener('simple-live:theme', applyTitlebarSkin);
-  const api = windowApi();
-  if (!api?.getCurrentWindow) {
+  if (!windowHandle()) {
     // 浏览器里没有窗口 API，默认隐藏标题栏；加 ?titlebar=1 可以只做视觉预览。
     if (!new URLSearchParams(location.search).has('titlebar')) {
       document.body.classList.add('no-titlebar');
@@ -69,7 +87,6 @@ export function initTitlebar() {
   if (wired) return;
   wired = true;
 
-  appWindow = api.getCurrentWindow();
   const bar = document.getElementById('titlebar');
   if (!bar) return;
 
@@ -97,8 +114,10 @@ export function initTitlebar() {
 }
 
 async function toggleMaximize() {
+  const win = windowHandle();
+  if (!win) return;
   try {
-    await appWindow.toggleMaximize();
+    await win.toggleMaximize();
   } catch (error) {
     console.warn('最大化切换失败', error);
   }
@@ -107,8 +126,10 @@ async function toggleMaximize() {
 }
 
 async function syncMaximized() {
+  const win = windowHandle();
+  if (!win) return;
   try {
-    const value = await appWindow.isMaximized();
+    const value = await win.isMaximized();
     if (value === maximized) return;
     maximized = value;
     document.body.classList.toggle('is-maximized', value);
@@ -126,11 +147,13 @@ function bindResizeHandles() {
   for (const handle of document.querySelectorAll('.resize-handle')) {
     handle.addEventListener('mousedown', (event) => {
       if (event.button !== 0 || maximized) return;
+      const win = windowHandle();
+      if (!win || typeof win.startResizeDragging !== 'function') return;
       event.preventDefault();
       event.stopPropagation();
       const direction = handle.dataset.direction;
-      if (!direction || typeof appWindow.startResizeDragging !== 'function') return;
-      appWindow.startResizeDragging(direction).catch(() => {});
+      if (!direction) return;
+      win.startResizeDragging(direction).catch(() => {});
     });
   }
 }
