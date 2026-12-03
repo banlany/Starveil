@@ -11,6 +11,7 @@ let engine = null;
 let backend = null;
 let width = 1;
 let height = 1;
+let idleNotified = false;
 
 function post(type, data) {
   self.postMessage({ type, data });
@@ -69,6 +70,7 @@ self.onmessage = (event) => {
 };
 
 async function handle(message) {
+  if (message.type !== 'tick') idleNotified = false;
   switch (message.type) {
     case 'init': {
       width = message.width;
@@ -77,7 +79,7 @@ async function handle(message) {
       if (!backend) return;
       engine = createEngine({
         backend,
-        tex: createTextCache({ dpr: message.dpr }),
+        tex: createTextCache({ dpr: message.dpr, perf: message.config.perf }),
         scheduler: createScheduler({ maxWait: Number(message.config.queueWait) || 1200 }),
         config: message.config,
         bodyFont: message.bodyFont,
@@ -95,9 +97,16 @@ async function handle(message) {
       height = message.height;
       engine?.resize(width, height, message.dpr);
       break;
-    case 'tick':
-      engine?.tick(message.now);
+    case 'tick': {
+      const idle = engine ? engine.tick(message.now) : true;
+      if (idle && !idleNotified) {
+        idleNotified = true;
+        post('idle', {});
+      } else if (!idle) {
+        idleNotified = false;
+      }
       break;
+    }
     case 'send':
       engine?.send(message.message);
       break;

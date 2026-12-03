@@ -10,6 +10,7 @@ use std::path::PathBuf;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
+use std::thread::JoinHandle;
 use std::time::Duration;
 
 use flv::{AudioOnlyFilter, FlvSplicer};
@@ -47,7 +48,18 @@ struct Session {
 
 struct DanmakuRuntime {
     stop: Arc<AtomicBool>,
+    handle: JoinHandle<()>,
+    key: String,
 }
+
+/// 本机流代理的停止开关与活跃下游连接。
+struct ProxyRuntime {
+    stop: Arc<AtomicBool>,
+    handle: Mutex<Option<JoinHandle<()>>>,
+    sockets: Arc<Mutex<HashMap<usize, TcpStream>>>,
+}
+
+static PROXY_SOCKET_ID: AtomicUsize = AtomicUsize::new(0);
 
 #[derive(Clone)]
 struct ProxyTarget {
@@ -63,21 +75,29 @@ struct AppState {
     /// 每个平台单独一个 LiveCore，避免把 B 站 Cookie 发给斗鱼/虎牙。
     cores: Mutex<HashMap<Platform, Arc<LiveCore>>>,
     cookies: Mutex<HashMap<String, String>>,
-    sessions: Mutex<HashMap<String, Session>>,
-    danmaku: Mutex<Option<DanmakuRuntime>>,
+    sessions: Arc<Mutex<HashMap<String, Session>>>,
+    danmaku: Arc<Mutex<Option<DanmakuRuntime>>>,
     proxy_port: u16,
     proxy_targets: Arc<Mutex<HashMap<String, ProxyTarget>>>,
+    proxy: ProxyRuntime,
     /// 局域网同步（UDP 发现 + 本机 HTTP 服务）。只有打开「数据同步」页时才真的启动。
     lan: Arc<lan_sync::LanSync>,
 }
 
 impl AppState {
+    /// 平台核心按首次使用创建；构造放在独立线程，避免 blocking Client 建在异步运行时线程上。
     fn core(&self, platform: Platform) -> Arc<LiveCore> {
-        let cores = self.cores.lock().expect("平台核心锁失效");
-        cores
-            .get(&platform)
-            .cloned()
-            .expect("平台核心未初始化")
+        {
+            let cores = self.cores.lock().expect("平台核心锁失效");
+            if let Some(core) = cores.get(&platform) {
+                return core.clone();
+            }
+        }
+        let built = std::thread::spawn(|| Arc::new(LiveCore::new()))
+            .join()
+            .expect("创建平台核心失败");
+        let mut cores = self.cores.lock().expect("平台核心锁失效");
+        cores.entry(platform).or_insert(built).clone()
     }
 
     fn cookie(&self, platform: &str) -> String {
@@ -665,18 +685,26 @@ fn url_expire_secs(url: &str) -> Option<u64> {
     shortest
 }
 
-fn start_proxy() -> (u16, Arc<Mutex<HashMap<String, ProxyTarget>>>) {
+fn start_proxy() -> (u16, Arc<Mutex<HashMap<String, ProxyTarget>>>, ProxyRuntime) {
     let listener = TcpListener::bind("127.0.0.1:0").expect("启动本地流代理失败");
     let port = listener.local_addr().expect("读取代理端口失败").port();
+    let _ = listener.set_nonblocking(true);
     let targets = Arc::new(Mutex::new(HashMap::new()));
+    let sockets = Arc::new(Mutex::new(HashMap::new()));
+    let stop = Arc::new(AtomicBool::new(false));
     let shared = targets.clone();
     let active = Arc::new(AtomicUsize::new(0));
-    std::thread::spawn(move || {
-        for stream in listener.incoming() {
-            // accept 错误必须显式处理：句柄耗尽
-            // 之类的持续错误会让这里满核空转，日志里还一个字都没有。
-            let stream = match stream {
-                Ok(stream) => stream,
+    let accept_sockets = sockets.clone();
+    let accept_stop = stop.clone();
+    let handle = std::thread::spawn(move || {
+        while !accept_stop.load(Ordering::Relaxed) {
+            // accept 错误写日志并退避。
+            let stream = match listener.accept() {
+                Ok((stream, _)) => stream,
+                Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
+                    std::thread::sleep(Duration::from_millis(50));
+                    continue;
+                }
                 Err(error) => {
                     logging::error("proxy", format!("accept 失败：{error}"));
                     std::thread::sleep(Duration::from_millis(200));
@@ -693,17 +721,44 @@ fn start_proxy() -> (u16, Arc<Mutex<HashMap<String, ProxyTarget>>>) {
             }
             let targets = shared.clone();
             let active = active.clone();
+            let sockets = accept_sockets.clone();
             active.fetch_add(1, Ordering::Relaxed);
             std::thread::spawn(move || {
-                proxy_connection(stream, targets);
+                proxy_connection(stream, targets, sockets);
                 active.fetch_sub(1, Ordering::Relaxed);
             });
         }
     });
-    (port, targets)
+    (
+        port,
+        targets,
+        ProxyRuntime {
+            stop,
+            handle: Mutex::new(Some(handle)),
+            sockets,
+        },
+    )
 }
 
-fn proxy_connection(stream: TcpStream, targets: Arc<Mutex<HashMap<String, ProxyTarget>>>) {
+/// 登记下游连接，退出应用时可以主动断开，让转发线程立即结束。
+fn proxy_connection(
+    stream: TcpStream,
+    targets: Arc<Mutex<HashMap<String, ProxyTarget>>>,
+    sockets: Arc<Mutex<HashMap<usize, TcpStream>>>,
+) {
+    let id = PROXY_SOCKET_ID.fetch_add(1, Ordering::Relaxed);
+    if let Ok(clone) = stream.try_clone()
+        && let Ok(mut map) = sockets.lock()
+    {
+        map.insert(id, clone);
+    }
+    proxy_connection_inner(stream, targets);
+    if let Ok(mut map) = sockets.lock() {
+        map.remove(&id);
+    }
+}
+
+fn proxy_connection_inner(stream: TcpStream, targets: Arc<Mutex<HashMap<String, ProxyTarget>>>) {
     let _ = stream.set_nodelay(true);
     // 半开连接（浏览器崩溃、睡眠唤醒、预连接）会让读请求头永久阻塞。
     let _ = stream.set_read_timeout(Some(Duration::from_secs(10)));
@@ -1086,6 +1141,7 @@ fn resolve_input(current: String, input: String) -> Result<ResolvedInput, String
 
 #[tauri::command]
 fn quit_app(app: AppHandle) {
+    shutdown_all(&app);
     app.exit(0);
 }
 
@@ -1203,6 +1259,7 @@ fn set_immersive(app: AppHandle, enabled: bool) -> Result<bool, String> {
 /// 后者直接结束进程，任务栈里会留一个空任务。
 #[tauri::command]
 fn exit_app(app: AppHandle) -> Result<bool, String> {
+    shutdown_all(&app);
     #[cfg(target_os = "android")]
     {
         run_on_main_activity(&app, || call_activity_static("finishApp", &[]))
@@ -1948,7 +2005,9 @@ async fn start_danmaku_task(
     signature: Option<String>,
     user_id: Option<String>,
 ) -> Result<(), String> {
-    stop_danmaku_inner(&state);
+    if let Some(runtime) = take_danmaku(&state) {
+        let _ = tauri::async_runtime::spawn_blocking(move || stop_danmaku_runtime(runtime)).await;
+    }
 
     let mut detail = {
         let sessions = state
@@ -1977,7 +2036,8 @@ async fn start_danmaku_task(
     let stop = Arc::new(AtomicBool::new(false));
     let flag = stop.clone();
 
-    std::thread::spawn(move || {
+    let handle = std::thread::spawn(move || {
+        let mut session = session;
         while !flag.load(Ordering::Relaxed) {
             for status in session.drain_status() {
                 let _ = app.emit("danmaku-status", &status);
@@ -1987,27 +2047,136 @@ async fn start_danmaku_task(
             for chunk in messages.chunks(120) {
                 let _ = app.emit("danmaku-batch", chunk);
             }
-            std::thread::sleep(Duration::from_millis(100));
+            if !sleep_danmaku(&flag) {
+                break;
+            }
         }
+        session.stop();
     });
 
     if let Ok(mut slot) = state.danmaku.lock() {
-        *slot = Some(DanmakuRuntime { stop });
+        *slot = Some(DanmakuRuntime { stop, handle, key });
     }
     Ok(())
 }
 
+/// 轮询间隔可中断：每 20ms 检查一次停止标记。
+fn sleep_danmaku(stop: &AtomicBool) -> bool {
+    for _ in 0..5 {
+        if stop.load(Ordering::Relaxed) {
+            return false;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    !stop.load(Ordering::Relaxed)
+}
+
 #[tauri::command]
-fn stop_danmaku(state: State<'_, AppState>) -> Result<(), String> {
-    stop_danmaku_inner(&state);
+async fn stop_danmaku(state: State<'_, AppState>) -> Result<(), String> {
+    if let Some(runtime) = take_danmaku(&state) {
+        tauri::async_runtime::spawn_blocking(move || stop_danmaku_runtime(runtime))
+            .await
+            .map_err(|error| format!("停止弹幕失败：{error}"))?;
+    }
     Ok(())
 }
 
-fn stop_danmaku_inner(state: &State<'_, AppState>) {
-    if let Ok(mut slot) = state.danmaku.lock()
-        && let Some(runtime) = slot.take()
+/// 取出当前弹幕运行时；停止动作由调用方放进阻塞线程。
+fn take_danmaku(state: &AppState) -> Option<DanmakuRuntime> {
+    state.danmaku.lock().ok().and_then(|mut slot| slot.take())
+}
+
+fn stop_danmaku_runtime(runtime: DanmakuRuntime) {
+    runtime.stop.store(true, Ordering::Relaxed);
+    let _ = runtime.handle.join();
+}
+
+/// 退出直播间：停弹幕线程、释放房间会话与本房间的流代理条目。
+#[tauri::command]
+async fn leave_room(state: State<'_, AppState>, key: String) -> Result<(), String> {
+    let danmaku = state.danmaku.clone();
+    let sessions = state.sessions.clone();
+    let targets = state.proxy_targets.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let key = key.trim();
+        // 只停本房间的会话：退房与进新房可能紧挨着发生。
+        let runtime = danmaku.lock().ok().and_then(|mut slot| {
+            if slot.as_ref().is_some_and(|item| item.key == key) {
+                slot.take()
+            } else {
+                None
+            }
+        });
+        if let Some(runtime) = runtime {
+            stop_danmaku_runtime(runtime);
+        }
+        if key.is_empty() {
+            return;
+        }
+        if let Ok(mut map) = sessions.lock() {
+            map.remove(key);
+        }
+        let prefix = format!("{}-", key.replace(':', "_"));
+        if let Ok(mut map) = targets.lock() {
+            map.retain(|token, _| !token.starts_with(&prefix));
+        }
+    })
+    .await
+    .map_err(|error| format!("清理房间资源失败：{error}"))
+}
+
+fn shutdown_proxy(state: &AppState) {
+    state.proxy.stop.store(true, Ordering::Relaxed);
+    if let Ok(mut map) = state.proxy.sockets.lock() {
+        for socket in map.values() {
+            let _ = socket.shutdown(std::net::Shutdown::Both);
+        }
+        map.clear();
+    }
+    if let Ok(mut slot) = state.proxy.handle.lock()
+        && let Some(handle) = slot.take()
     {
-        runtime.stop.store(true, Ordering::Relaxed);
+        let _ = handle.join();
+    }
+    if let Ok(mut map) = state.proxy_targets.lock() {
+        map.clear();
+    }
+}
+
+/// 应用退出：关闭弹幕线程、局域网服务与流代理，清空房间资源。
+fn shutdown_all(app: &AppHandle) {
+    let state = app.state::<AppState>();
+    if let Some(runtime) = take_danmaku(&state) {
+        stop_danmaku_runtime(runtime);
+    }
+    state.lan.stop();
+    shutdown_proxy(&state);
+    if let Ok(mut map) = state.sessions.lock() {
+        map.clear();
+    }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct DebugStats {
+    cores: usize,
+    sessions: usize,
+    proxy_targets: usize,
+    proxy_connections: usize,
+    danmaku_running: bool,
+    lan_running: bool,
+}
+
+/// 资源计数：核对进出直播间与退出应用后线程、会话、连接是否归零。
+#[tauri::command]
+fn debug_stats(state: State<'_, AppState>) -> DebugStats {
+    DebugStats {
+        cores: state.cores.lock().map(|map| map.len()).unwrap_or(0),
+        sessions: state.sessions.lock().map(|map| map.len()).unwrap_or(0),
+        proxy_targets: state.proxy_targets.lock().map(|map| map.len()).unwrap_or(0),
+        proxy_connections: state.proxy.sockets.lock().map(|map| map.len()).unwrap_or(0),
+        danmaku_running: state.danmaku.lock().map(|slot| slot.is_some()).unwrap_or(false),
+        lan_running: state.lan.is_running(),
     }
 }
 
@@ -3223,20 +3392,16 @@ pub fn run() {
     // GPU 沙箱探测须在建窗之前完成，否则首启黑屏一次。
     apply_gpu_sandbox_workaround();
     apply_gpu_mode();
-    let (proxy_port, proxy_targets) = start_proxy();
-    // 进入 async 运行时前创建 blocking client，须按 Platform::ALL 建。
-    let mut cores = HashMap::new();
-    for platform in Platform::ALL {
-        cores.insert(platform, Arc::new(LiveCore::new()));
-    }
+    let (proxy_port, proxy_targets, proxy) = start_proxy();
     tauri::Builder::default()
         .manage(AppState {
-            cores: Mutex::new(cores),
+            cores: Mutex::new(HashMap::new()),
             cookies: Mutex::new(HashMap::new()),
-            sessions: Mutex::new(HashMap::new()),
-            danmaku: Mutex::new(None),
+            sessions: Arc::new(Mutex::new(HashMap::new())),
+            danmaku: Arc::new(Mutex::new(None)),
             proxy_port,
             proxy_targets,
+            proxy,
             lan: Arc::new(lan_sync::LanSync::new(
                 lan_device_name(),
                 std::env::consts::OS.to_string(),
@@ -3289,6 +3454,8 @@ pub fn run() {
             play,
             start_danmaku,
             stop_danmaku,
+            leave_room,
+            debug_stats,
             send_danmaku,
             copy_text,
             open_url,
@@ -3322,8 +3489,13 @@ pub fn run() {
             lan_sync_push,
             lan_sync_probe
         ])
-        .run(tauri::generate_context!())
-        .expect("Tauri 应用启动失败");
+        .build(tauri::generate_context!())
+        .expect("Tauri 应用启动失败")
+        .run(|app, event| {
+            if matches!(event, tauri::RunEvent::ExitRequested { .. }) {
+                shutdown_all(app);
+            }
+        });
 }
 
 #[cfg(all(test, windows))]

@@ -42,6 +42,11 @@ export function createDanmakuLayer(container, _video, config = null) {
   let raf = 0;
   let lastPaint = 0;
   let lastStats = 0;
+  let running = false;
+  let idle = false;
+  // 停帧期间累计的墙钟时长；引擎只看到连续的帧时钟，恢复后弹幕不跳位。
+  let clockOffset = 0;
+  let pauseStarted = null;
   let stats = { sent: 0, active: 0, queued: 0, dropped: 0, cached: 0, backend: '' };
 
   // 表情只加载一次，位图交给渲染线程。
@@ -69,15 +74,18 @@ export function createDanmakuLayer(container, _video, config = null) {
           }
           if (worker) worker.postMessage({ type: 'image', url, bitmap }, [bitmap]);
           else engine?.setImage(url, bitmap);
+          wake();
         })
         .catch(() => {
           if (worker) worker.postMessage({ type: 'image-failed', url });
           else engine?.failImage(url);
+          wake();
         });
     };
     image.onerror = () => {
       if (worker) worker.postMessage({ type: 'image-failed', url });
       else engine?.failImage(url);
+      wake();
     };
     image.src = url;
   }
@@ -97,7 +105,7 @@ export function createDanmakuLayer(container, _video, config = null) {
     const backend = createBackend2D(target);
     engine = createEngine({
       backend,
-      tex: createTextCache({ dpr }),
+      tex: createTextCache({ dpr, perf: settings.perf }),
       scheduler: createScheduler({ maxWait: Number(settings.queueWait) || 1200 }),
       config: settings,
       bodyFont,
@@ -127,6 +135,7 @@ export function createDanmakuLayer(container, _video, config = null) {
     // 表情位图已转移给旧线程，重新加载才能交给新的渲染引擎。
     images.clear();
     startInline(replaceCanvas());
+    wake();
     if (reason) console.error('[danmaku] worker unavailable', reason);
   }
 
@@ -141,6 +150,10 @@ export function createDanmakuLayer(container, _video, config = null) {
         workerReady = true;
         clearTimeout(fallbackTimer);
         fallbackTimer = 0;
+        syncLoop();
+      } else if (message.type === 'idle') {
+        idle = true;
+        syncLoop();
       } else if (message.type === 'stats') stats = { ...stats, ...message.data };
       else if (message.type === 'image-needed') ensureImage(message.data.url);
       else if (message.type === 'backend') stats.backend = message.data.name;
@@ -203,25 +216,76 @@ export function createDanmakuLayer(container, _video, config = null) {
 
   // ------------------------------------------------------------ 帧驱动
 
+  function pauseClock() {
+    if (pauseStarted === null) pauseStarted = performance.now();
+  }
+
+  function resumeClock() {
+    if (pauseStarted === null) return;
+    clockOffset += performance.now() - pauseStarted;
+    pauseStarted = null;
+    lastPaint = 0;
+  }
+
+  function frameWanted() {
+    return !destroyed && enabled && !document.hidden && !(worker && !workerReady) && !idle;
+  }
+
+  function syncLoop() {
+    if (frameWanted()) {
+      if (running) return;
+      running = true;
+      resumeClock();
+      raf = requestAnimationFrame(loop);
+    } else if (running) {
+      running = false;
+      cancelAnimationFrame(raf);
+      raf = 0;
+      pauseClock();
+    }
+  }
+
+  /// 有新内容或状态变化：重新起帧，恢复后引擎时钟保持连续。
+  function wake() {
+    idle = false;
+    syncLoop();
+  }
+
   function loop(now) {
+    if (!frameWanted()) {
+      running = false;
+      pauseClock();
+      return;
+    }
     raf = requestAnimationFrame(loop);
-    if (destroyed || !enabled) return;
+    const frameNow = now - clockOffset;
     const fps = Number(settings.fps) || 0;
     const interval = fps >= 10 ? 1000 / fps : 0;
-    if (interval && lastPaint && now - lastPaint < interval * 0.9) return;
-    if (worker && !workerReady) return;
-    lastPaint = now;
+    if (interval && lastPaint && frameNow - lastPaint < interval * 0.9) return;
+    lastPaint = frameNow;
     if (worker) {
-      worker.postMessage({ type: 'tick', now });
-      if (now - lastStats > 1000) {
-        lastStats = now;
+      worker.postMessage({ type: 'tick', now: frameNow });
+      if (frameNow - lastStats > 1000) {
+        lastStats = frameNow;
         worker.postMessage({ type: 'stats' });
       }
     } else {
-      engine?.tick(now);
+      idle = engine?.tick(frameNow) ?? true;
+      if (idle) {
+        running = false;
+        cancelAnimationFrame(raf);
+        raf = 0;
+        pauseClock();
+      }
     }
   }
-  raf = requestAnimationFrame(loop);
+  syncLoop();
+
+  const onVisibility = () => {
+    if (document.hidden) syncLoop();
+    else wake();
+  };
+  document.addEventListener('visibilitychange', onVisibility);
 
   // ------------------------------------------------------------ 尺寸
 
@@ -231,6 +295,7 @@ export function createDanmakuLayer(container, _video, config = null) {
     const dpr = window.devicePixelRatio || 1;
     if (worker) worker.postMessage({ type: 'resize', width, height, dpr });
     else engine?.resize(width, height, dpr);
+    wake();
   }
 
   let resizeHandle = 0;
@@ -277,6 +342,7 @@ export function createDanmakuLayer(container, _video, config = null) {
     if (destroyed) return;
     if (worker) worker.postMessage({ type: 'fonts-ready' });
     else engine?.fontsReady();
+    wake();
   }).catch(() => {});
 
   // ------------------------------------------------------------ 对外接口
@@ -292,6 +358,7 @@ export function createDanmakuLayer(container, _video, config = null) {
     const payload = { ...settings, bodyFont };
     if (worker) worker.postMessage({ type: 'config', config: payload });
     else engine?.update(payload);
+    wake();
   }
 
   const api = {
@@ -304,17 +371,21 @@ export function createDanmakuLayer(container, _video, config = null) {
       if (destroyed || !enabled) return;
       if (worker) worker.postMessage({ type: 'send', message });
       else engine?.send(message);
+      wake();
     },
     /** 开关弹幕 */
     setEnabled(value) {
       enabled = Boolean(value);
       if (worker) worker.postMessage({ type: 'enabled', value: enabled });
       else engine?.setEnabled(enabled);
+      if (enabled) wake();
+      else syncLoop();
     },
     /** 清空屏上与队列 */
     clear() {
       if (worker) worker.postMessage({ type: 'clear' });
       else engine?.clear();
+      wake();
     },
     reset() {
       api.clear();
@@ -347,11 +418,13 @@ export function createDanmakuLayer(container, _video, config = null) {
     },
     destroy() {
       destroyed = true;
+      running = false;
       cancelAnimationFrame(raf);
       clearTimeout(fallbackTimer);
       if (resizeHandle) cancelAnimationFrame(resizeHandle);
       fontObserver?.disconnect();
       observer.disconnect();
+      document.removeEventListener('visibilitychange', onVisibility);
       hoverTarget.removeEventListener('mousemove', onMove);
       hoverTarget.removeEventListener('mouseleave', onLeave);
       if (worker) {

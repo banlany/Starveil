@@ -43,10 +43,17 @@ export const PERF_PROFILES = {
   ultra: { dprCap: 1.25, minSpace: 18, noStroke: true },
 };
 
+/// 各档位的位图缓存上限。
+export const TEX_BUDGETS = {
+  balanced: { entries: 600, bytes: 32 * 1024 * 1024 },
+  smooth: { entries: 400, bytes: 20 * 1024 * 1024 },
+  ultra: { entries: 240, bytes: 12 * 1024 * 1024 },
+};
+
 export const PERF_OPTIONS = [
   { value: 'balanced', label: '平衡（默认）', desc: '保留描边' },
   { value: 'smooth', label: '流畅', desc: '降低画布精度' },
-  { value: 'ultra', label: '极速', desc: '再关描边，弹幕间隔更小' },
+  { value: 'ultra', label: '极速', desc: '再关描边，缩小间隔与位图缓存' },
 ];
 
 export const FPS_OPTIONS = [

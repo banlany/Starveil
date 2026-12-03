@@ -5,6 +5,8 @@
 export function createBackend2D(canvas) {
   const ctx = canvas.getContext('2d');
   const state = { dpr: 1, width: 0, height: 0, deviceWidth: 1, deviceHeight: 1 };
+  // 上一帧是否画过内容：连续空屏时不重复清屏。
+  let painted = false;
 
   function resize(width, height, dpr) {
     const next = Math.max(1, Math.min(3, dpr || 1));
@@ -24,13 +26,19 @@ export function createBackend2D(canvas) {
       canvas.style.height = `${deviceHeight / next}px`;
     }
     ctx.imageSmoothingEnabled = false;
+    painted = false;
   }
 
   function render(items, fixed, now, opacity) {
+    if (!items.length && !fixed.length && !painted) return;
     ctx.clearRect(0, 0, state.deviceWidth, state.deviceHeight);
-    if (!items.length && !fixed.length) return;
+    if (!items.length && !fixed.length) {
+      painted = false;
+      return;
+    }
     ctx.globalAlpha = opacity;
     const dpr = state.dpr;
+    let drawn = 0;
 
     for (const item of items) {
       if (!item.tex || !item.tex.bitmap || item.exitAt <= now) continue;
@@ -39,6 +47,7 @@ export function createBackend2D(canvas) {
       // 位图四周留了描边余量；文字原点按设备像素取整，贴图位置同步减去余量。
       const pad = item.tex.pad || 0;
       ctx.drawImage(item.tex.bitmap, Math.round(rawX * dpr) - pad, Math.round(item.top * dpr) - pad);
+      drawn += 1;
     }
 
     for (const item of fixed) {
@@ -46,12 +55,15 @@ export function createBackend2D(canvas) {
       const pad = item.tex.pad || 0;
       const x = Math.round((state.deviceWidth - item.tex.deviceW) / 2);
       ctx.drawImage(item.tex.bitmap, x, Math.round(item.top * dpr) - pad);
+      drawn += 1;
     }
     ctx.globalAlpha = 1;
+    painted = drawn > 0;
   }
 
   function clear() {
     ctx.clearRect(0, 0, state.deviceWidth, state.deviceHeight);
+    painted = false;
   }
 
   return { name: '2d', resize, render, clear, state };

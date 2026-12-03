@@ -213,6 +213,7 @@ export function createEngine({ backend, tex, scheduler, config = null, bodyFont 
     const regionH = Math.min((height * area) / 100, Math.max(slotH, lines * slotH));
     const perf = profile();
     const dpr = Math.min(pixelRatio, perf.dprCap);
+    tex.setPerf?.(settings.perf);
     tex.setDpr(dpr);
     backend.resize(width, height, dpr);
     scheduler.configure({
@@ -279,9 +280,9 @@ export function createEngine({ backend, tex, scheduler, config = null, bodyFont 
         evictImages(url);
       }
     },
-    /** 一帧：光栅化预算、调度、绘制。 */
+    /** 一帧：光栅化预算、调度、绘制。返回屏上与队列是否全空。 */
     tick(now) {
-      if (destroyed || !enabled) return;
+      if (destroyed || !enabled) return true;
       clock = now;
       tex.tick(now);
       scheduler.step(now, prepare);
@@ -290,6 +291,11 @@ export function createEngine({ backend, tex, scheduler, config = null, bodyFont 
         scheduler.fixed,
         now,
         clamp((Number(settings.opacity) || 95) / 100, 0.1, 1),
+      );
+      return (
+        scheduler.items.length === 0 &&
+        scheduler.fixed.length === 0 &&
+        scheduler.pending.length === 0
       );
     },
     /** 命中检测坐标相对画布左上角；时钟取最近一帧，与绘制位置一致。 */

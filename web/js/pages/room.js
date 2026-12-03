@@ -36,7 +36,7 @@ import {
 import { currentMotion, motionDelay } from '../motion.js';
 
 // 本场聊天全留在内存里，翻得到进房时的消息；DOM 只渲染其中一段（见聊天窗口）。
-const MAX_MESSAGES = 20000;
+const MAX_MESSAGES = 10000;
 const QUALITY_KEY = 'simple-live.quality.';
 // 标题 / 人气 / 看过 / 大航海的刷新周期。
 const REFRESH_INFO_INTERVAL = 5 * 60 * 1000;
@@ -647,6 +647,11 @@ export function renderRoom(ctx, params = {}) {
       // 按当前窗口清理：固定 15 秒会让长窗口的去重提前失效。
       for (const [item, value] of session.dedupe) {
         if (now - value.at > windowMs) session.dedupe.delete(item);
+      }
+      // 窗口内的条目按插入顺序淘汰，长窗口下也不让这张表无限增长。
+      for (const item of session.dedupe.keys()) {
+        if (session.dedupe.size <= 600) break;
+        session.dedupe.delete(item);
       }
     }
     return count >= step;
@@ -2065,14 +2070,36 @@ export function renderRoom(ctx, params = {}) {
     flushWatch();
   }
 
-  session.watchTimer = setInterval(() => {
+  session.watchTimer = setInterval(tickWatchClock, 30000);
+
+  function tickWatchClock() {
     if (session.watchSince) {
       const now = Date.now();
       session.watchPending += now - session.watchSince;
       session.watchSince = now;
     }
     flushWatch();
-  }, 30000);
+  }
+
+  /// 页面隐藏时停掉纯界面定时器，回到前台按原间隔恢复。
+  function pauseUiTimers() {
+    for (const name of ['clockTimer', 'scSweep', 'infoTimer', 'watchTimer']) {
+      if (!session[name]) continue;
+      clearInterval(session[name]);
+      session[name] = 0;
+    }
+  }
+
+  function resumeUiTimers() {
+    if (session.destroyed) return;
+    if (!session.clockTimer) {
+      updateClock();
+      session.clockTimer = setInterval(updateClock, 1000);
+    }
+    if (!session.scSweep) session.scSweep = setInterval(purgeExpiredSc, 1000);
+    if (!session.infoTimer) session.infoTimer = setInterval(refreshRoomInfo, REFRESH_INFO_INTERVAL);
+    if (!session.watchTimer) session.watchTimer = setInterval(tickWatchClock, 30000);
+  }
 
   // 关窗/切页时同步补一次，靠 pagehide 而不是 beforeunload（后者在 WebView2 里不保证触发）。
   const flushWatchOnHide = () => stopWatchClock();
@@ -2081,6 +2108,7 @@ export function renderRoom(ctx, params = {}) {
   const onVisibilityChange = () => {
     if (document.hidden) {
       stopWatchClock();
+      pauseUiTimers();
       if (!state.settings.live.allowBackground && !video.paused) {
         session.pausedByHidden = true;
         video.pause();
@@ -2091,6 +2119,7 @@ export function renderRoom(ctx, params = {}) {
       }
       return;
     }
+    resumeUiTimers();
     if (session.pausedByHidden) {
       session.pausedByHidden = false;
       video.play().catch(() => {});
@@ -4095,7 +4124,7 @@ export function renderRoom(ctx, params = {}) {
   }
 
   async function boot() {
-    session.scSweep = setInterval(purgeExpiredSc, 1000);
+    if (!session.scSweep) session.scSweep = setInterval(purgeExpiredSc, 1000);
     video.addEventListener('timeupdate', purgeExpiredSc);
     // 恢复上次记住的聊天栏宽度，并挂上拖拽手柄。
     restoreChatWidth();
@@ -4108,7 +4137,7 @@ export function renderRoom(ctx, params = {}) {
     setDanmakuEnabled(session.danmakuEnabled);
     setQualityLabel();
     // 定时刷新直播间数据。
-    session.infoTimer = setInterval(refreshRoomInfo, REFRESH_INFO_INTERVAL);
+    if (!session.infoTimer) session.infoTimer = setInterval(refreshRoomInfo, REFRESH_INFO_INTERVAL);
     try {
       const payload = await api.openRoom(platform, roomId);
       if (session.destroyed) return;
@@ -4175,7 +4204,7 @@ export function renderRoom(ctx, params = {}) {
         setTimeout(toggleFullscreen, 300);
       }
       updateClock();
-      session.clockTimer = setInterval(updateClock, 1000);
+      if (!session.clockTimer) session.clockTimer = setInterval(updateClock, 1000);
       // 不按固定间隔重取流；卡顿检测在 6 秒无进展时换线或重取。
       session.lastProgressTime = video.currentTime;
       session.lastProgressAt = Date.now();
@@ -4381,7 +4410,7 @@ export function renderRoom(ctx, params = {}) {
       clearTimeout(statusHideTimer);
       statusHideTimer = 0;
     }
-    api.stopDanmaku().catch(() => {});
+    api.leaveRoom(session.key || '').catch(() => {});
     destroyPlayer();
     // 同屏的 B 路是独立播放器，需单独收掉。
     dual.destroy();

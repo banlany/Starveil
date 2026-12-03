@@ -113,6 +113,7 @@ pub struct LanSync {
     running: AtomicBool,
     active: AtomicUsize,
     error: Mutex<Option<String>>,
+    threads: Mutex<Vec<thread::JoinHandle<()>>>,
 }
 
 fn now_secs() -> u64 {
@@ -161,6 +162,7 @@ impl LanSync {
             running: AtomicBool::new(false),
             active: AtomicUsize::new(0),
             error: Mutex::new(None),
+            threads: Mutex::new(Vec::new()),
         }
     }
 
@@ -180,21 +182,28 @@ impl LanSync {
         // 广播和接收共用一个 socket：自己的 hello 也会回到自己手里，
         // `on_datagram` 会按设备 id 丢掉，不用另开一个发送 socket。
         let _ = udp.set_broadcast(true);
-        let _ = udp.set_read_timeout(Some(Duration::from_millis(700)));
+        let _ = udp.set_read_timeout(Some(Duration::from_millis(150)));
         let _ = listener.set_nonblocking(true);
 
         self.running.store(true, Ordering::SeqCst);
         *self.error.lock().unwrap() = None;
 
         let http_sync = self.clone();
-        thread::spawn(move || http_sync.serve(listener));
         let udp_sync = self.clone();
-        thread::spawn(move || udp_sync.discover(udp));
+        let handles = vec![
+            thread::spawn(move || http_sync.serve(listener)),
+            thread::spawn(move || udp_sync.discover(udp)),
+        ];
+        *self.threads.lock().unwrap() = handles;
         Ok(())
     }
 
+    /// 停止服务并等待两个线程退出，监听端口随即释放，可立即再次启动。
     pub fn stop(&self) {
         self.running.store(false, Ordering::SeqCst);
+        for handle in self.threads.lock().unwrap().drain(..) {
+            let _ = handle.join();
+        }
         *self.inner.lock().unwrap() = Inner::default();
     }
 

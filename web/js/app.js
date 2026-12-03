@@ -76,6 +76,7 @@ let currentKey = '';
 // 整页横滑层：移动端跟手拖动，两端都能由平台标签点击驱动。
 let slider = null;
 const scrollPositions = new Map();
+const SCROLL_POSITION_LIMIT = 64;
 let timerHandle = 0;
 // 定时关闭的到点时刻，供「更多」菜单显示剩余时间。
 let timerDeadline = 0;
@@ -541,11 +542,18 @@ function subpageHeader({ title, extra }) {
 function render({ keepScroll = false, dir = 'forward', animate = true, fresh = false } = {}) {
   // 路由切换时关掉可能还没关的浮层，避免它跟着进入下一个页面。
   dismissOverlays();
+  window.dispatchEvent(new CustomEvent('simple-live:route'));
   // 重画前把滑动层收干净：手势被打断时它可能还挂着半屏位移。
   slider?.reset();
   const leavingScroll = view.scrollTop;
   stashPage();
-  if (currentKey) scrollPositions.set(currentKey, leavingScroll);
+  if (currentKey) {
+    scrollPositions.delete(currentKey);
+    scrollPositions.set(currentKey, leavingScroll);
+    while (scrollPositions.size > SCROLL_POSITION_LIMIT) {
+      scrollPositions.delete(scrollPositions.keys().next().value);
+    }
+  }
   currentKey = routeKey(state.page, state.routeParams);
   renderChrome();
   const cacheKey = cacheKeyOf(state.page);

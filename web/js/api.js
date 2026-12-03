@@ -26,6 +26,7 @@ export function isPlatformEnabled(platform) {
 
 // 斗鱼签名：脚本由后端按房间拉取，在 WebView 内用当前时间戳重新签名。
 const douyuSessions = new Map();
+const DOUYU_SESSION_LIMIT = 16;
 
 function signDouyu(script, roomId, did) {
   if (!window.CryptoJS?.MD5) throw new Error('CryptoJS 未加载，无法计算斗鱼签名');
@@ -196,11 +197,15 @@ export const api = {
       payload.detail.platform = normalizePlatform(payload.detail.platform || platform);
     }
     if (normalized === 'douyu' && payload?.douyu_script) {
+      douyuSessions.delete(payload.key);
       douyuSessions.set(payload.key, {
         script: payload.douyu_script,
         did: payload.douyu_did,
         roomId: payload.detail.room_id,
       });
+      while (douyuSessions.size > DOUYU_SESSION_LIMIT) {
+        douyuSessions.delete(douyuSessions.keys().next().value);
+      }
       const signed = signDouyu(payload.douyu_script, payload.detail.room_id, payload.douyu_did);
       payload.qualities = await call('douyu_qualities', { key: payload.key, signedArgs: signed });
     }
@@ -241,6 +246,9 @@ export const api = {
   },
   stopDanmaku() {
     return call('stop_danmaku');
+  },
+  leaveRoom(key) {
+    return call('leave_room', { key });
   },
   // 发送一条纯文本弹幕；需要该平台的登录态。
   sendDanmaku(key, text) {

@@ -56,7 +56,7 @@ import {
 } from '../ui.js';
 
 // 兜底版本号，与 tauri.conf.json 一致；运行时优先用 app.getVersion()。
-const FALLBACK_VERSION = '0.10.0';
+const FALLBACK_VERSION = '0.10.1';
 // 本项目自己的仓库（「设置 → 开源主页」与关于页的「项目主页」都指向这里）。
 const PROJECT_REPO = 'https://github.com/banlany/Starveil';
 // 参考项目（原版 dart_simple_live 的 fork），保留在关于页作为致敬入口。
@@ -291,7 +291,7 @@ function renderSettingsWide(ctx, initialKey) {
   return () => {
     window.removeEventListener('simple-live:theme', onTheme);
     if (wideSelect === select) wideSelect = null;
-    stopSyncTimers();
+    stopLanSync();
   };
 }
 
@@ -317,16 +317,15 @@ function renderSettingsSection(ctx, key) {
     // 局域网轮询跟随页面生命周期，离页即停。
     cleanup: () => {
       window.removeEventListener('simple-live:theme', onTheme);
-      stopSyncTimers();
+      stopLanSync();
     },
   };
 }
 
 /// 画一个二级分区的内容；scroller 是当前滚动容器，重绘后保持位置。
 function paintDetail(key, content, ctx, scroller) {
-  // 切到别的分区就停掉数据同步的轮询：定时器是页面级单例，
-  // 不停会继续发布数据、还会把「收到配置包」的确认框弹到别的分区上。
-  if (key !== 'sync') stopSyncTimers();
+  // 切到别的分区就停掉轮询与局域网服务，避免继续发布数据或把确认框弹到别的分区上。
+  if (key !== 'sync') stopLanSync();
   const scrollTop = scroller ? scroller.scrollTop : 0;
   content.dataset.key = key;
   content.innerHTML = '';
@@ -1137,7 +1136,7 @@ function detailSections(key, ctx, repaint) {
               type: 'select',
               key: 'danmaku.perf',
               title: '性能档位',
-              desc: '弹幕密集时卡顿就往下调：流畅档降低画布精度，极速档还会关描边并少放一些弹幕',
+              desc: '弹幕密集时卡顿就往下调：流畅档降低画布精度，极速档再关描边、缩小弹幕间隔并收紧位图缓存',
               valueMap: PERF_MAP,
             },
             presetRow('danmaku.queueWait', '排队等待上限', DANMAKU_PRESETS.queueWait, (value) => `${(value / 1000).toFixed(1)} 秒`, '轨道全满时弹幕最多等这么久，超时的直接丢弃；调小更跟手，调大保留更多'),
@@ -1508,16 +1507,26 @@ function paintSyncScope(content, repaint) {
 
 // 「数据同步」页的局域网轮询定时器。页面级单例：进页启动、离页停掉。
 let syncPollTimer = null;
+// 重绘或离页时递增，作废仍在 await 中的启动与轮询流程。
+let syncGeneration = 0;
 function stopSyncTimers() {
   if (syncPollTimer) {
     clearInterval(syncPollTimer);
     syncPollTimer = null;
   }
 }
+/// 离开「数据同步」页：清定时器并停止局域网服务。
+function stopLanSync() {
+  syncGeneration += 1;
+  stopSyncTimers();
+  api.lanSyncStop().catch(() => {});
+}
 
 function paintSync(content, ctx, repaint) {
-  // 轮询定时器由页面 dispose 清理，重画前先清旧定时器。
+  // 重画前先清旧定时器，并作废上一轮尚未返回的请求。
   stopSyncTimers();
+  const generation = ++syncGeneration;
+  const alive = () => generation === syncGeneration;
   // ① 本机备份：仍是原来的导出一份 JSON / 导入回来。
   const backup = document.createElement('div');
   backup.className = 'tool-card';
@@ -1715,8 +1724,10 @@ function paintSync(content, ctx, repaint) {
   };
 
   const tick = async () => {
+    if (!alive()) return;
     try {
       const status = await api.lanSyncStatus();
+      if (!alive()) return;
       if (!status) {
         lanSelf.innerHTML = '';
         lanPeers.innerHTML = `<div class="lan-empty">浏览器预览模式没有局域网服务，请在应用内使用。</div>`;
@@ -1731,12 +1742,14 @@ function paintSync(content, ctx, repaint) {
       }
       // 每 15 秒把最新的一份数据交给后端，别人来拉时拿到的是当下的状态。
       if (Date.now() - lastPublish > 15000) await publish();
+      if (!alive()) return;
       const peers = (await api.lanSyncPeers()) || [];
+      if (!alive()) return;
       renderSelf(status);
       renderPeers(peers);
       if (busy) return;
       const inbox = (await api.lanSyncInbox()) || [];
-      if (!inbox.length) return;
+      if (!alive() || !inbox.length) return;
       busy = true;
       const item = inbox[inbox.length - 1];
       // 先解包：解析失败要在这里就露出来，别卡在 busy=true 上让轮询再也不继续。
@@ -1757,12 +1770,13 @@ function paintSync(content, ctx, repaint) {
         danger: true,
       });
       busy = false;
-      if (!ok) {
-        showLanState('已忽略这次收到的配置');
+      if (!alive() || !ok) {
+        if (alive()) showLanState('已忽略这次收到的配置');
         return;
       }
       try {
         const summary = await applyImport(incoming);
+        if (!alive()) return;
         setSetting('sync.lastSyncAt', Date.now());
         showLanState(`已应用对端配置：${describeImport(summary)}，正在重新载入…`, 'success');
         setTimeout(() => location.reload(), 900);
@@ -1770,6 +1784,7 @@ function paintSync(content, ctx, repaint) {
         showLanState(`应用失败：${String(error?.message || error)}`, 'error');
       }
     } catch (error) {
+      if (!alive()) return;
       lanPeers.innerHTML = `<div class="lan-empty">${escapeHtml(String(error?.message || error))}</div>`;
     }
   };
@@ -1796,10 +1811,14 @@ function paintSync(content, ctx, repaint) {
     }
   });
 
-  // 启动服务（已在跑就只返回状态），然后开始轮询。离开页面时由 dispose 清掉定时器。
+  // 启动服务（已在跑就只返回状态），然后开始轮询。离页即停服务与定时器。
   (async () => {
-    await api.lanSyncStart().catch((error) => showLanState(String(error?.message || error), 'error'));
+    await api.lanSyncStart().catch((error) => {
+      if (alive()) showLanState(String(error?.message || error), 'error');
+    });
+    if (!alive()) return;
     await tick();
+    if (!alive()) return;
     if (!syncPollTimer) syncPollTimer = setInterval(tick, 2000);
   })();
 

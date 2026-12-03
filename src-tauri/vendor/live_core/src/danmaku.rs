@@ -224,11 +224,14 @@ impl DanmakuSession {
 
     pub fn stop(&mut self) {
         self.stop.store(true, Ordering::Relaxed);
-        if let Some(thread) = self.thread.take() {
-            // 网络读可能阻塞，交给它自己超时退出，不在这里干等。
-            if thread.is_finished() {
-                let _ = thread.join();
-            }
+        let Some(thread) = self.thread.take() else { return };
+        // 网络读可能仍阻塞，最多等 2 秒；超时后线程靠 stop 标记自行退出。
+        let deadline = std::time::Instant::now() + Duration::from_secs(2);
+        while !thread.is_finished() && std::time::Instant::now() < deadline {
+            thread::sleep(Duration::from_millis(20));
+        }
+        if thread.is_finished() {
+            let _ = thread.join();
         }
     }
 }

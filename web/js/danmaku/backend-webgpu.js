@@ -1,7 +1,8 @@
 // WebGPU 后端：位图统一放进一张图集，每帧只更新实例缓冲，一次 draw 画完整个弹幕层。
 // 文字仍由 2D 光栅化（结果与 2D 后端逐像素一致），GPU 只负责合成，主线程与 Worker 都不做逐条绘制。
 
-const ATLAS_SIZE = 2048;
+const INIT_ATLAS_SIZE = 1024;
+const MAX_ATLAS_SIZE = 4096;
 const GUTTER = 1;
 const FLOATS_PER_INSTANCE = 9; // origin.xy size.xy uv.xyzw alpha
 
@@ -117,6 +118,7 @@ export async function createBackendWebGPU(canvas) {
   let atlasTexture = null;
   let bindGroup = null;
   let version = 0;
+  let atlasSize = INIT_ATLAS_SIZE;
   let shelfX = 0;
   let shelfY = 0;
   let shelfH = 0;
@@ -132,14 +134,15 @@ export async function createBackendWebGPU(canvas) {
     addressModeV: 'clamp-to-edge',
   });
 
-  function buildAtlas() {
+  function buildAtlas(size = atlasSize) {
     version += 1;
+    atlasSize = size;
     shelfX = 0;
     shelfY = 0;
     shelfH = 0;
     atlasTexture?.destroy();
     atlasTexture = device.createTexture({
-      size: [ATLAS_SIZE, ATLAS_SIZE],
+      size: [atlasSize, atlasSize],
       format: 'rgba8unorm',
       usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT,
     });
@@ -168,20 +171,20 @@ export async function createBackendWebGPU(canvas) {
     // 关掉描边后表现为文字边缘出现别的弹幕的彩色杂边。
     const needW = w + GUTTER * 2;
     const needH = h + GUTTER * 2;
-    if (needW > ATLAS_SIZE || needH > ATLAS_SIZE) return null;
-    if (shelfX + needW > ATLAS_SIZE) {
+    if (needW > atlasSize || needH > atlasSize) return null;
+    if (shelfX + needW > atlasSize) {
       shelfX = 0;
       shelfY += shelfH;
       shelfH = 0;
     }
-    if (shelfY + needH > ATLAS_SIZE) return null;
+    if (shelfY + needH > atlasSize) return null;
     const rect = { x: shelfX + GUTTER, y: shelfY + GUTTER };
     shelfX += needW;
     shelfH = Math.max(shelfH, needH);
     return rect;
   }
 
-  /// 位图写进图集。图集放满时整张重建，旧引用由版本号失效后重新上传。
+  /// 位图写进图集。图集放满时扩容或重建，旧引用由版本号失效后重新上传。
   function upload(entry) {
     const source = entry?.bitmap || entry?.canvas;
     if (!source) return;
@@ -190,9 +193,12 @@ export async function createBackendWebGPU(canvas) {
     if (!rect) {
       // 版本号递增后旧引用失效，render 会据此重填本帧实例数据，无需清空位图缓存。
       if (rebuiltThisFrame) return;
+      const next = atlasSize < MAX_ATLAS_SIZE ? atlasSize * 2 : atlasSize;
+      // 单条位图超过最大图集时扩容无用，跳过本条。
+      if (next === atlasSize && (entry.deviceW + GUTTER * 2 > atlasSize || entry.deviceH + GUTTER * 2 > atlasSize)) return;
       rebuiltThisFrame = true;
       atlasReset = true;
-      buildAtlas();
+      buildAtlas(next);
       rect = alloc(entry.deviceW, entry.deviceH);
       if (!rect) return;
     }
@@ -205,24 +211,44 @@ export async function createBackendWebGPU(canvas) {
       { width: entry.deviceW, height: entry.deviceH },
     );
     entry.gpuVersion = version;
-    entry.gpuU0 = rect.x / ATLAS_SIZE;
-    entry.gpuV0 = rect.y / ATLAS_SIZE;
-    entry.gpuU1 = (rect.x + entry.deviceW) / ATLAS_SIZE;
-    entry.gpuV1 = (rect.y + entry.deviceH) / ATLAS_SIZE;
+    entry.gpuU0 = rect.x / atlasSize;
+    entry.gpuV0 = rect.y / atlasSize;
+    entry.gpuU1 = (rect.x + entry.deviceW) / atlasSize;
+    entry.gpuV1 = (rect.y + entry.deviceH) / atlasSize;
   }
 
   let instanceBuffer = null;
-  let instanceData = new Float32Array(FLOATS_PER_INSTANCE * 256);
+  let instanceData = null;
+  // 扩容或收缩后的旧缓冲留到下一帧再销毁，避开仍在执行的提交。
+  const retired = [];
+  let lowUsageFrames = 0;
+  // 连续空屏时不再提交清屏命令。
+  let painted = false;
 
-  function ensureBuffer(count) {
-    const need = Math.max(256, count * 2);
-    if (instanceBuffer && instanceData.length >= count * FLOATS_PER_INSTANCE) return;
-    instanceBuffer?.destroy();
-    instanceData = new Float32Array(FLOATS_PER_INSTANCE * need);
+  function allocate(capacity) {
+    if (instanceBuffer) retired.push(instanceBuffer);
+    instanceData = new Float32Array(FLOATS_PER_INSTANCE * capacity);
     instanceBuffer = device.createBuffer({
       size: instanceData.byteLength,
       usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
     });
+    lowUsageFrames = 0;
+  }
+
+  allocate(256);
+
+  function ensureBuffer(count) {
+    const capacity = instanceData.length / FLOATS_PER_INSTANCE;
+    if (count > capacity) {
+      allocate(Math.max(256, count * 2));
+      return;
+    }
+    if (capacity <= 256 || count * 4 >= capacity) {
+      lowUsageFrames = 0;
+      return;
+    }
+    lowUsageFrames += 1;
+    if (lowUsageFrames >= 120) allocate(Math.max(256, count * 2));
   }
 
   function resize(width, height, dpr) {
@@ -238,6 +264,7 @@ export async function createBackendWebGPU(canvas) {
     canvas.height = state.deviceHeight;
     context.configure({ device, format, alphaMode: 'premultiplied' });
     device.queue.writeBuffer(uniformBuffer, 0, new Float32Array([state.deviceWidth, state.deviceHeight, 0, 0]));
+    painted = true;
   }
 
   function encodePass(encoder, loadOp, count) {
@@ -261,6 +288,7 @@ export async function createBackendWebGPU(canvas) {
   }
 
   function render(items, fixed, now, opacity) {
+    while (retired.length) retired.pop().destroy();
     const dpr = state.dpr;
     // 缓冲要在写入前分配：分配会重置实例数组，放到 push 之后会把首帧数据清零。
     ensureBuffer(items.length + fixed.length);
@@ -313,6 +341,8 @@ export async function createBackendWebGPU(canvas) {
       if (!atlasReset) break;
     }
     state.count = count;
+    if (count === 0 && !painted) return;
+    painted = count > 0;
 
     const encoder = device.createCommandEncoder();
     if (count > 0) {
@@ -328,6 +358,7 @@ export async function createBackendWebGPU(canvas) {
     const encoder = device.createCommandEncoder();
     encodePass(encoder, 'clear', 0);
     device.queue.submit([encoder.finish()]);
+    painted = false;
   }
 
   function clearCache() {
@@ -335,6 +366,7 @@ export async function createBackendWebGPU(canvas) {
   }
 
   function destroy() {
+    while (retired.length) retired.pop().destroy();
     atlasTexture?.destroy();
     instanceBuffer?.destroy();
     uniformBuffer.destroy();

@@ -2,11 +2,7 @@
 // 重复弹幕（密集房间大量相同的文字）直接命中缓存，不重复光栅化。
 // 位图按设备像素生成：字号放大到设备像素、每个字起点取整，字形落在整数像素网格上。
 
-/// 缓存条目上限。
-const MAX_ENTRIES = 600;
-
-/// 缓存字节上限，按位图实际占用估算。
-const MAX_BYTES = 32 * 1024 * 1024;
+import { TEX_BUDGETS } from './config.js';
 
 /// 每帧最多生成的张数。描边按字形副本铺开，一张长弹幕要几百次填充。
 const FRAME_ENTRIES = 3;
@@ -29,8 +25,9 @@ function createCanvas(width, height) {
   return new OffscreenCanvas(width, height);
 }
 
-export function createTextCache({ dpr = 1 } = {}) {
+export function createTextCache({ dpr = 1, perf = 'balanced' } = {}) {
   const entries = new Map();
+  let budget = TEX_BUDGETS[perf] || TEX_BUDGETS.balanced;
   let bytes = 0;
   let frameCount = 0;
   let frameStart = 0;
@@ -154,7 +151,7 @@ export function createTextCache({ dpr = 1 } = {}) {
   /// 淘汰最久未用的位图。只解除引用：屏上弹幕仍持有自己的位图，不能就地清空画布，
   /// 否则正在飞的那几条会突然变空白。
   function evict() {
-    while (entries.size > MAX_ENTRIES || bytes > MAX_BYTES) {
+    while (entries.size > budget.entries || bytes > budget.bytes) {
       const oldest = entries.keys().next().value;
       const entry = entries.get(oldest);
       if (!entry) break;
@@ -248,12 +245,21 @@ export function createTextCache({ dpr = 1 } = {}) {
     measureFont = '';
   }
 
+  /// 切档位后按新预算裁掉最久未用的条目。
+  function setPerf(next) {
+    const value = TEX_BUDGETS[next] || TEX_BUDGETS.balanced;
+    if (value === budget) return;
+    budget = value;
+    evict();
+  }
+
   return {
     measure,
     build,
     tick,
     clear,
     setDpr,
+    setPerf,
     get size() {
       return entries.size;
     },
