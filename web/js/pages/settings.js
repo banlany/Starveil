@@ -748,7 +748,7 @@ function detailSections(key, ctx, repaint) {
                 const skin = currentSkin();
                 const pack = skin.base ? skin : templatePack(skin);
                 const saved = await saveJsonFile(`starveil-skin-${skin.id}.json`, pack);
-                if (saved) toast('皮肤包已导出', 'success');
+                if (saved.ok) toast(saved.where ? `已导出到 ${saved.where}` : '皮肤包已导出', 'success');
               },
             },
             ...(currentSkin().base

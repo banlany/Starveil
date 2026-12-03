@@ -194,7 +194,7 @@ export function paintSync(content, ctx, repaint) {
     };
     const filename = `starveil-backup-${new Date().toISOString().slice(0, 10)}.json`;
     const saved = await saveJsonFile(filename, payload);
-    if (saved) toast('备份已导出', 'success');
+    if (saved.ok) toast(saved.where ? `备份已导出到 ${saved.where}` : '备份已导出', 'success');
   });
   backup.querySelector('#sync-import').addEventListener('click', () => pickJsonFile(runImport));
 

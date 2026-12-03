@@ -1,7 +1,8 @@
 // 通用 UI：卡片、提示、弹窗、空态、骨架屏。
-import { avatarImage, coverImage, formatOnline } from './api.js';
+import { api, avatarImage, coverImage, formatOnline } from './api.js';
 import { icon, platformIcon } from './icons.js';
 import { motionDelay, showOnNextFrame } from './motion.js';
+import { IS_MOBILE } from './platform.js';
 
 export function escapeHtml(value) {
   return String(value ?? '')
@@ -373,8 +374,19 @@ export function openMenu(anchor, items, { align = 'end', placement = 'bottom', g
   return close;
 }
 
+/// 导出 JSON 文件，返回 `{ ok, where }`。
+/// 桌面走另存对话框或浏览器下载；安卓 WebView 不处理 `a[download]`，交给原生写到「下载/Starveil」，
+/// `where` 就是那个位置。
 export async function saveJsonFile(filename, payload) {
   const text = JSON.stringify(payload, null, 2);
+  if (IS_MOBILE) {
+    try {
+      return { ok: true, where: await api.saveExportFile(filename, text) };
+    } catch (error) {
+      toast(`导出失败：${String(error?.message || error)}`, 'error');
+      return { ok: false };
+    }
+  }
   if (typeof window.showSaveFilePicker === 'function') {
     try {
       const handle = await window.showSaveFilePicker({
@@ -384,9 +396,9 @@ export async function saveJsonFile(filename, payload) {
       const writable = await handle.createWritable();
       await writable.write(text);
       await writable.close();
-      return true;
+      return { ok: true };
     } catch (error) {
-      if (error?.name === 'AbortError') return false;
+      if (error?.name === 'AbortError') return { ok: false };
       // 某些 WebView 不允许 File System Access，回退到下载。
     }
   }
@@ -397,7 +409,7 @@ export async function saveJsonFile(filename, payload) {
   anchor.download = filename;
   anchor.click();
   setTimeout(() => URL.revokeObjectURL(url), 2000);
-  return true;
+  return { ok: true };
 }
 
 export function spinner(label = '加载中…') {

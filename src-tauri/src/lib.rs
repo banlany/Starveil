@@ -758,11 +758,6 @@ fn apply_screen_orientation(app: &AppHandle, mode: &str) -> Result<(), String> {
     run_on_main_activity(app, move || call_activity_static("setOrientation", &[requested]).map(|_| ()))
 }
 
-
-
-
-
-
 /// 在主线程执行 Android 调用并等待结果，带超时兜底。
 #[cfg(target_os = "android")]
 fn run_on_main_activity<T, F>(app: &AppHandle, task: F) -> Result<T, String>
@@ -846,6 +841,41 @@ fn call_activity_static_text(name: &str, value: &str) -> Result<String, String> 
             return Ok(String::new());
         }
         // 同 `call_activity_static_string`：JString 必须先绑成变量再借用。
+        let text_ref = jni::objects::JString::from(result);
+        let text = env
+            .get_string(&text_ref)
+            .map_err(|error| format!("读取 MainActivity.{name} 返回的字符串失败：{error}"))?;
+        Ok(String::from(text))
+    })
+}
+
+/// 同上，但参数与返回值都是字符串（导出文件要同时带文件名与正文）。
+#[cfg(target_os = "android")]
+fn call_activity_static_text2(name: &str, first: &str, second: &str) -> Result<String, String> {
+    with_jvm(|env| {
+        let class = activity_class(env)?;
+        let a = env
+            .new_string(first)
+            .map_err(|error| format!("构造字符串参数失败：{error}"))?;
+        let b = env
+            .new_string(second)
+            .map_err(|error| format!("构造字符串参数失败：{error}"))?;
+        let result = env
+            .call_static_method(
+                class,
+                name,
+                "(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;",
+                &[
+                    jni::objects::JValue::Object(&a),
+                    jni::objects::JValue::Object(&b),
+                ],
+            )
+            .map_err(|error| format!("调用 MainActivity.{name} 失败：{error}"))?
+            .l()
+            .map_err(|error| format!("MainActivity.{name} 返回值异常：{error}"))?;
+        if result.is_null() {
+            return Ok(String::new());
+        }
         let text_ref = jni::objects::JString::from(result);
         let text = env
             .get_string(&text_ref)
@@ -2121,6 +2151,7 @@ pub fn run() {
             log_enabled,
             set_log_enabled,
             share_log_text,
+            save_export_file,
             webdav_test,
             webdav_upload,
             webdav_download,

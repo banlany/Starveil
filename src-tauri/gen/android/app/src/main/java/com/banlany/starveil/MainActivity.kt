@@ -3,6 +3,8 @@ package com.banlany.starveil
 import android.app.PictureInPictureParams
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.ContentUris
+import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
@@ -11,6 +13,8 @@ import android.graphics.drawable.ColorDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Environment
+import android.provider.MediaStore
 import android.util.Rational
 import android.view.View
 import android.view.ViewGroup
@@ -20,6 +24,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import java.io.File
 
 /**
  * 主 Activity。
@@ -270,6 +275,58 @@ class MainActivity : TauriActivity() {
                 ""
             } catch (error: Exception) {
                 "${error.javaClass.simpleName}: ${error.message ?: "未知原因"}"
+            }
+        }
+
+        /**
+         * 保存导出的文本文件（备份、关注列表、皮肤包）。
+         *
+         * Android WebView 不处理 `a[download]`，前端那套浏览器下载在手机上没有任何反应，
+         * 所以改由原生写到「下载/Starveil」：Android 10 起走 MediaStore（不需要存储权限），
+         * 更早的系统写到应用自己的外部目录。
+         *
+         * 返回值以 `ok:` 开头是给用户看的位置，以 `err:` 开头是失败原因。
+         */
+        @JvmStatic
+        fun saveToDownloads(name: String, content: String): String {
+            val activity = instance ?: return "err:应用还没准备好"
+            val fileName = name.replace(Regex("""[\\/:*?"<>|]"""), "_").ifBlank { "starveil.json" }
+            val bytes = content.toByteArray(Charsets.UTF_8)
+            return try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    val resolver = activity.contentResolver
+                    val relative = Environment.DIRECTORY_DOWNLOADS + "/Starveil/"
+                    val collection = MediaStore.Downloads.EXTERNAL_CONTENT_URI
+                    // 同名旧文件先删掉，否则 MediaStore 会写成「xxx (1).json」，重复导出越堆越多。
+                    resolver.query(
+                        collection,
+                        arrayOf(MediaStore.Downloads._ID),
+                        "${MediaStore.Downloads.DISPLAY_NAME} = ? AND ${MediaStore.Downloads.RELATIVE_PATH} = ?",
+                        arrayOf(fileName, relative),
+                        null,
+                    )?.use { cursor ->
+                        while (cursor.moveToNext()) {
+                            resolver.delete(ContentUris.withAppendedId(collection, cursor.getLong(0)), null, null)
+                        }
+                    }
+                    val values = ContentValues().apply {
+                        put(MediaStore.Downloads.DISPLAY_NAME, fileName)
+                        put(MediaStore.Downloads.MIME_TYPE, "application/json")
+                        put(MediaStore.Downloads.RELATIVE_PATH, relative)
+                    }
+                    val uri = resolver.insert(collection, values) ?: return "err:系统没有分配存储位置"
+                    val stream = resolver.openOutputStream(uri) ?: return "err:打不开写入流"
+                    stream.use { it.write(bytes) }
+                    "ok:下载/Starveil/$fileName"
+                } else {
+                    val dir = File(activity.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "Starveil")
+                    dir.mkdirs()
+                    val file = File(dir, fileName)
+                    file.writeBytes(bytes)
+                    "ok:${file.absolutePath}"
+                }
+            } catch (error: Exception) {
+                "err:${error.javaClass.simpleName}: ${error.message ?: "未知原因"}"
             }
         }
 

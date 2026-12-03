@@ -455,7 +455,7 @@ async function exportFollow() {
   };
   const filename = `starveil-follows-${new Date().toISOString().slice(0, 10)}.json`;
   const saved = await saveJsonFile(filename, data);
-  if (saved) toast('已导出关注列表', 'success');
+  if (saved.ok) toast(saved.where ? `已导出到 ${saved.where}` : '已导出关注列表', 'success');
 }
 
 function importFollow(after) {

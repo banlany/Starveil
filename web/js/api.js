@@ -333,6 +333,10 @@ export const api = {
   shareLogText(text) {
     return call('share_log_text', { text });
   },
+  /// 安卓把文本存成文件并返回位置（写到「下载/Starveil」）。桌面端不走这里。
+  saveExportFile(filename, content) {
+    return call('save_export_file', { filename, content });
+  },
   resolveInput(current, input) {
     return call('resolve_input', { current, input });
   },

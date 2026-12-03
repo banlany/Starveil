@@ -4,6 +4,7 @@
 mod catalog;
 mod clipboard;
 mod danmaku;
+mod files;
 mod login;
 mod logs;
 mod platform;
@@ -13,6 +14,7 @@ mod sync;
 pub(crate) use catalog::*;
 pub(crate) use clipboard::*;
 pub(crate) use danmaku::*;
+pub(crate) use files::*;
 pub(crate) use login::*;
 pub(crate) use logs::*;
 pub(crate) use platform::*;
