@@ -169,9 +169,10 @@ export const DEFAULT_SETTINGS = {
     once: false,
   },
   sync: {
-    // 同步包是否包含观看记录、弹幕设置、外观设置与登录信息（Cookie）。
+    // 同步包是否包含观看记录、弹幕显示设置、弹幕屏蔽词、外观设置与登录信息（Cookie）。
     includeHistory: true,
     includeDanmaku: true,
+    includeShield: true,
     includeAppearance: true,
     includeAccounts: false,
     // WebDAV 配置；密码明文存于本机 localStorage。

@@ -68,6 +68,7 @@ function paintSyncScope(content, repaint) {
   const historyOn = scope.includeHistory !== false;
   const appearanceOn = scope.includeAppearance !== false;
   const danmakuOn = scope.includeDanmaku !== false;
+  const shieldOn = scope.includeShield !== false;
   const accountsOn = scope.includeAccounts === true;
 
   const card = document.createElement('div');
@@ -80,8 +81,10 @@ function paintSyncScope(content, repaint) {
       <div class="sync-toggles">
         <div class="sync-toggle"><span>同步观看记录与统计</span>
           <button class="switch" id="sync-inc-history" aria-checked="${historyOn}"></button></div>
-        <div class="sync-toggle"><span>同步弹幕设置</span>
+        <div class="sync-toggle"><span>同步弹幕显示设置</span>
           <button class="switch" id="sync-inc-danmaku" aria-checked="${danmakuOn}"></button></div>
+        <div class="sync-toggle"><span>同步弹幕屏蔽词</span>
+          <button class="switch" id="sync-inc-shield" aria-checked="${shieldOn}"></button></div>
         <div class="sync-toggle"><span>同步皮肤与高级外观</span>
           <button class="switch" id="sync-inc-appearance" aria-checked="${appearanceOn}"></button></div>
         <div class="sync-toggle"><span>同步登录信息（Cookie）</span>
@@ -93,15 +96,16 @@ function paintSyncScope(content, repaint) {
   content.appendChild(card);
 
   const note = card.querySelector('#sync-inc-note');
-  const paintNote = (appearance, danmaku) => {
+  const paintNote = (appearance, danmaku, shield) => {
     const lines = [];
-    if (!danmaku) lines.push('弹幕设置不随包同步：对端保持自己的字号、速度、屏蔽词与渲染档位。');
+    if (!danmaku) lines.push('弹幕显示设置不随包同步：对端保持自己的字号、速度与渲染档位。');
+    if (!shield) lines.push('屏蔽词不随包同步：对端保持自己的屏蔽开关与词表。');
     if (!appearance) lines.push('外观不随包同步：对端保持自己的皮肤、明暗、主题色与高级外观。');
     note.innerHTML = lines
       .map((text) => `<div class="pill-note">${icon('info', 16)}<div>${escapeHtml(text)}</div></div>`)
       .join('');
   };
-  paintNote(appearanceOn, danmakuOn);
+  paintNote(appearanceOn, danmakuOn, shieldOn);
 
   const warn = card.querySelector('#sync-inc-warn');
   const paintWarn = (on) => {
@@ -116,37 +120,21 @@ function paintSyncScope(content, repaint) {
   };
   paintWarn(accountsOn);
 
-  card.querySelector('#sync-inc-history').addEventListener('click', (event) => {
-    const button = event.currentTarget;
-    const next = button.getAttribute('aria-checked') !== 'true';
-    button.setAttribute('aria-checked', String(next));
-    setSetting('sync.includeHistory', next);
-    repaint();
-  });
-
-  card.querySelector('#sync-inc-appearance').addEventListener('click', (event) => {
-    const button = event.currentTarget;
-    const next = button.getAttribute('aria-checked') !== 'true';
-    button.setAttribute('aria-checked', String(next));
-    setSetting('sync.includeAppearance', next);
-    repaint();
-  });
-
-  card.querySelector('#sync-inc-danmaku').addEventListener('click', (event) => {
-    const button = event.currentTarget;
-    const next = button.getAttribute('aria-checked') !== 'true';
-    button.setAttribute('aria-checked', String(next));
-    setSetting('sync.includeDanmaku', next);
-    repaint();
-  });
-
-  card.querySelector('#sync-inc-accounts').addEventListener('click', (event) => {
-    const button = event.currentTarget;
-    const next = button.getAttribute('aria-checked') !== 'true';
-    button.setAttribute('aria-checked', String(next));
-    setSetting('sync.includeAccounts', next);
-    repaint();
-  });
+  for (const [id, key] of [
+    ['sync-inc-history', 'includeHistory'],
+    ['sync-inc-danmaku', 'includeDanmaku'],
+    ['sync-inc-shield', 'includeShield'],
+    ['sync-inc-appearance', 'includeAppearance'],
+    ['sync-inc-accounts', 'includeAccounts'],
+  ]) {
+    card.querySelector(`#${id}`).addEventListener('click', (event) => {
+      const button = event.currentTarget;
+      const next = button.getAttribute('aria-checked') !== 'true';
+      button.setAttribute('aria-checked', String(next));
+      setSetting(`sync.${key}`, next);
+      repaint();
+    });
+  }
 }
 
 // 「数据同步」页的局域网轮询定时器。页面级单例：进页启动、离页停掉。

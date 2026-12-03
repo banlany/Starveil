@@ -44,17 +44,24 @@ function sanitizeAccent(value) {
   return /^#(?:[0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(text) ? text : '';
 }
 
+/// 弹幕设置里的屏蔽词字段：屏蔽开关与词表。单独一个同步开关。
+const SHIELD_KEYS = ['block', 'blockKeywords'];
+
 /// 同步包内容清单，设置页据此渲染说明；增删字段时同步修改。
 export function bundleScope() {
-  const { includeHistory, includeAppearance, includeDanmaku, includeAccounts } = bundleOptions();
-  const skip = ['同步通道配置'];
-  if (!includeDanmaku) skip.unshift('弹幕设置');
-  if (!includeAppearance) skip.unshift('皮肤与高级外观');
+  const { includeHistory, includeAppearance, includeDanmaku, includeShield, includeAccounts } =
+    bundleOptions();
+  const skip = [];
+  if (!includeAppearance) skip.push('皮肤与高级外观');
+  if (!includeDanmaku) skip.push('弹幕显示设置');
+  if (!includeShield) skip.push('弹幕屏蔽词');
+  skip.push('同步通道配置');
   const settingsNote = `设置（不含${skip.join('、')}）`;
   const included = [settingsNote, '关注列表'];
   if (includeHistory) included.push('观看记录与统计');
   if (includeAppearance) included.push('皮肤与高级外观');
-  if (includeDanmaku) included.push('弹幕设置');
+  if (includeDanmaku) included.push('弹幕显示设置');
+  if (includeShield) included.push('弹幕屏蔽词');
   included.push('搜索历史');
   // 平台名从 ACCOUNT_PLATFORMS 派生。
   const accountNames = ACCOUNT_PLATFORMS.map((platform) => PLATFORM_LABELS[platform] || platform).join(' / ');
@@ -74,7 +81,8 @@ export function bundleScope() {
   // 关闭的项排在前面。
   if (!includeAccounts) excluded.unshift('登录 Cookie（已关闭）');
   if (!includeAppearance) excluded.unshift('皮肤与高级外观（已关闭）');
-  if (!includeDanmaku) excluded.unshift('弹幕设置（已关闭）');
+  if (!includeShield) excluded.unshift('弹幕屏蔽词（已关闭）');
+  if (!includeDanmaku) excluded.unshift('弹幕显示设置（已关闭）');
   if (!includeHistory) excluded.unshift('观看记录与统计（已关闭）');
   return { included, excluded };
 }
@@ -87,6 +95,7 @@ function bundleOptions() {
     includeHistory: sync.includeHistory !== false,
     includeAppearance: sync.includeAppearance !== false,
     includeDanmaku: sync.includeDanmaku !== false,
+    includeShield: sync.includeShield !== false,
     // Cookie 默认不带，需用户显式开启。
     includeAccounts: sync.includeAccounts === true,
   };
@@ -104,6 +113,7 @@ export function buildBundle() {
     delete settings.sync.includeAccounts;
     delete settings.sync.includeAppearance;
     delete settings.sync.includeDanmaku;
+    delete settings.sync.includeShield;
     delete settings.sync.lastSyncAt;
     if (!Object.keys(settings.sync).length) delete settings.sync;
   }
@@ -111,7 +121,8 @@ export function buildBundle() {
   delete settings.disclaimerAccepted;
   delete settings.firstRun;
 
-  const { includeHistory, includeAppearance, includeDanmaku, includeAccounts } = bundleOptions();
+  const { includeHistory, includeAppearance, includeDanmaku, includeShield, includeAccounts } =
+    bundleOptions();
   // 关闭时摘掉外观段：导入侧没有这一段就不动本机皮肤与高级外观。
   if (!includeAppearance) {
     delete settings.appearance;
@@ -119,8 +130,17 @@ export function buildBundle() {
     delete settings.theme;
     delete settings.accent;
   }
-  // 弹幕设置同样整段摘掉，导入侧据此保持本机原样。
-  if (!includeDanmaku) delete settings.danmaku;
+  // 弹幕显示设置与屏蔽词各自成段：关掉哪段就摘掉哪段的字段，
+  // 导入侧没收到这些字段就保留本机值。
+  if (settings.danmaku) {
+    const kept = includeDanmaku ? { ...settings.danmaku } : {};
+    for (const key of SHIELD_KEYS) {
+      if (includeShield && key in settings.danmaku) kept[key] = settings.danmaku[key];
+      else delete kept[key];
+    }
+    if (Object.keys(kept).length) settings.danmaku = kept;
+    else delete settings.danmaku;
+  }
   const bundle = {
     version: BUNDLE_VERSION,
     app: 'Starveil',
@@ -352,6 +372,7 @@ function importBundle(data, options = {}) {
       delete patch.sync.includeAccounts;
       delete patch.sync.includeAppearance;
       delete patch.sync.includeDanmaku;
+      delete patch.sync.includeShield;
       delete patch.sync.lastSyncAt;
       if (!Object.keys(patch.sync).length) delete patch.sync;
     }
