@@ -19,6 +19,7 @@ export const FALLBACK_CONFIG = {
   strokeWidth: 2,
   fps: 60,
   perf: 'balanced',
+  emoji: true,
   bigEmojiLines: 2,
   queueWait: 1200,
   // auto：能用 WebGPU 就用，否则退回 Canvas 2D。

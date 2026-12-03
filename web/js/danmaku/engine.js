@@ -4,6 +4,7 @@
 
 import { FALLBACK_CONFIG, BIG_EMOJI_LINE_OPTIONS, LINE_HEIGHT_RATIO, PERF_PROFILES } from './config.js';
 import { createScheduler, lineHeightFor } from './scheduler.js';
+import { plainEmoticonText } from './emoticon-text.js';
 
 /// 默认字体族：取不到界面字体时使用。
 export const FALLBACK_FONT =
@@ -101,12 +102,13 @@ export function createEngine({ backend, tex, scheduler, config = null, bodyFont 
     return { w: Math.max(1, Math.round(nextWidth)), h: Math.max(1, Math.round(nextHeight)) };
   }
 
-  /// 把正文切成文本段与表情段；关闭表情时整条按文本处理。
+  /// 把正文切成文本段与表情段；关闭表情时按带中括号的表情代码显示。
   function buildSegs(message, fontSize, slotH) {
     const text = message.text == null ? '' : String(message.text);
     const list = Array.isArray(message.emoticons) ? message.emoticons : [];
     if (!text) return [];
-    if (settings.emoji === false || !list.length) return [{ type: 'text', text }];
+    if (settings.emoji === false) return [{ type: 'text', text: plainEmoticonText(message) }];
+    if (!list.length) return [{ type: 'text', text }];
 
     const whole = text.trim();
     const hits = [];

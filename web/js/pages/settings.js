@@ -1116,7 +1116,7 @@ function detailSections(key, ctx, repaint) {
             { type: 'switch', key: 'danmaku.enabled', title: '默认开启弹幕' },
             presetRow('danmaku.area', '显示区域', DANMAKU_PRESETS.area, (value) => `${value}%`, '弹幕占据播放器顶部的高度比例'),
             presetRow('danmaku.lines', '显示几行', DANMAKU_PRESETS.lines, (value) => `${value} 行`, '按区域优先，超出可用高度时自动收紧'),
-            { type: 'switch', key: 'danmaku.emoji', title: '显示弹幕表情' },
+            { type: 'switch', key: 'danmaku.emoji', title: '显示弹幕表情', desc: '关闭后按带中括号的表情代码显示；Unicode emoji 不受影响' },
             presetRow('danmaku.bigEmojiLines', '大表情大小', DANMAKU_PRESETS.bigEmoji, (value) => `${value} 行`, '只能单独发送的大表情占几行高；占几行就预留几条弹幕轨道，旁边的弹幕会自动让开'),
             presetRow('danmaku.speed', '滚动速度', DANMAKU_PRESETS.speed, (value) => `${value} 秒`, '弹幕持续秒数，越小越快'),
             presetRow('danmaku.opacity', '不透明度', DANMAKU_PRESETS.opacity, (value) => `${value}%`),

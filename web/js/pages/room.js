@@ -3,6 +3,7 @@ import { api, canonicalImage, formatOnline, normalizePlatform, roomUrl } from '.
 import { createDanmakuLayer, DANMAKU_PRESETS, FPS_OPTIONS, PERF_OPTIONS } from '../danmaku.js';
 import { signDouyinDanmaku } from '../douyin-sign.js';
 import { expandDouyinEmoticons } from '../douyin-emoji.js';
+import { plainEmoticonText } from '../danmaku/emoticon-text.js';
 import { createDualPlayback, seekInBuffer } from '../dual.js';
 import { BUFFER_PRESETS, flvBufferOptions, hlsBufferOptions } from '../player-buffer.js';
 import { icon, PLATFORM_META, platformIcon } from '../icons.js';
@@ -920,6 +921,10 @@ export function renderRoom(ctx, params = {}) {
   function fillChatText(node, message) {
     const text = message.text == null ? '' : String(message.text);
     const list = Array.isArray(message.emoticons) ? message.emoticons : null;
+    if (state.settings.danmaku.emoji === false) {
+      node.textContent = plainEmoticonText(message);
+      return;
+    }
     // 同一个 key 可能对应不同的图（每个房间都有自己那套 `[热]`），按出现顺序取第一个。
     const entryByKey = new Map();
     for (const emoticon of list || []) {
@@ -928,10 +933,6 @@ export function renderRoom(ctx, params = {}) {
       if (key && url && !entryByKey.has(key)) entryByKey.set(key, { url, big: Boolean(emoticon.big) });
     }
     if (!entryByKey.size) {
-      node.textContent = text;
-      return;
-    }
-    if (state.settings.danmaku.emoji === false) {
       node.textContent = text;
       return;
     }

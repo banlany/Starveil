@@ -16,6 +16,7 @@
 | `danmaku/backend-2d.js` | Canvas 2D 清屏与 `drawImage` |
 | `danmaku/backend-webgpu.js` | 2048² 图集 + 实例化四边形合成 |
 | `danmaku/config.js` | 默认值、档位表、性能档 |
+| `danmaku/emoticon-text.js` | 关闭表情时的正文回退文本 |
 
 `room.js` 负责安全边距（`.danmaku-layer` 的 `top` / `bottom`）、去重、屏蔽与消息转发；
 弹幕层只处理剩余区域内的轨道。
@@ -188,6 +189,9 @@ v      = vBase * (1 + 0.35 * min(1, w / (0.6 * W)))
 
 正文按表情 key 切成文本段与图片段。大表情只在正文单独一个 key 时生效，高度 = 行数 × 槽高；
 小表情高度 = `fontSize * 1.35 * 0.92`。横条表情按大表情 10 字宽、小表情 8 字宽限宽后等比缩小。
+
+关闭「显示弹幕表情」时，弹幕层与聊天栏共用 `plainEmoticonText()` 取回退正文：整条图片表情里
+不带中括号的表情名补上方括号，已有 `[...]` 占位符与 Unicode emoji 保持原样。
 
 ### 位图
 
