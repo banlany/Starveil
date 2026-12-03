@@ -46,13 +46,15 @@ function sanitizeAccent(value) {
 
 /// 同步包内容清单，设置页据此渲染说明；增删字段时同步修改。
 export function bundleScope() {
-  const { includeHistory, includeAppearance, includeAccounts } = bundleOptions();
-  const settingsNote = includeAppearance
-    ? '设置（不含同步通道配置）'
-    : '设置（不含皮肤与高级外观、同步通道配置）';
+  const { includeHistory, includeAppearance, includeDanmaku, includeAccounts } = bundleOptions();
+  const skip = ['同步通道配置'];
+  if (!includeDanmaku) skip.unshift('弹幕设置');
+  if (!includeAppearance) skip.unshift('皮肤与高级外观');
+  const settingsNote = `设置（不含${skip.join('、')}）`;
   const included = [settingsNote, '关注列表'];
   if (includeHistory) included.push('观看记录与统计');
   if (includeAppearance) included.push('皮肤与高级外观');
+  if (includeDanmaku) included.push('弹幕设置');
   included.push('搜索历史');
   // 平台名从 ACCOUNT_PLATFORMS 派生。
   const accountNames = ACCOUNT_PLATFORMS.map((platform) => PLATFORM_LABELS[platform] || platform).join(' / ');
@@ -72,6 +74,7 @@ export function bundleScope() {
   // 关闭的项排在前面。
   if (!includeAccounts) excluded.unshift('登录 Cookie（已关闭）');
   if (!includeAppearance) excluded.unshift('皮肤与高级外观（已关闭）');
+  if (!includeDanmaku) excluded.unshift('弹幕设置（已关闭）');
   if (!includeHistory) excluded.unshift('观看记录与统计（已关闭）');
   return { included, excluded };
 }
@@ -80,9 +83,10 @@ export function bundleScope() {
 function bundleOptions() {
   const sync = state.settings?.sync ?? {};
   return {
-    // 观看记录与统计、外观默认跟着走，只有显式关掉才不带。
+    // 观看记录与统计、外观、弹幕设置默认跟着走，只有显式关掉才不带。
     includeHistory: sync.includeHistory !== false,
     includeAppearance: sync.includeAppearance !== false,
+    includeDanmaku: sync.includeDanmaku !== false,
     // Cookie 默认不带，需用户显式开启。
     includeAccounts: sync.includeAccounts === true,
   };
@@ -99,6 +103,7 @@ export function buildBundle() {
     delete settings.sync.includeHistory;
     delete settings.sync.includeAccounts;
     delete settings.sync.includeAppearance;
+    delete settings.sync.includeDanmaku;
     delete settings.sync.lastSyncAt;
     if (!Object.keys(settings.sync).length) delete settings.sync;
   }
@@ -106,7 +111,7 @@ export function buildBundle() {
   delete settings.disclaimerAccepted;
   delete settings.firstRun;
 
-  const { includeHistory, includeAppearance, includeAccounts } = bundleOptions();
+  const { includeHistory, includeAppearance, includeDanmaku, includeAccounts } = bundleOptions();
   // 关闭时摘掉外观段：导入侧没有这一段就不动本机皮肤与高级外观。
   if (!includeAppearance) {
     delete settings.appearance;
@@ -114,6 +119,8 @@ export function buildBundle() {
     delete settings.theme;
     delete settings.accent;
   }
+  // 弹幕设置同样整段摘掉，导入侧据此保持本机原样。
+  if (!includeDanmaku) delete settings.danmaku;
   const bundle = {
     version: BUNDLE_VERSION,
     app: 'Starveil',
@@ -344,6 +351,7 @@ function importBundle(data, options = {}) {
       delete patch.sync.includeHistory;
       delete patch.sync.includeAccounts;
       delete patch.sync.includeAppearance;
+      delete patch.sync.includeDanmaku;
       delete patch.sync.lastSyncAt;
       if (!Object.keys(patch.sync).length) delete patch.sync;
     }

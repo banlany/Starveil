@@ -67,6 +67,7 @@ function paintSyncScope(content, repaint) {
   const scope = getSetting('sync', {}) || {};
   const historyOn = scope.includeHistory !== false;
   const appearanceOn = scope.includeAppearance !== false;
+  const danmakuOn = scope.includeDanmaku !== false;
   const accountsOn = scope.includeAccounts === true;
 
   const card = document.createElement('div');
@@ -79,6 +80,8 @@ function paintSyncScope(content, repaint) {
       <div class="sync-toggles">
         <div class="sync-toggle"><span>同步观看记录与统计</span>
           <button class="switch" id="sync-inc-history" aria-checked="${historyOn}"></button></div>
+        <div class="sync-toggle"><span>同步弹幕设置</span>
+          <button class="switch" id="sync-inc-danmaku" aria-checked="${danmakuOn}"></button></div>
         <div class="sync-toggle"><span>同步皮肤与高级外观</span>
           <button class="switch" id="sync-inc-appearance" aria-checked="${appearanceOn}"></button></div>
         <div class="sync-toggle"><span>同步登录信息（Cookie）</span>
@@ -90,12 +93,15 @@ function paintSyncScope(content, repaint) {
   content.appendChild(card);
 
   const note = card.querySelector('#sync-inc-note');
-  const paintNote = (on) => {
-    note.innerHTML = on
-      ? ''
-      : `<div class="pill-note">${icon('info', 16)}<div>外观不随包同步：对端保持自己的皮肤、明暗、主题色与高级外观。</div></div>`;
+  const paintNote = (appearance, danmaku) => {
+    const lines = [];
+    if (!danmaku) lines.push('弹幕设置不随包同步：对端保持自己的字号、速度、屏蔽词与渲染档位。');
+    if (!appearance) lines.push('外观不随包同步：对端保持自己的皮肤、明暗、主题色与高级外观。');
+    note.innerHTML = lines
+      .map((text) => `<div class="pill-note">${icon('info', 16)}<div>${escapeHtml(text)}</div></div>`)
+      .join('');
   };
-  paintNote(appearanceOn);
+  paintNote(appearanceOn, danmakuOn);
 
   const warn = card.querySelector('#sync-inc-warn');
   const paintWarn = (on) => {
@@ -123,6 +129,14 @@ function paintSyncScope(content, repaint) {
     const next = button.getAttribute('aria-checked') !== 'true';
     button.setAttribute('aria-checked', String(next));
     setSetting('sync.includeAppearance', next);
+    repaint();
+  });
+
+  card.querySelector('#sync-inc-danmaku').addEventListener('click', (event) => {
+    const button = event.currentTarget;
+    const next = button.getAttribute('aria-checked') !== 'true';
+    button.setAttribute('aria-checked', String(next));
+    setSetting('sync.includeDanmaku', next);
     repaint();
   });
 
