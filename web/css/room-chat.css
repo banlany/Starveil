@@ -580,6 +580,15 @@ body.is-resizing-chat .room-chat {
   will-change: transform;
 }
 
+/* 预览层里的聊天快照：只画末尾一屏，从底部排起，与贴底的聊天页对齐。 */
+.chat-pane.chat-pane-snapshot {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  min-height: 0;
+}
+
 /* 弹幕连接状态条，底色随状态变化。 */
 .chat-status {
   flex: none;

@@ -63,6 +63,25 @@ export function registerChatTabs(S) {
     if (S.session.tab === 'follow') renderChatTab();
     toast('关注直播状态已刷新', 'success');
   }
+  /// 翻页预览用的聊天快照：只画末尾一屏，不改主层、窗口状态与滚动位置。
+  /// 聊天页签之外时聊天行的 DOM 已经被别的页签覆盖，滑过去要自己造这段。
+  function buildChatSnapshot(target) {
+    if (!S.session.messages.length) {
+      target.replaceChildren(placeholder(chatPlaceholderText(), 'danmaku'));
+      return;
+    }
+    const viewport = S.chatList.clientHeight || 480;
+    let start = S.session.messages.length;
+    let filled = 0;
+    while (start > 0 && filled < viewport) {
+      start -= 1;
+      filled += S.rowHeightAt(start);
+    }
+    target.classList.add('chat-pane-snapshot');
+    target.replaceChildren(
+      ...S.session.messages.slice(start).map((message) => S.buildChatLine(message))
+    );
+  }
   /// options.scroll 为 false 时只画内容、不动滚动，供横滑时预渲染相邻页签。
   function renderChatTab(target = S.chatPane, tab = S.session.tab, options = {}) {
     // 记录滚动位置，重渲染后还原。
@@ -77,8 +96,12 @@ export function registerChatTabs(S) {
     target.innerHTML = '';
     if (tab === 'chat') {
       if (target !== S.chatPane) {
-        // 横滑预览层：抄一份当前窗口，滑过去时内容与原来一致。
-        target.replaceChildren(...[...S.chatPane.childNodes].map((node) => node.cloneNode(true)));
+        if (S.session.tab === 'chat') {
+          // 当前就是聊天页：抄一份当前窗口，滑过去时内容与原来一致。
+          target.replaceChildren(...[...S.chatPane.childNodes].map((node) => node.cloneNode(true)));
+        } else {
+          buildChatSnapshot(target);
+        }
       } else if (!S.session.messages.length) {
         S.resetChatWindow();
         target.appendChild(placeholder(chatPlaceholderText(), 'danmaku'));
@@ -396,10 +419,13 @@ export function registerChatTabs(S) {
   }
   function chatSlideRelease() {
     const { peek } = S.chatSlide;
-    S.chatPane.style.transition = '';
+    // 先锁住过渡再复位，主层不要从上一格滑回来。
+    S.chatPane.style.transition = 'none';
     S.chatPane.style.transform = '';
-    S.chatPane.style.willChange = '';
     peek.remove();
+    void S.chatPane.offsetWidth;
+    S.chatPane.style.transition = '';
+    S.chatPane.style.willChange = '';
     S.chatSlide = null;
   }
   function chatSlideBegin(tab, direction) {
@@ -434,11 +460,14 @@ export function registerChatTabs(S) {
     chatSlideApply(commit ? -sign * width : 0, ms);
     const done = () => {
       if (!S.chatSlide) return;
-      chatSlideRelease();
-      if (!commit) return;
+      if (!commit) {
+        chatSlideRelease();
+        return;
+      }
+      // 先把目标页签的内容画进主层，再撤预览层：否则主层先复位，
+      // 会露出上一页一帧再换成新页。
       applyChatTab(tab);
       if (tab === 'chat') {
-        // 预览层是窗口的一份拷贝，搬回来时按当前消息重画到最新位置。
         S.paintChatWindow({ bottom: true });
       } else {
         // 内容已经在预览层里画好，直接搬进来，不重画也不会闪。
@@ -446,6 +475,7 @@ export function registerChatTabs(S) {
       }
       S.chatList.scrollTop = tab === 'chat' ? S.chatList.scrollHeight : 0;
       updateChatToBottom();
+      chatSlideRelease();
     };
     if (ms) setTimeout(done, ms);
     else done();
