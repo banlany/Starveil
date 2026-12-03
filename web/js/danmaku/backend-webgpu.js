@@ -64,10 +64,7 @@ fn fs(input: VSOut) -> @location(0) vec4<f32> {
  */
 export async function createBackendWebGPU(canvas) {
   if (typeof navigator === 'undefined' || !navigator.gpu) return null;
-  // 弹幕与视频共用一块 GPU 合成：优先独显，取不到再交给浏览器选。
-  const adapter =
-    (await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' }).catch(() => null)) ||
-    (await navigator.gpu.requestAdapter().catch(() => null));
+  const adapter = await navigator.gpu.requestAdapter({ powerPreference: 'low-power' }).catch(() => null);
   if (!adapter) return null;
   const device = await adapter.requestDevice().catch(() => null);
   if (!device) return null;
