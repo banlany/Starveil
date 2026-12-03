@@ -240,6 +240,8 @@ export function paintSync(content, ctx, repaint) {
   // 发现列表每 2 秒刷新，自身数据每 15 秒发布一次。
   let lastPublish = 0;
   let busy = false;
+  /// 本机的同步协议版本，取自 lanSyncStatus；旧版本没有这个字段时按 1 处理。
+  let localProtocol = 1;
   /// 手动填地址连上的设备：广播发现不到它，但要能对它拉取 / 发送。
   let manualPeers = [];
   const publish = async () => {
@@ -267,16 +269,24 @@ export function paintSync(content, ctx, repaint) {
     for (const peer of merged) {
       const row = document.createElement('div');
       row.className = 'lan-peer';
+      // 协议号只在数据格式变到旧版读不了时递增；不一致就不给按钮，免得解析出错。
+      const protocol = Number(peer.protocol) || 1;
+      const compatible = protocol === localProtocol;
       row.innerHTML = `
         <div class="lan-peer-main">
           <div class="lan-peer-name">${escapeHtml(peer.name || '未知设备')}</div>
           <div class="lan-peer-desc">${escapeHtml(peer.platform || '')}${
             peer.version ? ` · ${escapeHtml(peer.version)}` : ''
           } · ${escapeHtml(`${peer.address}:${peer.port}`)}</div>
+          ${
+            compatible
+              ? ''
+              : `<div class="lan-peer-warn">同步协议不一致（对方 ${protocol} / 本机 ${localProtocol}），请把两台设备升级到同一版本</div>`
+          }
         </div>
         <div class="lan-peer-actions">
-          <button class="btn small" data-act="pull">拉取配置</button>
-          <button class="btn small primary" data-act="push">发送配置</button>
+          <button class="btn small" data-act="pull" ${compatible ? '' : 'disabled'}>拉取配置</button>
+          <button class="btn small primary" data-act="push" ${compatible ? '' : 'disabled'}>发送配置</button>
         </div>`;
       const peerLabel = peer.name || `${peer.address}:${peer.port}`;
       row.querySelector('[data-act="pull"]').addEventListener('click', async () => {
@@ -361,6 +371,7 @@ export function paintSync(content, ctx, repaint) {
         return;
       }
       // 每 15 秒把最新的一份数据交给后端，别人来拉时拿到的是当下的状态。
+      localProtocol = Number(status.device?.protocol) || 1;
       if (Date.now() - lastPublish > 15000) await publish();
       if (!alive()) return;
       const peers = (await api.lanSyncPeers()) || [];
@@ -424,8 +435,15 @@ export function paintSync(content, ctx, repaint) {
         ...manualPeers.filter((item) => item.address !== peer.address || item.port !== peer.port),
         peer,
       ];
-      paintNote(lanState, `已找到「${peer.name || address}」，它下面的按钮可以直接拉取或发送`, 'success');
       await tick();
+      const protocol = Number(peer.protocol) || 1;
+      paintNote(
+        lanState,
+        protocol === localProtocol
+          ? `已找到「${peer.name || address}」，它下面的按钮可以直接拉取或发送`
+          : `「${peer.name || address}」的同步协议是 ${protocol}，本机是 ${localProtocol}，请把两台设备升级到同一版本`,
+        protocol === localProtocol ? 'success' : 'error'
+      );
     } catch (error) {
       paintNote(lanState, `连接失败：${failureReason(error)}`, 'error');
     }

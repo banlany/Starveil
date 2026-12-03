@@ -189,6 +189,14 @@
   white-space: nowrap;
 }
 
+/* 协议号不一致时替代操作按钮的说明 */
+.lan-peer-warn {
+  margin-top: 3px;
+  color: var(--danger);
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+
 .lan-peer-desc {
   margin-top: 3px;
   color: var(--muted);

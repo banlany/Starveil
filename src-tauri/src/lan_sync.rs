@@ -20,6 +20,11 @@ pub const HTTP_PORT: u16 = 23244;
 pub const UDP_PORT: u16 = 23245;
 
 const APP_NAME: &str = "Starveil";
+/// 同步协议版本。同步包结构与 HTTP 接口不变时保持不变；改到旧版无法解析时递增，
+/// 两端不一致就拒绝互推，而不是把解析错误抛给用户。0.10.0 及更早没有这个字段，按 1 处理。
+pub const SYNC_PROTOCOL: u32 = 1;
+/// 不带协议字段的旧版本对应的协议版本。
+const LEGACY_PROTOCOL: u32 = 1;
 const ANNOUNCE_INTERVAL: Duration = Duration::from_secs(3);
 /// 超过这个时间没再收到广播就把对方从列表里去掉（广播每 3 秒一次）。
 const PEER_TTL: Duration = Duration::from_secs(16);
@@ -48,6 +53,8 @@ pub struct DeviceInfo {
     pub platform: String,
     pub version: String,
     pub port: u16,
+    /// 本机的同步协议版本，前端据此判断能否与对端互推。
+    pub protocol: u32,
     /// 配对令牌：随 UDP 广播下发，交换同步包的请求必须带上。
     pub token: String,
 }
@@ -60,6 +67,8 @@ pub struct Peer {
     pub address: String,
     pub port: u16,
     pub version: String,
+    /// 对端的同步协议版本；旧版本不带这个字段，按 1 处理。
+    pub protocol: u32,
     /// 对端的配对令牌，拉取 / 发送时放进 `X-Starveil-Token`。
     pub token: String,
     /// 秒级时间戳，前端只用来显示「刚刚 / 12 秒前」。
@@ -156,6 +165,7 @@ impl LanSync {
                 platform,
                 version: env!("CARGO_PKG_VERSION").to_string(),
                 port: HTTP_PORT,
+                protocol: SYNC_PROTOCOL,
                 token: new_token(),
             },
             inner: Mutex::new(Inner::default()),
@@ -302,6 +312,7 @@ impl LanSync {
                     "app": APP_NAME,
                     "version": env!("CARGO_PKG_VERSION"),
                     "platform": self.device.platform,
+                    "protocol": SYNC_PROTOCOL,
                 })
                 .to_string(),
                 origin,
@@ -316,6 +327,10 @@ impl LanSync {
             ("GET", "/sync/bundle") => {
                 if !self.token_matches(request.token.as_deref()) {
                     respond(&mut stream, 401, "Unauthorized", &unauthorized(), origin);
+                    return;
+                }
+                if !protocol_matches(request.protocol.as_deref()) {
+                    respond(&mut stream, 426, "Upgrade Required", &protocol_mismatch(), origin);
                     return;
                 }
                 let bundle = self.inner.lock().unwrap().bundle.as_ref().map(|item| item.content.clone());
@@ -337,6 +352,10 @@ impl LanSync {
             ("POST", "/sync/bundle") => {
                 if !self.token_matches(request.token.as_deref()) {
                     respond(&mut stream, 401, "Unauthorized", &unauthorized(), origin);
+                    return;
+                }
+                if !protocol_matches(request.protocol.as_deref()) {
+                    respond(&mut stream, 426, "Upgrade Required", &protocol_mismatch(), origin);
                     return;
                 }
                 let size = request.body.len();
@@ -433,6 +452,7 @@ impl LanSync {
             "name": self.device.name,
             "platform": self.device.platform,
             "version": self.device.version,
+            "protocol": SYNC_PROTOCOL,
             "token": self.device.token,
         })
         .to_string();
@@ -471,11 +491,35 @@ impl LanSync {
             address,
             port,
             version: value["version"].as_str().unwrap_or("").to_string(),
+            protocol: protocol_of(&value),
             token: value["token"].as_str().unwrap_or("").to_string(),
             last_seen: now_secs(),
         };
         self.inner.lock().unwrap().peers.insert(id, peer);
     }
+}
+
+/// 对端声明的同步协议版本；没有这个字段的旧版本按 1 处理。
+fn protocol_of(value: &Value) -> u32 {
+    value["protocol"]
+        .as_u64()
+        .map(|value| value as u32)
+        .filter(|value| *value > 0)
+        .unwrap_or(LEGACY_PROTOCOL)
+}
+
+/// 请求头里的协议版本；不带头的是旧客户端，按 1 处理。
+fn protocol_matches(header: Option<&str>) -> bool {
+    let incoming = header
+        .and_then(|text| text.trim().parse::<u32>().ok())
+        .unwrap_or(LEGACY_PROTOCOL);
+    incoming == SYNC_PROTOCOL
+}
+
+fn protocol_mismatch() -> String {
+    format!(
+        r#"{{"status":false,"message":"两端的同步协议不一致（本机 {SYNC_PROTOCOL}），请把两台设备升级到同一版本"}}"#
+    )
 }
 
 fn device_json(device: &DeviceInfo) -> String {
@@ -487,6 +531,7 @@ fn device_json(device: &DeviceInfo) -> String {
         "app": device.app,
         "version": device.version,
         "port": device.port,
+        "protocol": SYNC_PROTOCOL,
         "token": device.token,
     })
     .to_string()
@@ -548,6 +593,8 @@ struct Request {
     origin: Option<String>,
     /// 配对令牌，交换同步包时必须与广播里的一致。
     token: Option<String>,
+    /// 对端声明的同步协议版本，缺省是旧客户端（协议 1）。
+    protocol: Option<String>,
 }
 
 fn header_value(head: &str, name: &str) -> Option<String> {
@@ -623,6 +670,7 @@ fn read_request(stream: &mut TcpStream) -> Option<Request> {
         body,
         origin: header_value(&head, "origin"),
         token: header_value(&head, "x-starveil-token"),
+        protocol: header_value(&head, "x-starveil-protocol"),
     })
 }
 
@@ -660,6 +708,8 @@ fn build_client() -> Result<reqwest::blocking::Client, String> {
     reqwest::blocking::Client::builder()
         .timeout(REQUEST_TIMEOUT)
         .connect_timeout(Duration::from_secs(5))
+        // 局域网内网地址不能走系统代理：代理对未知内网目标的回应是 403 或无法解析的页面。
+        .no_proxy()
         // 局域网里没有证书这回事，走的是明文 http://<ip>:23244。
         .build()
         .map_err(|error| format!("创建 HTTP 客户端失败：{error}"))
@@ -694,6 +744,7 @@ pub fn pull(address: &str, port: u16, token: &str) -> Result<String, String> {
     let response = client
         .get(&url)
         .header("X-Starveil-Token", token)
+        .header("X-Starveil-Protocol", SYNC_PROTOCOL.to_string())
         .send()
         .map_err(|error| explain(error, &url))?;
     let status = response.status().as_u16();
@@ -703,6 +754,12 @@ pub fn pull(address: &str, port: u16, token: &str) -> Result<String, String> {
     }
     if status == 401 {
         return Err("对方不认这个配对令牌：请重新搜索设备后再试".to_string());
+    }
+    if status == 426 {
+        return Err("两端的同步协议不一致，请把两台设备升级到同一版本".to_string());
+    }
+    if status == 403 {
+        return Err("对方拒绝了请求（403）：检查对端是否被代理或防火墙拦截".to_string());
     }
     if !(200..300).contains(&status) {
         return Err(format!("对方返回 {status}：{text}"));
@@ -732,6 +789,7 @@ pub fn push(address: &str, port: u16, token: &str, content: &str) -> Result<Push
         .post(&url)
         .header("Content-Type", "application/json; charset=utf-8")
         .header("X-Starveil-Token", token)
+        .header("X-Starveil-Protocol", SYNC_PROTOCOL.to_string())
         .body(content.to_string())
         .send()
         .map_err(|error| explain(error, &url))?;
@@ -742,6 +800,12 @@ pub fn push(address: &str, port: u16, token: &str, content: &str) -> Result<Push
     }
     if status == 413 {
         return Err("对方拒收：同步包超过 16MB".to_string());
+    }
+    if status == 426 {
+        return Err("两端的同步协议不一致，请把两台设备升级到同一版本".to_string());
+    }
+    if status == 403 {
+        return Err("对方拒绝了请求（403）：检查对端是否被代理或防火墙拦截".to_string());
     }
     if !(200..300).contains(&status) {
         return Err(format!("对方拒绝了这次发送（{status}）：{text}"));
@@ -778,6 +842,7 @@ pub fn probe(address: &str, port: u16) -> Result<Peer, String> {
         address: address.trim().trim_start_matches("http://").to_string(),
         port,
         version: value["version"].as_str().unwrap_or("").to_string(),
+        protocol: protocol_of(&value),
         token: value["token"].as_str().unwrap_or("").to_string(),
         last_seen: now_secs(),
     })
@@ -815,7 +880,30 @@ mod tests {
         assert_eq!(value["name"], "测试机");
         assert_eq!(value["platform"], "windows");
         assert_eq!(value["port"], HTTP_PORT);
+        assert_eq!(value["protocol"], SYNC_PROTOCOL);
         assert!(!value["id"].as_str().unwrap_or("").is_empty());
+    }
+
+    /// 协议号只在不兼容时递增：现在两端都是 1，缺省的旧客户端按 1 放行。
+    #[test]
+    fn rejects_mismatched_protocol() {
+        let sync = new_sync();
+        let token = sync.device.token.clone();
+        sync.publish(r#"{"version":2}"#.to_string()).expect("发布失败");
+        for (header, expect) in [(None, 200), (Some("1"), 200), (Some("2"), 426)] {
+            let port = serve_once(&sync);
+            let mut request = reqwest::blocking::Client::new()
+                .get(format!("http://127.0.0.1:{port}/sync/bundle"))
+                .header("X-Starveil-Token", &token);
+            if let Some(value) = header {
+                request = request.header("X-Starveil-Protocol", value);
+            }
+            assert_eq!(
+                request.send().expect("请求失败").status().as_u16(),
+                expect,
+                "协议 {header:?} 的处理不对"
+            );
+        }
     }
 
     #[test]
