@@ -81,6 +81,24 @@ export const SETTINGS_GROUPS = [
 // 许可与免责声明挂在「关于」下面，两栏里高亮停在父项。
 export const SECTION_PARENT = { licenses: 'about', disclaimer: 'about' };
 
+// 两栏布局里切换右侧分区的入口，由 settings.js 渲染时注册；单栏没有这个函数。
+let wideSectionSelector = null;
+
+/// 注册 / 清除两栏模式的分区切换函数。
+export function setWideSectionSelector(selector) {
+  wideSectionSelector = selector;
+}
+
+/// 打开某个分区：两栏时只换右侧内容，单栏时整页换成该分区。
+/// 分区是设置页内部的一层，不进返回栈，上一级由 SECTION_PARENT 决定。
+export function openSection(key, ctx) {
+  if (wideSectionSelector && ctx.route() === 'settings') {
+    wideSectionSelector(key);
+    return;
+  }
+  ctx.go('settings', { section: key }, { replace: true });
+}
+
 export const DETAIL_TITLES = {
   history: '观看记录',
   account: '账号管理',

@@ -15,6 +15,7 @@ import {
   REFERENCE_REPO,
   LICENSE_UPSTREAM,
   LICENSE_LIBS,
+  openSection,
 } from './shared.js';
 import { openLogPanel } from './log.js';
 import { applyCustomTitlebar } from '../../titlebar.js';

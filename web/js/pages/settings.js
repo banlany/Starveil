@@ -40,6 +40,8 @@ import {
   BUFFER_PRESETS,
   IS_MOBILE,
   openFontPicker,
+  openSection,
+  setWideSectionSelector,
   fontLabelOf,
   confirmDialog,
   escapeHtml,
@@ -61,20 +63,10 @@ export function useWideSettings() {
   return !IS_MOBILE || window.matchMedia('(orientation: landscape)').matches;
 }
 
-// 两栏模式下切换右侧分区的入口，由 renderSettingsWide 注册。
+// 两栏模式下当前选中的分区，由 renderSettingsWide 赋值。
 let wideSelect = null;
 // 两栏布局记住上次看的分区，重绘后回到原处。
 let wideKey = 'appearance';
-
-/// 打开某个分区：两栏时只换右侧内容，单栏时整页换成该分区。
-/// 分区是设置页内部的一层，不进返回栈，上一级由 settingsUp 处理。
-function openSection(key, ctx) {
-  if (wideSelect && ctx.route() === 'settings') {
-    wideSelect(key);
-    return;
-  }
-  ctx.go('settings', { section: key }, { replace: true });
-}
 
 /// 分区 -> 上一级分区。许可与免责声明归在「关于」下，其余回列表。
 function parentSection(section) {
@@ -203,6 +195,7 @@ function renderSettingsWide(ctx, initialKey) {
   }
 
   wideSelect = select;
+  setWideSectionSelector(select);
   document.getElementById('view').appendChild(page);
   select(startKey, false);
 
@@ -213,7 +206,10 @@ function renderSettingsWide(ctx, initialKey) {
   window.addEventListener('simple-live:theme', onTheme);
   return () => {
     window.removeEventListener('simple-live:theme', onTheme);
-    if (wideSelect === select) wideSelect = null;
+    if (wideSelect === select) {
+      wideSelect = null;
+      setWideSectionSelector(null);
+    }
     stopLanSync();
   };
 }
