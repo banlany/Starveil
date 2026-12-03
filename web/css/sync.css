@@ -106,6 +106,13 @@
   font-weight: 600;
 }
 
+/* 同步内容的说明可能同时出现多条，逐条之间留出间距 */
+#sync-inc-note {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
 /* 结果提示按语义分色：失败红、警告黄、成功绿；进行中的图标转圈，表明请求已发出、正在等结果。 */
 .pill-note.pending .ico {
   animation: spin calc(var(--dur-base) * 6) linear infinite;
