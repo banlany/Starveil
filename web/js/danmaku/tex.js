@@ -4,12 +4,16 @@
 
 import { TEX_BUDGETS } from './config.js';
 
-/// 每帧最多生成的张数。描边按字形副本铺开，一张长弹幕要几百次填充。
+/// 每帧生成张数的基准：60Hz 为 3 张，按帧间隔缩放，165Hz 为 1 张。
 const FRAME_ENTRIES = 3;
+const FRAME_ENTRIES_AT = 1000 / 60;
 
 /// 每帧生成耗时上限（毫秒）。高刷屏按帧间隔下调，避免光栅化吃掉半个帧预算。
 const FRAME_BUDGET = 4;
 const FRAME_BUDGET_RATIO = 0.3;
+
+/// 同时等待固化的位图数上限。
+const MAX_PENDING_BITMAPS = 8;
 
 /// 描边颜色固定，与设置里的描边宽度配合。
 const STROKE_COLOR = 'rgba(0, 0, 0, 1)';
@@ -34,6 +38,8 @@ export function createTextCache({ dpr = 1, perf = 'balanced' } = {}) {
   let frameStart = 0;
   // 本帧光栅化时间预算：由帧间隔自适应，60Hz 约 4ms，120Hz 约 2.5ms。
   let frameBudget = FRAME_BUDGET;
+  let frameEntries = FRAME_ENTRIES;
+  let pendingBitmaps = 0;
 
   // 量字宽的临时画布，与缓存分开。
   const measureCanvas = createCanvas(8, 8);
@@ -148,10 +154,15 @@ export function createTextCache({ dpr = 1, perf = 'balanced' } = {}) {
     const interval = Number(frameMs);
     frameBudget =
       interval > 0 ? Math.min(FRAME_BUDGET, Math.max(1, interval * FRAME_BUDGET_RATIO)) : FRAME_BUDGET;
+    frameEntries =
+      interval > 0
+        ? Math.max(1, Math.round((FRAME_ENTRIES * interval) / FRAME_ENTRIES_AT))
+        : FRAME_ENTRIES;
   }
 
   function budgetLeft() {
-    if (frameCount >= FRAME_ENTRIES) return false;
+    if (frameCount >= frameEntries) return false;
+    if (pendingBitmaps >= MAX_PENDING_BITMAPS) return false;
     return performance.now() - frameStart < frameBudget;
   }
 
@@ -225,9 +236,18 @@ export function createTextCache({ dpr = 1, perf = 'balanced' } = {}) {
     // 固化为不可变位图：2D 后端同帧 drawImage 直接读 OffscreenCanvas 会读到未提交的绘制命令。
     // 屏上弹幕持有条目，淘汰与 clear 只解除引用，位图由 GC 回收。
     if (typeof createImageBitmap === 'function') {
+      pendingBitmaps += 1;
       createImageBitmap(canvas).then(
-        (bitmap) => { entry.bitmap = bitmap; entry.bitmapDone = true; },
-        () => { entry.failed = true; entry.bitmapDone = true; },
+        (bitmap) => {
+          pendingBitmaps -= 1;
+          entry.bitmap = bitmap;
+          entry.bitmapDone = true;
+        },
+        () => {
+          pendingBitmaps -= 1;
+          entry.failed = true;
+          entry.bitmapDone = true;
+        },
       );
     } else {
       entry.bitmapDone = true;
