@@ -99,17 +99,16 @@
 | `emoji` | 关闭时整条按文本处理 |
 | `safeTop` / `safeBottom` | 房间页写到容器留白，不进引擎 |
 
-| 性能档 | 位图 DPR 上限 | 画布缩放 | `minSpace` | 描边 |
-| --- | --- | --- | --- | --- |
-| `balanced` | 桌面 3 / 移动 2 | 1 | 26 | 开 |
-| `smooth` | 1.75 | 0.75 | 22 | 开 |
-| `ultra` | 1.25 | 0.5 | 18 | 关 |
+| 性能档 | 位图 DPR 上限 | `minSpace` | 描边 |
+| --- | --- | --- | --- |
+| `balanced` | 桌面 3 / 移动 2 | 26 | 开 |
+| `smooth` | 2 | 22 | 开 |
+| `ultra` | 1.75 | 18 | 关 |
 
-**位图精度 ≠ 画布精度**：位图按 DPR 上限光栅化，保持字形锐利；画布在这个基础上再乘「画布缩放」，
-只缩小「把一堆位图贴上去」的那张合成层。每帧搬运的像素按缩放系数平方下降，4K + dpr 2 上收益最明显，
-而字形仍按原档位光栅化、不会跟着糊。`engine.applyConfig()` 先用 `MAX_CANVAS_PIXELS` 回收位图 DPR，
-再乘缩放得画布 DPR（最低 0.5）。两个后端都实现 `setSourceScale()`：WebGPU 按它换算实例尺寸与描边余量，
-Canvas 2D 在缩放时开平滑、1:1 时保留整数像素快路径。切换档位会重建位图缓存与画布。
+**画布不降分辨率**：位图按 DPR 上限光栅化，`engine.applyConfig()` 用 `MAX_CANVAS_PIXELS` 回收后
+直接作为画布 DPR，位图与画布 1:1 贴图，保持字形锐利。曾经试过把画布再乘一个缩放系数（0.75 / 0.5）
+来省带宽，但缩小再拉伸回屏幕会让字形明显发糊，观感损失远大于带宽收益，已取消。
+后端的 `setSourceScale()` 接口保留用于 1:1 快路径；切档位仍会重建位图缓存与画布。
 
 **热更新**：入队时生成样式与尺寸快照，之后只读。改字号、字体、字重、描边、速度、区域、行数、
 表情档位只影响后续弹幕；屏上弹幕按自己的快照跑完。字号变化按新 `slotH` 重建分桶索引，
@@ -249,10 +248,10 @@ v      = vBase * (1 + 0.35 * min(1, w / (0.6 * W)))
 
 - `document.querySelector('.danmaku-canvas-host').__danmaku`：
   `items` / `fixed` / `sent` / `active` / `queued` / `dropped` / `cached` / `backend` /
-  `engine`（仅主线程回退）/ `worker` / `hitTest()` / `update()` / `send()` / `clear()` / `stats()`。
+  `engine`（仅主线程回退）/ `worker` / `update()` / `send()` / `clear()` / `stats()`。
 - `stats` 每秒回传一次；Worker 路径的统计是异步快照。
 - 引擎 `stats()` 另含 `tick`（上一帧渲染耗时）、`canvasWidth` / `canvasHeight`、`dpr`（画布）、
-  `texDpr`（位图）与 `canvasScale`（画布/位图比），可核对分辨率档位是否按预期生效。
+  `texDpr`（位图）与 `canvasScale`（画布/位图比，当前恒为 1），可核对分辨率档位是否按预期生效。
 
 **流畅度统计**：rAF 帧率测的是主线程调度、渲染线程耗时测的是提交时间，两者都不能说明画面上的弹幕流是否顺。
 性能浮窗改用四项与体感直接相关的指标：

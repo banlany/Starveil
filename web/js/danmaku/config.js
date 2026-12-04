@@ -41,13 +41,12 @@ export const RENDERER_OPTIONS = [
 export const BIG_EMOJI_LINE_OPTIONS = [1, 2, 3, 4, 5];
 
 /// 性能档位：只调整绘制成本，不改字号、颜色、区域。
-/// dprCap 管位图光栅化精度（字形锐利度），canvasScale 管画布/合成层分辨率。
-/// 两者拆开：位图保持锐利，只把「把一堆位图贴上去」的那张画布降分辨率，
-/// 大字屏上显存带宽按 canvasScale² 下降，而字形仍按 dprCap 光栅化。
+/// dprCap 决定位图光栅化精度。canvasScale 不再降画布分辨率——实测把画布缩小再拉伸回屏幕
+/// 会让字形明显发糊，观感损失远大于带宽收益；三档只保留 dprCap、描边与轨道间距的差异。
 export const PERF_PROFILES = {
   balanced: { dprCap: IS_MOBILE ? 2 : 3, minSpace: 26, noStroke: false, canvasScale: 1 },
-  smooth: { dprCap: 1.75, minSpace: 22, noStroke: false, canvasScale: 0.75 },
-  ultra: { dprCap: 1.25, minSpace: 18, noStroke: true, canvasScale: 0.5 },
+  smooth: { dprCap: 2, minSpace: 22, noStroke: false, canvasScale: 1 },
+  ultra: { dprCap: 1.75, minSpace: 18, noStroke: true, canvasScale: 1 },
 };
 
 /// 各档位的位图缓存上限。

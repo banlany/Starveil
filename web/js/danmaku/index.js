@@ -449,7 +449,9 @@ export function createDanmakuLayer(container, video, config = null) {
       const idleNow = performance.now() - lastFrameWall > 1200;
       return {
         backend: stats.backend || '',
-        active: stats.active,
+        // 停帧后 worker 不再回传统计，active 会停在最后一次的值；
+        // 此时必须跟随 idleNow 归零，否则面板拿旧值当「有弹幕」再拿归零的帧率判成卡顿。
+        active: idleNow ? 0 : stats.active,
         queued: stats.queued,
         sent: stats.sent || 0,
         dropped: stats.dropped,
