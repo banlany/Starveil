@@ -43,11 +43,11 @@ export const BIG_EMOJI_LINE_OPTIONS = [1, 2, 3, 4, 5];
 /// 滚动速度档位：CSS 像素/秒，与屏幕宽度无关。
 /// 同一档位在任何设备上速度一致，屏幕越宽横穿越久（与 B 站行为一致）。
 export const DANMAKU_SPEED_OPTIONS = [
-  { value: 'slowest', label: '最慢', px: 100 },
-  { value: 'slow', label: '慢', px: 160 },
-  { value: 'normal', label: '适中', px: 240 },
-  { value: 'fast', label: '快', px: 360 },
-  { value: 'fastest', label: '最快', px: 520 },
+  { value: 'slowest', label: '最慢', px: 60 },
+  { value: 'slow', label: '慢', px: 100 },
+  { value: 'normal', label: '适中', px: 160 },
+  { value: 'fast', label: '快', px: 240 },
+  { value: 'fastest', label: '最快', px: 360 },
 ];
 
 /// 档位值 → 像素/秒。
