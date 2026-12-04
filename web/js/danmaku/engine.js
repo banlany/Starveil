@@ -10,6 +10,7 @@ import {
   QUEUE_WAIT_DEFAULT,
   QUEUE_WAIT_MIN,
   SPEED_PX,
+  normalizeSpeed,
 } from './config.js';
 import { lineHeightFor } from './scheduler.js';
 import { plainEmoticonText } from './emoticon-text.js';
@@ -38,6 +39,7 @@ function clamp(value, min, max) {
  */
 export function createEngine({ backend, tex, scheduler, config = null, bodyFont = '', onImageNeeded = null }) {
   let settings = { ...FALLBACK_CONFIG, ...(config || {}) };
+  settings.speed = normalizeSpeed(settings.speed);
   let bodyFamily = bodyFont || FALLBACK_FONT;
   let enabled = true;
   let destroyed = false;
@@ -276,6 +278,7 @@ export function createEngine({ backend, tex, scheduler, config = null, bodyFont 
       const nextBody = String(next?.bodyFont || bodyFamily);
       const fontChanged = nextBody !== bodyFamily;
       settings = { ...FALLBACK_CONFIG, ...(next || {}) };
+      settings.speed = normalizeSpeed(settings.speed);
       bodyFamily = nextBody;
       if (fontChanged || previous.fontFamily !== settings.fontFamily) resetTextCache();
       applyConfig();

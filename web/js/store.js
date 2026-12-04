@@ -2,6 +2,7 @@
 import { api, canonicalImage, roomUrl } from './api.js';
 import { setIconOverrides } from './icons.js';
 import { IS_MOBILE } from './platform.js';
+import { normalizeSpeed } from './danmaku/config.js';
 import { DEFAULT_SKIN_ID, SKINS, accentForMode, getSkin, skinAccent, skinAllowsAccent, skinAllowsFont, skinAllowsOverrides, skinBase, skinHref, skinModes } from './theme/registry.js';
 import { resolvedOverrides, sanitizeOverrides } from './theme/overrides.js';
 import { defaultMotion, sanitizeMotion } from './motion.js';
@@ -290,6 +291,8 @@ function loadSettings() {
   if (stored.theme && !stored.appearance?.theme) {
     settings.appearance.theme = stored.theme;
   }
+  // 旧版弹幕速度是秒数数值，直接抛弃并回落到默认档位。
+  settings.danmaku.speed = normalizeSpeed(settings.danmaku.speed);
   // 旧数据落到默认皮肤。
   if (!stored.appearance?.skin) {
     settings.appearance.skin = DEFAULT_SKIN_ID;

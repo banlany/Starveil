@@ -60,6 +60,11 @@ export const SPEED_LABEL = Object.fromEntries(
   DANMAKU_SPEED_OPTIONS.map(({ value, label }) => [value, label]),
 );
 
+/// 旧版秒数、NaN、脏数据一律回落到默认档位。
+export function normalizeSpeed(value) {
+  return Object.prototype.hasOwnProperty.call(SPEED_PX, value) ? value : FALLBACK_CONFIG.speed;
+}
+
 /// 性能档位：只调整绘制成本，不改字号、颜色、区域。
 /// dprCap 决定位图光栅化精度。canvasScale 不再降画布分辨率——实测把画布缩小再拉伸回屏幕
 /// 会让字形明显发糊，观感损失远大于带宽收益；三档只保留 dprCap、描边与轨道间距的差异。
