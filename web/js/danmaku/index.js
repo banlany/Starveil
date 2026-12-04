@@ -42,8 +42,9 @@ export function createDanmakuLayer(container, video, config = null) {
   let enabled = true;
   let destroyed = false;
   let raf = 0;
-  let lastPaint = 0;
   let lastStats = 0;
+  // 限帧按 vsync 整数倍抽帧：165Hz 上 60 帧目标取每 3 帧一次，节拍恒定 18.18ms。
+  let rafStride = 0;
   let running = false;
   let idle = false;
   // 最近一帧的墙钟时刻：用于判断弹幕层是否已经停帧（idle）。
@@ -267,7 +268,7 @@ export function createDanmakuLayer(container, video, config = null) {
     if (frameWanted()) {
       if (running) return;
       running = true;
-      lastPaint = 0;
+      rafStride = 0;
       clock.reset();
       if (worker) worker.postMessage({ type: 'run' });
       raf = requestAnimationFrame(loop);
@@ -321,9 +322,14 @@ export function createDanmakuLayer(container, video, config = null) {
       rafStatsStart = wallNow;
     }
     const fps = Number(settings.fps) || 0;
-    const interval = fps >= 10 ? 1000 / fps : 0;
-    if (interval && lastPaint && wallNow - lastPaint < interval * 0.9) return;
-    lastPaint = wallNow;
+    if (fps >= 10 && rafFps > 0) {
+      const stride = Math.max(1, Math.round(rafFps / fps));
+      if (stride > 1) {
+        rafStride += 1;
+        if (rafStride < stride) return;
+      }
+      rafStride = 0;
+    }
     if (wallNow - lastStats > 1000) {
       lastStats = wallNow;
       if (worker) worker.postMessage({ type: 'stats' });

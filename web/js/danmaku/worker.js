@@ -44,9 +44,10 @@ function draw(now, dt) {
   return idle;
 }
 
-/// 主线程已经掉队：超过 1.5 个出帧节拍没来 tick。
+/// 主线程已经掉队：超过 1.5 个主线程节拍没来 tick。
+/// 阈值只跟 tickGap 走；掺入 minGap 会让看门狗在限帧时与 tick 抢着出帧。
 function behind() {
-  return performance.now() - lastTickAt >= Math.max(tickGap * 1.5, minGap, 4);
+  return performance.now() - lastTickAt >= Math.max(tickGap * 1.5, 4);
 }
 
 /// 自驱补帧的最小间隔，避免与上一次出帧贴得太近。
