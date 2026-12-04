@@ -229,22 +229,22 @@ export function registerMenus(S) {
       const p95 = Math.round(latency.p95 || 0);
       const clamp = stats.clamp || 0;
       const lagPeak = stats.lagPeak || 0;
-      const total = (stats.sent || 0) + (stats.dropped || 0);
-      const dropRate = total ? (stats.dropped / total) * 100 : 0;
-      // 四个维度分别判级，整体取最差的一项：任何一项明显异常都会拖垮观感。
+      const dropRate = (stats.dropRate || 0) * 100;
+      // 无弹幕时没有「弹幕流」可评价，四项都不参与判级；丢弃率取最近窗口，
+      // 不用累计值——否则开播早期丢过的弹幕会让面板永远显示卡顿。
       const drawLevel = !hasDanmaku || drawFps >= 50 ? 'good' : drawFps >= 30 ? 'warn' : 'bad';
       const latencyLevel = !hasDanmaku || p95 <= 200 ? 'good' : p95 <= 500 ? 'warn' : 'bad';
-      const clampLevel = clamp === 0 ? 'good' : clamp <= 5 ? 'warn' : 'bad';
-      const dropLevel = dropRate <= 1 ? 'good' : dropRate <= 5 ? 'warn' : 'bad';
+      const clampLevel = !hasDanmaku || clamp === 0 ? 'good' : clamp <= 5 ? 'warn' : 'bad';
+      const dropLevel = !hasDanmaku || dropRate <= 1 ? 'good' : dropRate <= 5 ? 'warn' : 'bad';
       const levels = [drawLevel, latencyLevel, clampLevel, dropLevel];
       const overall = levels.includes('bad') ? 'bad' : levels.includes('warn') ? 'warn' : 'good';
-      const overallText = { good: '流畅', warn: '偶有卡顿', bad: '明显卡顿' }[overall];
+      const overallText = !hasDanmaku ? '无弹幕' : { good: '流畅', warn: '偶有卡顿', bad: '明显卡顿' }[overall];
       table.innerHTML = `
         <div><span>流畅度</span><b class="${overall}">${overallText}</b></div>
         <div><span>弹幕出帧率</span><b class="${drawLevel}">${hasDanmaku ? `${drawFps} 帧/秒` : '无弹幕'}</b></div>
         <div><span>上屏延迟 p95</span><b class="${latencyLevel}">${hasDanmaku ? `${p95} ms（中位 ${p50}）` : '—'}</b></div>
-        <div><span>时序追赶</span><b class="${clampLevel}">峰值 ${lagPeak} ms · 钳制 ${clamp} 次/秒</b></div>
-        <div><span>弹幕丢弃</span><b class="${dropLevel}">${dropRate.toFixed(1)}%（${stats.dropped || 0}/${total}）</b></div>
+        <div><span>时序追赶</span><b class="${clampLevel}">${hasDanmaku ? `峰值 ${lagPeak} ms · 钳制 ${clamp} 次/秒` : '—'}</b></div>
+        <div><span>弹幕丢弃</span><b class="${dropLevel}">${hasDanmaku ? `${dropRate.toFixed(1)}%（近期）` : '—'}</b></div>
         <div class="perf-sep"></div>
         <div><span>屏上弹幕</span><b>${stats.active || 0} 条 · 排队 ${stats.queued || 0} 条</b></div>
         <div><span>渲染后端</span><b>${escapeHtml(backend)}</b></div>

@@ -27,6 +27,9 @@ const PRUNE_INTERVAL = 500;
 /// 上屏延迟样本数：只留最近若干条，避免长房间统计无限增长。
 const LATENCY_SAMPLES = 256;
 
+/// 上屏结果样本数。丢弃率必须看最近窗口，累计值会被开播初期的丢失长期污染。
+const OUTCOME_SAMPLES = 256;
+
 /// 固定弹幕的显示时长。
 const FIXED_DURATION = 4200;
 
@@ -53,6 +56,8 @@ export function createScheduler({ maxWait = 1200 } = {}) {
   let mark = 0;
   // 入队到上屏的耗时样本（毫秒）。延迟分布比「丢弃了多少条」更能反映弹幕流有没有跟上。
   const latencies = [];
+  // 最近若干条的上屏结果：true 成功、false 丢弃。滚动窗口，旧局不影响当前判断。
+  const outcomes = [];
 
   const state = {
     width: 0,
@@ -270,6 +275,8 @@ export function createScheduler({ maxWait = 1200 } = {}) {
     if (state.pending.length >= PENDING_LIMIT) {
       state.pending.shift();
       state.dropped += 1;
+      outcomes.push(false);
+      if (outcomes.length > OUTCOME_SAMPLES) outcomes.shift();
     }
     // 顶部/底部弹幕插到滚动弹幕前面：每帧只准备有限张位图，排在队尾要等到超时才上屏。
     if (item.kind === 'scroll') {
@@ -312,6 +319,8 @@ export function createScheduler({ maxWait = 1200 } = {}) {
       if (!item.at) item.at = now;
       if (now - item.at > state.maxWait) {
         state.dropped += 1;
+        outcomes.push(false);
+        if (outcomes.length > OUTCOME_SAMPLES) outcomes.shift();
         continue;
       }
       if (budget > 0 && prepare(item)) {
@@ -323,6 +332,8 @@ export function createScheduler({ maxWait = 1200 } = {}) {
           state.sent += 1;
           latencies.push(now - item.at);
           if (latencies.length > LATENCY_SAMPLES) latencies.shift();
+          outcomes.push(true);
+          if (outcomes.length > OUTCOME_SAMPLES) outcomes.shift();
           continue;
         }
       }
@@ -406,6 +417,14 @@ export function createScheduler({ maxWait = 1200 } = {}) {
     return { p50: at(0.5), p95: at(0.95), max: at(1) };
   }
 
+  /// 最近窗口的丢弃率。无样本时返回 0，不拿历史数据下结论。
+  function recentDropRate() {
+    if (!outcomes.length) return 0;
+    let dropped = 0;
+    for (const ok of outcomes) if (!ok) dropped += 1;
+    return dropped / outcomes.length;
+  }
+
   function clear() {
     state.items.length = 0;
     state.fixed.length = 0;
@@ -419,6 +438,7 @@ export function createScheduler({ maxWait = 1200 } = {}) {
     push,
     step,
     latencyStats,
+    recentDropRate,
     prune,
     reindex,
     rescaleWidth,

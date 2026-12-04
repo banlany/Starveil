@@ -374,6 +374,7 @@ export function createEngine({ backend, tex, scheduler, config = null, bodyFont 
         canvasScale: backend.state?.dpr && texDpr ? canvasDpr / texDpr : 1,
         drawFps,
         latency: scheduler.latencyStats(),
+        dropRate: scheduler.recentDropRate(),
       };
     },
     destroy() {
