@@ -111,8 +111,6 @@ impl AppState {
             .unwrap_or_default()
     }
 
-    /// 只在阻塞线程里构造 LiveCore：reqwest 的 blocking Client 不能在
-    /// 异步运行时线程上创建，否则会让后续命令卡住。
     fn store_cookie(&self, platform: Platform, cookie: String, core: Arc<LiveCore>) {
         let cookie = cookie.trim().to_string();
         if let Ok(mut cookies) = self.cookies.lock() {
@@ -564,11 +562,10 @@ fn proxy_connection_inner(stream: TcpStream, targets: Arc<Mutex<HashMap<String, 
             logging::warn(
                 "proxy",
                 format!(
-                    "上游 HTTP {} ← {}\n目标 {}\nreferer {}",
+                    "上游 HTTP {} ← {}\nreferer {}",
                     response.status().as_u16(),
                     preview(&target.url),
-                    target.url,
-                    target.referer
+                    preview(&target.referer)
                 ),
             );
             let _ = write!(

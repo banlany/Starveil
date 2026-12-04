@@ -1,7 +1,7 @@
 // 弹幕层入口：主线程只负责画布、尺寸、指针与表情加载，调度与绘制在 Worker 里。
 // 消息协议：
 //   → init / config / resize / send / hover / hover-leave / fonts-ready / enabled / clear / tick / destroy
-//   ← ready / backend / stats / image-needed
+//   ← ready / backend / stats / image-needed / idle / error
 // 不支持 OffscreenCanvas 时退回主线程渲染，行为一致。
 
 import { FALLBACK_CONFIG, QUEUE_WAIT_DEFAULT } from './config.js';
