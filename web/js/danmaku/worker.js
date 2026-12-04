@@ -22,6 +22,7 @@ const clock = createFrameClock();
 let allowed = true;
 // 主线程最近一次 tick 的墙钟与间隔滑动平均：判断它是否还跟得上。
 let lastTickAt = 0;
+let lastDrawAt = 0;
 let tickGap = 8;
 // 限帧设置对应的最小间隔；自驱补帧时同样遵守。
 let minGap = 0;
@@ -45,7 +46,14 @@ function draw(now, dt) {
 
 /// 主线程没来 tick 时的补帧：自己推进时钟，节拍按最近的主线程间隔。
 function selfDraw() {
-  const frame = clock.step(performance.now());
+  const wallNow = performance.now();
+  // 限帧设置在自驱补帧时同样生效。
+  if (minGap && wallNow - lastDrawAt < minGap * 0.9) {
+    armSelfDraw();
+    return;
+  }
+  const frame = clock.step(wallNow);
+  lastDrawAt = wallNow;
   if (draw(frame.now, frame.dt)) return;
   armSelfDraw();
 }
@@ -165,6 +173,7 @@ async function handle(message) {
       lastTickAt = wallNow;
       if (!idleNotified) armSelfDraw();
       const frame = clock.step(wallNow);
+      lastDrawAt = wallNow;
       draw(frame.now, frame.dt);
       break;
     }
