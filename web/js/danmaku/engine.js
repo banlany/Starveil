@@ -333,11 +333,12 @@ export function createEngine({ backend, tex, scheduler, config = null, bodyFont 
       }
     },
     /** 一帧：光栅化预算、调度、绘制。返回屏上与队列是否全空。 */
-    tick(now) {
+    tick(now, frameMs = 0) {
       if (destroyed || !enabled) return true;
       const started = performance.now();
       clock = now;
-      tex.tick(now);
+      // 真实 rAF 间隔交给光栅化预算，平滑后的时钟只用于位置与调度。
+      tex.tick(frameMs);
       scheduler.step(now, prepare);
       backend.render(
         scheduler.items,
@@ -346,11 +347,13 @@ export function createEngine({ backend, tex, scheduler, config = null, bodyFont 
         clamp((Number(settings.opacity) || 95) / 100, 0.1, 1),
       );
       if (backend.state?.count > 0) drawFrames += 1;
-      if (!fpsWindow) fpsWindow = now;
-      if (now - fpsWindow >= 1000) {
-        drawFps = Math.round((drawFrames * 1000) / (now - fpsWindow));
+      // 出帧率按墙钟统计：平滑时钟在欠账追赶时会拉长窗口，导致读数偏低。
+      const wallNow = performance.now();
+      if (!fpsWindow) fpsWindow = wallNow;
+      if (wallNow - fpsWindow >= 1000) {
+        drawFps = Math.round((drawFrames * 1000) / (wallNow - fpsWindow));
         drawFrames = 0;
-        fpsWindow = now;
+        fpsWindow = wallNow;
       }
       // 跟踪一条滚动弹幕的逐帧位移；样本不足时返回 null，界面显示「—」。
       const probe = scheduler.items[0];
@@ -422,6 +425,8 @@ export function createEngine({ backend, tex, scheduler, config = null, bodyFont 
         dropped: scheduler.dropped,
         cached: tex.size,
         tick: Math.round(lastTickMs * 10) / 10,
+        // GPU 合成耗时：null 表示后端不支持时间戳查询，不是 0。
+        gpuMs: backend.state?.gpuMs ?? null,
         canvasWidth: backend.state?.deviceWidth || 0,
         canvasHeight: backend.state?.deviceHeight || 0,
         dpr: backend.state?.dpr || 1,
@@ -431,6 +436,7 @@ export function createEngine({ backend, tex, scheduler, config = null, bodyFont 
         motionJitter: motionJitter(),
         latency: scheduler.latencyStats(),
         dropRate: scheduler.recentDropRate(),
+        congestionWindowMs: scheduler.congestionWindowMs,
       };
     },
     destroy() {

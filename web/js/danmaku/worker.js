@@ -99,7 +99,7 @@ async function handle(message) {
       engine?.resize(width, height, message.dpr);
       break;
     case 'tick': {
-      const idle = engine ? engine.tick(message.now) : true;
+      const idle = engine ? engine.tick(message.now, message.dt || 0) : true;
       if (idle && !idleNotified) {
         idleNotified = true;
         post('idle', {});

@@ -6,6 +6,8 @@ const INIT_ATLAS_SIZE = 1024;
 const MAX_ATLAS_SIZE = 4096;
 const GUTTER = 1;
 const FLOATS_PER_INSTANCE = 9; // origin.xy size.xy uv.xyzw alpha
+/// GPU 合成耗时采样间隔（帧）。每帧 mapAsync 会反过来拖慢提交，按需低频读取。
+const GPU_TIMING_INTERVAL = 30;
 
 const SHADER = `
 struct Globals {
@@ -67,15 +69,45 @@ export async function createBackendWebGPU(canvas) {
   if (typeof navigator === 'undefined' || !navigator.gpu) return null;
   const adapter = await navigator.gpu.requestAdapter({ powerPreference: 'low-power' }).catch(() => null);
   if (!adapter) return null;
-  const device = await adapter.requestDevice().catch(() => null);
+  // 优先请求 timestamp-query；不支持或请求失败时退回普通设备，计时功能自动关闭。
+  let device = null;
+  if (adapter.features?.has('timestamp-query')) {
+    device = await adapter.requestDevice({ requiredFeatures: ['timestamp-query'] }).catch(() => null);
+  }
+  if (!device) device = await adapter.requestDevice().catch(() => null);
   if (!device) return null;
 
   const format = navigator.gpu.getPreferredCanvasFormat();
-  const state = { width: 1, height: 1, dpr: 1, deviceWidth: 1, deviceHeight: 1 };
+  // gpuMs 为 GPU 合成耗时（null 表示设备不支持时间戳查询）。
+  const state = { width: 1, height: 1, dpr: 1, deviceWidth: 1, deviceHeight: 1, gpuMs: null };
   // 位图像素 → 画布像素的缩放比。位图按 texDpr 光栅化，画布按 canvasDpr 建，
   // 两者不等时实例尺寸与描边余量都要按这个比例换算。
   let sourceScale = 1;
   let configured = false;
+
+  // GPU 时间戳：begin/end 两个查询写进 resolve 缓冲，再拷到可读缓冲低频回收。
+  const hasTiming = Boolean(device.features?.has('timestamp-query'));
+  let querySet = null;
+  let queryResolve = null;
+  let timingRead = null;
+  let timingBusy = false;
+  let timingFrame = 0;
+  if (hasTiming) {
+    try {
+      querySet = device.createQuerySet({ type: 'timestamp', count: 2 });
+      queryResolve = device.createBuffer({
+        size: 16,
+        usage: GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC,
+      });
+      timingRead = device.createBuffer({
+        size: 16,
+        usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ,
+      });
+    } catch {
+      // 驱动声明支持但创建失败时按不支持处理，绘制本身不受影响。
+      querySet = null;
+    }
+  }
 
   const module = device.createShaderModule({ code: SHADER });
 
@@ -305,7 +337,7 @@ export async function createBackendWebGPU(canvas) {
     return w > 0 && h > 0 ? { x, y, w, h } : null;
   }
 
-  function encodePass(encoder, loadOp, count, bounds) {
+  function encodePass(encoder, loadOp, count, bounds, timed = false) {
     const pass = encoder.beginRenderPass({
       colorAttachments: [
         {
@@ -315,6 +347,10 @@ export async function createBackendWebGPU(canvas) {
           storeOp: 'store',
         },
       ],
+      // 时间戳只挂在真正绘制的 pass 上；清屏 pass 不采样。
+      ...(timed && querySet
+        ? { timestampWrites: { querySet, beginningOfPassWriteIndex: 0, endOfPassWriteIndex: 1 } }
+        : {}),
     });
     if (bounds) pass.setScissorRect(bounds.x, bounds.y, bounds.w, bounds.h);
     if (count > 0) {
@@ -326,6 +362,38 @@ export async function createBackendWebGPU(canvas) {
     pass.end();
   }
 
+  /// 提交命令；timed 时把渲染 pass 的时间戳解析回 CPU。mapAsync 异步进行，不阻塞本帧。
+  function submit(encoder, timed) {
+    if (!timed) {
+      device.queue.submit([encoder.finish()]);
+      return;
+    }
+    encoder.resolveQuerySet(querySet, 0, 2, queryResolve, 0);
+    encoder.copyBufferToBuffer(queryResolve, 0, timingRead, 0, 16);
+    device.queue.submit([encoder.finish()]);
+    timingBusy = true;
+    // 老 WebView 可能还没有暴露 GPUMapMode 全局；READ 的固定值是 1。
+    const mapRead = typeof GPUMapMode !== 'undefined' ? GPUMapMode.READ : 1;
+    timingRead
+      .mapAsync(mapRead)
+      .then(() => {
+        try {
+          const values = new BigUint64Array(timingRead.getMappedRange().slice(0));
+          let delta = Number(values[1] - values[0]);
+          // 时间戳是 32 位纳秒计数，回绕时补一个周期。
+          if (delta < 0) delta += 4294967296;
+          state.gpuMs = Math.round(delta / 10000) / 100;
+        } catch {
+          /* 设备丢失或缓冲失效时保留上一次读数 */
+        }
+        timingRead.unmap();
+        timingBusy = false;
+      })
+      .catch(() => {
+        timingBusy = false;
+      });
+  }
+
   function render(items, fixed, now, opacity) {
     while (retired.length) retired.pop().destroy();
     // 空屏判定必须在任何实例缓冲准备/命令提交之前：连集合都空时直接跳过整条流水线。
@@ -333,7 +401,7 @@ export async function createBackendWebGPU(canvas) {
       if (!painted) return;
       const encoder = device.createCommandEncoder();
       encodePass(encoder, 'clear', 0, null);
-      device.queue.submit([encoder.finish()]);
+      submit(encoder, false);
       state.count = 0;
       painted = false;
       return;
@@ -399,19 +467,28 @@ export async function createBackendWebGPU(canvas) {
 
     const encoder = device.createCommandEncoder();
     const bounds = count > 0 ? instanceBounds(count) : null;
+    // 低频采样：有查询集、正在绘制、且没有未回收的读缓冲时计时。
+    let timed = false;
+    if (querySet && count > 0 && !timingBusy) {
+      timingFrame += 1;
+      if (timingFrame >= GPU_TIMING_INTERVAL) {
+        timed = true;
+        timingFrame = 0;
+      }
+    }
     if (count > 0) {
       device.queue.writeBuffer(instanceBuffer, 0, instanceData, 0, count * FLOATS_PER_INSTANCE);
-      encodePass(encoder, 'clear', count, bounds);
+      encodePass(encoder, 'clear', count, bounds, timed);
     } else {
       encodePass(encoder, 'clear', 0, null);
     }
-    device.queue.submit([encoder.finish()]);
+    submit(encoder, timed);
   }
 
   function clear() {
     const encoder = device.createCommandEncoder();
-    encodePass(encoder, 'clear', 0);
-    device.queue.submit([encoder.finish()]);
+    encodePass(encoder, 'clear', 0, null);
+    submit(encoder, false);
     state.count = 0;
     painted = false;
   }
@@ -425,6 +502,9 @@ export async function createBackendWebGPU(canvas) {
     atlasTexture?.destroy();
     instanceBuffer?.destroy();
     uniformBuffer.destroy();
+    querySet?.destroy();
+    queryResolve?.destroy();
+    timingRead?.destroy();
     device.destroy();
   }
 

@@ -603,6 +603,8 @@
   position: fixed;
   z-index: 3100;
   width: min(280px, calc(100vw - 24px));
+  /* 指标行增加后限制高度，表体独立滚动，避免小窗口里顶到屏幕外。 */
+  max-height: calc(100vh - 96px);
   display: flex;
   flex-direction: column;
   border-radius: var(--card-radius);
@@ -651,6 +653,8 @@
   border: 0;
   border-radius: 0;
   padding: 2px 0;
+  min-height: 0;
+  overflow-y: auto;
 }
 
 .perf-float .info-table > div {

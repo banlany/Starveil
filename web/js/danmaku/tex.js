@@ -7,8 +7,9 @@ import { TEX_BUDGETS } from './config.js';
 /// 每帧最多生成的张数。描边按字形副本铺开，一张长弹幕要几百次填充。
 const FRAME_ENTRIES = 3;
 
-/// 每帧生成耗时上限（毫秒）。
+/// 每帧生成耗时上限（毫秒）。高刷屏按帧间隔下调，避免光栅化吃掉半个帧预算。
 const FRAME_BUDGET = 4;
+const FRAME_BUDGET_RATIO = 0.3;
 
 /// 描边颜色固定，与设置里的描边宽度配合。
 const STROKE_COLOR = 'rgba(0, 0, 0, 1)';
@@ -31,6 +32,8 @@ export function createTextCache({ dpr = 1, perf = 'balanced' } = {}) {
   let bytes = 0;
   let frameCount = 0;
   let frameStart = 0;
+  // 本帧光栅化时间预算：由帧间隔自适应，60Hz 约 4ms，120Hz 约 2.5ms。
+  let frameBudget = FRAME_BUDGET;
 
   // 量字宽的临时画布，与缓存分开。
   const measureCanvas = createCanvas(8, 8);
@@ -138,14 +141,18 @@ export function createTextCache({ dpr = 1, perf = 'balanced' } = {}) {
 
   /// 每帧开始重置光栅化预算。时间取本线程时钟：主线程传入的帧时间与 Worker
   /// 的时间基准不同，混用会让预算判据永远不成立。
-  function tick() {
+  /// frameMs 是主线程真实 rAF 间隔（非平滑时钟）：高刷屏按它压缩预算，留足时间提交绘制。
+  function tick(frameMs = 0) {
     frameCount = 0;
     frameStart = performance.now();
+    const interval = Number(frameMs);
+    frameBudget =
+      interval > 0 ? Math.min(FRAME_BUDGET, Math.max(1, interval * FRAME_BUDGET_RATIO)) : FRAME_BUDGET;
   }
 
   function budgetLeft() {
     if (frameCount >= FRAME_ENTRIES) return false;
-    return performance.now() - frameStart < FRAME_BUDGET;
+    return performance.now() - frameStart < frameBudget;
   }
 
   /// 淘汰最久未用的位图。只解除引用：屏上弹幕仍持有自己的位图，不能就地清空画布，

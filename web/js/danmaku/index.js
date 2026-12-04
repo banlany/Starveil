@@ -59,6 +59,27 @@ export function createDanmakuLayer(container, video, config = null) {
   let clampHits = 0;
   let lagPeak = 0;
   let timingSample = { clamp: 0, lagPeak: 0, lagNow: 0 };
+  // 主线程 rAF 节奏：屏幕刷新率与帧间隔抖动。出帧率与它对照才能看出高刷屏掉帧。
+  // 用真实 rAF 间隔，不受 fps 抽帧与平滑时钟影响。
+  let rafCount = 0;
+  let rafFps = 0;
+  let rafJitter = null;
+  let rafStatsStart = 0;
+  const rafGaps = [];
+  /// 间隔抖动率 = 最大偏差 / 平均间隔 × 100，与引擎 motionJitter 同口径。
+  function intervalsJitter(values) {
+    if (values.length < 10) return null;
+    let sum = 0;
+    for (const d of values) sum += d;
+    const mean = sum / values.length;
+    if (mean <= 0) return 0;
+    let maxDev = 0;
+    for (const d of values) {
+      const dev = Math.abs(d - mean);
+      if (dev > maxDev) maxDev = dev;
+    }
+    return Math.round((maxDev / mean) * 1000) / 10;
+  }
   let stats = { sent: 0, active: 0, queued: 0, dropped: 0, cached: 0, backend: '' };
 
   // 表情只加载一次，位图交给渲染线程。
@@ -283,13 +304,17 @@ export function createDanmakuLayer(container, video, config = null) {
       return;
     }
     raf = requestAnimationFrame(loop);
-    lastFrameWall = performance.now();
+    const wallNow = performance.now();
+    lastFrameWall = wallNow;
     const realNow = now - clockOffset;
     let frameNow;
+    // 真实 rAF 间隔（非平滑时钟）：给渲染预算用，高刷屏据此压缩光栅化时间。
+    let frameDt = 0;
     if (!smoothNow || !lastRealNow || realNow <= lastRealNow) {
       frameNow = realNow;
     } else {
       const gap = realNow - lastRealNow;
+      frameDt = gap;
       // 卡顿帧最多推进两帧的量，欠下的时间每帧只补 2ms。
       // 弹幕因此平滑地追赶，而不是在画面恢复那一帧集体跳一大段。
       const step = Math.min(gap, 34);
@@ -302,6 +327,19 @@ export function createDanmakuLayer(container, video, config = null) {
     if (clockLag > lagPeak) lagPeak = clockLag;
     lastRealNow = realNow;
     smoothNow = frameNow;
+    // rAF 节奏：统计真实刷新率与帧间隔抖动，每秒结算一次。
+    rafCount += 1;
+    if (frameDt > 0 && frameDt < 500) {
+      rafGaps.push(frameDt);
+      if (rafGaps.length > 60) rafGaps.shift();
+    }
+    if (!rafStatsStart) rafStatsStart = wallNow;
+    if (wallNow - rafStatsStart >= 1000) {
+      rafFps = Math.round((rafCount * 1000) / (wallNow - rafStatsStart));
+      rafJitter = intervalsJitter(rafGaps);
+      rafCount = 0;
+      rafStatsStart = wallNow;
+    }
     const fps = Number(settings.fps) || 0;
     const interval = fps >= 10 ? 1000 / fps : 0;
     if (interval && lastPaint && frameNow - lastPaint < interval * 0.9) return;
@@ -315,9 +353,9 @@ export function createDanmakuLayer(container, video, config = null) {
       else if (engine) stats = { ...stats, ...engine.stats() };
     }
     if (worker) {
-      worker.postMessage({ type: 'tick', now: frameNow });
+      worker.postMessage({ type: 'tick', now: frameNow, dt: frameDt });
     } else {
-      idle = engine?.tick(frameNow) ?? true;
+      idle = engine?.tick(frameNow, frameDt) ?? true;
       if (idle) {
         running = false;
         cancelAnimationFrame(raf);
@@ -457,10 +495,16 @@ export function createDanmakuLayer(container, video, config = null) {
         dropped: stats.dropped,
         cached: stats.cached,
         tick: stats.tick ?? 0,
+        gpuMs: stats.gpuMs ?? null,
         drawFps: idleNow ? 0 : stats.drawFps || 0,
+        // 屏幕刷新率与出帧率对照：高刷屏上 drawFps 掉一半时 captureRatio 约为 0.5。
+        rafFps: idleNow ? 0 : rafFps,
+        rafJitter: idleNow ? null : rafJitter,
+        fpsLimit: Number(settings.fps) || 0,
         motionJitter: idleNow ? null : stats.motionJitter ?? null,
         dropRate: idleNow ? 0 : stats.dropRate || 0,
         latency: stats.latency || { p50: 0, p95: 0, max: 0 },
+        congestionWindowMs: stats.congestionWindowMs || 5000,
         clamp: idleNow ? 0 : timingSample.clamp,
         lagPeak: idleNow ? 0 : timingSample.lagPeak,
         lagNow: idleNow ? 0 : timingSample.lagNow,

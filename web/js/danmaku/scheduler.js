@@ -18,11 +18,9 @@ const PENDING_LIMIT = 500;
 /// 回收过期弹幕的间隔。
 const PRUNE_INTERVAL = 500;
 
-/// 上屏延迟样本数：只留最近若干条，避免长房间统计无限增长。
-const LATENCY_SAMPLES = 256;
-
-/// 上屏结果样本数。丢弃率必须看最近窗口，累计值会被开播初期的丢失长期污染。
-const OUTCOME_SAMPLES = 256;
+/// 拥塞统计的时间窗（毫秒）。丢弃率与延迟只看最近 5 秒，累计值会被开播初期的丢失长期污染，
+/// 按条数取窗口又会让低弹幕量的房间样本隔很久才换血。
+const CONGESTION_WINDOW_MS = 5000;
 
 /// 固定弹幕的显示时长。
 const FIXED_DURATION = 4200;
@@ -49,9 +47,23 @@ export function createScheduler({ maxWait = QUEUE_WAIT_DEFAULT } = {}) {
   const scratch = [];
   let mark = 0;
   // 入队到上屏的耗时样本（毫秒）。延迟分布比「丢弃了多少条」更能反映弹幕流有没有跟上。
+  // 每个样本带墙钟时间，查询时按最近 CONGESTION_WINDOW_MS 裁剪。
   const latencies = [];
-  // 最近若干条的上屏结果：true 成功、false 丢弃。滚动窗口，旧局不影响当前判断。
+  // 最近时间窗内的上屏结果：true 成功、false 丢弃。
   const outcomes = [];
+
+  /// 写入带时间戳的样本。curated：样本按时间递增，超期的从头部移走。
+  function record(list, entry) {
+    const now = performance.now();
+    list.push({ at: now, value: entry });
+    while (list.length && now - list[0].at > CONGESTION_WINDOW_MS) list.shift();
+  }
+
+  /// 剔除已过期的样本，避免长时间无弹幕时旧数据一直占着窗口。
+  function pruneSamples(list) {
+    const now = performance.now();
+    while (list.length && now - list[0].at > CONGESTION_WINDOW_MS) list.shift();
+  }
 
   const state = {
     width: 0,
@@ -255,8 +267,7 @@ export function createScheduler({ maxWait = QUEUE_WAIT_DEFAULT } = {}) {
     if (state.pending.length >= PENDING_LIMIT) {
       state.pending.shift();
       state.dropped += 1;
-      outcomes.push(false);
-      if (outcomes.length > OUTCOME_SAMPLES) outcomes.shift();
+      record(outcomes, false);
     }
     // 顶部/底部弹幕插到滚动弹幕前面：每帧只准备有限张位图，排在队尾要等到超时才上屏。
     if (item.kind === 'scroll') {
@@ -296,8 +307,7 @@ export function createScheduler({ maxWait = QUEUE_WAIT_DEFAULT } = {}) {
       if (!item.at) item.at = now;
       if (now - item.at > state.maxWait) {
         state.dropped += 1;
-        outcomes.push(false);
-        if (outcomes.length > OUTCOME_SAMPLES) outcomes.shift();
+        record(outcomes, false);
         continue;
       }
       if (budget > 0 && prepare(item)) {
@@ -307,10 +317,8 @@ export function createScheduler({ maxWait = QUEUE_WAIT_DEFAULT } = {}) {
         const placed = item.kind === 'scroll' ? placeScroll(item, now) : placeFixed(item, now);
         if (placed) {
           state.sent += 1;
-          latencies.push(now - item.at);
-          if (latencies.length > LATENCY_SAMPLES) latencies.shift();
-          outcomes.push(true);
-          if (outcomes.length > OUTCOME_SAMPLES) outcomes.shift();
+          record(latencies, now - item.at);
+          record(outcomes, true);
           continue;
         }
       }
@@ -386,19 +394,21 @@ export function createScheduler({ maxWait = QUEUE_WAIT_DEFAULT } = {}) {
     return null;
   }
 
-  /// 上屏延迟分布。排序只在查询时做，样本数组保持插入顺序。
+  /// 最近时间窗的上屏延迟分布。排序只在查询时做，样本数组保持插入顺序。
   function latencyStats() {
-    if (!latencies.length) return { p50: 0, p95: 0, max: 0 };
-    const sorted = [...latencies].sort((a, b) => a - b);
+    pruneSamples(latencies);
+    if (!latencies.length) return { p50: 0, p95: 0, max: 0, samples: 0 };
+    const sorted = latencies.map((entry) => entry.value).sort((a, b) => a - b);
     const at = (q) => Math.round(sorted[Math.floor(q * (sorted.length - 1))]);
-    return { p50: at(0.5), p95: at(0.95), max: at(1) };
+    return { p50: at(0.5), p95: at(0.95), max: at(1), samples: sorted.length };
   }
 
-  /// 最近窗口的丢弃率。无样本时返回 0，不拿历史数据下结论。
+  /// 最近时间窗的丢弃率。无样本时返回 0，不拿历史数据下结论。
   function recentDropRate() {
+    pruneSamples(outcomes);
     if (!outcomes.length) return 0;
     let dropped = 0;
-    for (const ok of outcomes) if (!ok) dropped += 1;
+    for (const entry of outcomes) if (!entry.value) dropped += 1;
     return dropped / outcomes.length;
   }
 
@@ -411,6 +421,7 @@ export function createScheduler({ maxWait = QUEUE_WAIT_DEFAULT } = {}) {
 
   return {
     state,
+    congestionWindowMs: CONGESTION_WINDOW_MS,
     configure,
     push,
     step,
