@@ -1,11 +1,14 @@
 // 弹幕渲染 Worker：调度、位图、绘制全部在离屏画布上完成，主线程只收消息与转发帧。
 // 消息见 index.js 顶部的协议说明。
+// 帧由主线程的 rAF tick 驱动（与 vsync 对齐）；主线程被拖住超过一个 tick 间隔时，
+// 本线程自己补帧，canvas 的出帧节拍不再跟着主线程停顿。
 
 import { createEngine } from './engine.js';
 import { createScheduler } from './scheduler.js';
 import { createTextCache } from './tex.js';
 import { createBackend2D } from './backend-2d.js';
 import { createBackendWebGPU } from './backend-webgpu.js';
+import { createFrameClock } from './clock.js';
 import { QUEUE_WAIT_DEFAULT } from './config.js';
 
 let engine = null;
@@ -14,8 +17,49 @@ let width = 1;
 let height = 1;
 let idleNotified = false;
 
+const clock = createFrameClock();
+// 主线程允许出帧（弹幕开启、页面可见、未销毁）。
+let allowed = true;
+// 主线程最近一次 tick 的墙钟与间隔滑动平均：判断它是否还跟得上。
+let lastTickAt = 0;
+let tickGap = 8;
+// 限帧设置对应的最小间隔；自驱补帧时同样遵守。
+let minGap = 0;
+let selfTimer = 0;
+
 function post(type, data) {
   self.postMessage({ type, data });
+}
+
+/// 出帧：返回屏上是否已经空了，空了就不再自驱，等主线程收 idle 停帧。
+function draw(now, dt) {
+  const idle = engine ? engine.tick(now, dt) : true;
+  if (idle && !idleNotified) {
+    idleNotified = true;
+    post('idle', {});
+  } else if (!idle) {
+    idleNotified = false;
+  }
+  return idle;
+}
+
+/// 主线程没来 tick 时的补帧：自己推进时钟，节拍按最近的主线程间隔。
+function selfDraw() {
+  const frame = clock.step(performance.now());
+  if (draw(frame.now, frame.dt)) return;
+  armSelfDraw();
+}
+
+function armSelfDraw() {
+  if (selfTimer || !engine || !allowed) return;
+  selfTimer = setTimeout(() => {
+    selfTimer = 0;
+    if (!engine || !allowed) return;
+    const late = performance.now() - lastTickAt;
+    const threshold = Math.max(tickGap * 1.5, minGap, 4);
+    if (late >= threshold) selfDraw();
+    else armSelfDraw();
+  }, Math.max(2, Math.min(tickGap, 8)));
 }
 
 async function backendFor(canvas, settings) {
@@ -57,7 +101,7 @@ async function pump() {
 
 self.onmessage = (event) => {
   const message = event.data;
-  // 初始化积压的帧只需最后一帧，队列里保留一条。
+  // 积压的帧只需最后一帧，队列里保留一条。
   if (message?.type === 'tick') {
     const index = queue.findIndex((queued) => queued.type === 'tick');
     if (index >= 0) {
@@ -76,6 +120,7 @@ async function handle(message) {
     case 'init': {
       width = message.width;
       height = message.height;
+      minGap = Number(message.config.fps) >= 10 ? 1000 / Number(message.config.fps) : 0;
       backend = await backendFor(message.canvas, message.config);
       if (!backend) return;
       engine = createEngine({
@@ -91,6 +136,7 @@ async function handle(message) {
       break;
     }
     case 'config':
+      minGap = Number(message.config.fps) >= 10 ? 1000 / Number(message.config.fps) : 0;
       engine?.update(message.config);
       break;
     case 'resize':
@@ -98,14 +144,28 @@ async function handle(message) {
       height = message.height;
       engine?.resize(width, height, message.dpr);
       break;
+    case 'run':
+      allowed = true;
+      idleNotified = false;
+      clock.reset();
+      lastTickAt = performance.now();
+      armSelfDraw();
+      break;
+    case 'halt':
+      allowed = false;
+      clearTimeout(selfTimer);
+      selfTimer = 0;
+      break;
     case 'tick': {
-      const idle = engine ? engine.tick(message.now, message.dt || 0) : true;
-      if (idle && !idleNotified) {
-        idleNotified = true;
-        post('idle', {});
-      } else if (!idle) {
-        idleNotified = false;
+      const wallNow = performance.now();
+      if (lastTickAt) {
+        const gap = wallNow - lastTickAt;
+        if (gap > 0 && gap < 200) tickGap = tickGap * 0.75 + gap * 0.25;
       }
+      lastTickAt = wallNow;
+      if (!idleNotified) armSelfDraw();
+      const frame = clock.step(wallNow);
+      draw(frame.now, frame.dt);
       break;
     }
     case 'send':
@@ -133,9 +193,12 @@ async function handle(message) {
       engine?.clear();
       break;
     case 'stats':
-      if (engine) post('stats', engine.stats());
+      if (engine) post('stats', { ...engine.stats(), ...clock.stats() });
       break;
     case 'destroy':
+      clearTimeout(selfTimer);
+      selfTimer = 0;
+      allowed = false;
       engine?.destroy();
       engine = null;
       backend = null;
@@ -144,4 +207,4 @@ async function handle(message) {
     default:
       break;
   }
-};
+}

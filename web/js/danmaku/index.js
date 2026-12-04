@@ -1,6 +1,7 @@
 // 弹幕层入口：主线程只负责画布、尺寸、指针与表情加载，调度与绘制在 Worker 里。
 // 消息协议：
-//   → init / config / resize / send / hover / hover-leave / fonts-ready / enabled / clear / tick / destroy
+//   → init / config / resize / send / hover / hover-leave / fonts-ready / enabled / clear
+//     / tick / run / halt / stats / destroy
 //   ← ready / backend / stats / image-needed / idle / error
 // 不支持 OffscreenCanvas 时退回主线程渲染，行为一致。
 
@@ -9,6 +10,7 @@ import { createEngine } from './engine.js';
 import { createScheduler } from './scheduler.js';
 import { createTextCache } from './tex.js';
 import { createBackend2D } from './backend-2d.js';
+import { createFrameClock } from './clock.js';
 
 /// 界面字体取自 body 计算后的 font-family。
 function themeFontFamily() {
@@ -46,25 +48,17 @@ export function createDanmakuLayer(container, video, config = null) {
   let idle = false;
   // 最近一帧的墙钟时刻：用于判断弹幕层是否已经停帧（idle）。
   let lastFrameWall = 0;
-  // 停帧期间累计的墙钟时长；引擎只看到连续的帧时钟，恢复后弹幕不跳位。
-  let clockOffset = 0;
-  let pauseStarted = null;
-  // 平滑帧时钟：视频解码链路偶尔阻塞时，rAF 照常走但画面晚一拍输出。
-  // 直接把真实 now 交给引擎，弹幕会在阻塞结束那一帧集体猛跳。这里限制单帧推进量，
-  // 欠下的时间每帧少量追回；x 公式仍只依赖传入的时钟，无状态特性不变。
-  let smoothNow = 0;
-  let lastRealNow = 0;
-  let clockLag = 0;
-  // 平滑介入的统计：钳制次数与欠账峰值直接反映「画面被按住、弹幕要么停要么跳」的频率。
-  let clampHits = 0;
-  let lagPeak = 0;
+  // 帧时钟：主线程回退渲染时用它推进；Worker 里有独立的一份。
+  // 单帧推进量受限，视频解码链路阻塞时弹幕平滑追赶，不会在恢复那一帧集体猛跳。
+  const clock = createFrameClock();
+  // 时钟统计：钳制次数与欠账峰值反映「画面被按住、弹幕要么停要么跳」的频率。
   let timingSample = { clamp: 0, lagPeak: 0, lagNow: 0 };
   // 主线程 rAF 节奏：屏幕刷新率与帧间隔抖动。出帧率与它对照才能看出高刷屏掉帧。
   // 用真实 rAF 间隔，不受 fps 抽帧与平滑时钟影响。
   let rafCount = 0;
   let rafFps = 0;
   let rafStatsStart = 0;
-  // 呈现节拍：rAF 原始时间戳的间隔（vsync 节拍），不减 clockOffset，作环境参考。
+  // 呈现节拍：rAF 原始时间戳的间隔（vsync 节拍），作环境参考。
   let lastRafNow = 0;
   const presentGaps = [];
   let presentJitter = null;
@@ -267,23 +261,6 @@ export function createDanmakuLayer(container, video, config = null) {
 
   // ------------------------------------------------------------ 帧驱动
 
-  function pauseClock() {
-    if (pauseStarted === null) pauseStarted = performance.now();
-  }
-
-  function resumeClock() {
-    if (pauseStarted === null) return;
-    clockOffset += performance.now() - pauseStarted;
-    pauseStarted = null;
-    lastPaint = 0;
-    // 恢复后从当前真实时间重新起步，不把暂停前欠下的账带进来。
-    smoothNow = 0;
-    lastRealNow = 0;
-    clockLag = 0;
-    clampHits = 0;
-    lagPeak = 0;
-  }
-
   function frameWanted() {
     return !destroyed && enabled && !document.hidden && !(worker && !workerReady) && !idle;
   }
@@ -292,13 +269,16 @@ export function createDanmakuLayer(container, video, config = null) {
     if (frameWanted()) {
       if (running) return;
       running = true;
-      resumeClock();
+      lastPaint = 0;
+      clock.reset();
+      if (worker) worker.postMessage({ type: 'run' });
       raf = requestAnimationFrame(loop);
     } else if (running) {
       running = false;
       cancelAnimationFrame(raf);
       raf = 0;
-      pauseClock();
+      // 停帧期间渲染线程不许自驱补帧。
+      if (worker) worker.postMessage({ type: 'halt' });
     }
   }
 
@@ -311,13 +291,13 @@ export function createDanmakuLayer(container, video, config = null) {
   function loop(now) {
     if (!frameWanted()) {
       running = false;
-      pauseClock();
+      if (worker) worker.postMessage({ type: 'halt' });
       return;
     }
     raf = requestAnimationFrame(loop);
     const wallNow = performance.now();
     lastFrameWall = wallNow;
-    // 呈现节拍与主线程响应：用 rAF 原始时间戳，不受平滑时钟与 clockOffset 影响。
+    // 呈现节拍与主线程响应：用 rAF 原始时间戳，不受帧时钟影响。
     if (lastRafNow > 0) {
       const rawGap = now - lastRafNow;
       if (rawGap > 0 && rawGap < 500) {
@@ -332,27 +312,6 @@ export function createDanmakuLayer(container, video, config = null) {
       mainLags.push(lag);
       if (mainLags.length > 60) mainLags.shift();
     }
-    const realNow = now - clockOffset;
-    let frameNow;
-    // 真实 rAF 间隔（非平滑时钟）：给渲染预算用，高刷屏据此压缩光栅化时间。
-    let frameDt = 0;
-    if (!smoothNow || !lastRealNow || realNow <= lastRealNow) {
-      frameNow = realNow;
-    } else {
-      const gap = realNow - lastRealNow;
-      frameDt = gap;
-      // 卡顿帧最多推进两帧的量，欠下的时间每帧只补 2ms。
-      // 弹幕因此平滑地追赶，而不是在画面恢复那一帧集体跳一大段。
-      const step = Math.min(gap, 34);
-      clockLag = Math.min(clockLag + Math.max(gap - step, 0), 150);
-      if (step < gap) clampHits += 1;
-      const catchUp = Math.min(clockLag, 2);
-      clockLag -= catchUp;
-      frameNow = smoothNow + step + catchUp;
-    }
-    if (clockLag > lagPeak) lagPeak = clockLag;
-    lastRealNow = realNow;
-    smoothNow = frameNow;
     // rAF 节奏：统计真实刷新率，每秒结算一次。
     rafCount += 1;
     if (!rafStatsStart) rafStatsStart = wallNow;
@@ -365,26 +324,27 @@ export function createDanmakuLayer(container, video, config = null) {
     }
     const fps = Number(settings.fps) || 0;
     const interval = fps >= 10 ? 1000 / fps : 0;
-    if (interval && lastPaint && frameNow - lastPaint < interval * 0.9) return;
-    lastPaint = frameNow;
-    if (frameNow - lastStats > 1000) {
-      lastStats = frameNow;
-      timingSample = { clamp: clampHits, lagPeak: Math.round(lagPeak), lagNow: Math.round(clockLag) };
-      clampHits = 0;
-      lagPeak = 0;
+    if (interval && lastPaint && wallNow - lastPaint < interval * 0.9) return;
+    lastPaint = wallNow;
+    if (wallNow - lastStats > 1000) {
+      lastStats = wallNow;
       if (worker) worker.postMessage({ type: 'stats' });
-      else if (engine) stats = { ...stats, ...engine.stats() };
+      else {
+        timingSample = clock.stats();
+        if (engine) stats = { ...stats, ...engine.stats() };
+      }
     }
     if (worker) {
-      worker.postMessage({ type: 'tick', now: frameNow, dt: frameDt });
-    } else {
-      idle = engine?.tick(frameNow, frameDt) ?? true;
-      if (idle) {
-        running = false;
-        cancelAnimationFrame(raf);
-        raf = 0;
-        pauseClock();
-      }
+      // Worker 自己取时钟，主线程只给 vsync 节拍。
+      worker.postMessage({ type: 'tick' });
+      return;
+    }
+    const frame = clock.step(wallNow);
+    idle = engine?.tick(frame.now, frame.dt) ?? true;
+    if (idle) {
+      running = false;
+      cancelAnimationFrame(raf);
+      raf = 0;
     }
   }
   syncLoop();
@@ -508,6 +468,12 @@ export function createDanmakuLayer(container, video, config = null) {
       const quality = video?.getVideoPlaybackQuality?.() || {};
       // 停帧超过 1.2 秒视为没有在渲染：弹幕关闭、屏上无弹幕或页面隐藏。
       const idleNow = performance.now() - lastFrameWall > 1200;
+      // 时钟统计由出帧的那一侧提供：Worker 随统计回传，主线程回退渲染时用本地时钟。
+      const timing = {
+        clamp: stats.clamp ?? timingSample.clamp,
+        lagPeak: stats.lagPeak ?? timingSample.lagPeak,
+        lagNow: stats.lagNow ?? timingSample.lagNow,
+      };
       return {
         backend: stats.backend || '',
         // 停帧后 worker 不再回传统计，active 会停在最后一次的值；
@@ -531,9 +497,9 @@ export function createDanmakuLayer(container, video, config = null) {
         dropRate: idleNow ? 0 : stats.dropRate || 0,
         latency: stats.latency || { p50: 0, p95: 0, max: 0 },
         congestionWindowMs: stats.congestionWindowMs || 5000,
-        clamp: idleNow ? 0 : timingSample.clamp,
-        lagPeak: idleNow ? 0 : timingSample.lagPeak,
-        lagNow: idleNow ? 0 : timingSample.lagNow,
+        clamp: idleNow ? 0 : timing.clamp,
+        lagPeak: idleNow ? 0 : timing.lagPeak,
+        lagNow: idleNow ? 0 : timing.lagNow,
         canvasWidth: stats.canvasWidth || 0,
         canvasHeight: stats.canvasHeight || 0,
         dpr: stats.dpr || window.devicePixelRatio || 1,
