@@ -9,11 +9,6 @@ const LENGTH_FULL_RATIO = 0.6;
 /// 长弹幕附加速度上限：最多快 20%，避免长弹幕占屏过久又不至于速度差异明显。
 const LENGTH_GAIN = 0.2;
 
-/// 实测出帧频率的 EMA 平滑系数；有效帧间隔范围（毫秒）。
-const FPS_SMOOTH = 0.1;
-const FPS_MIN_GAP = 4;
-const FPS_MAX_GAP = 100;
-
 /// 每帧最多尝试分配的条数。
 const DRAIN_PER_FRAME = 40;
 
@@ -64,9 +59,7 @@ export function createScheduler({ maxWait = QUEUE_WAIT_DEFAULT } = {}) {
     slotH: 30,
     regionH: 0,
     minSpace: 26,
-    baseSpeed: 240, // CSS 像素/秒，来自档位表，与屏幕宽度无关
-    emitFps: 60, // 实测的弹幕层出帧频率，用于把速度量化到每帧整数像素
-    lastStepAt: 0,
+    baseSpeed: 240, // CSS 像素/秒，来自档位表，与屏幕宽度和刷新率都无关
     maxWait,
     items: [],
     fixed: [],
@@ -117,16 +110,12 @@ export function createScheduler({ maxWait = QUEUE_WAIT_DEFAULT } = {}) {
 
   /// 速度档位给的是固定像素/秒，与画布宽度无关；长弹幕最多快 20%。
   /// 再按实测出帧频率量化到「每帧整数像素」，消除高刷屏上 round 抖动导致的集体发顿。
+  /// 固定档位像素/秒，长弹幕最多快 20%。渲染端用亚像素坐标，
+  /// 不再把速度对齐到整数像素——那会在高刷屏上把相邻档位压到同一整数速度。
   function speedFor(item) {
     const width = Math.max(1, state.width);
-    const base = state.baseSpeed;
-    const fps = state.emitFps;
-    // 只量化基准速度。若把「基准×加速」整体量化，160 与 160×1.2 会被 round 到
-    // 同一个整数档（60fps 下都落在 180px/s），长弹幕加速就被抹平了。
-    const baseQ = Math.max(fps, Math.round(base / fps) * fps);
-    const baseFinal = Math.abs(baseQ - base) <= base * 0.15 ? baseQ : base;
     const gain = LENGTH_GAIN * Math.min(1, item.w / (LENGTH_FULL_RATIO * width));
-    return baseFinal * (1 + gain);
+    return state.baseSpeed * (1 + gain);
   }
 
   /// 收集与 [y0, y1] 垂直相交的活跃弹幕。结果写进复用数组，调用期间不可嵌套查询。
@@ -298,17 +287,6 @@ export function createScheduler({ maxWait = QUEUE_WAIT_DEFAULT } = {}) {
    * @param {(item: object) => boolean} prepare 返回条目是否可以上屏（位图已就绪）
    */
   function step(now, prepare) {
-    // 实测弹幕层出帧频率：速度量化要靠它对齐到每帧整数像素。
-    // 停帧恢复后的超大间隔直接丢弃，不让它污染估计。
-    if (state.lastStepAt > 0) {
-      const gap = now - state.lastStepAt;
-      if (gap >= FPS_MIN_GAP && gap <= FPS_MAX_GAP) {
-        const measured = 1000 / gap;
-        state.emitFps = Math.min(240, Math.max(20,
-          state.emitFps * (1 - FPS_SMOOTH) + measured * FPS_SMOOTH));
-      }
-    }
-    state.lastStepAt = now;
     prune(now);
     if (!state.pending.length) return;
     let write = 0;

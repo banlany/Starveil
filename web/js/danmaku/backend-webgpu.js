@@ -1,5 +1,6 @@
 // WebGPU 后端：位图统一放进一张图集，每帧只更新实例缓冲，一次 draw 画完整个弹幕层。
-// 文字仍由 2D 光栅化（结果与 2D 后端逐像素一致），GPU 只负责合成，主线程与 Worker 都不做逐条绘制。
+// 文字仍由 2D 光栅化，GPU 只负责合成；实例坐标是浮点设备像素，linear 采样做亚像素插值，
+// 主线程与 Worker 都不做逐条绘制。
 
 const INIT_ATLAS_SIZE = 1024;
 const MAX_ATLAS_SIZE = 4096;
@@ -130,9 +131,11 @@ export async function createBackendWebGPU(canvas) {
   // 每帧只允许重建一次；屏上条目总尺寸超过图集时，放不下的条目本帧跳过。
   let rebuiltThisFrame = false;
 
+  // linear 让亚像素 quad 位置在采样时插值，弹幕连续移动而不是按整数像素跳格。
+  // 图集每条之间留了 1px gutter，UV 不会越界采到邻居。
   const sampler = device.createSampler({
-    magFilter: 'nearest',
-    minFilter: 'nearest',
+    magFilter: 'linear',
+    minFilter: 'linear',
     addressModeU: 'clamp-to-edge',
     addressModeV: 'clamp-to-edge',
   });
@@ -361,21 +364,23 @@ export async function createBackendWebGPU(canvas) {
 
     const fill = () => {
       count = 0;
+      // 浮点设备像素直接进顶点缓冲：quad 的亚像素位置由光栅化器处理，
+      // 不再在 JS 里 Math.round，消除高刷屏上每帧 1px 的量化抖动。
       for (const item of items) {
         if (!item.tex || item.exitAt <= now) continue;
         const rawX = item.W - (item.v * ((item.frozenAt || now) - item.born)) / 1000;
         if (rawX > state.width || rawX + item.w < 0) continue;
-        const pad = Math.round((item.tex.pad || 0) * scale);
-        push(item.tex, Math.round(rawX * dpr) - pad, Math.round(item.top * dpr) - pad, opacity);
+        const pad = (item.tex.pad || 0) * scale;
+        push(item.tex, rawX * dpr - pad, item.top * dpr - pad, opacity);
       }
       for (const item of fixed) {
         if (!item.tex || item.exitAt <= now) continue;
-        const pad = Math.round((item.tex.pad || 0) * scale);
+        const pad = (item.tex.pad || 0) * scale;
         const w = item.tex.deviceW * scale;
         push(
           item.tex,
-          Math.round((state.deviceWidth - w) / 2),
-          Math.round(item.top * dpr) - pad,
+          (state.deviceWidth - w) / 2,
+          item.top * dpr - pad,
           opacity,
         );
       }
