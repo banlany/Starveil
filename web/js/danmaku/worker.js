@@ -44,13 +44,13 @@ function draw(now, dt) {
   return idle;
 }
 
-/// 主线程已经掉队：超过 1.5 个主线程节拍没来 tick。
-/// 阈值只跟 tickGap 走；掺入 minGap 会让看门狗在限帧时与 tick 抢着出帧。
+/// 主线程连续掉队超过 2.5 个节拍才算掉队。轻微抖动不触发补帧，
+/// 否则看门狗会与 tick 交错出帧，节拍改由 setTimeout 决定、脱离 vsync。
 function behind() {
-  return performance.now() - lastTickAt >= Math.max(tickGap * 1.5, 4);
+  return performance.now() - lastTickAt >= Math.max(tickGap * 2.5, minGap * 2, 8);
 }
 
-/// 自驱补帧的最小间隔，避免与上一次出帧贴得太近。
+/// 出帧最小间隔，避免与上一次出帧贴得太近。
 function tooSoon(wallNow) {
   return lastDrawAt > 0 && wallNow - lastDrawAt < Math.max(minGap, tickGap * 0.5);
 }
@@ -71,15 +71,16 @@ function selfDraw() {
 function armSelfDraw(delay) {
   if (!engine || !allowed) return;
   clearTimeout(selfTimer);
-  const wait = delay != null ? delay : Math.max(4, Math.max(tickGap * 1.5, minGap, 4));
+  const wait = delay != null ? delay : Math.max(4, Math.max(tickGap * 2.5, minGap * 2, 8));
   const id = setTimeout(() => {
     // 已被后一次调用取代。
     if (selfTimer !== id) return;
     selfTimer = 0;
     if (!engine || !allowed) return;
     if (!behind()) return;
+    // 贴得太近就等下一个完整节拍，不再 2ms 后补一帧造成极短帧。
     if (tooSoon(performance.now())) {
-      armSelfDraw(2);
+      armSelfDraw(Math.max(2, tickGap * 0.5));
       return;
     }
     selfDraw();
