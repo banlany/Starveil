@@ -9,7 +9,7 @@ const LENGTH_FULL_RATIO = 0.6;
 /// 长弹幕附加速度上限：最多快 20%，避免长弹幕占屏过久又不至于速度差异明显。
 const LENGTH_GAIN = 0.2;
 
-/// 每帧最多尝试分配的条数。
+/// 每帧最多上屏的条数。只统计真正放上轨道的条目，放不下的不占额度。
 const DRAIN_PER_FRAME = 40;
 
 /// 待发队列上限，超出丢最旧。
@@ -171,24 +171,18 @@ export function createScheduler({ maxWait = QUEUE_WAIT_DEFAULT } = {}) {
     return true;
   }
 
-  /// 滚动弹幕入轨：自上而下找第一条能安全放下的轨道。
+  /// 滚动弹幕找轨道：自上而下返回第一条能安全放下的 y，没有空轨返回 -1。
   /// 前车还在跑但安全距离够时仍复用该轨道，稀疏时几条弹幕聚在纵向一小块；
   /// 只有靠前轨道都会撞车才顺延到下一轨，密集时自然铺开。
-  function placeScroll(item, now) {
+  function findScrollLane(item, now) {
     const maxY = state.regionH - item.h;
-    if (maxY < 0) return false;
+    if (maxY < 0) return -1;
     const lanes = Math.floor(maxY / state.slotH) + 1;
     for (let i = 0; i < lanes; i += 1) {
       const y = i * state.slotH;
-      if (!canPlace(item, y, now)) continue;
-      item.top = y;
-      item.born = now;
-      item.exitAt = now + ((item.W + item.w) / item.v) * 1000;
-      state.items.push(item);
-      indexItem(state.buckets, item);
-      return true;
+      if (canPlace(item, y, now)) return y;
     }
-    return false;
+    return -1;
   }
 
   /// 高度区间 [y, y+h) 上是否已经有活着的弹幕。
@@ -201,11 +195,11 @@ export function createScheduler({ maxWait = QUEUE_WAIT_DEFAULT } = {}) {
     return false;
   }
 
-  /// 固定弹幕：先找不与任何弹幕重叠的空档，顶部自上向下、底部自下向上。
+  /// 固定弹幕找位置：先找不与任何弹幕重叠的空档，顶部自上向下、底部自下向上。
   /// 顶部弹幕限制在显示区域内；底部弹幕贴画布底边，不受显示区域与行数限制，
   /// 否则只开两行时底部弹幕会跑到画面顶上。
-  /// 没有空档时按同类堆叠，宁可压住滚动弹幕也不丢这条。
-  function placeFixed(item, now) {
+  /// 没有空档时按同类堆叠，宁可压住滚动弹幕也不丢这条。返回 -1 表示放不下。
+  function findFixedY(item, now) {
     const base = item.kind === 'top' ? state.regionH : state.height;
     const lanes = Math.max(1, Math.floor(base / state.slotH) + 1);
     let y = -1;
@@ -240,7 +234,7 @@ export function createScheduler({ maxWait = QUEUE_WAIT_DEFAULT } = {}) {
           if (y + item.h <= other.top) break;
           y = Math.max(y, other.top + other.h);
         }
-        if (y + item.h > base) return false;
+        if (y + item.h > base) return -1;
       } else {
         y = base - item.h;
         for (let i = same.length - 1; i >= 0; i -= 1) {
@@ -248,16 +242,20 @@ export function createScheduler({ maxWait = QUEUE_WAIT_DEFAULT } = {}) {
           if (y >= other.top + other.h) break;
           y = Math.min(y, other.top - item.h);
         }
-        if (y < 0) return false;
+        if (y < 0) return -1;
       }
     }
+    return y;
+  }
 
+  /// 写入位置并登记索引。查询与提交分开：只有能放下的条目才备位图。
+  function placeAt(item, y, now) {
     item.top = y;
     item.born = now;
-    item.exitAt = now + FIXED_DURATION;
-    state.fixed.push(item);
+    item.exitAt =
+      item.kind === 'scroll' ? now + ((item.W + item.w) / item.v) * 1000 : now + FIXED_DURATION;
+    (item.kind === 'scroll' ? state.items : state.fixed).push(item);
     indexItem(state.buckets, item);
-    return true;
   }
 
   /// 入队。条目由调用方准备好尺寸与样式快照。
@@ -269,7 +267,7 @@ export function createScheduler({ maxWait = QUEUE_WAIT_DEFAULT } = {}) {
       state.dropped += 1;
       record(outcomes, false);
     }
-    // 顶部/底部弹幕插到滚动弹幕前面：每帧只准备有限张位图，排在队尾要等到超时才上屏。
+    // 顶部/底部弹幕插到滚动弹幕前面，优先上屏。
     if (item.kind === 'scroll') {
       state.pending.push(item);
     } else {
@@ -293,7 +291,8 @@ export function createScheduler({ maxWait = QUEUE_WAIT_DEFAULT } = {}) {
   }
 
   /**
-   * 推进一步：丢弃超时条目，为就绪的条目分配轨道。
+   * 推进一步：丢弃超时条目，先找轨道再备位图，放得下的立即上屏。
+   * 放不下的条目不占本帧额度，后续条目仍能当帧上屏。
    * @param {number} now 单调时钟，毫秒
    * @param {(item: object) => boolean} prepare 返回条目是否可以上屏（位图已就绪）
    */
@@ -310,12 +309,15 @@ export function createScheduler({ maxWait = QUEUE_WAIT_DEFAULT } = {}) {
         record(outcomes, false);
         continue;
       }
-      if (budget > 0 && prepare(item)) {
-        budget -= 1;
-        item.W = state.width;
-        item.v = speedFor(item);
-        const placed = item.kind === 'scroll' ? placeScroll(item, now) : placeFixed(item, now);
-        if (placed) {
+      if (budget > 0) {
+        if (item.kind === 'scroll') {
+          item.W = state.width;
+          item.v = speedFor(item);
+        }
+        const y = item.kind === 'scroll' ? findScrollLane(item, now) : findFixedY(item, now);
+        if (y >= 0 && prepare(item)) {
+          budget -= 1;
+          placeAt(item, y, now);
           state.sent += 1;
           record(latencies, now - item.at);
           record(outcomes, true);
