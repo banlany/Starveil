@@ -63,7 +63,7 @@ export function createDanmakuLayer(container, video, config = null) {
   // 主线程响应：回调真正开始执行的时刻相对 rAF 时间戳的滞后，p95 反映主线程被谁拖住。
   const mainLags = [];
   let mainLagP95 = null;
-  /// 间隔抖动率 = 最大偏差 / 平均间隔 × 100，与引擎 motionJitter 同口径。
+  /// 间隔抖动率 = 最大偏差 / 平均间隔 × 100，用于呈现节拍参考。
   function intervalsJitter(values) {
     if (values.length < 10) return null;
     let sum = 0;
@@ -477,17 +477,17 @@ export function createDanmakuLayer(container, video, config = null) {
         drawFps: idleNow ? 0 : stats.drawFps || 0,
         // 屏幕刷新率与出帧率对照：高刷屏上 drawFps 掉一半时 captureRatio 约为 0.5。
         rafFps: idleNow ? 0 : rafFps,
-        // canvas 提交的节拍抖动由渲染线程测，经 engine.stats 透传。
+        // 出帧节拍由渲染线程测，经 engine.stats 透传。
         submitJitter: idleNow ? null : stats.submitJitter ?? null,
+        submitSpikes: idleNow ? null : stats.submitSpikes ?? null,
         presentJitter: idleNow ? null : presentJitter,
         mainLagP95: idleNow ? null : mainLagP95,
         fpsLimit: Number(settings.fps) || 0,
-        motionJitter: idleNow ? null : stats.motionJitter ?? null,
         dropRate: idleNow ? 0 : stats.dropRate || 0,
         latency: stats.latency || { p50: 0, p95: 0, max: 0 },
         congestionWindowMs: stats.congestionWindowMs || 5000,
         clamp: idleNow ? 0 : stats.clamp || 0,
-        dropped: idleNow ? 0 : stats.dropped || 0,
+        droppedMs: idleNow ? 0 : stats.droppedMs || 0,
         canvasWidth: stats.canvasWidth || 0,
         canvasHeight: stats.canvasHeight || 0,
         dpr: stats.dpr || window.devicePixelRatio || 1,

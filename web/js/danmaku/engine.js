@@ -60,18 +60,10 @@ export function createEngine({ backend, tex, scheduler, config = null, bodyFont 
   let drawFrames = 0;
   let drawFps = 0;
   let fpsWindow = 0;
-  // 逐帧位移抖动：跟踪屏上一条滚动弹幕，记录最近若干帧的实际位移。
-  // 匀速时每帧位移恒定，抖动率接近 0；值越大说明运动越一顿一顿。
-  let trackedId = 0;
-  let trackedX = 0;
-  let trackedAt = 0;
-  const motionDeltas = [];
-  const MOTION_SAMPLES = 60;
-  // canvas 提交节拍：渲染线程两次「真正提交绘制」之间的墙钟间隔。
-  // 这是 JS 侧最接近「一帧画到画布、交给合成器」的节拍，比 rAF 回调更贴近上屏体感。
+  // 出帧节拍：渲染线程相邻两帧的墙钟间隔，按最近 1 秒取窗口。
   let lastSubmitAt = 0;
   const submitGaps = [];
-  const SUBMIT_SAMPLES = 60;
+  const SUBMIT_WINDOW_MS = 1000;
 
   /// 表情位图：由主线程加载后转交，未就绪的弹幕不上屏。
   /// 位图所有权在引擎里，淘汰、覆盖与销毁都要 close。
@@ -275,9 +267,9 @@ export function createEngine({ backend, tex, scheduler, config = null, bodyFont 
     backend.clearCache?.();
   }
 
-  /// 平均绝对偏差 / 平均值 × 100：反映持续的不规则程度，单个离群样本只占 1/样本数。
-  /// 用于逐帧位移（匀速时应接近 0，卡一下不算抖动）。
-  function jitterOf(values, minSamples = 10) {
+  /// 间隔抖动率 = 平均绝对偏差 / 平均间隔 × 100：持续不规则才升高，
+  /// 单帧离群只占一个样本（用最大偏差时，健康的 165Hz 也会被一帧断档顶到上百）。
+  function jitterOf(values, minSamples = 20) {
     if (values.length < minSamples) return null;
     let sum = 0;
     for (const d of values) sum += d;
@@ -288,19 +280,15 @@ export function createEngine({ backend, tex, scheduler, config = null, bodyFont 
     return Math.round((dev / values.length / mean) * 1000) / 10;
   }
 
-  /// 最大偏差 / 平均值 × 100：出帧断档会立刻顶上去，用于提交节拍的卡顿告警。
-  function peakJitterOf(values) {
-    if (values.length < 10) return null;
-    let sum = 0;
-    for (const d of values) sum += d;
-    const mean = sum / values.length;
-    if (mean <= 0) return 0;
-    let maxDev = 0;
-    for (const d of values) {
-      const dev = Math.abs(d - mean);
-      if (dev > maxDev) maxDev = dev;
-    }
-    return Math.round((maxDev / mean) * 1000) / 10;
+  /// 间隔超过中位数 1.5 倍的帧占比（%）：偶发断档的直观计数。
+  function spikeRate(values, minSamples = 20) {
+    if (values.length < minSamples) return null;
+    const sorted = [...values].sort((a, b) => a - b);
+    const median = sorted[sorted.length >> 1];
+    if (median <= 0) return 0;
+    let spikes = 0;
+    for (const v of values) if (v > median * 1.5) spikes += 1;
+    return Math.round((spikes / values.length) * 1000) / 10;
   }
 
   const api = {
@@ -364,18 +352,18 @@ export function createEngine({ backend, tex, scheduler, config = null, bodyFont 
         now,
         clamp((Number(settings.opacity) || 95) / 100, 0.1, 1),
       );
-      if (backend.state?.count > 0) {
-        drawFrames += 1;
-        // 只记真正画出弹幕的帧：空屏帧没提交绘制，不该算进 canvas 提交节拍。
-        if (lastSubmitAt > 0) {
-          const gap = started - lastSubmitAt;
-          if (gap > 0 && gap < 500) {
-            submitGaps.push(gap);
-            if (submitGaps.length > SUBMIT_SAMPLES) submitGaps.shift();
-          }
+      if (backend.state?.count > 0) drawFrames += 1;
+      // 出帧节拍按每次 tick 统计。只记「画了弹幕的帧」会把空帧跨过去，
+      // 下一次记录变成两三倍间隔，制造并不存在的断档。
+      if (lastSubmitAt > 0) {
+        const gap = started - lastSubmitAt;
+        // 超过 100ms 是停帧后的重新起帧，不是出帧抖动。
+        if (gap > 0 && gap < 100) {
+          submitGaps.push({ at: started, gap });
+          while (submitGaps.length && started - submitGaps[0].at > SUBMIT_WINDOW_MS) submitGaps.shift();
         }
-        lastSubmitAt = started;
       }
+      lastSubmitAt = started;
       // 出帧率按墙钟统计：平滑时钟在欠账追赶时会拉长窗口，导致读数偏低。
       const wallNow = performance.now();
       if (!fpsWindow) fpsWindow = wallNow;
@@ -383,29 +371,6 @@ export function createEngine({ backend, tex, scheduler, config = null, bodyFont 
         drawFps = Math.round((drawFrames * 1000) / (wallNow - fpsWindow));
         drawFrames = 0;
         fpsWindow = wallNow;
-      }
-      // 跟踪一条滚动弹幕的逐帧速度（px/ms）。匀速时每帧速度相同，抖动率接近 0；
-      // 按速度而非位移采样，换弹幕后不同弹幕的速度差不会算成抖动。
-      const probe = scheduler.items[0];
-      if (probe && probe.kind === 'scroll') {
-        const t = probe.frozenAt || now;
-        const x = probe.W - (probe.v * (t - probe.born)) / 1000;
-        if (probe.id === trackedId && trackedAt > 0) {
-          const gap = now - trackedAt;
-          if (gap > 0 && gap < 100) {
-            motionDeltas.push(Math.abs(x - trackedX) / gap);
-            if (motionDeltas.length > MOTION_SAMPLES) motionDeltas.shift();
-          }
-        } else {
-          // 换跟踪目标只丢这一帧的速度，窗口不清空：频繁清空会让读数被单帧离群值带跑。
-          trackedId = probe.id;
-        }
-        trackedX = x;
-        trackedAt = now;
-      } else {
-        trackedId = 0;
-        trackedAt = 0;
-        motionDeltas.length = 0;
       }
       lastTickMs = performance.now() - started;
       return (
@@ -448,6 +413,7 @@ export function createEngine({ backend, tex, scheduler, config = null, bodyFont 
       resetTextCache();
     },
     stats() {
+      const gaps = submitGaps.map((sample) => sample.gap);
       return {
         sent: scheduler.sent,
         active: scheduler.items.length + scheduler.fixed.length,
@@ -463,8 +429,8 @@ export function createEngine({ backend, tex, scheduler, config = null, bodyFont 
         texDpr,
         canvasScale: backend.state?.dpr && texDpr ? canvasDpr / texDpr : 1,
         drawFps,
-        motionJitter: jitterOf(motionDeltas, 20),
-        submitJitter: peakJitterOf(submitGaps),
+        submitJitter: jitterOf(gaps),
+        submitSpikes: spikeRate(gaps),
         latency: scheduler.latencyStats(),
         dropRate: scheduler.recentDropRate(),
         congestionWindowMs: scheduler.congestionWindowMs,

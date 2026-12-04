@@ -185,8 +185,8 @@ export function registerMenus(S) {
       },
     });
   }
-  /// 弹幕性能：以出帧达成率、canvas 刷新抖动与位移抖动反映实际观感，
-  /// 拥塞程度（延迟、丢弃）分开判级；时序追赶只作参考，技术细节作次要信息。
+  /// 弹幕性能：流畅度由出帧达成率与帧时钟钳制判定，拥塞程度（延迟、丢弃）分开判级；
+  /// 跨线程投递节拍类指标只作参考，不参与判级。
   function showDanmakuStats() {
     if (!S.danmaku) {
       toast('弹幕还没有初始化', 'info');
@@ -216,12 +216,12 @@ export function registerMenus(S) {
       const drawFps = stats.drawFps || 0;
       const rafFps = stats.rafFps || 0;
       const fpsLimit = stats.fpsLimit || 0;
-      // 提交抖动是 canvas 真正上屏的节拍抖动，作流畅度主判据；
-      // 呈现抖动（vsync 节拍）与主线程响应延迟只作环境参考，不参与判级。
+      // 出帧节拍测的是渲染线程相邻两帧的墙钟间隔，含跨线程投递抖动，
+      // 与弹幕是否匀速无必然关系，只作参考。
       const submitJitter = stats.submitJitter;
+      const spikes = stats.submitSpikes;
       const presentJitter = stats.presentJitter;
       const mainLagP95 = stats.mainLagP95;
-      const jitter = stats.motionJitter;
       const latency = stats.latency || {};
       const p50 = Math.round(latency.p50 || 0);
       const p95 = Math.round(latency.p95 || 0);
@@ -231,12 +231,12 @@ export function registerMenus(S) {
       // 目标出帧率：限帧时按设定值，跟随屏幕时按 rAF 刷新率。达成率 1 表示满帧。
       const expectedFps = fpsLimit >= 10 ? fpsLimit : rafFps;
       const capture = expectedFps > 0 ? drawFps / expectedFps : 0;
-      // 流畅度三项：出帧达成率、canvas 提交抖动、逐帧位移抖动。
-      // 呈现抖动（vsync）与主线程响应属环境/诊断信息，时序追赶与观感弱相关，均不参与判级。
+      // 流畅度只看两项与观感直接相关的量：出帧达成率、帧时钟钳制。
+      // 弹幕位置按累计时钟推进，投递节拍抖动不改变位移，抖动类指标全部降为参考。
       const captureLevel = !hasDanmaku || capture >= 0.9 ? 'good' : capture >= 0.7 ? 'warn' : 'bad';
-      const submitLevel = !hasDanmaku || submitJitter == null || submitJitter <= 10 ? 'good' : submitJitter <= 25 ? 'warn' : 'bad';
-      const jitterLevel = !hasDanmaku || jitter == null || jitter <= 5 ? 'good' : jitter <= 15 ? 'warn' : 'bad';
-      const smoothLevels = [captureLevel, submitLevel, jitterLevel];
+      const clamps = stats.clamp || 0;
+      const clampLevel = !hasDanmaku || clamps === 0 ? 'good' : clamps <= 2 ? 'warn' : 'bad';
+      const smoothLevels = [captureLevel, clampLevel];
       const smoothOverall = smoothLevels.includes('bad') ? 'bad' : smoothLevels.includes('warn') ? 'warn' : 'good';
       const smoothText = !hasDanmaku ? '无弹幕' : { good: '流畅', warn: '偶有卡顿', bad: '明显卡顿' }[smoothOverall];
       // 排队、延迟、丢弃是「拥塞程度」，与视觉流畅度分开评价；延迟与丢弃都取最近时间窗。
@@ -250,8 +250,7 @@ export function registerMenus(S) {
       table.innerHTML = `
         <div><span>流畅度</span><b class="${smoothOverall}">${smoothText}</b></div>
         <div><span>屏幕 / 出帧</span><b class="${captureLevel}">${fpsText}</b></div>
-        <div><span>提交抖动</span><b class="${submitLevel}">${hasDanmaku && submitJitter != null ? `${submitJitter.toFixed(1)}%` : '—'}</b></div>
-        <div><span>位移抖动</span><b class="${jitterLevel}">${hasDanmaku && jitter != null ? `${jitter.toFixed(1)}%` : '—'}</b></div>
+        <div><span>卡顿丢时</span><b class="${clampLevel}">${hasDanmaku ? `每秒丢弃 ${stats.droppedMs || 0} ms · 钳制 ${clamps} 次` : '—'}</b></div>
         <div class="perf-sep"></div>
         <div><span>拥塞程度</span><b class="${congestionOverall}">${congestionText}</b></div>
         <div><span>上屏延迟 p95</span><b class="${latencyLevel}">${hasDanmaku && samples ? `${p95} ms（中位 ${p50}）` : '—'}</b></div>
@@ -264,9 +263,10 @@ export function registerMenus(S) {
         <div><span>位图缓存</span><b>${stats.cached || 0} 张</b></div>
         <div><span>渲染线程耗时</span><b>${stats.tick || 0} ms/帧</b></div>
         <div><span>GPU 合成耗时</span><b>${escapeHtml(gpuText)}</b></div>
+        <div><span>提交抖动（参考）</span><b>${hasDanmaku && submitJitter != null ? `${submitJitter.toFixed(1)}%` : '—'}</b></div>
+        <div><span>间隔超标（参考）</span><b>${hasDanmaku && spikes != null ? `${spikes.toFixed(1)}%（> 中位 1.5 倍）` : '—'}</b></div>
         <div><span>呈现抖动（参考）</span><b>${hasDanmaku && presentJitter != null ? `${presentJitter.toFixed(1)}% · vsync ${rafFps || '—'}` : '—'}</b></div>
         <div><span>主线程延迟（参考）</span><b>${hasDanmaku && mainLagP95 != null ? `p95 ${mainLagP95} ms` : '—'}</b></div>
-        <div><span>卡顿丢时（参考）</span><b>${hasDanmaku ? `每秒丢弃 ${stats.dropped || 0} ms · 钳制 ${stats.clamp || 0} 次` : '—'}</b></div>
         <div><span>视频画面</span><b>${escapeHtml(video)} · 丢帧 ${videoDrop}</b></div>`;
     }
 

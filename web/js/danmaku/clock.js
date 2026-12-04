@@ -36,7 +36,7 @@ export function createFrameClock() {
     },
     /// 每秒结算一次：钳制次数与被丢弃的时长。
     stats() {
-      const out = { clamp, dropped: Math.round(dropped) };
+      const out = { clamp, droppedMs: Math.round(dropped) };
       clamp = 0;
       dropped = 0;
       return out;

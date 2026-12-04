@@ -49,7 +49,7 @@ function behind() {
   return performance.now() - lastTickAt >= Math.max(tickGap * 1.5, minGap, 4);
 }
 
-/// 出帧最小间隔：自驱与 tick 共用，避免同一时刻画两帧。
+/// 自驱补帧的最小间隔，避免与上一次出帧贴得太近。
 function tooSoon(wallNow) {
   return lastDrawAt > 0 && wallNow - lastDrawAt < Math.max(minGap, tickGap * 0.5);
 }
@@ -188,11 +188,8 @@ async function handle(message) {
       }
       lastTickAt = wallNow;
       if (!idleNotified) armSelfDraw();
-      // 与补帧贴得太近时只推进时钟，不重复出帧，避免一帧双画把位移抖动顶上去。
-      if (tooSoon(wallNow)) {
-        clock.step(wallNow);
-        break;
-      }
+      // 补帧刚出过一帧时整帧跳过：不推进时钟、不出帧，下一帧按完整墙钟间隔走。
+      if (tooSoon(wallNow)) break;
       const frame = clock.step(wallNow);
       lastDrawAt = wallNow;
       draw(frame.now, frame.dt);
