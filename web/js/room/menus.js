@@ -219,23 +219,30 @@ export function registerMenus(S) {
       const clamp = stats.clamp || 0;
       const lagPeak = stats.lagPeak || 0;
       const dropRate = (stats.dropRate || 0) * 100;
-      // 无弹幕时没有「弹幕流」可评价，四项都不参与判级；丢弃率取最近窗口，
-      // 不用累计值——否则开播早期丢过的弹幕会让面板永远显示卡顿。
+      // 流畅度只看画面上的弹幕是否匀速：出帧率 + 时序追赶（集体顿/跳）。
       const drawLevel = !hasDanmaku || drawFps >= 50 ? 'good' : drawFps >= 30 ? 'warn' : 'bad';
-      const latencyLevel = !hasDanmaku || p95 <= 200 ? 'good' : p95 <= 500 ? 'warn' : 'bad';
       const clampLevel = !hasDanmaku || clamp === 0 ? 'good' : clamp <= 5 ? 'warn' : 'bad';
+      const smoothLevels = [drawLevel, clampLevel];
+      const smoothOverall = smoothLevels.includes('bad') ? 'bad' : smoothLevels.includes('warn') ? 'warn' : 'good';
+      const smoothText = !hasDanmaku ? '无弹幕' : { good: '流畅', warn: '偶有卡顿', bad: '明显卡顿' }[smoothOverall];
+      // 排队、延迟、丢弃是「拥塞程度」，与视觉流畅度分开评价，不混进同一个判级。
+      // 丢弃率取最近窗口，不用累计值——否则开播早期丢过的弹幕会让面板永远显示拥塞。
+      const latencyLevel = !hasDanmaku || p95 <= 200 ? 'good' : p95 <= 500 ? 'warn' : 'bad';
       const dropLevel = !hasDanmaku || dropRate <= 1 ? 'good' : dropRate <= 5 ? 'warn' : 'bad';
-      const levels = [drawLevel, latencyLevel, clampLevel, dropLevel];
-      const overall = levels.includes('bad') ? 'bad' : levels.includes('warn') ? 'warn' : 'good';
-      const overallText = !hasDanmaku ? '无弹幕' : { good: '流畅', warn: '偶有卡顿', bad: '明显卡顿' }[overall];
+      const congestionLevels = [latencyLevel, dropLevel];
+      const congestionOverall = congestionLevels.includes('bad') ? 'bad' : congestionLevels.includes('warn') ? 'warn' : 'good';
+      const congestionText = !hasDanmaku ? '—' : { good: '顺畅', warn: '偶有迟到', bad: '明显拥塞' }[congestionOverall];
       table.innerHTML = `
-        <div><span>流畅度</span><b class="${overall}">${overallText}</b></div>
+        <div><span>流畅度</span><b class="${smoothOverall}">${smoothText}</b></div>
         <div><span>弹幕出帧率</span><b class="${drawLevel}">${hasDanmaku ? `${drawFps} 帧/秒` : '无弹幕'}</b></div>
-        <div><span>上屏延迟 p95</span><b class="${latencyLevel}">${hasDanmaku ? `${p95} ms（中位 ${p50}）` : '—'}</b></div>
         <div><span>时序追赶</span><b class="${clampLevel}">${hasDanmaku ? `峰值 ${lagPeak} ms · 钳制 ${clamp} 次/秒` : '—'}</b></div>
-        <div><span>弹幕丢弃</span><b class="${dropLevel}">${hasDanmaku ? `${dropRate.toFixed(1)}%（近期）` : '—'}</b></div>
         <div class="perf-sep"></div>
-        <div><span>屏上弹幕</span><b>${stats.active || 0} 条 · 排队 ${stats.queued || 0} 条</b></div>
+        <div><span>拥塞程度</span><b class="${congestionOverall}">${congestionText}</b></div>
+        <div><span>上屏延迟 p95</span><b class="${latencyLevel}">${hasDanmaku ? `${p95} ms（中位 ${p50}）` : '—'}</b></div>
+        <div><span>弹幕丢弃</span><b class="${dropLevel}">${hasDanmaku ? `${dropRate.toFixed(1)}%（近期）` : '—'}</b></div>
+        <div><span>排队</span><b>${stats.queued || 0} 条</b></div>
+        <div class="perf-sep"></div>
+        <div><span>屏上弹幕</span><b>${stats.active || 0} 条</b></div>
         <div><span>渲染后端</span><b>${escapeHtml(backend)}</b></div>
         <div><span>弹幕画布</span><b>${escapeHtml(canvas)}</b></div>
         <div><span>位图缓存</span><b>${stats.cached || 0} 张</b></div>

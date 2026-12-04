@@ -120,12 +120,13 @@ export function createScheduler({ maxWait = QUEUE_WAIT_DEFAULT } = {}) {
   function speedFor(item) {
     const width = Math.max(1, state.width);
     const base = state.baseSpeed;
-    const v = base * (1 + LENGTH_GAIN * Math.min(1, item.w / (LENGTH_FULL_RATIO * width)));
     const fps = state.emitFps;
-    const quantized = Math.max(fps, Math.round(v / fps) * fps);
-    // 量化偏差过大时速度失真比抖动更明显（如 240px/s 在 165Hz 只能落在 165 或 330）。
-    // 仅在偏差 ≤15% 时对齐到整数像素，其余档位保留精确速度。
-    return Math.abs(quantized - v) <= v * 0.15 ? quantized : v;
+    // 只量化基准速度。若把「基准×加速」整体量化，160 与 160×1.2 会被 round 到
+    // 同一个整数档（60fps 下都落在 180px/s），长弹幕加速就被抹平了。
+    const baseQ = Math.max(fps, Math.round(base / fps) * fps);
+    const baseFinal = Math.abs(baseQ - base) <= base * 0.15 ? baseQ : base;
+    const gain = LENGTH_GAIN * Math.min(1, item.w / (LENGTH_FULL_RATIO * width));
+    return baseFinal * (1 + gain);
   }
 
   /// 收集与 [y0, y1] 垂直相交的活跃弹幕。结果写进复用数组，调用期间不可嵌套查询。
