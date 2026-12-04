@@ -63,9 +63,14 @@ export function createDanmakuLayer(container, video, config = null) {
   // 用真实 rAF 间隔，不受 fps 抽帧与平滑时钟影响。
   let rafCount = 0;
   let rafFps = 0;
-  let rafJitter = null;
   let rafStatsStart = 0;
-  const rafGaps = [];
+  // 呈现节拍：rAF 原始时间戳的间隔（vsync 节拍），不减 clockOffset，作环境参考。
+  let lastRafNow = 0;
+  const presentGaps = [];
+  let presentJitter = null;
+  // 主线程响应：回调真正开始执行的时刻相对 rAF 时间戳的滞后，p95 反映主线程被谁拖住。
+  const mainLags = [];
+  let mainLagP95 = null;
   /// 间隔抖动率 = 最大偏差 / 平均间隔 × 100，与引擎 motionJitter 同口径。
   function intervalsJitter(values) {
     if (values.length < 10) return null;
@@ -79,6 +84,12 @@ export function createDanmakuLayer(container, video, config = null) {
       if (dev > maxDev) maxDev = dev;
     }
     return Math.round((maxDev / mean) * 1000) / 10;
+  }
+  /// 主线程响应延迟的 95 分位，比平均值更能暴露偶发阻塞。
+  function percentile95(values) {
+    if (!values.length) return null;
+    const sorted = [...values].sort((a, b) => a - b);
+    return Math.round(sorted[Math.floor(0.95 * (sorted.length - 1))]);
   }
   let stats = { sent: 0, active: 0, queued: 0, dropped: 0, cached: 0, backend: '' };
 
@@ -306,6 +317,21 @@ export function createDanmakuLayer(container, video, config = null) {
     raf = requestAnimationFrame(loop);
     const wallNow = performance.now();
     lastFrameWall = wallNow;
+    // 呈现节拍与主线程响应：用 rAF 原始时间戳，不受平滑时钟与 clockOffset 影响。
+    if (lastRafNow > 0) {
+      const rawGap = now - lastRafNow;
+      if (rawGap > 0 && rawGap < 500) {
+        presentGaps.push(rawGap);
+        if (presentGaps.length > 60) presentGaps.shift();
+      }
+    }
+    lastRafNow = now;
+    // rAF 时间戳是 vsync 时刻，wallNow 是回调真正开始执行的时刻；差值即主线程滞后。
+    const lag = wallNow - now;
+    if (lag >= 0 && lag < 500) {
+      mainLags.push(lag);
+      if (mainLags.length > 60) mainLags.shift();
+    }
     const realNow = now - clockOffset;
     let frameNow;
     // 真实 rAF 间隔（非平滑时钟）：给渲染预算用，高刷屏据此压缩光栅化时间。
@@ -327,16 +353,13 @@ export function createDanmakuLayer(container, video, config = null) {
     if (clockLag > lagPeak) lagPeak = clockLag;
     lastRealNow = realNow;
     smoothNow = frameNow;
-    // rAF 节奏：统计真实刷新率与帧间隔抖动，每秒结算一次。
+    // rAF 节奏：统计真实刷新率，每秒结算一次。
     rafCount += 1;
-    if (frameDt > 0 && frameDt < 500) {
-      rafGaps.push(frameDt);
-      if (rafGaps.length > 60) rafGaps.shift();
-    }
     if (!rafStatsStart) rafStatsStart = wallNow;
     if (wallNow - rafStatsStart >= 1000) {
       rafFps = Math.round((rafCount * 1000) / (wallNow - rafStatsStart));
-      rafJitter = intervalsJitter(rafGaps);
+      presentJitter = intervalsJitter(presentGaps);
+      mainLagP95 = percentile95(mainLags);
       rafCount = 0;
       rafStatsStart = wallNow;
     }
@@ -499,7 +522,10 @@ export function createDanmakuLayer(container, video, config = null) {
         drawFps: idleNow ? 0 : stats.drawFps || 0,
         // 屏幕刷新率与出帧率对照：高刷屏上 drawFps 掉一半时 captureRatio 约为 0.5。
         rafFps: idleNow ? 0 : rafFps,
-        rafJitter: idleNow ? null : rafJitter,
+        // canvas 提交的节拍抖动由渲染线程测，经 engine.stats 透传。
+        submitJitter: idleNow ? null : stats.submitJitter ?? null,
+        presentJitter: idleNow ? null : presentJitter,
+        mainLagP95: idleNow ? null : mainLagP95,
         fpsLimit: Number(settings.fps) || 0,
         motionJitter: idleNow ? null : stats.motionJitter ?? null,
         dropRate: idleNow ? 0 : stats.dropRate || 0,

@@ -216,7 +216,11 @@ export function registerMenus(S) {
       const drawFps = stats.drawFps || 0;
       const rafFps = stats.rafFps || 0;
       const fpsLimit = stats.fpsLimit || 0;
-      const rafJitter = stats.rafJitter;
+      // 提交抖动是 canvas 真正上屏的节拍抖动，作流畅度主判据；
+      // 呈现抖动（vsync 节拍）与主线程响应延迟只作环境参考，不参与判级。
+      const submitJitter = stats.submitJitter;
+      const presentJitter = stats.presentJitter;
+      const mainLagP95 = stats.mainLagP95;
       const jitter = stats.motionJitter;
       const latency = stats.latency || {};
       const p50 = Math.round(latency.p50 || 0);
@@ -227,12 +231,12 @@ export function registerMenus(S) {
       // 目标出帧率：限帧时按设定值，跟随屏幕时按 rAF 刷新率。达成率 1 表示满帧。
       const expectedFps = fpsLimit >= 10 ? fpsLimit : rafFps;
       const capture = expectedFps > 0 ? drawFps / expectedFps : 0;
-      // 流畅度三项：出帧达成率、canvas 刷新抖动、逐帧位移抖动。
-      // 时序追赶（clamp）只反映输入时钟被按住的频率，与观感弱相关，降为参考信息。
+      // 流畅度三项：出帧达成率、canvas 提交抖动、逐帧位移抖动。
+      // 呈现抖动（vsync）与主线程响应属环境/诊断信息，时序追赶与观感弱相关，均不参与判级。
       const captureLevel = !hasDanmaku || capture >= 0.9 ? 'good' : capture >= 0.7 ? 'warn' : 'bad';
-      const rafLevel = !hasDanmaku || rafJitter == null || rafJitter <= 10 ? 'good' : rafJitter <= 25 ? 'warn' : 'bad';
+      const submitLevel = !hasDanmaku || submitJitter == null || submitJitter <= 10 ? 'good' : submitJitter <= 25 ? 'warn' : 'bad';
       const jitterLevel = !hasDanmaku || jitter == null || jitter <= 5 ? 'good' : jitter <= 15 ? 'warn' : 'bad';
-      const smoothLevels = [captureLevel, rafLevel, jitterLevel];
+      const smoothLevels = [captureLevel, submitLevel, jitterLevel];
       const smoothOverall = smoothLevels.includes('bad') ? 'bad' : smoothLevels.includes('warn') ? 'warn' : 'good';
       const smoothText = !hasDanmaku ? '无弹幕' : { good: '流畅', warn: '偶有卡顿', bad: '明显卡顿' }[smoothOverall];
       // 排队、延迟、丢弃是「拥塞程度」，与视觉流畅度分开评价；延迟与丢弃都取最近时间窗。
@@ -246,7 +250,7 @@ export function registerMenus(S) {
       table.innerHTML = `
         <div><span>流畅度</span><b class="${smoothOverall}">${smoothText}</b></div>
         <div><span>屏幕 / 出帧</span><b class="${captureLevel}">${fpsText}</b></div>
-        <div><span>刷新抖动</span><b class="${rafLevel}">${hasDanmaku && rafJitter != null ? `${rafJitter.toFixed(1)}%` : '—'}</b></div>
+        <div><span>提交抖动</span><b class="${submitLevel}">${hasDanmaku && submitJitter != null ? `${submitJitter.toFixed(1)}%` : '—'}</b></div>
         <div><span>位移抖动</span><b class="${jitterLevel}">${hasDanmaku && jitter != null ? `${jitter.toFixed(1)}%` : '—'}</b></div>
         <div class="perf-sep"></div>
         <div><span>拥塞程度</span><b class="${congestionOverall}">${congestionText}</b></div>
@@ -260,6 +264,8 @@ export function registerMenus(S) {
         <div><span>位图缓存</span><b>${stats.cached || 0} 张</b></div>
         <div><span>渲染线程耗时</span><b>${stats.tick || 0} ms/帧</b></div>
         <div><span>GPU 合成耗时</span><b>${escapeHtml(gpuText)}</b></div>
+        <div><span>呈现抖动（参考）</span><b>${hasDanmaku && presentJitter != null ? `${presentJitter.toFixed(1)}% · vsync ${rafFps || '—'}` : '—'}</b></div>
+        <div><span>主线程延迟（参考）</span><b>${hasDanmaku && mainLagP95 != null ? `p95 ${mainLagP95} ms` : '—'}</b></div>
         <div><span>时序追赶（参考）</span><b>${hasDanmaku ? `峰值 ${stats.lagPeak || 0} ms · 钳制 ${stats.clamp || 0} 次/秒` : '—'}</b></div>
         <div><span>视频画面</span><b>${escapeHtml(video)} · 丢帧 ${videoDrop}</b></div>`;
     }

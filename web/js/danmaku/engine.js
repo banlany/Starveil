@@ -67,6 +67,11 @@ export function createEngine({ backend, tex, scheduler, config = null, bodyFont 
   let trackedAt = 0;
   const motionDeltas = [];
   const MOTION_SAMPLES = 60;
+  // canvas 提交节拍：渲染线程两次「真正提交绘制」之间的墙钟间隔。
+  // 这是 JS 侧最接近「一帧画到画布、交给合成器」的节拍，比 rAF 回调更贴近上屏体感。
+  let lastSubmitAt = 0;
+  const submitGaps = [];
+  const SUBMIT_SAMPLES = 60;
 
   /// 表情位图：由主线程加载后转交，未就绪的弹幕不上屏。
   /// 位图所有权在引擎里，淘汰、覆盖与销毁都要 close。
@@ -270,15 +275,15 @@ export function createEngine({ backend, tex, scheduler, config = null, bodyFont 
     backend.clearCache?.();
   }
 
-  /// 最近 60 帧位移的最大偏差 / 平均位移，百分比。样本不足返回 null。
-  function motionJitter() {
-    if (motionDeltas.length < 10) return null;
+  /// 间隔抖动率 = 最大偏差 / 平均间隔 × 100，样本不足返回 null。
+  function jitterOf(values) {
+    if (values.length < 10) return null;
     let sum = 0;
-    for (const d of motionDeltas) sum += d;
-    const mean = sum / motionDeltas.length;
+    for (const d of values) sum += d;
+    const mean = sum / values.length;
     if (mean <= 0) return 0;
     let maxDev = 0;
-    for (const d of motionDeltas) {
+    for (const d of values) {
       const dev = Math.abs(d - mean);
       if (dev > maxDev) maxDev = dev;
     }
@@ -346,7 +351,18 @@ export function createEngine({ backend, tex, scheduler, config = null, bodyFont 
         now,
         clamp((Number(settings.opacity) || 95) / 100, 0.1, 1),
       );
-      if (backend.state?.count > 0) drawFrames += 1;
+      if (backend.state?.count > 0) {
+        drawFrames += 1;
+        // 只记真正画出弹幕的帧：空屏帧没提交绘制，不该算进 canvas 提交节拍。
+        if (lastSubmitAt > 0) {
+          const gap = started - lastSubmitAt;
+          if (gap > 0 && gap < 500) {
+            submitGaps.push(gap);
+            if (submitGaps.length > SUBMIT_SAMPLES) submitGaps.shift();
+          }
+        }
+        lastSubmitAt = started;
+      }
       // 出帧率按墙钟统计：平滑时钟在欠账追赶时会拉长窗口，导致读数偏低。
       const wallNow = performance.now();
       if (!fpsWindow) fpsWindow = wallNow;
@@ -433,7 +449,8 @@ export function createEngine({ backend, tex, scheduler, config = null, bodyFont 
         texDpr,
         canvasScale: backend.state?.dpr && texDpr ? canvasDpr / texDpr : 1,
         drawFps,
-        motionJitter: motionJitter(),
+        motionJitter: jitterOf(motionDeltas),
+        submitJitter: jitterOf(submitGaps),
         latency: scheduler.latencyStats(),
         dropRate: scheduler.recentDropRate(),
         congestionWindowMs: scheduler.congestionWindowMs,
