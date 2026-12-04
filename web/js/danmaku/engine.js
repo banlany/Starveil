@@ -275,8 +275,21 @@ export function createEngine({ backend, tex, scheduler, config = null, bodyFont 
     backend.clearCache?.();
   }
 
-  /// 间隔抖动率 = 最大偏差 / 平均间隔 × 100，样本不足返回 null。
-  function jitterOf(values) {
+  /// 平均绝对偏差 / 平均值 × 100：反映持续的不规则程度，单个离群样本只占 1/样本数。
+  /// 用于逐帧位移（匀速时应接近 0，卡一下不算抖动）。
+  function jitterOf(values, minSamples = 10) {
+    if (values.length < minSamples) return null;
+    let sum = 0;
+    for (const d of values) sum += d;
+    const mean = sum / values.length;
+    if (mean <= 0) return 0;
+    let dev = 0;
+    for (const d of values) dev += Math.abs(d - mean);
+    return Math.round((dev / values.length / mean) * 1000) / 10;
+  }
+
+  /// 最大偏差 / 平均值 × 100：出帧断档会立刻顶上去，用于提交节拍的卡顿告警。
+  function peakJitterOf(values) {
     if (values.length < 10) return null;
     let sum = 0;
     for (const d of values) sum += d;
@@ -371,7 +384,8 @@ export function createEngine({ backend, tex, scheduler, config = null, bodyFont 
         drawFrames = 0;
         fpsWindow = wallNow;
       }
-      // 跟踪一条滚动弹幕的逐帧位移；样本不足时返回 null，界面显示「—」。
+      // 跟踪一条滚动弹幕的逐帧速度（px/ms）。匀速时每帧速度相同，抖动率接近 0；
+      // 按速度而非位移采样，换弹幕后不同弹幕的速度差不会算成抖动。
       const probe = scheduler.items[0];
       if (probe && probe.kind === 'scroll') {
         const t = probe.frozenAt || now;
@@ -379,12 +393,12 @@ export function createEngine({ backend, tex, scheduler, config = null, bodyFont 
         if (probe.id === trackedId && trackedAt > 0) {
           const gap = now - trackedAt;
           if (gap > 0 && gap < 100) {
-            motionDeltas.push(Math.abs(x - trackedX));
+            motionDeltas.push(Math.abs(x - trackedX) / gap);
             if (motionDeltas.length > MOTION_SAMPLES) motionDeltas.shift();
           }
         } else {
+          // 换跟踪目标只丢这一帧的速度，窗口不清空：频繁清空会让读数被单帧离群值带跑。
           trackedId = probe.id;
-          motionDeltas.length = 0;
         }
         trackedX = x;
         trackedAt = now;
@@ -449,8 +463,8 @@ export function createEngine({ backend, tex, scheduler, config = null, bodyFont 
         texDpr,
         canvasScale: backend.state?.dpr && texDpr ? canvasDpr / texDpr : 1,
         drawFps,
-        motionJitter: jitterOf(motionDeltas),
-        submitJitter: jitterOf(submitGaps),
+        motionJitter: jitterOf(motionDeltas, 20),
+        submitJitter: peakJitterOf(submitGaps),
         latency: scheduler.latencyStats(),
         dropRate: scheduler.recentDropRate(),
         congestionWindowMs: scheduler.congestionWindowMs,

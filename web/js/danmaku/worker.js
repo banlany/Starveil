@@ -44,30 +44,46 @@ function draw(now, dt) {
   return idle;
 }
 
-/// 主线程没来 tick 时的补帧：自己推进时钟，节拍按最近的主线程间隔。
-function selfDraw() {
-  const wallNow = performance.now();
-  // 限帧设置在自驱补帧时同样生效。
-  if (minGap && wallNow - lastDrawAt < minGap * 0.9) {
-    armSelfDraw();
-    return;
-  }
-  const frame = clock.step(wallNow);
-  lastDrawAt = wallNow;
-  if (draw(frame.now, frame.dt)) return;
-  armSelfDraw();
+/// 主线程已经掉队：超过 1.5 个出帧节拍没来 tick。
+function behind() {
+  return performance.now() - lastTickAt >= Math.max(tickGap * 1.5, minGap, 4);
 }
 
-function armSelfDraw() {
-  if (selfTimer || !engine || !allowed) return;
-  selfTimer = setTimeout(() => {
+/// 出帧最小间隔：自驱与 tick 共用，避免同一时刻画两帧。
+function tooSoon(wallNow) {
+  return lastDrawAt > 0 && wallNow - lastDrawAt < Math.max(minGap, tickGap * 0.5);
+}
+
+/// 主线程没来 tick 时的补帧：自己推进时钟，节拍对齐主线程的 tick 间隔。
+function selfDraw() {
+  const wallNow = performance.now();
+  const frame = clock.step(wallNow);
+  lastDrawAt = wallNow;
+  if (draw(frame.now, frame.dt)) {
+    selfTimer = 0;
+    return;
+  }
+  armSelfDraw(tickGap);
+}
+
+/// 安排下一次检查。delay 为空时按主线程节拍判定是否掉队；补帧期间传 tickGap 续帧。
+function armSelfDraw(delay) {
+  if (!engine || !allowed) return;
+  clearTimeout(selfTimer);
+  const wait = delay != null ? delay : Math.max(4, Math.max(tickGap * 1.5, minGap, 4));
+  const id = setTimeout(() => {
+    // 已被后一次调用取代。
+    if (selfTimer !== id) return;
     selfTimer = 0;
     if (!engine || !allowed) return;
-    const late = performance.now() - lastTickAt;
-    const threshold = Math.max(tickGap * 1.5, minGap, 4);
-    if (late >= threshold) selfDraw();
-    else armSelfDraw();
-  }, Math.max(2, Math.min(tickGap, 8)));
+    if (!behind()) return;
+    if (tooSoon(performance.now())) {
+      armSelfDraw(2);
+      return;
+    }
+    selfDraw();
+  }, wait);
+  selfTimer = id;
 }
 
 async function backendFor(canvas, settings) {
@@ -172,6 +188,11 @@ async function handle(message) {
       }
       lastTickAt = wallNow;
       if (!idleNotified) armSelfDraw();
+      // 与补帧贴得太近时只推进时钟，不重复出帧，避免一帧双画把位移抖动顶上去。
+      if (tooSoon(wallNow)) {
+        clock.step(wallNow);
+        break;
+      }
       const frame = clock.step(wallNow);
       lastDrawAt = wallNow;
       draw(frame.now, frame.dt);

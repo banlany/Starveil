@@ -49,10 +49,8 @@ export function createDanmakuLayer(container, video, config = null) {
   // 最近一帧的墙钟时刻：用于判断弹幕层是否已经停帧（idle）。
   let lastFrameWall = 0;
   // 帧时钟：主线程回退渲染时用它推进；Worker 里有独立的一份。
-  // 单帧推进量受限，视频解码链路阻塞时弹幕平滑追赶，不会在恢复那一帧集体猛跳。
+  // 单帧推进量受限，视频解码链路阻塞时弹幕不会在恢复那一帧集体猛跳。
   const clock = createFrameClock();
-  // 时钟统计：钳制次数与欠账峰值反映「画面被按住、弹幕要么停要么跳」的频率。
-  let timingSample = { clamp: 0, lagPeak: 0, lagNow: 0 };
   // 主线程 rAF 节奏：屏幕刷新率与帧间隔抖动。出帧率与它对照才能看出高刷屏掉帧。
   // 用真实 rAF 间隔，不受 fps 抽帧与平滑时钟影响。
   let rafCount = 0;
@@ -329,10 +327,7 @@ export function createDanmakuLayer(container, video, config = null) {
     if (wallNow - lastStats > 1000) {
       lastStats = wallNow;
       if (worker) worker.postMessage({ type: 'stats' });
-      else {
-        timingSample = clock.stats();
-        if (engine) stats = { ...stats, ...engine.stats() };
-      }
+      else if (engine) stats = { ...stats, ...engine.stats(), ...clock.stats() };
     }
     if (worker) {
       // Worker 自己取时钟，主线程只给 vsync 节拍。
@@ -468,12 +463,6 @@ export function createDanmakuLayer(container, video, config = null) {
       const quality = video?.getVideoPlaybackQuality?.() || {};
       // 停帧超过 1.2 秒视为没有在渲染：弹幕关闭、屏上无弹幕或页面隐藏。
       const idleNow = performance.now() - lastFrameWall > 1200;
-      // 时钟统计由出帧的那一侧提供：Worker 随统计回传，主线程回退渲染时用本地时钟。
-      const timing = {
-        clamp: stats.clamp ?? timingSample.clamp,
-        lagPeak: stats.lagPeak ?? timingSample.lagPeak,
-        lagNow: stats.lagNow ?? timingSample.lagNow,
-      };
       return {
         backend: stats.backend || '',
         // 停帧后 worker 不再回传统计，active 会停在最后一次的值；
@@ -497,9 +486,8 @@ export function createDanmakuLayer(container, video, config = null) {
         dropRate: idleNow ? 0 : stats.dropRate || 0,
         latency: stats.latency || { p50: 0, p95: 0, max: 0 },
         congestionWindowMs: stats.congestionWindowMs || 5000,
-        clamp: idleNow ? 0 : timing.clamp,
-        lagPeak: idleNow ? 0 : timing.lagPeak,
-        lagNow: idleNow ? 0 : timing.lagNow,
+        clamp: idleNow ? 0 : stats.clamp || 0,
+        dropped: idleNow ? 0 : stats.dropped || 0,
         canvasWidth: stats.canvasWidth || 0,
         canvasHeight: stats.canvasHeight || 0,
         dpr: stats.dpr || window.devicePixelRatio || 1,

@@ -266,7 +266,7 @@ export function registerMenus(S) {
         <div><span>GPU 合成耗时</span><b>${escapeHtml(gpuText)}</b></div>
         <div><span>呈现抖动（参考）</span><b>${hasDanmaku && presentJitter != null ? `${presentJitter.toFixed(1)}% · vsync ${rafFps || '—'}` : '—'}</b></div>
         <div><span>主线程延迟（参考）</span><b>${hasDanmaku && mainLagP95 != null ? `p95 ${mainLagP95} ms` : '—'}</b></div>
-        <div><span>时序追赶（参考）</span><b>${hasDanmaku ? `峰值 ${stats.lagPeak || 0} ms · 钳制 ${stats.clamp || 0} 次/秒` : '—'}</b></div>
+        <div><span>卡顿丢时（参考）</span><b>${hasDanmaku ? `每秒丢弃 ${stats.dropped || 0} ms · 钳制 ${stats.clamp || 0} 次` : '—'}</b></div>
         <div><span>视频画面</span><b>${escapeHtml(video)} · 丢帧 ${videoDrop}</b></div>`;
     }
 
