@@ -270,6 +270,21 @@ export function createEngine({ backend, tex, scheduler, config = null, bodyFont 
     backend.clearCache?.();
   }
 
+  /// 最近 60 帧位移的最大偏差 / 平均位移，百分比。样本不足返回 null。
+  function motionJitter() {
+    if (motionDeltas.length < 10) return null;
+    let sum = 0;
+    for (const d of motionDeltas) sum += d;
+    const mean = sum / motionDeltas.length;
+    if (mean <= 0) return 0;
+    let maxDev = 0;
+    for (const d of motionDeltas) {
+      const dev = Math.abs(d - mean);
+      if (dev > maxDev) maxDev = dev;
+    }
+    return Math.round((maxDev / mean) * 1000) / 10;
+  }
+
   const api = {
     /** 画布尺寸与像素比变化时重算轨道。 */
     resize(nextWidth, nextHeight, dpr) {
@@ -399,21 +414,6 @@ export function createEngine({ backend, tex, scheduler, config = null, bodyFont 
     fontsReady() {
       resetTextCache();
     },
-    /// 最近 60 帧位移的最大偏差 / 平均位移，百分比。样本不足返回 null。
-    function motionJitter() {
-      if (motionDeltas.length < 10) return null;
-      let sum = 0;
-      for (const d of motionDeltas) sum += d;
-      const mean = sum / motionDeltas.length;
-      if (mean <= 0) return 0;
-      let maxDev = 0;
-      for (const d of motionDeltas) {
-        const dev = Math.abs(d - mean);
-        if (dev > maxDev) maxDev = dev;
-      }
-      return Math.round((maxDev / mean) * 1000) / 10;
-    }
-
     stats() {
       return {
         sent: scheduler.sent,
