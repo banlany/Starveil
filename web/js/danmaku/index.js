@@ -458,6 +458,7 @@ export function createDanmakuLayer(container, video, config = null) {
         cached: stats.cached,
         tick: stats.tick ?? 0,
         drawFps: idleNow ? 0 : stats.drawFps || 0,
+        motionJitter: idleNow ? null : stats.motionJitter ?? null,
         dropRate: idleNow ? 0 : stats.dropRate || 0,
         latency: stats.latency || { p50: 0, p95: 0, max: 0 },
         clamp: idleNow ? 0 : timingSample.clamp,

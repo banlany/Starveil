@@ -60,6 +60,13 @@ export function createEngine({ backend, tex, scheduler, config = null, bodyFont 
   let drawFrames = 0;
   let drawFps = 0;
   let fpsWindow = 0;
+  // 逐帧位移抖动：跟踪屏上一条滚动弹幕，记录最近若干帧的实际位移。
+  // 匀速时每帧位移恒定，抖动率接近 0；值越大说明运动越一顿一顿。
+  let trackedId = 0;
+  let trackedX = 0;
+  let trackedAt = 0;
+  const motionDeltas = [];
+  const MOTION_SAMPLES = 60;
 
   /// 表情位图：由主线程加载后转交，未就绪的弹幕不上屏。
   /// 位图所有权在引擎里，淘汰、覆盖与销毁都要 close。
@@ -330,6 +337,28 @@ export function createEngine({ backend, tex, scheduler, config = null, bodyFont 
         drawFrames = 0;
         fpsWindow = now;
       }
+      // 跟踪一条滚动弹幕的逐帧位移；样本不足时返回 null，界面显示「—」。
+      const probe = scheduler.items[0];
+      if (probe && probe.kind === 'scroll') {
+        const t = probe.frozenAt || now;
+        const x = probe.W - (probe.v * (t - probe.born)) / 1000;
+        if (probe.id === trackedId && trackedAt > 0) {
+          const gap = now - trackedAt;
+          if (gap > 0 && gap < 100) {
+            motionDeltas.push(Math.abs(x - trackedX));
+            if (motionDeltas.length > MOTION_SAMPLES) motionDeltas.shift();
+          }
+        } else {
+          trackedId = probe.id;
+          motionDeltas.length = 0;
+        }
+        trackedX = x;
+        trackedAt = now;
+      } else {
+        trackedId = 0;
+        trackedAt = 0;
+        motionDeltas.length = 0;
+      }
       lastTickMs = performance.now() - started;
       return (
         scheduler.items.length === 0 &&
@@ -370,6 +399,21 @@ export function createEngine({ backend, tex, scheduler, config = null, bodyFont 
     fontsReady() {
       resetTextCache();
     },
+    /// 最近 60 帧位移的最大偏差 / 平均位移，百分比。样本不足返回 null。
+    function motionJitter() {
+      if (motionDeltas.length < 10) return null;
+      let sum = 0;
+      for (const d of motionDeltas) sum += d;
+      const mean = sum / motionDeltas.length;
+      if (mean <= 0) return 0;
+      let maxDev = 0;
+      for (const d of motionDeltas) {
+        const dev = Math.abs(d - mean);
+        if (dev > maxDev) maxDev = dev;
+      }
+      return Math.round((maxDev / mean) * 1000) / 10;
+    }
+
     stats() {
       return {
         sent: scheduler.sent,
@@ -384,6 +428,7 @@ export function createEngine({ backend, tex, scheduler, config = null, bodyFont 
         texDpr,
         canvasScale: backend.state?.dpr && texDpr ? canvasDpr / texDpr : 1,
         drawFps,
+        motionJitter: motionJitter(),
         latency: scheduler.latencyStats(),
         dropRate: scheduler.recentDropRate(),
       };

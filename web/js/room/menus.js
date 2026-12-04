@@ -218,11 +218,13 @@ export function registerMenus(S) {
       const p95 = Math.round(latency.p95 || 0);
       const clamp = stats.clamp || 0;
       const lagPeak = stats.lagPeak || 0;
+      const jitter = stats.motionJitter;
       const dropRate = (stats.dropRate || 0) * 100;
-      // 流畅度只看画面上的弹幕是否匀速：出帧率 + 时序追赶（集体顿/跳）。
+      // 流畅度只看画面上的弹幕是否匀速：出帧率 + 时序追赶 + 逐帧位移抖动。
       const drawLevel = !hasDanmaku || drawFps >= 50 ? 'good' : drawFps >= 30 ? 'warn' : 'bad';
       const clampLevel = !hasDanmaku || clamp === 0 ? 'good' : clamp <= 5 ? 'warn' : 'bad';
-      const smoothLevels = [drawLevel, clampLevel];
+      const jitterLevel = !hasDanmaku || jitter == null || jitter <= 5 ? 'good' : jitter <= 15 ? 'warn' : 'bad';
+      const smoothLevels = [drawLevel, clampLevel, jitterLevel];
       const smoothOverall = smoothLevels.includes('bad') ? 'bad' : smoothLevels.includes('warn') ? 'warn' : 'good';
       const smoothText = !hasDanmaku ? '无弹幕' : { good: '流畅', warn: '偶有卡顿', bad: '明显卡顿' }[smoothOverall];
       // 排队、延迟、丢弃是「拥塞程度」，与视觉流畅度分开评价，不混进同一个判级。
@@ -236,6 +238,7 @@ export function registerMenus(S) {
         <div><span>流畅度</span><b class="${smoothOverall}">${smoothText}</b></div>
         <div><span>弹幕出帧率</span><b class="${drawLevel}">${hasDanmaku ? `${drawFps} 帧/秒` : '无弹幕'}</b></div>
         <div><span>时序追赶</span><b class="${clampLevel}">${hasDanmaku ? `峰值 ${lagPeak} ms · 钳制 ${clamp} 次/秒` : '—'}</b></div>
+        <div><span>位移抖动</span><b class="${jitterLevel}">${hasDanmaku && jitter != null ? `${jitter.toFixed(1)}%` : '—'}</b></div>
         <div class="perf-sep"></div>
         <div><span>拥塞程度</span><b class="${congestionOverall}">${congestionText}</b></div>
         <div><span>上屏延迟 p95</span><b class="${latencyLevel}">${hasDanmaku ? `${p95} ms（中位 ${p50}）` : '—'}</b></div>
