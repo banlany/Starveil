@@ -71,6 +71,9 @@ export async function createBackendWebGPU(canvas) {
 
   const format = navigator.gpu.getPreferredCanvasFormat();
   const state = { width: 1, height: 1, dpr: 1, deviceWidth: 1, deviceHeight: 1 };
+  // 位图像素 → 画布像素的缩放比。位图按 texDpr 光栅化，画布按 canvasDpr 建，
+  // 两者不等时实例尺寸与描边余量都要按这个比例换算。
+  let sourceScale = 1;
   let configured = false;
 
   const module = device.createShaderModule({ code: SHADER });
@@ -252,7 +255,8 @@ export async function createBackendWebGPU(canvas) {
   }
 
   function resize(width, height, dpr) {
-    const next = Math.max(1, Math.min(3, dpr || 1));
+    // 画布可以低于 1（性能档位主动降分辨率），位图精度由 tex 侧单独控制。
+    const next = Math.max(0.5, Math.min(3, dpr || 1));
     if (configured && width === state.width && height === state.height && next === state.dpr) return;
     configured = true;
     state.width = width;
@@ -267,7 +271,35 @@ export async function createBackendWebGPU(canvas) {
     painted = true;
   }
 
-  function encodePass(encoder, loadOp, count) {
+  /// 本帧实例的实际包围盒。clear 仍作用整张画布（避免残影），但把光栅化锁到活动条带，
+  /// 弹幕只占屏幕上方一小条时，大片空 tile 不进入实例绘制。
+  function instanceBounds(count) {
+    if (!count) return null;
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    for (let i = 0; i < count; i += 1) {
+      const base = i * FLOATS_PER_INSTANCE;
+      const x = instanceData[base];
+      const y = instanceData[base + 1];
+      const w = instanceData[base + 2];
+      const h = instanceData[base + 3];
+      if (x < minX) minX = x;
+      if (y < minY) minY = y;
+      if (x + w > maxX) maxX = x + w;
+      if (y + h > maxY) maxY = y + h;
+    }
+    const x = Math.max(0, Math.floor(minX));
+    const y = Math.max(0, Math.floor(minY));
+    const right = Math.min(state.deviceWidth, Math.ceil(maxX));
+    const bottom = Math.min(state.deviceHeight, Math.ceil(maxY));
+    const w = right - x;
+    const h = bottom - y;
+    return w > 0 && h > 0 ? { x, y, w, h } : null;
+  }
+
+  function encodePass(encoder, loadOp, count, bounds) {
     const pass = encoder.beginRenderPass({
       colorAttachments: [
         {
@@ -278,6 +310,7 @@ export async function createBackendWebGPU(canvas) {
         },
       ],
     });
+    if (bounds) pass.setScissorRect(bounds.x, bounds.y, bounds.w, bounds.h);
     if (count > 0) {
       pass.setPipeline(pipeline);
       pass.setBindGroup(0, bindGroup);
@@ -289,7 +322,17 @@ export async function createBackendWebGPU(canvas) {
 
   function render(items, fixed, now, opacity) {
     while (retired.length) retired.pop().destroy();
+    // 空屏判定必须在任何实例缓冲准备/命令提交之前：连集合都空时直接跳过整条流水线。
+    if (!items.length && !fixed.length) {
+      if (!painted) return;
+      const encoder = device.createCommandEncoder();
+      encodePass(encoder, 'clear', 0, null);
+      device.queue.submit([encoder.finish()]);
+      painted = false;
+      return;
+    }
     const dpr = state.dpr;
+    const scale = sourceScale;
     // 缓冲要在写入前分配：分配会重置实例数组，放到 push 之后会把首帧数据清零。
     ensureBuffer(items.length + fixed.length);
     let count = 0;
@@ -301,8 +344,8 @@ export async function createBackendWebGPU(canvas) {
       const data = instanceData;
       data[base] = x;
       data[base + 1] = y;
-      data[base + 2] = entry.deviceW;
-      data[base + 3] = entry.deviceH;
+      data[base + 2] = entry.deviceW * scale;
+      data[base + 3] = entry.deviceH * scale;
       data[base + 4] = entry.gpuU0;
       data[base + 5] = entry.gpuV0;
       data[base + 6] = entry.gpuU1;
@@ -318,15 +361,16 @@ export async function createBackendWebGPU(canvas) {
         if (!item.tex || item.exitAt <= now) continue;
         const rawX = item.W - (item.v * ((item.frozenAt || now) - item.born)) / 1000;
         if (rawX > state.width || rawX + item.w < 0) continue;
-        const pad = item.tex.pad || 0;
+        const pad = Math.round((item.tex.pad || 0) * scale);
         push(item.tex, Math.round(rawX * dpr) - pad, Math.round(item.top * dpr) - pad, opacity);
       }
       for (const item of fixed) {
         if (!item.tex || item.exitAt <= now) continue;
-        const pad = item.tex.pad || 0;
+        const pad = Math.round((item.tex.pad || 0) * scale);
+        const w = item.tex.deviceW * scale;
         push(
           item.tex,
-          Math.round((state.deviceWidth - item.tex.deviceW) / 2),
+          Math.round((state.deviceWidth - w) / 2),
           Math.round(item.top * dpr) - pad,
           opacity,
         );
@@ -345,11 +389,12 @@ export async function createBackendWebGPU(canvas) {
     painted = count > 0;
 
     const encoder = device.createCommandEncoder();
+    const bounds = count > 0 ? instanceBounds(count) : null;
     if (count > 0) {
       device.queue.writeBuffer(instanceBuffer, 0, instanceData, 0, count * FLOATS_PER_INSTANCE);
-      encodePass(encoder, 'clear', count);
+      encodePass(encoder, 'clear', count, bounds);
     } else {
-      encodePass(encoder, 'clear', 0);
+      encodePass(encoder, 'clear', 0, null);
     }
     device.queue.submit([encoder.finish()]);
   }
@@ -373,5 +418,9 @@ export async function createBackendWebGPU(canvas) {
     device.destroy();
   }
 
-  return { name: 'webgpu', state, resize, render, clear, clearCache, upload, destroy };
+  function setSourceScale(scale) {
+    sourceScale = Math.max(0.25, Math.min(3, Number(scale) || 1));
+  }
+
+  return { name: 'webgpu', state, resize, setSourceScale, render, clear, clearCache, upload, destroy };
 }

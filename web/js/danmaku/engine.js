@@ -41,6 +41,9 @@ export function createEngine({ backend, tex, scheduler, config = null, bodyFont 
   let width = 1;
   let height = 1;
   let pixelRatio = 1;
+  // 位图光栅化 dpr 与画布合成 dpr 分开记：前者决定字形锐利度，后者决定显存带宽。
+  let texDpr = 1;
+  let canvasDpr = 1;
   // 上一帧的渲染耗时，弹幕性能面板读取。
   let lastTickMs = 0;
 
@@ -218,13 +221,16 @@ export function createEngine({ backend, tex, scheduler, config = null, bodyFont 
     const lines = Math.max(1, Number(settings.lines) || 10);
     const regionH = Math.min((height * area) / 100, Math.max(slotH, lines * slotH));
     const perf = profile();
-    // 先按像素比与档位取要，再按画布总像素回收，避免大屏上建出过大的合成层。
+    // 位图按档位 dprCap 光栅化，保持字形锐利；画布再乘 canvasScale 降低合成分辨率。
+    // 两者拆开后，降档只缩小「贴位图的那张画布」，不重新光栅化字形。
     const wanted = Math.min(pixelRatio, perf.dprCap);
     const fit = Math.sqrt(MAX_CANVAS_PIXELS / Math.max(1, width * height));
-    const dpr = Math.max(1, Math.min(wanted, fit));
+    texDpr = Math.max(1, Math.min(wanted, fit));
+    canvasDpr = Math.max(0.5, Math.min(3, texDpr * perf.canvasScale));
     tex.setPerf?.(settings.perf);
-    tex.setDpr(dpr);
-    backend.resize(width, height, dpr);
+    tex.setDpr(texDpr);
+    backend.resize(width, height, canvasDpr);
+    backend.setSourceScale?.(canvasDpr / texDpr);
     scheduler.configure({
       width,
       height,
@@ -353,6 +359,8 @@ export function createEngine({ backend, tex, scheduler, config = null, bodyFont 
         canvasWidth: backend.state?.deviceWidth || 0,
         canvasHeight: backend.state?.deviceHeight || 0,
         dpr: backend.state?.dpr || 1,
+        texDpr,
+        canvasScale: backend.state?.dpr && texDpr ? canvasDpr / texDpr : 1,
       };
     },
     destroy() {

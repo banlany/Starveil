@@ -70,6 +70,12 @@
 帧率上限 `fps` 在主线程按 `interval * 0.9` 抽帧；`fps: 0` 跟随屏幕刷新率。
 `enabled: false` 时主线程停止发 `tick`，渲染线程清屏并清空队列。
 
+**时序平滑**：视频硬解码走独立通路，帧到达时刻与 rAF 不同源。视频链路偶发阻塞时，rAF 照常推进，
+但画面晚一拍输出；若直接把真实 `now` 交给引擎，阻塞结束那一帧全体弹幕会一起猛跳一大段。主线程在
+`loop()` 里限制单帧推进量（≤34 ms，约两帧），欠账以每帧 2 ms 慢慢追回，上限 150 ms。位置仍由
+`x = W − v·(now−born)/1000` 在无状态时钟上算出，平滑只作用在送进 `tick` 的时钟，不引入帧间累积漂移。
+停帧恢复时清空平滑状态，不把暂停前欠下的账带进来。
+
 ## 4. 配置
 
 `config.js` 的 `FALLBACK_CONFIG` 是引擎默认值；`store.js` 的 `DEFAULTS.danmaku` 是持久化默认值。
@@ -92,11 +98,17 @@
 | `emoji` | 关闭时整条按文本处理 |
 | `safeTop` / `safeBottom` | 房间页写到容器留白，不进引擎 |
 
-| 性能档 | DPR 上限 | `minSpace` | 描边 |
-| --- | --- | --- | --- |
-| `balanced` | 桌面 3 / 移动 2 | 26 | 开 |
-| `smooth` | 1.75 | 22 | 开 |
-| `ultra` | 1.25 | 18 | 关 |
+| 性能档 | 位图 DPR 上限 | 画布缩放 | `minSpace` | 描边 |
+| --- | --- | --- | --- | --- |
+| `balanced` | 桌面 3 / 移动 2 | 1 | 26 | 开 |
+| `smooth` | 1.75 | 0.75 | 22 | 开 |
+| `ultra` | 1.25 | 0.5 | 18 | 关 |
+
+**位图精度 ≠ 画布精度**：位图按 DPR 上限光栅化，保持字形锐利；画布在这个基础上再乘「画布缩放」，
+只缩小「把一堆位图贴上去」的那张合成层。每帧搬运的像素按缩放系数平方下降，4K + dpr 2 上收益最明显，
+而字形仍按原档位光栅化、不会跟着糊。`engine.applyConfig()` 先用 `MAX_CANVAS_PIXELS` 回收位图 DPR，
+再乘缩放得画布 DPR（最低 0.5）。两个后端都实现 `setSourceScale()`：WebGPU 按它换算实例尺寸与描边余量，
+Canvas 2D 在缩放时开平滑、1:1 时保留整数像素快路径。切换档位会重建位图缓存与画布。
 
 **热更新**：入队时生成样式与尺寸快照，之后只读。改字号、字体、字重、描边、速度、区域、行数、
 表情档位只影响后续弹幕；屏上弹幕按自己的快照跑完。字号变化按新 `slotH` 重建分桶索引，
@@ -217,14 +229,19 @@ v      = vBase * (1 + 0.35 * min(1, w / (0.6 * W)))
 
 ## 9. WebGPU 后端
 
-- 2048² 图集，四边各留 1 px gutter；每条弹幕一个实例（原点、尺寸、UV、alpha），
+- 1024² 起步、按需扩容到 4096² 的图集，四边各留 1 px gutter；每条弹幕一个实例（原点、尺寸、UV、alpha），
   一次 `draw(4, 条数)` 画完。实例缓冲按 36 字节/条增长，在写入实例数据前分配。
 - `copyExternalImageToTexture` 带 `premultipliedAlpha: true`；画布 `alphaMode: 'premultiplied'`，
   混合为 `one / one-minus-src-alpha`。
 - 图集放满时重建图集并递增版本号，`render` 在同一帧重填实例数据，让重建前已写入的 UV 按新图集重传；
   每帧最多重建一次，放不下的条目本帧跳过。位图缓存不清空。
 - `getContext('webgpu')` 在初始化最后一步，拿到后画布不能回退 2D。
-- `resize()` 在尺寸与 DPR 未变时直接返回；无实例时仍提交一次清屏。
+- `resize()` 在尺寸与 DPR 未变时直接返回；画布 DPR 可低于 1（性能档位主动降分辨率）。
+- **空屏短路提前**：滚动与固定集合都为空时，在任何实例缓冲准备与命令提交之前直接返回；
+  上一帧画过、这一帧清空的，只提交一次清屏并复位 `painted`。
+- **包围盒裁剪**：`instanceBounds()` 求本帧全部实例的像素并集，`setScissorRect()` 把实例绘制锁到
+  弹幕活动条带。`loadOp: clear` 仍作用整张画布以避免上一帧残影，裁剪只减少实例光栅化的片元范围；
+  弹幕稀疏地集中在顶部时，大片区域不进入绘制。
 
 ## 10. 调试与校验
 
@@ -232,6 +249,8 @@ v      = vBase * (1 + 0.35 * min(1, w / (0.6 * W)))
   `items` / `fixed` / `sent` / `active` / `queued` / `dropped` / `cached` / `backend` /
   `engine`（仅主线程回退）/ `worker` / `hitTest()` / `update()` / `send()` / `clear()` / `stats()`。
 - `stats` 每秒回传一次；Worker 路径的统计是异步快照。
+- 引擎 `stats()` 另含 `tick`（上一帧渲染耗时）、`canvasWidth` / `canvasHeight`、`dpr`（画布）、
+  `texDpr`（位图）与 `canvasScale`（画布/位图比），可核对分辨率档位是否按预期生效。
 - 主线程回退时 `engine.clock` 是最近一帧的时间戳；命中判定按它计算，限帧时与 `performance.now()` 有偏差。
 - `node tools/check-skin.mjs --verbose` 校验组件 CSS 变量契约，弹幕改动不影响它。
 - 前端资源在 dev 也编译进二进制，改完 JS 必须重跑 `cargo build`；只重启 exe 不生效。

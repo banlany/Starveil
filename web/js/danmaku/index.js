@@ -54,6 +54,12 @@ export function createDanmakuLayer(container, video, config = null) {
   // 停帧期间累计的墙钟时长；引擎只看到连续的帧时钟，恢复后弹幕不跳位。
   let clockOffset = 0;
   let pauseStarted = null;
+  // 平滑帧时钟：视频解码链路偶尔阻塞时，rAF 照常走但画面晚一拍输出。
+  // 直接把真实 now 交给引擎，弹幕会在阻塞结束那一帧集体猛跳。这里限制单帧推进量，
+  // 欠下的时间每帧少量追回；x 公式仍只依赖传入的时钟，无状态特性不变。
+  let smoothNow = 0;
+  let lastRealNow = 0;
+  let clockLag = 0;
   let stats = { sent: 0, active: 0, queued: 0, dropped: 0, cached: 0, backend: '' };
 
   // 表情只加载一次，位图交给渲染线程。
@@ -232,6 +238,10 @@ export function createDanmakuLayer(container, video, config = null) {
     clockOffset += performance.now() - pauseStarted;
     pauseStarted = null;
     lastPaint = 0;
+    // 恢复后从当前真实时间重新起步，不把暂停前欠下的账带进来。
+    smoothNow = 0;
+    lastRealNow = 0;
+    clockLag = 0;
   }
 
   function frameWanted() {
@@ -273,7 +283,22 @@ export function createDanmakuLayer(container, video, config = null) {
       if (gap > frameMax) frameMax = gap;
     }
     frameLast = now;
-    const frameNow = now - clockOffset;
+    const realNow = now - clockOffset;
+    let frameNow;
+    if (!smoothNow || !lastRealNow || realNow <= lastRealNow) {
+      frameNow = realNow;
+    } else {
+      const gap = realNow - lastRealNow;
+      // 卡顿帧最多推进两帧的量，欠下的时间每帧只补 2ms。
+      // 弹幕因此平滑地追赶，而不是在画面恢复那一帧集体跳一大段。
+      const step = Math.min(gap, 34);
+      clockLag = Math.min(clockLag + Math.max(gap - step, 0), 150);
+      const catchUp = Math.min(clockLag, 2);
+      clockLag -= catchUp;
+      frameNow = smoothNow + step + catchUp;
+    }
+    lastRealNow = realNow;
+    smoothNow = frameNow;
     const fps = Number(settings.fps) || 0;
     const interval = fps >= 10 ? 1000 / fps : 0;
     if (interval && lastPaint && frameNow - lastPaint < interval * 0.9) return;
@@ -432,6 +457,8 @@ export function createDanmakuLayer(container, video, config = null) {
         canvasWidth: stats.canvasWidth || 0,
         canvasHeight: stats.canvasHeight || 0,
         dpr: stats.dpr || window.devicePixelRatio || 1,
+        texDpr: stats.texDpr || 1,
+        canvasScale: stats.canvasScale || 1,
         videoWidth: video?.videoWidth || 0,
         videoHeight: video?.videoHeight || 0,
         videoDropped: Number(quality.droppedVideoFrames) || 0,
