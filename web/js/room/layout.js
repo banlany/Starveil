@@ -185,7 +185,6 @@ export function registerLayout(S) {
     if (!list.length) return 0;
     if (mode === 'auto') return fallback;
     if (mode === 'highest') return 0;
-    if (mode === 'lowest') return list.length - 1;
     const keywords = {
       // 键名与设置页的 valueMap 保持一致（不能是纯数字，见那边的注释）。
       fullhd: ['1080', '超清', '蓝光', '原画'],

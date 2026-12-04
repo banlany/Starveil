@@ -1,7 +1,7 @@
 // 弹幕调度：队列、轨道避让、速度、回收。
 // 不依赖 DOM 与 canvas，主线程与 Worker 共用。
 
-import { LINE_HEIGHT_RATIO } from './config.js';
+import { LINE_HEIGHT_RATIO, QUEUE_WAIT_DEFAULT, QUEUE_WAIT_MIN } from './config.js';
 
 /// 宽度中位数的样本数。
 const WIDTH_SAMPLES = 64;
@@ -50,7 +50,7 @@ function compact(list, keep) {
  * @param {object} options
  * @param {number} options.maxWait 排队上限（毫秒），超时丢弃
  */
-export function createScheduler({ maxWait = 1200 } = {}) {
+export function createScheduler({ maxWait = QUEUE_WAIT_DEFAULT } = {}) {
   // 相交查询复用同一个数组与递增标记，避免每次判定分配 Set。
   const scratch = [];
   let mark = 0;
@@ -113,7 +113,7 @@ export function createScheduler({ maxWait = 1200 } = {}) {
     if (next.regionH !== undefined) state.regionH = Math.max(0, next.regionH);
     if (next.minSpace !== undefined) state.minSpace = Math.max(0, next.minSpace);
     if (next.duration !== undefined) state.duration = Math.max(3, Math.min(20, next.duration));
-    if (next.maxWait !== undefined) state.maxWait = Math.max(100, next.maxWait);
+    if (next.maxWait !== undefined) state.maxWait = Math.max(QUEUE_WAIT_MIN, next.maxWait);
     if (state.slotH !== prevSlot || state.regionH !== prevRegion || state.height !== prevHeight) reindex();
   }
 

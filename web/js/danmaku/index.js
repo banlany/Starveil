@@ -4,7 +4,7 @@
 //   ← ready / backend / stats / image-needed
 // 不支持 OffscreenCanvas 时退回主线程渲染，行为一致。
 
-import { FALLBACK_CONFIG } from './config.js';
+import { FALLBACK_CONFIG, QUEUE_WAIT_DEFAULT } from './config.js';
 import { createEngine } from './engine.js';
 import { createScheduler } from './scheduler.js';
 import { createTextCache } from './tex.js';
@@ -130,7 +130,7 @@ export function createDanmakuLayer(container, video, config = null) {
     engine = createEngine({
       backend,
       tex: createTextCache({ dpr, perf: settings.perf }),
-      scheduler: createScheduler({ maxWait: Number(settings.queueWait) || 1200 }),
+      scheduler: createScheduler({ maxWait: Number(settings.queueWait) || QUEUE_WAIT_DEFAULT }),
       config: settings,
       bodyFont,
       onImageNeeded: (url) => ensureImage(url),

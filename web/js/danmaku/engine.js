@@ -2,7 +2,14 @@
 // 主线程（回退）与 Worker（默认）共用同一份实现。
 // 时钟由外部驱动：主线程每帧发一次 tick，位置全部按时间戳计算。
 
-import { FALLBACK_CONFIG, BIG_EMOJI_LINE_OPTIONS, LINE_HEIGHT_RATIO, PERF_PROFILES } from './config.js';
+import {
+  FALLBACK_CONFIG,
+  BIG_EMOJI_LINE_OPTIONS,
+  LINE_HEIGHT_RATIO,
+  PERF_PROFILES,
+  QUEUE_WAIT_DEFAULT,
+  QUEUE_WAIT_MIN,
+} from './config.js';
 import { lineHeightFor } from './scheduler.js';
 import { plainEmoticonText } from './emoticon-text.js';
 
@@ -242,7 +249,7 @@ export function createEngine({ backend, tex, scheduler, config = null, bodyFont 
       regionH,
       minSpace: perf.minSpace,
       duration: clamp(Number(settings.speed) || 8, 3, 20),
-      maxWait: clamp(Number(settings.queueWait) || 1200, 200, 10000),
+      maxWait: clamp(Number(settings.queueWait) || QUEUE_WAIT_DEFAULT, QUEUE_WAIT_MIN, 10000),
     });
   }
 

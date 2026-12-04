@@ -87,7 +87,7 @@ export const DEFAULT_SETTINGS = {
   player: {
     autoFullscreen: false,
     rememberQuality: true,
-    // 默认清晰度：auto / highest / 1080 / 720 / 480 / smooth；开启「记住清晰度」时以记住的为准。
+    // 默认清晰度：auto / highest / fullhd / hd / sd / smooth；开启「记住清晰度」时以记住的为准。
     defaultQuality: 'auto',
     // 图形设备：auto 跟随系统 / low 核显 / high 独显 / off 软件渲染。仅 Windows 生效，重启后应用。
     gpu: 'auto',

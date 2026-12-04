@@ -5,7 +5,11 @@ import { IS_MOBILE } from '../platform.js';
 /// 行高倍数：字号乘以它就是槽高，显示区域与避让都按它计算。
 export const LINE_HEIGHT_RATIO = 1.35;
 
-/// 兜底默认值，与 store.js 的 DEFAULTS.danmaku 一致。
+/// 排队等待上限：引擎、主线程与 Worker 共用同一套默认值与下限。
+export const QUEUE_WAIT_DEFAULT = 1200;
+export const QUEUE_WAIT_MIN = 200;
+
+/// 兜底默认值，与 store.js 的 DEFAULTS.danmaku 一致；fps 0 表示跟随屏幕。
 export const FALLBACK_CONFIG = {
   font: 20,
   // 空串表示跟随界面字体（取 body 计算值）。
@@ -17,11 +21,11 @@ export const FALLBACK_CONFIG = {
   speed: 8,
   stroke: true,
   strokeWidth: 2,
-  fps: 60,
+  fps: 0,
   perf: 'balanced',
   emoji: true,
   bigEmojiLines: 2,
-  queueWait: 1200,
+  queueWait: QUEUE_WAIT_DEFAULT,
   // auto：能用 WebGPU 就用，否则退回 Canvas 2D。
   renderer: 'auto',
 };

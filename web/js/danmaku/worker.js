@@ -6,6 +6,7 @@ import { createScheduler } from './scheduler.js';
 import { createTextCache } from './tex.js';
 import { createBackend2D } from './backend-2d.js';
 import { createBackendWebGPU } from './backend-webgpu.js';
+import { QUEUE_WAIT_DEFAULT } from './config.js';
 
 let engine = null;
 let backend = null;
@@ -80,7 +81,7 @@ async function handle(message) {
       engine = createEngine({
         backend,
         tex: createTextCache({ dpr: message.dpr, perf: message.config.perf }),
-        scheduler: createScheduler({ maxWait: Number(message.config.queueWait) || 1200 }),
+        scheduler: createScheduler({ maxWait: Number(message.config.queueWait) || QUEUE_WAIT_DEFAULT }),
         config: message.config,
         bodyFont: message.bodyFont,
         onImageNeeded: (url) => post('image-needed', { url }),
