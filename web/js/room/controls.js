@@ -180,8 +180,8 @@ export function initControls(S) {
   S.$('footer-follow').addEventListener('click', S.onFollowClick);
   S.$('chat-follow').addEventListener('click', S.onFollowClick);
   S.$('footer-tag').addEventListener('click', S.onTagClick);
-  S.$('room-share').addEventListener('click', S.shareRoom);
-  S.$('footer-share').addEventListener('click', S.shareRoom);
+  S.$('room-share').addEventListener('click', S.copyRoomLink);
+  S.$('footer-share').addEventListener('click', S.copyRoomLink);
   S.$('footer-refresh').addEventListener('click', () => S.manualRefreshStream());
   S.$('room-more').addEventListener('click', S.showMoreMenu);
   S.$('chat-collapse').addEventListener('click', () => S.setChatCollapsed(true));

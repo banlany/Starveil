@@ -50,6 +50,7 @@ import {
   saveJsonFile,
   toast,
 } from './settings/shared.js';
+import { SCALE_MODES, objectFitFor } from '../room/config.js';
 import { paintHistory } from './settings/history.js';
 import { paintLink } from './settings/link.js';
 import { paintAbout, paintLicenses, paintDisclaimer } from './settings/about.js';
@@ -980,7 +981,7 @@ function detailSections(key, ctx, repaint) {
             { type: 'switch', key: 'player.autoSwitchLine', title: '播放失败自动换线', desc: '当前线路连续失败时自动尝试下一条' },
             { type: 'switch', key: 'player.autoRefresh', title: '直播流自动刷新', desc: '长时间播放后重新获取直链，避免地址过期' },
             { type: 'switch', key: 'player.forceHttps', title: '强制 HTTPS', desc: '把平台下发的 http 链接改为 https（部分 CDN 不支持时请关闭）' },
-            { type: 'select', key: 'player.scaleMode', title: '画面尺寸', valueMap: { contain: '适应', cover: '铺满', fill: '拉伸' }, onChange: (value) => applyScaleMode(value) },
+            { type: 'select', key: 'player.scaleMode', title: '画面尺寸', valueMap: Object.fromEntries(SCALE_MODES), onChange: (value) => applyScaleMode(value) },
           ],
         },
         {
@@ -1154,8 +1155,7 @@ function applyCardSize(size) {
 
 function applyScaleMode(mode) {
   const player = document.getElementById('player');
-  if (!player) return;
-  player.style.objectFit = mode === 'cover' ? 'cover' : mode === 'fill' ? 'fill' : 'contain';
+  if (player) player.style.objectFit = objectFitFor(mode);
 }
 
 // ---------------------------------------------------------------- 特殊页

@@ -16,6 +16,7 @@ import {
   toggleTheme,
 } from './store.js';
 import { dismissOverlays, escapeHtml, openModal, toast } from './ui.js';
+import { webdavUrl } from './pages/settings/shared.js';
 import { renderHome } from './pages/home.js';
 import { renderCategory } from './pages/category.js';
 import { renderCategoryRooms } from './pages/category-rooms.js';
@@ -1046,8 +1047,7 @@ async function setupWindowState() {
 async function autoPullSync() {
   const config = state.settings.sync?.webdav;
   if (!config?.autoPull || !config.url) return;
-  const path = String(config.path || 'starveil-sync.json').trim().replace(/^\/+/, '');
-  const url = config.url.endsWith('/') ? `${config.url}${path}` : `${config.url}/${path}`;
+  const url = webdavUrl(config);
   try {
     const payload = await api.webdavDownload(url, config.username, config.password, config.insecureTls);
     const bundle = JSON.parse(payload.content);

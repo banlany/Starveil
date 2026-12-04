@@ -44,12 +44,7 @@ export function createDanmakuLayer(container, video, config = null) {
   let lastStats = 0;
   let running = false;
   let idle = false;
-  // 主线程帧统计：性能面板每秒取一次。
-  let frameCount = 0;
-  let frameSlow = 0;
-  let frameMax = 0;
-  let frameLast = 0;
-  let frameSample = { fps: 0, slow: 0, maxGap: 0 };
+  // 最近一帧的墙钟时刻：用于判断弹幕层是否已经停帧（idle）。
   let lastFrameWall = 0;
   // 停帧期间累计的墙钟时长；引擎只看到连续的帧时钟，恢复后弹幕不跳位。
   let clockOffset = 0;
@@ -249,8 +244,6 @@ export function createDanmakuLayer(container, video, config = null) {
     clockOffset += performance.now() - pauseStarted;
     pauseStarted = null;
     lastPaint = 0;
-    // 暂停期间 rAF 停止，恢复后首帧不能再拿旧 frameLast 算间隔。
-    frameLast = 0;
     // 恢复后从当前真实时间重新起步，不把暂停前欠下的账带进来。
     smoothNow = 0;
     lastRealNow = 0;
@@ -290,14 +283,7 @@ export function createDanmakuLayer(container, video, config = null) {
       return;
     }
     raf = requestAnimationFrame(loop);
-    frameCount += 1;
     lastFrameWall = performance.now();
-    if (frameLast) {
-      const gap = now - frameLast;
-      if (gap > 34) frameSlow += 1;
-      if (gap > frameMax) frameMax = gap;
-    }
-    frameLast = now;
     const realNow = now - clockOffset;
     let frameNow;
     if (!smoothNow || !lastRealNow || realNow <= lastRealNow) {
@@ -322,10 +308,6 @@ export function createDanmakuLayer(container, video, config = null) {
     lastPaint = frameNow;
     if (frameNow - lastStats > 1000) {
       lastStats = frameNow;
-      frameSample = { fps: frameCount, slow: frameSlow, maxGap: Math.round(frameMax) };
-      frameCount = 0;
-      frameSlow = 0;
-      frameMax = 0;
       timingSample = { clamp: clampHits, lagPeak: Math.round(lagPeak), lagNow: Math.round(clockLag) };
       clampHits = 0;
       lagPeak = 0;
@@ -479,9 +461,6 @@ export function createDanmakuLayer(container, video, config = null) {
         clamp: idleNow ? 0 : timingSample.clamp,
         lagPeak: idleNow ? 0 : timingSample.lagPeak,
         lagNow: idleNow ? 0 : timingSample.lagNow,
-        fps: idleNow ? 0 : frameSample.fps,
-        slow: idleNow ? 0 : frameSample.slow,
-        maxGap: idleNow ? 0 : frameSample.maxGap,
         canvasWidth: stats.canvasWidth || 0,
         canvasHeight: stats.canvasHeight || 0,
         dpr: stats.dpr || window.devicePixelRatio || 1,

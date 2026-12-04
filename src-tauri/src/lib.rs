@@ -1450,17 +1450,6 @@ fn shutdown_all(app: &AppHandle) {
     }
 }
 
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-struct DebugStats {
-    cores: usize,
-    sessions: usize,
-    proxy_targets: usize,
-    proxy_connections: usize,
-    danmaku_running: bool,
-    lan_running: bool,
-}
-
 
 // ---------------------------------------------------------------- 剪贴板 / 浏览器
 
@@ -2139,7 +2128,6 @@ pub fn run() {
             start_danmaku,
             stop_danmaku,
             leave_room,
-            debug_stats,
             send_danmaku,
             copy_text,
             open_url,

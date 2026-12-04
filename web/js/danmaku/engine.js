@@ -404,9 +404,6 @@ export function createEngine({ backend, tex, scheduler, config = null, bodyFont 
     get clock() {
       return clock;
     },
-    hitTest(x, y, now) {
-      return scheduler.hitTest(x, y, now);
-    },
   };
 
   return api;

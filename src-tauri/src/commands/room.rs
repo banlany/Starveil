@@ -175,16 +175,3 @@ pub(crate) async fn play(
     let tag = format!("play {key} #{index}");
     traced(&tag, play_task(state, key, index, audio_only, force_https).await)
 }
-
-/// 资源计数：核对进出直播间与退出应用后线程、会话、连接是否归零。
-#[tauri::command]
-pub(crate) fn debug_stats(state: State<'_, AppState>) -> DebugStats {
-    DebugStats {
-        cores: state.cores.lock().map(|map| map.len()).unwrap_or(0),
-        sessions: state.sessions.lock().map(|map| map.len()).unwrap_or(0),
-        proxy_targets: state.proxy_targets.lock().map(|map| map.len()).unwrap_or(0),
-        proxy_connections: state.proxy.sockets.lock().map(|map| map.len()).unwrap_or(0),
-        danmaku_running: state.danmaku.lock().map(|slot| slot.is_some()).unwrap_or(false),
-        lan_running: state.lan.is_running(),
-    }
-}

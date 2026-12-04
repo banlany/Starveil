@@ -6,7 +6,7 @@ import { IS_MOBILE } from '../platform.js';
 import { saveSettings, state } from '../store.js';
 import { escapeHtml, openMenu, openModal, toast } from '../ui.js';
 import * as cfg from './config.js';
-const { SCALE_MODES } = cfg;
+const { SCALE_MODES, objectFitFor } = cfg;
 
 export function registerMenus(S) {
   // 弹幕性能浮窗拖动后的位置，重开时沿用。
@@ -94,17 +94,6 @@ export function registerMenus(S) {
     table.className = 'info-table';
     body.appendChild(table);
 
-    /// 当前已缓冲到的位置比播放点靠后多少秒。
-    function bufferedAhead() {
-      let end = 0;
-      for (let index = 0; index < S.video.buffered.length; index += 1) {
-        if (S.video.buffered.start(index) <= S.video.currentTime && S.video.currentTime <= S.video.buffered.end(index)) {
-          end = Math.max(end, S.video.buffered.end(index));
-        }
-      }
-      return Math.max(0, end - S.video.currentTime);
-    }
-
     // 帧率只能靠「两次采样之间解码了多少帧」算：mpegts 只给累计帧数。
     let lastFrames = 0;
     let lastAt = 0;
@@ -137,7 +126,7 @@ export function registerMenus(S) {
           : S.video.readyState >= 2
             ? '缓冲中'
             : '等待数据';
-      const ahead = bufferedAhead();
+      const ahead = S.bufferedAhead();
       const qualityInfo = typeof S.video.getVideoPlaybackQuality === 'function' ? S.video.getVideoPlaybackQuality() : null;
       const decoded = Number(qualityInfo?.totalVideoFrames) || 0;
       const dropped = Number(qualityInfo?.droppedVideoFrames) || 0;
@@ -421,7 +410,7 @@ export function registerMenus(S) {
     return text.length > 8 ? `${text.slice(0, 8)}…` : text;
   }
   function applyScaleMode(mode) {
-    const fit = mode === 'cover' ? 'cover' : mode === 'fill' ? 'fill' : 'contain';
+    const fit = objectFitFor(mode);
     S.video.style.objectFit = fit;
     // 同屏时台前是 B，两路共用同一个缩放方式，切档位才看不出差异。
     S.videoB.style.objectFit = fit;

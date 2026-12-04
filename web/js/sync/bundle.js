@@ -9,6 +9,7 @@ import {
   ACCOUNT_PLATFORMS,
   applyTheme,
   clone,
+  DEFAULT_SETTINGS,
   collectAccounts,
   followKey,
   HISTORY_LIMIT,
@@ -87,17 +88,16 @@ export function bundleScope() {
   return { included, excluded };
 }
 
-/// 读当前设置里的同步取舍。默认值写在这里，设置页只负责翻开关。
+/// 读当前设置里的同步取舍。默认值只来自 store.js 的 DEFAULT_SETTINGS.sync。
 function bundleOptions() {
   const sync = state.settings?.sync ?? {};
+  const fallback = DEFAULT_SETTINGS.sync;
   return {
-    // 观看记录与统计、外观、弹幕设置默认跟着走，只有显式关掉才不带。
-    includeHistory: sync.includeHistory !== false,
-    includeAppearance: sync.includeAppearance !== false,
-    includeDanmaku: sync.includeDanmaku !== false,
-    includeShield: sync.includeShield !== false,
-    // Cookie 默认不带，需用户显式开启。
-    includeAccounts: sync.includeAccounts === true,
+    includeHistory: sync.includeHistory ?? fallback.includeHistory,
+    includeAppearance: sync.includeAppearance ?? fallback.includeAppearance,
+    includeDanmaku: sync.includeDanmaku ?? fallback.includeDanmaku,
+    includeShield: sync.includeShield ?? fallback.includeShield,
+    includeAccounts: sync.includeAccounts ?? fallback.includeAccounts,
   };
 }
 

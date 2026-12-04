@@ -58,7 +58,8 @@ export function registerChatTabs(S) {
         }
       }
     };
-    await Promise.all(Array.from({ length: Math.min(4, list.length) }, worker));
+    const limit = Math.max(1, Math.min(8, Number(state.settings.follow?.threads) || 4));
+    await Promise.all(Array.from({ length: Math.min(limit, list.length) }, worker));
     S.session.followRefreshing = false;
     if (S.session.tab === 'follow') renderChatTab();
     toast('关注直播状态已刷新', 'success');

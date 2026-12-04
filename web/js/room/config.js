@@ -27,3 +27,8 @@ export const SCALE_MODES = [
   ['cover', '铺满'],
   ['fill', '拉伸'],
 ];
+
+/// 模式 → CSS object-fit。设置页与直播间共用这一份映射。
+export function objectFitFor(mode) {
+  return mode === 'cover' ? 'cover' : mode === 'fill' ? 'fill' : 'contain';
+}

@@ -166,9 +166,6 @@ export function registerRoomInfo(S) {
       toast(`打开失败：${error}`, 'error');
     }
   }
-  function shareRoom() {
-    copyText(S.session.detail?.url || roomUrl(S.session.platform, S.session.roomId), '直播间链接已复制');
-  }
   function copyRoomLink() {
     copyText(S.session.detail?.url || roomUrl(S.session.platform, S.session.roomId), '直播间链接已复制');
   }
@@ -192,5 +189,5 @@ export function registerRoomInfo(S) {
       copyText(current, '直播流地址已复制（只有声音）');
     }
   }
-  Object.assign(S, { audienceStat, renderRoomHeader, renderChatMeta, renderChatStats, applyRoomStats, switchToNextRoom, refreshRoomInfo, renderFollowState, onFollowClick, onTagClick, copyText, openExternal, shareRoom, copyRoomLink, copyStream });
+  Object.assign(S, { audienceStat, renderRoomHeader, renderChatMeta, renderChatStats, applyRoomStats, switchToNextRoom, refreshRoomInfo, renderFollowState, onFollowClick, onTagClick, copyText, openExternal, copyRoomLink, copyStream });
 }
