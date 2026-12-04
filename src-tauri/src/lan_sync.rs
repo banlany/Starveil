@@ -193,7 +193,10 @@ impl LanSync {
         // `on_datagram` 会按设备 id 丢掉，不用另开一个发送 socket。
         let _ = udp.set_broadcast(true);
         let _ = udp.set_read_timeout(Some(Duration::from_millis(150)));
-        let _ = listener.set_nonblocking(true);
+        // 非阻塞失败会让 accept() 永久占住线程，stop() 的 join 再也无法返回。
+        listener
+            .set_nonblocking(true)
+            .map_err(|error| format!("设置局域网监听非阻塞失败: {error}"))?;
 
         self.running.store(true, Ordering::SeqCst);
         *self.error.lock().unwrap() = None;
@@ -684,7 +687,7 @@ fn cors_headers(origin: Option<&str>) -> String {
         Some(origin) if ALLOWED_ORIGINS.contains(&origin) => format!(
             "Access-Control-Allow-Origin: {origin}\r\n\
              Access-Control-Allow-Methods: GET, POST, OPTIONS\r\n\
-             Access-Control-Allow-Headers: content-type, x-starveil-token\r\n\
+             Access-Control-Allow-Headers: content-type, x-starveil-token, x-starveil-protocol\r\n\
              Access-Control-Max-Age: 600\r\n\
              Vary: Origin\r\n"
         ),

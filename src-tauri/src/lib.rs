@@ -403,7 +403,8 @@ fn url_expire_secs(url: &str) -> Option<u64> {
 fn start_proxy() -> (u16, Arc<Mutex<HashMap<String, ProxyTarget>>>, ProxyRuntime) {
     let listener = TcpListener::bind("127.0.0.1:0").expect("启动本地流代理失败");
     let port = listener.local_addr().expect("读取代理端口失败").port();
-    let _ = listener.set_nonblocking(true);
+    // 与上面的 bind/local_addr 一致：失败直接中止，不能静默让 accept 永久阻塞。
+    listener.set_nonblocking(true).expect("设置代理监听非阻塞失败");
     let targets = Arc::new(Mutex::new(HashMap::new()));
     let sockets = Arc::new(Mutex::new(HashMap::new()));
     let stop = Arc::new(AtomicBool::new(false));
@@ -1381,10 +1382,18 @@ async fn start_danmaku_task(
         session.stop();
     });
 
-    if let Ok(mut slot) = state.danmaku.lock() {
-        *slot = Some(DanmakuRuntime { stop, handle, key });
+    // 锁中毒时不能把 handle 丢掉：那会让弹幕线程脱离管理、再也无法停止。
+    match state.danmaku.lock() {
+        Ok(mut slot) => {
+            *slot = Some(DanmakuRuntime { stop, handle, key });
+            Ok(())
+        }
+        Err(_) => {
+            stop.store(true, Ordering::Relaxed);
+            let _ = handle.join();
+            Err("弹幕状态锁失效".to_string())
+        }
     }
-    Ok(())
 }
 
 /// 轮询间隔可中断：每 20ms 检查一次停止标记。
