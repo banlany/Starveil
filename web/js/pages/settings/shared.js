@@ -8,7 +8,7 @@ export { OVERRIDE_GROUPS, formatOverride } from '../../theme/overrides.js';
 export { addEnterClass } from '../../motion.js';
 export { installSkinPack, removeSkinPack, templatePack } from '../../theme/pack.js';
 export { buildBundle, bundleScope, importData } from '../../sync/bundle.js';
-export { DANMAKU_PRESETS, FPS_OPTIONS, PERF_OPTIONS, RENDERER_OPTIONS } from '../../danmaku/config.js';
+export { DANMAKU_PRESETS, FPS_OPTIONS, PERF_OPTIONS, RENDERER_OPTIONS, DANMAKU_SPEED_OPTIONS } from '../../danmaku/config.js';
 export { BUFFER_PRESETS } from '../../player-buffer.js';
 export { IS_MOBILE } from '../../platform.js';
 export { openFontPicker, fontLabelOf } from '../../font-picker.js';

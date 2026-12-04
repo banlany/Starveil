@@ -18,7 +18,7 @@ export const FALLBACK_CONFIG = {
   opacity: 95,
   area: 40,
   lines: 10,
-  speed: 8,
+  speed: 'normal',
   stroke: true,
   strokeWidth: 2,
   fps: 0,
@@ -39,6 +39,26 @@ export const RENDERER_OPTIONS = [
 
 /// 大表情可选行数（1 行 = 一个槽高），设置页与直播间共用。
 export const BIG_EMOJI_LINE_OPTIONS = [1, 2, 3, 4, 5];
+
+/// 滚动速度档位：CSS 像素/秒，与屏幕宽度无关。
+/// 同一档位在任何设备上速度一致，屏幕越宽横穿越久（与 B 站行为一致）。
+export const DANMAKU_SPEED_OPTIONS = [
+  { value: 'slowest', label: '最慢', px: 100 },
+  { value: 'slow', label: '慢', px: 160 },
+  { value: 'normal', label: '适中', px: 240 },
+  { value: 'fast', label: '快', px: 360 },
+  { value: 'fastest', label: '最快', px: 520 },
+];
+
+/// 档位值 → 像素/秒。
+export const SPEED_PX = Object.fromEntries(
+  DANMAKU_SPEED_OPTIONS.map(({ value, px }) => [value, px]),
+);
+
+/// 档位值 → 显示名。
+export const SPEED_LABEL = Object.fromEntries(
+  DANMAKU_SPEED_OPTIONS.map(({ value, label }) => [value, label]),
+);
 
 /// 性能档位：只调整绘制成本，不改字号、颜色、区域。
 /// dprCap 决定位图光栅化精度。canvasScale 不再降画布分辨率——实测把画布缩小再拉伸回屏幕
@@ -74,7 +94,6 @@ export const DANMAKU_PRESETS = {
   lines: [1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30],
   bigEmoji: BIG_EMOJI_LINE_OPTIONS,
   font: [12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32, 36, 40],
-  speed: [3, 4, 5, 6, 7, 8, 9, 10, 12, 14, 16, 18, 20],
   strokeWidth: [0, 0.5, 1, 1.5, 2, 2.5, 3, 4, 5],
   // 排队等待上限：超时未上屏的弹幕直接丢弃，避免迟到。
   queueWait: [600, 800, 1000, 1200, 1600, 2000, 3000],

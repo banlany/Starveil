@@ -124,7 +124,7 @@ export const DEFAULT_SETTINGS = {
     // 弹幕字体家族名；空串表示跟随界面字体。
     fontFamily: '',
     weight: 700,
-    speed: 8, // 弹幕持续秒数
+    speed: 'normal', // 滚动速度档位：slowest / slow / normal / fast / fastest
     opacity: 95,
     stroke: true,
     strokeWidth: 2,

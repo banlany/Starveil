@@ -9,6 +9,7 @@ import {
   PERF_PROFILES,
   QUEUE_WAIT_DEFAULT,
   QUEUE_WAIT_MIN,
+  SPEED_PX,
 } from './config.js';
 import { lineHeightFor } from './scheduler.js';
 import { plainEmoticonText } from './emoticon-text.js';
@@ -248,7 +249,7 @@ export function createEngine({ backend, tex, scheduler, config = null, bodyFont 
       slotH,
       regionH,
       minSpace: perf.minSpace,
-      duration: clamp(Number(settings.speed) || 8, 3, 20),
+      baseSpeed: SPEED_PX[settings.speed] || SPEED_PX.normal,
       maxWait: clamp(Number(settings.queueWait) || QUEUE_WAIT_DEFAULT, QUEUE_WAIT_MIN, 10000),
     });
   }

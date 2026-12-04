@@ -3,17 +3,16 @@
 
 import { LINE_HEIGHT_RATIO, QUEUE_WAIT_DEFAULT, QUEUE_WAIT_MIN } from './config.js';
 
-/// 宽度中位数的样本数。
-const WIDTH_SAMPLES = 64;
-
-/// 样本不足 8 条时按画布宽的这个比例估算基准宽度。
-const WIDTH_FALLBACK_RATIO = 0.3;
-
 /// 长弹幕附加速度：宽度达到画布这个比例时加到上限。
 const LENGTH_FULL_RATIO = 0.6;
 
-/// 长弹幕附加速度上限。
-const LENGTH_GAIN = 0.35;
+/// 长弹幕附加速度上限：最多快 20%，避免长弹幕占屏过久又不至于速度差异明显。
+const LENGTH_GAIN = 0.2;
+
+/// 实测出帧频率的 EMA 平滑系数；有效帧间隔范围（毫秒）。
+const FPS_SMOOTH = 0.1;
+const FPS_MIN_GAP = 4;
+const FPS_MAX_GAP = 100;
 
 /// 每帧最多尝试分配的条数。
 const DRAIN_PER_FRAME = 40;
@@ -65,15 +64,14 @@ export function createScheduler({ maxWait = QUEUE_WAIT_DEFAULT } = {}) {
     slotH: 30,
     regionH: 0,
     minSpace: 26,
-    duration: 8,
+    baseSpeed: 240, // CSS 像素/秒，来自档位表，与屏幕宽度无关
+    emitFps: 60, // 实测的弹幕层出帧频率，用于把速度量化到每帧整数像素
+    lastStepAt: 0,
     maxWait,
     items: [],
     fixed: [],
     pending: [],
     buckets: [],
-    widths: [],
-    widthRef: 0,
-    widthRefDirty: true,
     sent: 0,
     dropped: 0,
     pruned: 0,
@@ -112,30 +110,22 @@ export function createScheduler({ maxWait = QUEUE_WAIT_DEFAULT } = {}) {
     if (next.slotH !== undefined) state.slotH = Math.max(8, next.slotH);
     if (next.regionH !== undefined) state.regionH = Math.max(0, next.regionH);
     if (next.minSpace !== undefined) state.minSpace = Math.max(0, next.minSpace);
-    if (next.duration !== undefined) state.duration = Math.max(3, Math.min(20, next.duration));
+    if (next.baseSpeed !== undefined) state.baseSpeed = Math.max(1, next.baseSpeed);
     if (next.maxWait !== undefined) state.maxWait = Math.max(QUEUE_WAIT_MIN, next.maxWait);
     if (state.slotH !== prevSlot || state.regionH !== prevRegion || state.height !== prevHeight) reindex();
   }
 
-  /// 基准宽度取最近宽度样本的中位数，抗单条长弹幕干扰。
-  function widthRef() {
-    if (!state.widthRefDirty) return state.widthRef;
-    const list = state.widths;
-    if (list.length < 8) {
-      state.widthRef = state.width * WIDTH_FALLBACK_RATIO;
-    } else {
-      const sorted = [...list].sort((a, b) => a - b);
-      state.widthRef = sorted[sorted.length >> 1];
-    }
-    state.widthRefDirty = false;
-    return state.widthRef;
-  }
-
-  /// 宽度等于基准宽度的弹幕按设定秒数走完，长弹幕在此基础上加速。
+  /// 速度档位给的是固定像素/秒，与画布宽度无关；长弹幕最多快 20%。
+  /// 再按实测出帧频率量化到「每帧整数像素」，消除高刷屏上 round 抖动导致的集体发顿。
   function speedFor(item) {
     const width = Math.max(1, state.width);
-    const base = (width + widthRef()) / state.duration;
-    return base * (1 + LENGTH_GAIN * Math.min(1, item.w / (LENGTH_FULL_RATIO * width)));
+    const base = state.baseSpeed;
+    const v = base * (1 + LENGTH_GAIN * Math.min(1, item.w / (LENGTH_FULL_RATIO * width)));
+    const fps = state.emitFps;
+    const quantized = Math.max(fps, Math.round(v / fps) * fps);
+    // 量化偏差过大时速度失真比抖动更明显（如 240px/s 在 165Hz 只能落在 165 或 330）。
+    // 仅在偏差 ≤15% 时对齐到整数像素，其余档位保留精确速度。
+    return Math.abs(quantized - v) <= v * 0.15 ? quantized : v;
   }
 
   /// 收集与 [y0, y1] 垂直相交的活跃弹幕。结果写进复用数组，调用期间不可嵌套查询。
@@ -281,9 +271,6 @@ export function createScheduler({ maxWait = QUEUE_WAIT_DEFAULT } = {}) {
     // 顶部/底部弹幕插到滚动弹幕前面：每帧只准备有限张位图，排在队尾要等到超时才上屏。
     if (item.kind === 'scroll') {
       state.pending.push(item);
-      state.widths.push(item.w);
-      if (state.widths.length > WIDTH_SAMPLES) state.widths.shift();
-      state.widthRefDirty = true;
     } else {
       const at = state.pending.findIndex((queued) => queued.kind === 'scroll');
       if (at < 0) state.pending.push(item);
@@ -310,6 +297,17 @@ export function createScheduler({ maxWait = QUEUE_WAIT_DEFAULT } = {}) {
    * @param {(item: object) => boolean} prepare 返回条目是否可以上屏（位图已就绪）
    */
   function step(now, prepare) {
+    // 实测弹幕层出帧频率：速度量化要靠它对齐到每帧整数像素。
+    // 停帧恢复后的超大间隔直接丢弃，不让它污染估计。
+    if (state.lastStepAt > 0) {
+      const gap = now - state.lastStepAt;
+      if (gap >= FPS_MIN_GAP && gap <= FPS_MAX_GAP) {
+        const measured = 1000 / gap;
+        state.emitFps = Math.min(240, Math.max(20,
+          state.emitFps * (1 - FPS_SMOOTH) + measured * FPS_SMOOTH));
+      }
+    }
+    state.lastStepAt = now;
     prune(now);
     if (!state.pending.length) return;
     let write = 0;
