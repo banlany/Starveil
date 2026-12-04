@@ -220,7 +220,7 @@ export function createTextCache({ dpr = 1, perf = 'balanced' } = {}) {
     if (typeof createImageBitmap === 'function') {
       createImageBitmap(canvas).then(
         (bitmap) => { entry.bitmap = bitmap; entry.bitmapDone = true; },
-        () => { entry.bitmapDone = true; },
+        () => { entry.failed = true; entry.bitmapDone = true; },
       );
     } else {
       entry.bitmapDone = true;

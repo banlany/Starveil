@@ -14,7 +14,9 @@ export function plainEmoticonText(message) {
     const key = typeof item?.key === 'string' ? item.key.trim() : '';
     if (!key || seen.has(key) || key.startsWith('[') || EMOJI_ONLY.test(key)) continue;
     seen.add(key);
-    if (out.includes(key)) out = out.split(key).join(`[${key}]`);
+    // 正文里已经是 [key] 占位时不能再包一层，否则显示成 [[key]]。
+    const escaped = key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    out = out.replace(new RegExp(`(?<!\\[)${escaped}(?!\\])`, 'g'), `[${key}]`);
   }
   return out;
 }

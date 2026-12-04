@@ -189,7 +189,10 @@ export async function createBackendWebGPU(canvas) {
 
   /// 位图写进图集。图集放满时扩容或重建，旧引用由版本号失效后重新上传。
   function upload(entry) {
-    const source = entry?.bitmap || entry?.canvas;
+    // 位图固化失败时不能回落用 canvas：OffscreenCanvas 的绘制是异步提交的，
+    // 作为 copyExternalImageToTexture 的源会读到未完成的内容。
+    if (!entry || entry.failed) return;
+    const source = entry.bitmap || entry.canvas;
     if (!source) return;
     if (entry.gpuVersion === version) return;
     let rect = alloc(entry.deviceW, entry.deviceH);

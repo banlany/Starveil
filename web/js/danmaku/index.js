@@ -73,8 +73,13 @@ export function createDanmakuLayer(container, video, config = null) {
     if (known) return;
     images.set(url, { ready: false });
     if (images.size > 300) {
-      const oldest = images.keys().next().value;
-      if (oldest !== url) images.delete(oldest);
+      // 只淘汰加载完成的旧图。删掉仍在加载的项会让 onload 静默丢弃位图，
+      // 渲染线程那边的占位永远不就绪，弹幕卡在 pending 直到超时。
+      for (const [oldUrl, entry] of images) {
+        if (images.size <= 300) break;
+        if (oldUrl === url || !entry.ready) continue;
+        images.delete(oldUrl);
+      }
     }
     const image = new Image();
     // 必须走 CORS：未获 CORS 批准的 ImageBitmap 是「被跨域污染」的，postMessage 转移时
@@ -85,12 +90,14 @@ export function createDanmakuLayer(container, video, config = null) {
     image.onload = () => {
       createImageBitmap(image)
         .then((bitmap) => {
-          if (!images.has(url)) {
+          const entry = images.get(url);
+          if (!entry) {
             bitmap.close();
             return;
           }
           if (worker) worker.postMessage({ type: 'image', url, bitmap }, [bitmap]);
           else engine?.setImage(url, bitmap);
+          entry.ready = true;
           wake();
         })
         .catch(() => {
@@ -242,6 +249,8 @@ export function createDanmakuLayer(container, video, config = null) {
     clockOffset += performance.now() - pauseStarted;
     pauseStarted = null;
     lastPaint = 0;
+    // 暂停期间 rAF 停止，恢复后首帧不能再拿旧 frameLast 算间隔。
+    frameLast = 0;
     // 恢复后从当前真实时间重新起步，不把暂停前欠下的账带进来。
     smoothNow = 0;
     lastRealNow = 0;
