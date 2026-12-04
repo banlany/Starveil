@@ -60,6 +60,10 @@ export function createDanmakuLayer(container, video, config = null) {
   let smoothNow = 0;
   let lastRealNow = 0;
   let clockLag = 0;
+  // 平滑介入的统计：钳制次数与欠账峰值直接反映「画面被按住、弹幕要么停要么跳」的频率。
+  let clampHits = 0;
+  let lagPeak = 0;
+  let timingSample = { clamp: 0, lagPeak: 0, lagNow: 0 };
   let stats = { sent: 0, active: 0, queued: 0, dropped: 0, cached: 0, backend: '' };
 
   // 表情只加载一次，位图交给渲染线程。
@@ -242,6 +246,8 @@ export function createDanmakuLayer(container, video, config = null) {
     smoothNow = 0;
     lastRealNow = 0;
     clockLag = 0;
+    clampHits = 0;
+    lagPeak = 0;
   }
 
   function frameWanted() {
@@ -293,10 +299,12 @@ export function createDanmakuLayer(container, video, config = null) {
       // 弹幕因此平滑地追赶，而不是在画面恢复那一帧集体跳一大段。
       const step = Math.min(gap, 34);
       clockLag = Math.min(clockLag + Math.max(gap - step, 0), 150);
+      if (step < gap) clampHits += 1;
       const catchUp = Math.min(clockLag, 2);
       clockLag -= catchUp;
       frameNow = smoothNow + step + catchUp;
     }
+    if (clockLag > lagPeak) lagPeak = clockLag;
     lastRealNow = realNow;
     smoothNow = frameNow;
     const fps = Number(settings.fps) || 0;
@@ -309,7 +317,11 @@ export function createDanmakuLayer(container, video, config = null) {
       frameCount = 0;
       frameSlow = 0;
       frameMax = 0;
+      timingSample = { clamp: clampHits, lagPeak: Math.round(lagPeak), lagNow: Math.round(clockLag) };
+      clampHits = 0;
+      lagPeak = 0;
       if (worker) worker.postMessage({ type: 'stats' });
+      else if (engine) stats = { ...stats, ...engine.stats() };
     }
     if (worker) {
       worker.postMessage({ type: 'tick', now: frameNow });
@@ -448,9 +460,15 @@ export function createDanmakuLayer(container, video, config = null) {
         backend: stats.backend || '',
         active: stats.active,
         queued: stats.queued,
+        sent: stats.sent || 0,
         dropped: stats.dropped,
         cached: stats.cached,
         tick: stats.tick ?? 0,
+        drawFps: idleNow ? 0 : stats.drawFps || 0,
+        latency: stats.latency || { p50: 0, p95: 0, max: 0 },
+        clamp: idleNow ? 0 : timingSample.clamp,
+        lagPeak: idleNow ? 0 : timingSample.lagPeak,
+        lagNow: idleNow ? 0 : timingSample.lagNow,
         fps: idleNow ? 0 : frameSample.fps,
         slow: idleNow ? 0 : frameSample.slow,
         maxGap: idleNow ? 0 : frameSample.maxGap,

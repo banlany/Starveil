@@ -196,7 +196,7 @@ export function registerMenus(S) {
       },
     });
   }
-  /// 弹幕性能：主线程帧率、画布尺寸、渲染线程耗时与视频丢帧。
+  /// 弹幕性能：以出帧率、上屏延迟、时序追赶与丢弃率反映实际观感，技术细节作次要信息。
   function showDanmakuStats() {
     if (!S.danmaku) {
       toast('弹幕还没有初始化', 'info');
@@ -222,19 +222,36 @@ export function registerMenus(S) {
         : '—';
       const video = stats.videoWidth ? `${stats.videoWidth} × ${stats.videoHeight}` : '未知';
       const videoDrop = stats.videoFrames ? `${stats.videoDropped} / ${stats.videoFrames}` : '—';
+      const hasDanmaku = (stats.active || 0) > 0;
+      const drawFps = stats.drawFps || 0;
+      const latency = stats.latency || {};
+      const p50 = Math.round(latency.p50 || 0);
+      const p95 = Math.round(latency.p95 || 0);
+      const clamp = stats.clamp || 0;
+      const lagPeak = stats.lagPeak || 0;
+      const total = (stats.sent || 0) + (stats.dropped || 0);
+      const dropRate = total ? (stats.dropped / total) * 100 : 0;
+      // 四个维度分别判级，整体取最差的一项：任何一项明显异常都会拖垮观感。
+      const drawLevel = !hasDanmaku || drawFps >= 50 ? 'good' : drawFps >= 30 ? 'warn' : 'bad';
+      const latencyLevel = !hasDanmaku || p95 <= 200 ? 'good' : p95 <= 500 ? 'warn' : 'bad';
+      const clampLevel = clamp === 0 ? 'good' : clamp <= 5 ? 'warn' : 'bad';
+      const dropLevel = dropRate <= 1 ? 'good' : dropRate <= 5 ? 'warn' : 'bad';
+      const levels = [drawLevel, latencyLevel, clampLevel, dropLevel];
+      const overall = levels.includes('bad') ? 'bad' : levels.includes('warn') ? 'warn' : 'good';
+      const overallText = { good: '流畅', warn: '偶有卡顿', bad: '明显卡顿' }[overall];
       table.innerHTML = `
+        <div><span>流畅度</span><b class="${overall}">${overallText}</b></div>
+        <div><span>弹幕出帧率</span><b class="${drawLevel}">${hasDanmaku ? `${drawFps} 帧/秒` : '无弹幕'}</b></div>
+        <div><span>上屏延迟 p95</span><b class="${latencyLevel}">${hasDanmaku ? `${p95} ms（中位 ${p50}）` : '—'}</b></div>
+        <div><span>时序追赶</span><b class="${clampLevel}">峰值 ${lagPeak} ms · 钳制 ${clamp} 次/秒</b></div>
+        <div><span>弹幕丢弃</span><b class="${dropLevel}">${dropRate.toFixed(1)}%（${stats.dropped || 0}/${total}）</b></div>
+        <div class="perf-sep"></div>
+        <div><span>屏上弹幕</span><b>${stats.active || 0} 条 · 排队 ${stats.queued || 0} 条</b></div>
         <div><span>渲染后端</span><b>${escapeHtml(backend)}</b></div>
-        <div><span>主线程帧率</span><b>${stats.fps ? `${stats.fps} 帧/秒` : '未渲染'}</b></div>
-        <div><span>慢帧（超过 34 ms）</span><b>${stats.slow} 帧/秒</b></div>
-        <div><span>最长帧间隔</span><b>${stats.maxGap} ms</b></div>
         <div><span>弹幕画布</span><b>${escapeHtml(canvas)}</b></div>
-        <div><span>渲染线程耗时</span><b>${stats.tick} ms/帧</b></div>
-        <div><span>视频画面</span><b>${escapeHtml(video)}</b></div>
-        <div><span>视频丢帧</span><b>${videoDrop}</b></div>
-        <div><span>屏上弹幕</span><b>${stats.active} 条</b></div>
-        <div><span>排队</span><b>${stats.queued} 条</b></div>
-        <div><span>丢弃</span><b>${stats.dropped} 条</b></div>
-        <div><span>位图缓存</span><b>${stats.cached} 张</b></div>`;
+        <div><span>位图缓存</span><b>${stats.cached || 0} 张</b></div>
+        <div><span>渲染线程耗时</span><b>${stats.tick || 0} ms/帧</b></div>
+        <div><span>视频画面</span><b>${escapeHtml(video)} · 丢帧 ${videoDrop}</b></div>`;
     }
 
     paint();

@@ -24,6 +24,9 @@ const PENDING_LIMIT = 500;
 /// 回收过期弹幕的间隔。
 const PRUNE_INTERVAL = 500;
 
+/// 上屏延迟样本数：只留最近若干条，避免长房间统计无限增长。
+const LATENCY_SAMPLES = 256;
+
 /// 固定弹幕的显示时长。
 const FIXED_DURATION = 4200;
 
@@ -48,6 +51,8 @@ export function createScheduler({ maxWait = 1200 } = {}) {
   // 相交查询复用同一个数组与递增标记，避免每次判定分配 Set。
   const scratch = [];
   let mark = 0;
+  // 入队到上屏的耗时样本（毫秒）。延迟分布比「丢弃了多少条」更能反映弹幕流有没有跟上。
+  const latencies = [];
 
   const state = {
     width: 0,
@@ -316,6 +321,8 @@ export function createScheduler({ maxWait = 1200 } = {}) {
         const placed = item.kind === 'scroll' ? placeScroll(item, now) : placeFixed(item, now);
         if (placed) {
           state.sent += 1;
+          latencies.push(now - item.at);
+          if (latencies.length > LATENCY_SAMPLES) latencies.shift();
           continue;
         }
       }
@@ -391,6 +398,14 @@ export function createScheduler({ maxWait = 1200 } = {}) {
     return null;
   }
 
+  /// 上屏延迟分布。排序只在查询时做，样本数组保持插入顺序。
+  function latencyStats() {
+    if (!latencies.length) return { p50: 0, p95: 0, max: 0 };
+    const sorted = [...latencies].sort((a, b) => a - b);
+    const at = (q) => Math.round(sorted[Math.floor(q * (sorted.length - 1))]);
+    return { p50: at(0.5), p95: at(0.95), max: at(1) };
+  }
+
   function clear() {
     state.items.length = 0;
     state.fixed.length = 0;
@@ -403,6 +418,7 @@ export function createScheduler({ maxWait = 1200 } = {}) {
     configure,
     push,
     step,
+    latencyStats,
     prune,
     reindex,
     rescaleWidth,

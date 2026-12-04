@@ -328,6 +328,7 @@ export async function createBackendWebGPU(canvas) {
       const encoder = device.createCommandEncoder();
       encodePass(encoder, 'clear', 0, null);
       device.queue.submit([encoder.finish()]);
+      state.count = 0;
       painted = false;
       return;
     }
@@ -403,6 +404,7 @@ export async function createBackendWebGPU(canvas) {
     const encoder = device.createCommandEncoder();
     encodePass(encoder, 'clear', 0);
     device.queue.submit([encoder.finish()]);
+    state.count = 0;
     painted = false;
   }
 

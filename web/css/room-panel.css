@@ -658,3 +658,14 @@
   font-size: 12px;
   background: transparent;
 }
+
+.perf-float .info-table > div.perf-sep {
+  height: 1px;
+  padding: 0;
+  margin: 5px 12px;
+  background: rgba(128, 128, 128, 0.28);
+}
+
+.perf-float .info-table > div b.good { color: #37b26b; }
+.perf-float .info-table > div b.warn { color: #e6a23c; }
+.perf-float .info-table > div b.bad { color: #ef5350; }

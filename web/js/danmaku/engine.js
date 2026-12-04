@@ -46,6 +46,10 @@ export function createEngine({ backend, tex, scheduler, config = null, bodyFont 
   let canvasDpr = 1;
   // 上一帧的渲染耗时，弹幕性能面板读取。
   let lastTickMs = 0;
+  // 真正画出弹幕的帧率（区别于 rAF 频率）与上屏延迟，按渲染线程的帧时钟统计。
+  let drawFrames = 0;
+  let drawFps = 0;
+  let fpsWindow = 0;
 
   /// 表情位图：由主线程加载后转交，未就绪的弹幕不上屏。
   /// 位图所有权在引擎里，淘汰、覆盖与销毁都要 close。
@@ -308,6 +312,13 @@ export function createEngine({ backend, tex, scheduler, config = null, bodyFont 
         now,
         clamp((Number(settings.opacity) || 95) / 100, 0.1, 1),
       );
+      if (backend.state?.count > 0) drawFrames += 1;
+      if (!fpsWindow) fpsWindow = now;
+      if (now - fpsWindow >= 1000) {
+        drawFps = Math.round((drawFrames * 1000) / (now - fpsWindow));
+        drawFrames = 0;
+        fpsWindow = now;
+      }
       lastTickMs = performance.now() - started;
       return (
         scheduler.items.length === 0 &&
@@ -361,6 +372,8 @@ export function createEngine({ backend, tex, scheduler, config = null, bodyFont 
         dpr: backend.state?.dpr || 1,
         texDpr,
         canvasScale: backend.state?.dpr && texDpr ? canvasDpr / texDpr : 1,
+        drawFps,
+        latency: scheduler.latencyStats(),
       };
     },
     destroy() {

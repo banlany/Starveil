@@ -4,7 +4,7 @@
 
 export function createBackend2D(canvas) {
   const ctx = canvas.getContext('2d');
-  const state = { dpr: 1, width: 0, height: 0, deviceWidth: 1, deviceHeight: 1 };
+  const state = { dpr: 1, width: 0, height: 0, deviceWidth: 1, deviceHeight: 1, count: 0 };
   // 位图像素 → 画布像素的缩放比。1:1 时走整数像素快路径，降分辨率时才缩放贴图。
   let sourceScale = 1;
   // 上一帧是否画过内容：连续空屏时不重复清屏。
@@ -32,9 +32,13 @@ export function createBackend2D(canvas) {
   }
 
   function render(items, fixed, now, opacity) {
-    if (!items.length && !fixed.length && !painted) return;
+    if (!items.length && !fixed.length && !painted) {
+      state.count = 0;
+      return;
+    }
     ctx.clearRect(0, 0, state.deviceWidth, state.deviceHeight);
     if (!items.length && !fixed.length) {
+      state.count = 0;
       painted = false;
       return;
     }
@@ -67,11 +71,13 @@ export function createBackend2D(canvas) {
       drawn += 1;
     }
     ctx.globalAlpha = 1;
+    state.count = drawn;
     painted = drawn > 0;
   }
 
   function clear() {
     ctx.clearRect(0, 0, state.deviceWidth, state.deviceHeight);
+    state.count = 0;
     painted = false;
   }
 
