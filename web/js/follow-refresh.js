@@ -1,10 +1,28 @@
 // 刷新关注列表的直播状态：整批交给后端并发拉取，结果一次落盘。
-// 关注页的刷新按钮、下拉刷新与启动时刷新共用这一份。
+// 关注页的刷新按钮、下拉刷新、进入页面与启动时刷新共用这一份。
 import { api } from './api.js';
 import { followKey, loadFollow, saveFollow, state } from './store.js';
 
-/// 返回拿到新状态的主播数量。
-export async function refreshFollowStatus({ threads } = {}) {
+/// 同一时刻只跑一批：启动刷新与进入刷新经常重叠，重复请求没有意义。
+let inflight = null;
+
+/**
+ * 刷新全部关注主播的直播状态。完成后广播 `simple-live:follow-updated`，
+ * 已挂载的关注页据此就地更新卡片；未挂载时下次渲染直接读到新数据。
+ * @param {object} options
+ * @param {number} [options.threads] 并发数，省略时取设置
+ * @returns {Promise<number>} 拿到新状态的主播数量
+ */
+export function refreshFollowStatus(options = {}) {
+  if (!inflight) {
+    inflight = run(options).finally(() => {
+      inflight = null;
+    });
+  }
+  return inflight;
+}
+
+async function run({ threads } = {}) {
   const list = loadFollow();
   if (!list.length) return 0;
   // 并发数取设置里的「更新线程数」，0/未设置时按 4 跑。
@@ -38,5 +56,6 @@ export async function refreshFollowStatus({ threads } = {}) {
       return patch ? { ...item, ...patch } : item;
     })
   );
+  window.dispatchEvent(new CustomEvent('simple-live:follow-updated', { detail: { updated: patches.size } }));
   return patches.size;
 }

@@ -84,6 +84,8 @@ let timerDeadline = 0;
 let homeRefreshHandler = null;
 // 信息流页面注册的下拉刷新动作（首页 / 关注 / 分类列表各自提供）。
 let pullRefreshHandler = null;
+// 关注页注册的刷新入口：启动刷新在页面已挂载时走它，按钮会转。
+let followRefreshHandler = null;
 // 缓存页回到前台时的回调。
 let pageActivate = null;
 
@@ -115,6 +117,10 @@ const ctx = {
   /// 注册/清除当前页面的下拉刷新动作（页面 cleanup 时传 null）。
   setPullRefresh(handler) {
     pullRefreshHandler = typeof handler === 'function' ? handler : null;
+  },
+  /// 注册/清除关注页的刷新入口（页面 cleanup 时传 null）。
+  setFollowRefresh(handler) {
+    followRefreshHandler = typeof handler === 'function' ? handler : null;
   },
   /// 缓存页重新回到前台时的回调（数据过期检查这类事，不重画页面）。
   setPageActivate(handler) {
@@ -1119,9 +1125,11 @@ function init() {
   // 启动时自动拉取云端同步包（默认关闭，需在设置里显式打开）。
   setTimeout(autoPullSync, 1500);
   // 启动刷新关注状态（默认关闭）：等登录 Cookie 恢复完再发请求。
+  // 关注页已挂载时走页面入口，按钮转起来、完成后就地更新；否则静默拉取。
   setTimeout(() => {
     if (!state.settings.follow?.refreshOnLaunch || !loadFollow().length) return;
-    refreshFollowStatus().catch((error) => console.warn('启动刷新关注失败', error));
+    const run = followRefreshHandler || refreshFollowStatus;
+    Promise.resolve(run({ silent: true })).catch((error) => console.warn('启动刷新关注失败', error));
   }, 2500);
   // 预加载分类树，切换分类页更快
   setTimeout(() => {

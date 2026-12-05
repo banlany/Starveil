@@ -13,7 +13,7 @@ let skipAutoRefreshOnce = false;
 export function renderFollow(ctx) {
   const page = document.createElement('section');
   page.className = 'follow-page';
-  const follows = loadFollow();
+  let follows = loadFollow();
   const tags = [...new Set(follows.map((item) => item.tag || '默认'))];
   const platforms = [...new Set(follows.map((item) => item.platform))];
 
@@ -387,10 +387,12 @@ export function renderFollow(ctx) {
 
   let alive = true;
   let refreshing = false;
-  async function refreshFollowStatus() {
+  /// 统一刷新入口：页内按钮、下拉、进入页面与启动时刷新都走这里。
+  /// silent 只跳过完成提示，按钮旋转与完成后的就地更新照旧。
+  async function refreshFollowStatus({ silent = false } = {}) {
     if (refreshing) return;
     if (!loadFollow().length) {
-      toast('还没有关注的主播');
+      if (!silent) toast('还没有关注的主播');
       return;
     }
     refreshing = true;
@@ -400,17 +402,23 @@ export function renderFollow(ctx) {
       await pullFollowStatus();
     } finally {
       refreshing = false;
-      if (!alive) return;
-      button?.classList.remove('is-loading');
-      toast('关注直播状态已刷新', 'success');
-      skipAutoRefreshOnce = true;
-      ctx.go('follow');
+      if (alive) button?.classList.remove('is-loading');
     }
+    if (alive && !silent) toast('关注直播状态已刷新', 'success');
   }
 
-  page.querySelector('#follow-refresh').addEventListener('click', refreshFollowStatus);
-  // 下拉刷新与顶栏那个刷新按钮是同一件事：重新拉一遍主播的直播状态。
+  page.querySelector('#follow-refresh').addEventListener('click', () => refreshFollowStatus());
+  // 下拉刷新与页内按钮是同一件事：重新拉一遍主播的直播状态。
   ctx.setPullRefresh(refreshFollowStatus);
+  ctx.setFollowRefresh(refreshFollowStatus);
+
+  // 刷新完成由事件驱动：就地换数据，不整页重建，滚动位置与筛选条件都不动。
+  const onFollowUpdated = () => {
+    if (!alive) return;
+    follows = loadFollow();
+    renderCards(false);
+  };
+  window.addEventListener('simple-live:follow-updated', onFollowUpdated);
 
   // 顶栏吸顶：哨兵离开视口时补分隔阴影。
   const sticky = page.querySelector('#follow-sticky');
@@ -434,12 +442,14 @@ export function renderFollow(ctx) {
   if (state.settings.follow?.autoRefresh && follows.length && !skipAutoRefresh) {
     // 放到下一帧再发请求：页面已经挂上，用户能先看到列表和刷新图标转起来。
     requestAnimationFrame(() => {
-      if (alive) refreshFollowStatus();
+      if (alive) refreshFollowStatus({ silent: true });
     });
   }
   return () => {
     alive = false;
     ctx.setPullRefresh(null);
+    ctx.setFollowRefresh(null);
+    window.removeEventListener('simple-live:follow-updated', onFollowUpdated);
     stickyObserver?.disconnect();
     scrollView?.removeEventListener('scroll', onFollowScroll);
   };
