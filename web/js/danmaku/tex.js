@@ -32,7 +32,9 @@ function createCanvas(width, height) {
 
 export function createTextCache({ dpr = 1, perf = 'balanced' } = {}) {
   const entries = new Map();
-  let budget = TEX_BUDGETS[perf] || TEX_BUDGETS.balanced;
+  const initial = TEX_BUDGETS[perf] || TEX_BUDGETS.balanced;
+  // 复制一份：共享档位对象一旦被改写，其他实例的预算会跟着变。
+  let budget = { entries: initial.entries, bytes: initial.bytes };
   let bytes = 0;
   let frameCount = 0;
   let frameStart = 0;
@@ -272,11 +274,15 @@ export function createTextCache({ dpr = 1, perf = 'balanced' } = {}) {
     measureFont = '';
   }
 
-  /// 切档位后按新预算裁掉最久未用的条目。
-  function setPerf(next) {
-    const value = TEX_BUDGETS[next] || TEX_BUDGETS.balanced;
-    if (value === budget) return;
-    budget = value;
+  /// 切档位后按新预算裁掉最久未用的条目。entriesOverride 为 0 时取档位默认值。
+  function setPerf(next, entriesOverride = 0) {
+    const base = TEX_BUDGETS[next] || TEX_BUDGETS.balanced;
+    const override = Math.round(Number(entriesOverride) || 0);
+    const budget_ = override > 0
+      ? { entries: override, bytes: Math.round((base.bytes * override) / base.entries) }
+      : { entries: base.entries, bytes: base.bytes };
+    if (budget_.entries === budget.entries && budget_.bytes === budget.bytes) return;
+    budget = budget_;
     evict();
   }
 

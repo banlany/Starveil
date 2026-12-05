@@ -8,7 +8,7 @@ export { OVERRIDE_GROUPS, formatOverride } from '../../theme/overrides.js';
 export { addEnterClass } from '../../motion.js';
 export { installSkinPack, removeSkinPack, templatePack } from '../../theme/pack.js';
 export { buildBundle, bundleScope, importData } from '../../sync/bundle.js';
-export { DANMAKU_PRESETS, FPS_OPTIONS, PERF_OPTIONS, RENDERER_OPTIONS, DANMAKU_SPEED_OPTIONS } from '../../danmaku/config.js';
+export { DANMAKU_PRESETS, FPS_OPTIONS, PERF_OPTIONS, RENDERER_OPTIONS, DANMAKU_SPEED_OPTIONS, TEX_CACHE_OPTIONS } from '../../danmaku/config.js';
 export { BUFFER_PRESETS } from '../../player-buffer.js';
 export { IS_MOBILE } from '../../platform.js';
 export { openFontPicker, fontLabelOf } from '../../font-picker.js';
@@ -18,7 +18,7 @@ import { getSetting, loadLogin } from '../../store.js';
 import { bundleScope, importData } from '../../sync/bundle.js';
 import { escapeHtml } from '../../ui.js';
 import { icon, PLATFORM_META } from '../../icons.js';
-import { PERF_OPTIONS, RENDERER_OPTIONS, FPS_OPTIONS } from '../../danmaku/config.js';
+import { PERF_OPTIONS, RENDERER_OPTIONS, FPS_OPTIONS, TEX_CACHE_OPTIONS } from '../../danmaku/config.js';
 
 // 兜底版本号，与 tauri.conf.json 一致；运行时优先用 app.getVersion()。
 export const FALLBACK_VERSION = '0.10.2';
@@ -31,6 +31,7 @@ export const REFERENCE_REPO = 'https://github.com/June6699/dart_simple_live';
 export const PERF_MAP = Object.fromEntries(PERF_OPTIONS.map((option) => [option.value, option.label]));
 export const RENDERER_MAP = Object.fromEntries(RENDERER_OPTIONS.map((option) => [option.value, option.label]));
 export const FPS_MAP = Object.fromEntries(FPS_OPTIONS.map((option) => [option.value, option.label]));
+export const TEX_CACHE_MAP = Object.fromEntries(TEX_CACHE_OPTIONS.map((option) => [option.value, option.label]));
 
 /// 档位数组转成 { 值: 文案 }；当前值不在档位里时补一项。
 export function presetMap(key, values, format) {

@@ -10,6 +10,7 @@ import { createEngine } from './engine.js';
 import { createScheduler } from './scheduler.js';
 import { createTextCache } from './tex.js';
 import { createBackend2D } from './backend-2d.js';
+import { createBackendDom } from './backend-dom.js';
 import { createFrameClock } from './clock.js';
 
 /// 界面字体取自 body 计算后的 font-family。
@@ -140,6 +141,9 @@ export function createDanmakuLayer(container, video, config = null) {
   let engine = null;
 
   let surface = canvas;
+  // 画布交给渲染线程后不能再取上下文，切回时必须换一块新的。
+  let transferred = false;
+  let domBackend = null;
   let workerReady = false;
   let fallbackTimer = 0;
   let fontObserver = null;
@@ -159,12 +163,67 @@ export function createDanmakuLayer(container, video, config = null) {
     engine.resize(host.clientWidth || 1, host.clientHeight || 1, dpr);
   }
 
+  /// DOM 后端：文本与表情由浏览器排版，弹幕层没有画布，动画交给合成器。
+  function startDom() {
+    surface.style.display = 'none';
+    domBackend = createBackendDom(host);
+    engine = createEngine({
+      backend: domBackend,
+      // 位图缓存只为 measure 服务，DOM 后端不生成位图。
+      tex: createTextCache({ dpr: 1, perf: settings.perf }),
+      scheduler: createScheduler({ maxWait: Number(settings.queueWait) || QUEUE_WAIT_DEFAULT }),
+      config: settings,
+      bodyFont,
+      // 表情交给 <img> 自己加载，不走位图通路。
+      onImageNeeded: null,
+    });
+    engine.setEnabled(enabled);
+    engine.resize(host.clientWidth || 1, host.clientHeight || 1, 1);
+    stats.backend = 'dom';
+  }
+
+  /// 拆掉当前渲染路径：渲染线程、主线程引擎与 DOM 舞台一并释放。
+  function disposeAll() {
+    if (worker) {
+      worker.terminate();
+      worker = null;
+    }
+    workerReady = false;
+    clearTimeout(fallbackTimer);
+    fallbackTimer = 0;
+    engine?.destroy();
+    engine = null;
+    domBackend = null;
+    images.clear();
+    surface.style.display = '';
+  }
+
+  /// 按当前 renderer 设置启动渲染路径。
+  function startRender() {
+    if (settings.renderer === 'dom') {
+      startDom();
+      return;
+    }
+    if (transferred) replaceCanvas();
+    surface.style.display = '';
+    if (canOffscreen) {
+      try {
+        launchWorker(surface);
+      } catch (error) {
+        useInline(error);
+      }
+    } else {
+      startInline();
+    }
+  }
+
   /// 画布交给 Worker 后不能再取 2D 上下文，回退时换一块新的。
   function replaceCanvas() {
     const next = document.createElement('canvas');
     next.className = 'danmaku-canvas';
     surface.replaceWith(next);
     surface = next;
+    transferred = false;
     return next;
   }
 
@@ -187,6 +246,7 @@ export function createDanmakuLayer(container, video, config = null) {
     const instance = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
     worker = instance;
     const offscreen = target.transferControlToOffscreen();
+    transferred = true;
     worker.onmessage = (event) => {
       if (worker !== instance) return;
       const message = event.data;
@@ -239,15 +299,7 @@ export function createDanmakuLayer(container, video, config = null) {
   }
 
   const canOffscreen = typeof canvas.transferControlToOffscreen === 'function' && typeof Worker === 'function';
-  if (canOffscreen) {
-    try {
-      launchWorker(canvas);
-    } catch (error) {
-      useInline(error);
-    }
-  } else {
-    startInline();
-  }
+  startRender();
 
   // 界面字体写在根元素的行内样式上，变化时重算弹幕字体栈。
   if (typeof MutationObserver === 'function') {
@@ -420,6 +472,15 @@ export function createDanmakuLayer(container, video, config = null) {
     const previousRenderer = settings.renderer;
     settings = { ...FALLBACK_CONFIG, ...(next || {}) };
     bodyFont = themeFontFamily();
+    const wasDom = previousRenderer === 'dom';
+    const isDom = settings.renderer === 'dom';
+    if (wasDom !== isDom) {
+      // DOM 后端在主线程，与离屏画布的渲染线程互斥，只能整层重建。
+      disposeAll();
+      startRender();
+      wake();
+      return;
+    }
     if (worker && settings.renderer !== previousRenderer) {
       restartWorker();
       return;

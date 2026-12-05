@@ -30,6 +30,8 @@
 - **后端**：`auto` 先试 WebGPU，不可用回退 Canvas 2D；`2d` 直接用 Canvas 2D；
   `webgpu` 只试 GPU，失败回退 2D。WebGPU 与 2D 上下文在同一块画布上互斥，
   切换 `renderer` 会换画布并重建渲染线程，屏上弹幕随旧线程一起清空。
+- **DOM**：`renderer: 'dom'` 时不建渲染线程，改由主线程的 `backend-dom` 渲染：每条弹幕一个节点，
+  位移交给合成器线程，主线程不逐帧重绘（见 §10）。
 - 回退或重建时清空主线程的表情表：已转移的 `ImageBitmap` 不属于新的渲染引擎，需要重新加载。
 
 ## 3. 时钟与消息
@@ -90,6 +92,7 @@
 | `speed` | `slowest` / `slow` / `normal` / `fast` / `fastest` 五档，固定像素速度 |
 | `queueWait` | 200–10000 ms，排队超时丢弃 |
 | `fps` | 0 或 60 |
+| `texCache` | 0 按性能档位取默认；500 / 300 覆盖位图缓存条数，字节预算按条数比例缩放 |
 | `perf` | `balanced` / `smooth` / `ultra`，见下表 |
 | `renderer` | `auto` / `2d` / `webgpu` |
 | `bigEmojiLines` | 1–5，按当前槽数收窄 |
@@ -251,7 +254,22 @@ v = 档位 px/s * (1 + 0.2 * min(1, w / (0.6 * W)))
   弹幕活动条带。`loadOp: clear` 仍作用整张画布以避免上一帧残影，裁剪只减少实例光栅化的片元范围；
   弹幕稀疏地集中在顶部时，大片区域不进入绘制。
 
-## 10. 调试与校验
+## 10. DOM 后端
+
+`renderer: 'dom'` 走主线程的 `backend-dom.js`：每条弹幕一个 `.danmaku-dom-item` 节点，
+滚动用 Web Animations API 驱动 `transform: translate3d()`，动画整段跑在 Chromium 合成器线程，
+主线程只在新条目上屏、尺寸变化与悬停时介入。
+
+- `needsBitmap: false`：引擎跳过位图生成与表情图等待，文本与表情由浏览器直接排版；
+  `tex` 只用于 `measureText` 量宽，位图缓存恒为空。
+- 节点池上限 240：离场节点先取消动画、隐藏再归还，复用时不重建 DOM。
+- 宽度取自 `tex.measure`，滚动终点在文字宽度外多留 16px，兜住量宽与排版宽度的差与描边外扩。
+- 描边用四向 `text-shadow` 近似，`strokeWidth` 上限 4px。
+- 悬停暂停：`scheduler` 的 `frozenAt` 映射为 `anim.pause()` / `anim.play()`，位置停在原地后继续。
+- 尺寸变化置位 `rebuild`，下一帧按新宽度重建全部动画。
+- 与画布后端互斥：DOM 模式不建渲染线程；`renderer` 跨越该边界时整层重建。
+
+## 11. 调试与校验
 
 - `document.querySelector('.danmaku-canvas-host').__danmaku`：
   `items` / `fixed` / `sent` / `active` / `queued` / `dropped` / `cached` / `backend` /
@@ -296,7 +314,7 @@ v = 档位 px/s * (1 + 0.2 * min(1, w / (0.6 * W)))
 - `node tools/check-skin.mjs --verbose` 校验组件 CSS 变量契约，弹幕改动不影响它。
 - 前端资源在 dev 也编译进二进制，改完 JS 必须重跑 `cargo build`；只重启 exe 不生效。
 
-## 11. 边界
+## 12. 边界
 
 - 重复弹幕过滤、屏蔽词、SC 过滤在 `web/js/room/`，不进引擎。
 - `safeTop` / `safeBottom` 由容器留白实现，引擎只感知留白后的尺寸。

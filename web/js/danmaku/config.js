@@ -23,6 +23,8 @@ export const FALLBACK_CONFIG = {
   strokeWidth: 2,
   fps: 0,
   perf: 'balanced',
+  // 位图缓存条数；0 表示按性能档位取默认值。
+  texCache: 0,
   emoji: true,
   bigEmojiLines: 2,
   queueWait: QUEUE_WAIT_DEFAULT,
@@ -35,6 +37,14 @@ export const RENDERER_OPTIONS = [
   { value: 'auto', label: '自动（默认）', desc: '支持 WebGPU 时用 GPU 合成' },
   { value: '2d', label: 'Canvas 2D', desc: '兼容性最好' },
   { value: 'webgpu', label: 'WebGPU', desc: 'GPU 合成；不可用时自动回退' },
+  { value: 'dom', label: 'DOM 合成', desc: '每条弹幕交给合成器做位移动画，显卡与内存开销最低' },
+];
+
+/// 位图缓存条数，0 表示按性能档位取默认。
+export const TEX_CACHE_OPTIONS = [
+  { value: 0, label: '按档位（默认）' },
+  { value: 500, label: '500 条' },
+  { value: 300, label: '300 条' },
 ];
 
 /// 大表情可选行数（1 行 = 一个槽高），设置页与直播间共用。

@@ -4,7 +4,7 @@ import { expandDouyinEmoticons } from '../douyin-emoji.js';
 import { plainEmoticonText } from '../danmaku/emoticon-text.js';
 import { state } from '../store.js';
 import * as cfg from './config.js';
-const { MAX_MESSAGES, SC_BACKFILL_MIN_MS } = cfg;
+const { messageLimit, SC_BACKFILL_MIN_MS } = cfg;
 
 export function registerChatCore(S) {
   function pushMessage(message, platform = S.session.platform) {
@@ -40,7 +40,7 @@ export function registerChatCore(S) {
     if (!entry.historical) {
       S.session.messages.push(entry);
       // 到达上限时整段丢掉最早的一批：逐条 shift 会连行高表一起错位。
-      if (S.session.messages.length > MAX_MESSAGES) S.trimMessages();
+      if (S.session.messages.length > messageLimit()) S.trimMessages();
     }
     if (entry.sc) {
       S.session.scMessages.push(entry);

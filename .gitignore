@@ -39,27 +39,10 @@ gpu-sandbox-broken.flag
 ToDo.md
 需求.md
 
-# 本机排查 WebView2 显示问题时写的诊断脚本（只在本机用，不入库）
-/tools/crash_probe.py
-/tools/diag_dwm.py
-/tools/gpu_matrix2.py
-/tools/inspect_win.py
-/tools/job_check.py
-/tools/minimize_others.py
-/tools/pixel_stat.py
-/tools/shot_any.py
-/tools/type_text.py
-
-# 排查「看一段时间卡一下」时写的直链探针与等价代理（只在本机用）
-/tools/flv_probe.py
-/tools/flv_proxy.py
-
-# 接入抖音/快手时写的取流探针、弹幕握手探针与一键复现脚本（只在本机用）
-/tools/douyin_flv_probe.py
-/tools/ws_probe_douyin.py
-/tools/dy_repro.py
-# 抖音签名/快手翻页的一次性验证脚本（直接抓页面 bundle 改着跑，不进仓库）
-/tools/probe/
+# 本机脚本目录（排查探针、一次性验证、预览服务）：新增文件一律不入库。
+# 已在库的 cdp.mjs / check-skin.mjs / make_icon.mjs / serve.py / shot.py 仍受跟踪，
+# gitignore 对已跟踪文件无效；要把它们也移出仓库需 `git rm --cached`。
+/tools/
 
 # 图片：只保留文档配图与运行/构建必需的资源，其余一律忽略
 *.png

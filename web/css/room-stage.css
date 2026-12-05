@@ -125,6 +125,28 @@
   height: 100%;
 }
 
+/* DOM 弹幕后端：每条弹幕一个节点，位移由合成器线程驱动，主线程不逐帧重绘。 */
+.danmaku-dom-stage {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  contain: strict;
+}
+
+.danmaku-dom-item {
+  position: absolute;
+  left: 0;
+  top: 0;
+  white-space: pre;
+  will-change: transform;
+  backface-visibility: hidden;
+  contain: layout style;
+  pointer-events: none;
+  user-select: none;
+  visibility: hidden;
+}
+
 /* ------------------------------------------------------------ 加载/错误 */
 
 .stage-hint {

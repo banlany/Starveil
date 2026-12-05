@@ -2,7 +2,7 @@
 
 import * as cfg from './config.js';
 
-const { MAX_MESSAGES } = cfg;
+const { messageLimit } = cfg;
 
 export function registerChatWindow(S) {
   function queueChatLine(message) {
@@ -11,7 +11,9 @@ export function registerChatWindow(S) {
     S.chatFlushHandle = requestAnimationFrame(flushChatLines);
   }
   function trimMessages() {
-    const cut = S.session.messages.length - MAX_MESSAGES + 2000;
+    const limit = messageLimit();
+    // 成批裁剪：逐条 shift 会连行高表一起错位；批量不超过上限的一半。
+    const cut = S.session.messages.length - limit + Math.min(2000, Math.floor(limit / 2));
     if (cut <= 0) return;
     S.session.messages.splice(0, cut);
     S.rowHeights.splice(0, cut);

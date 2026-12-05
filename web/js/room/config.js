@@ -1,8 +1,17 @@
 // 直播间常量。
 import { DANMAKU_PRESETS } from '../danmaku/config.js';
+import { state } from '../store.js';
 // 本场聊天全留在内存里，翻得到进房时的消息；DOM 只渲染其中一段（见聊天窗口）。
 
 export const MAX_MESSAGES = 10000;
+/// 聊天记录可选条数，设置页与默认值共用。
+export const MESSAGE_LIMIT_OPTIONS = [20000, 10000, 5000, 1000];
+
+/// 本次进房保留的聊天条数：读设置，非法值回落到默认。
+export function messageLimit() {
+  const raw = Math.round(Number(state.settings?.chat?.maxMessages));
+  return MESSAGE_LIMIT_OPTIONS.includes(raw) ? raw : MAX_MESSAGES;
+}
 export const QUALITY_KEY = 'simple-live.quality.';
 // 标题 / 人气 / 看过 / 大航海的刷新周期。
 export const REFRESH_INFO_INTERVAL = 5 * 60 * 1000;

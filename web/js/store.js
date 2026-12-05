@@ -148,10 +148,16 @@ export const DEFAULT_SETTINGS = {
     queueWait: 1200,
     // 渲染后端：auto 优先 WebGPU，不可用时退回 Canvas 2D。
     renderer: 'auto',
+    // 位图缓存条数；0 表示按性能档位取默认值。
+    texCache: 0,
     // 发送弹幕默认关闭：写操作会用账号 Cookie，让用户主动开启。
     sendEnabled: false,
     // 发送弹幕的解锁结果；设置项在解锁前不显示。
     sendUnlocked: false,
+  },
+  chat: {
+    // 本次进房保留的聊天消息条数，翻记录用；越少越省内存。
+    maxMessages: 10000,
   },
   follow: {
     // 进入关注页时是否自动刷新直播状态，默认关闭。
@@ -281,7 +287,7 @@ function loadSettings() {
   }
   const settings = merge(clone(DEFAULT_SETTINGS), stored);
   // 脏数据（整段被写成标量）会让后面读字段抛错、界面直接白屏，逐段回落到默认值。
-  for (const key of ['home', 'appearance', 'player', 'live', 'danmaku', 'follow', 'timer', 'sync', 'other']) {
+  for (const key of ['home', 'appearance', 'player', 'live', 'danmaku', 'chat', 'follow', 'timer', 'sync', 'other']) {
     const value = settings[key];
     if (value === null || typeof value !== 'object' || Array.isArray(value)) {
       settings[key] = clone(DEFAULT_SETTINGS[key] ?? {});

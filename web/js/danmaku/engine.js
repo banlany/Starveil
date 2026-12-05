@@ -222,6 +222,8 @@ export function createEngine({ backend, tex, scheduler, config = null, bodyFont 
   /// 位图就绪才能上屏；表情图未加载或本帧光栅化预算用完时留到下一帧。
   function prepare(item) {
     if (item.tex) return true;
+    // DOM 后端直接排版文本与表情，不需要位图，也就不必等表情图加载。
+    if (backend.needsBitmap === false) return true;
     for (const url of item.images) {
       const entry = images.get(url);
       if (entry && !entry.ready && !entry.failed) return false;
@@ -245,7 +247,7 @@ export function createEngine({ backend, tex, scheduler, config = null, bodyFont 
     const fit = Math.sqrt(MAX_CANVAS_PIXELS / Math.max(1, width * height));
     texDpr = Math.max(1, Math.min(wanted, fit));
     canvasDpr = Math.max(0.5, Math.min(3, texDpr * perf.canvasScale));
-    tex.setPerf?.(settings.perf);
+    tex.setPerf?.(settings.perf, settings.texCache);
     tex.setDpr(texDpr);
     backend.resize(width, height, canvasDpr);
     backend.setSourceScale?.(canvasDpr / texDpr);
