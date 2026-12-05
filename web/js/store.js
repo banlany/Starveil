@@ -146,7 +146,7 @@ export const DEFAULT_SETTINGS = {
     perf: 'balanced',
     // 挤不下时弹幕在队列里最多等待的毫秒数，超时丢弃。
     queueWait: 1200,
-    // 渲染后端：auto 优先 WebGPU，不可用时退回 Canvas 2D。
+    // 渲染后端：auto 依次尝试 DOM 合成、WebGPU、Canvas 2D。
     renderer: 'auto',
     // 位图缓存条数；0 表示按性能档位取默认值。
     texCache: 0,

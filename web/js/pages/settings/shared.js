@@ -21,7 +21,7 @@ import { icon, PLATFORM_META } from '../../icons.js';
 import { PERF_OPTIONS, RENDERER_OPTIONS, FPS_OPTIONS, TEX_CACHE_OPTIONS } from '../../danmaku/config.js';
 
 // 兜底版本号，与 tauri.conf.json 一致；运行时优先用 app.getVersion()。
-export const FALLBACK_VERSION = '0.10.2';
+export const FALLBACK_VERSION = '0.10.3';
 // 本项目自己的仓库（「设置 → 开源主页」与关于页的「项目主页」都指向这里）。
 export const PROJECT_REPO = 'https://github.com/banlany/Starveil';
 // 参考项目（原版 dart_simple_live 的 fork），保留在关于页作为致敬入口。
@@ -60,7 +60,7 @@ export const SETTINGS_GROUPS = [
     label: '直播',
     items: [
       { key: 'playback', icon: 'player', label: '播放与直播' },
-      { key: 'danmaku', icon: 'danmaku', label: '弹幕设置' },
+      { key: 'danmaku', icon: 'danmaku', label: '弹幕与聊天区设置' },
       { key: 'follow', icon: 'follow', label: '关注设置' },
       { key: 'link', icon: 'parse', label: '链接解析' },
     ],
@@ -108,7 +108,7 @@ export const DETAIL_TITLES = {
   appearance: '外观设置',
   home: '主页设置',
   playback: '播放与直播',
-  danmaku: '弹幕设置',
+  danmaku: '弹幕与聊天区设置',
   follow: '关注设置',
   disclaimer: '免责声明',
   licenses: '许可与致谢',

@@ -144,6 +144,9 @@ export function createDanmakuLayer(container, video, config = null) {
   // 画布交给渲染线程后不能再取上下文，切回时必须换一块新的。
   let transferred = false;
   let domBackend = null;
+  // 当前实际渲染路径（dom / canvas）；DOM 建不起来一次后本实例不再重试。
+  let path = '';
+  let domFailed = false;
   let workerReady = false;
   let fallbackTimer = 0;
   let fontObserver = null;
@@ -161,6 +164,7 @@ export function createDanmakuLayer(container, video, config = null) {
     });
     engine.setEnabled(enabled);
     engine.resize(host.clientWidth || 1, host.clientHeight || 1, dpr);
+    path = 'canvas';
   }
 
   /// DOM 后端：文本与表情由浏览器排版，弹幕层没有画布，动画交给合成器。
@@ -180,6 +184,7 @@ export function createDanmakuLayer(container, video, config = null) {
     engine.setEnabled(enabled);
     engine.resize(host.clientWidth || 1, host.clientHeight || 1, 1);
     stats.backend = 'dom';
+    path = 'dom';
   }
 
   /// 拆掉当前渲染路径：渲染线程、主线程引擎与 DOM 舞台一并释放。
@@ -194,15 +199,16 @@ export function createDanmakuLayer(container, video, config = null) {
     engine?.destroy();
     engine = null;
     domBackend = null;
+    path = '';
     images.clear();
     surface.style.display = '';
   }
 
   /// 按当前 renderer 设置启动渲染路径。
+  /// auto 与 dom 都先试 DOM 合成；起不来再往下走 WebGPU / Canvas 2D。
   function startRender() {
-    if (settings.renderer === 'dom') {
-      startDom();
-      return;
+    if (settings.renderer === 'auto' || settings.renderer === 'dom') {
+      if (tryStartDom()) return;
     }
     if (transferred) replaceCanvas();
     surface.style.display = '';
@@ -214,6 +220,21 @@ export function createDanmakuLayer(container, video, config = null) {
       }
     } else {
       startInline();
+    }
+  }
+
+  /// DOM 后端建不起来时拆掉已插入的舞台，避免画布路径下多一层空节点。
+  function tryStartDom() {
+    try {
+      startDom();
+      return true;
+    } catch (error) {
+      console.error('[danmaku] dom unavailable', error);
+      domFailed = true;
+      domBackend?.destroy?.();
+      domBackend = null;
+      surface.style.display = '';
+      return false;
     }
   }
 
@@ -245,6 +266,7 @@ export function createDanmakuLayer(container, video, config = null) {
   function launchWorker(target) {
     const instance = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
     worker = instance;
+    path = 'canvas';
     const offscreen = target.transferControlToOffscreen();
     transferred = true;
     worker.onmessage = (event) => {
@@ -472,9 +494,9 @@ export function createDanmakuLayer(container, video, config = null) {
     const previousRenderer = settings.renderer;
     settings = { ...FALLBACK_CONFIG, ...(next || {}) };
     bodyFont = themeFontFamily();
-    const wasDom = previousRenderer === 'dom';
-    const isDom = settings.renderer === 'dom';
-    if (wasDom !== isDom) {
+    // 目标路径按「auto 也优先 DOM」解析；DOM 建不起来时固定走画布。
+    const wantsDom = (settings.renderer === 'dom' || settings.renderer === 'auto') && !domFailed;
+    if (path !== (wantsDom ? 'dom' : 'canvas')) {
       // DOM 后端在主线程，与离屏画布的渲染线程互斥，只能整层重建。
       disposeAll();
       startRender();

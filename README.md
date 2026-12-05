@@ -7,7 +7,7 @@
 <p align="center"><strong>把喜欢的直播，放在同一幕</strong></p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-0.10.2-blue" alt="版本">
+  <img src="https://img.shields.io/badge/version-0.10.3-blue" alt="版本">
   <img src="https://img.shields.io/badge/platform-Windows%20%7C%20Android-green" alt="平台">
   <img src="https://img.shields.io/badge/license-GPL--3.0-orange" alt="许可">
   <img src="https://img.shields.io/badge/Tauri-2-red" alt="Tauri">

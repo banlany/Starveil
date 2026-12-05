@@ -28,16 +28,16 @@ export const FALLBACK_CONFIG = {
   emoji: true,
   bigEmojiLines: 2,
   queueWait: QUEUE_WAIT_DEFAULT,
-  // auto：能用 WebGPU 就用，否则退回 Canvas 2D。
+  // auto：依次尝试 DOM 合成、WebGPU、Canvas 2D。
   renderer: 'auto',
 };
 
 /// 渲染后端可选值。
 export const RENDERER_OPTIONS = [
-  { value: 'auto', label: '自动（默认）', desc: '支持 WebGPU 时用 GPU 合成' },
-  { value: '2d', label: 'Canvas 2D', desc: '兼容性最好' },
-  { value: 'webgpu', label: 'WebGPU', desc: 'GPU 合成；不可用时自动回退' },
+  { value: 'auto', label: '自动（默认）', desc: '依次尝试 DOM 合成、WebGPU、Canvas 2D' },
   { value: 'dom', label: 'DOM 合成', desc: '每条弹幕交给合成器做位移动画，显卡与内存开销最低' },
+  { value: 'webgpu', label: 'WebGPU', desc: '每条弹幕作为纹理交给显卡合成；不可用时回退 Canvas 2D' },
+  { value: '2d', label: 'Canvas 2D', desc: '兼容性最好' },
 ];
 
 /// 位图缓存条数，0 表示按性能档位取默认。

@@ -224,7 +224,7 @@ export function registerChatTabs(S) {
 
     wrap.innerHTML = `
       <div class="chat-settings-group">
-        <h4>弹幕设置</h4>
+        <h4>弹幕与聊天区</h4>
         <div class="chat-setting-row"><span>弹幕开关</span><button class="switch" id="cs-enabled" aria-checked="${S.session.danmakuEnabled}"></button></div>
         <div class="chat-setting-row"><span>弹幕表情</span><button class="switch" id="cs-emoji" aria-checked="${config.emoji !== false}"></button></div>
         <div class="chat-setting-row"><span>大表情大小</span>${picker('cs-big-emoji', 'bigEmojiLines', presetChoices(CS_PRESETS.bigEmoji, config.bigEmojiLines, (value) => `${value} 行`))}</div>

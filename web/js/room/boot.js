@@ -4,6 +4,7 @@ import { icon } from '../icons.js';
 import { loadLogin, recordHistory, state, touchFollowVisit } from '../store.js';
 import { toast } from '../ui.js';
 import * as cfg from './config.js';
+import { initRoomVolume } from './volume.js';
 const { QUALITY_KEY, REFRESH_INFO_INTERVAL } = cfg;
 
 export function registerBoot(S) {
@@ -220,7 +221,7 @@ export function initBoot(S) {
   };
   document.addEventListener('fullscreenchange', S.onFullscreenChange);
 
-  S.video.volume = 0.8;
+  initRoomVolume(S);
   S.applyScaleMode(state.settings.player.scaleMode);
   S.updateVolumeIcon();
   S.updatePlayIcon();
@@ -245,6 +246,8 @@ export function initBoot(S) {
 
   S.result = () => {
     S.session.destroyed = true;
+    // 退出前把还没落盘的音量改动补上，之后视频元素随之移除。
+    S.flushRoomVolume?.();
     // 退出直播间前把最后一段时长落盘，这也是「关窗即退出」时唯一可靠的结算点。
     S.stopWatchClock();
     clearInterval(S.session.watchTimer);

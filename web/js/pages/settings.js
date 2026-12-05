@@ -1010,14 +1010,6 @@ function detailSections(key, ctx, repaint) {
                   },
                 ]),
             { type: 'switch', key: 'live.hideDanmakuOnMinimize', title: '最小化时隐藏弹幕' },
-            {
-              type: 'select',
-              key: 'chat.maxMessages',
-              title: '聊天记录上限',
-              desc: '本次进房保留的消息条数，翻记录时用；超出后成批丢弃最早的',
-              numeric: true,
-              valueMap: { 20000: '2 万条', 10000: '1 万条', 5000: '5000 条', 1000: '1000 条' },
-            },
           ],
         },
         {
@@ -1086,7 +1078,7 @@ function detailSections(key, ctx, repaint) {
               type: 'select',
               key: 'danmaku.renderer',
               title: '渲染后端',
-              desc: '弹幕在独立线程绘制；WebGPU 把每条弹幕作为纹理交给显卡合成，DOM 合成把每条弹幕的位移交给合成器线程，不可用时自动回退 Canvas 2D',
+              desc: '自动依次尝试 DOM 合成、WebGPU、Canvas 2D；DOM 把每条弹幕的位移交给合成器线程，显卡与内存开销最低',
               valueMap: RENDERER_MAP,
             },
             {
@@ -1096,6 +1088,19 @@ function detailSections(key, ctx, repaint) {
               desc: '缓存已光栅化的弹幕文字，命中就不重画；调小更省内存，文字差异大时重画变多',
               numeric: true,
               valueMap: TEX_CACHE_MAP,
+            },
+          ],
+        },
+        {
+          label: '聊天区',
+          rows: [
+            {
+              type: 'select',
+              key: 'chat.maxMessages',
+              title: '聊天记录上限',
+              desc: '本次进房保留的消息条数，翻记录时用；超出后成批丢弃最早的',
+              numeric: true,
+              valueMap: { 20000: '2 万条', 10000: '1 万条', 5000: '5000 条', 1000: '1000 条' },
             },
           ],
         },

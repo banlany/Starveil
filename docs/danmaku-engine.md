@@ -27,11 +27,12 @@
   调度、光栅化、绘制都在渲染线程。
 - **主线程回退**：无 `OffscreenCanvas` / `Worker`、渲染线程初始化失败、或 3 秒内未收到 `ready`，
   换一块新画布，在同一份 `engine.js` 上配 `backend-2d` 渲染。已转移的画布取不到 2D 上下文。
-- **后端**：`auto` 先试 WebGPU，不可用回退 Canvas 2D；`2d` 直接用 Canvas 2D；
-  `webgpu` 只试 GPU，失败回退 2D。WebGPU 与 2D 上下文在同一块画布上互斥，
-  切换 `renderer` 会换画布并重建渲染线程，屏上弹幕随旧线程一起清空。
+- **后端**：`auto` 与 `dom` 都先起 DOM 合成（见 §10），DOM 建不起来时 `auto` 继续试
+  WebGPU，不可用再退回 Canvas 2D；`2d` 直接用 Canvas 2D；`webgpu` 只试 GPU，失败回退 2D。
+  WebGPU 与 2D 上下文在同一块画布上互斥，切换 `renderer` 会换画布并重建渲染线程，
+  屏上弹幕随旧线程一起清空。
 - **DOM**：`renderer: 'dom'` 时不建渲染线程，改由主线程的 `backend-dom` 渲染：每条弹幕一个节点，
-  位移交给合成器线程，主线程不逐帧重绘（见 §10）。
+  位移交给合成器线程，主线程不逐帧重绘。本实例内 DOM 起不来一次后固定走画布，不再重试。
 - 回退或重建时清空主线程的表情表：已转移的 `ImageBitmap` 不属于新的渲染引擎，需要重新加载。
 
 ## 3. 时钟与消息
@@ -94,7 +95,7 @@
 | `fps` | 0 或 60 |
 | `texCache` | 0 按性能档位取默认；500 / 300 覆盖位图缓存条数，字节预算按条数比例缩放 |
 | `perf` | `balanced` / `smooth` / `ultra`，见下表 |
-| `renderer` | `auto` / `2d` / `webgpu` |
+| `renderer` | `auto` / `dom` / `2d` / `webgpu` |
 | `bigEmojiLines` | 1–5，按当前槽数收窄 |
 | `emoji` | 关闭时整条按文本处理 |
 | `safeTop` / `safeBottom` | 房间页写到容器留白，不进引擎 |

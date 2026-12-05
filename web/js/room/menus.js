@@ -8,6 +8,9 @@ import { escapeHtml, openMenu, openModal, toast } from '../ui.js';
 import * as cfg from './config.js';
 const { SCALE_MODES, objectFitFor } = cfg;
 
+/// 弹幕渲染后端的显示名；后端上报的是短标识。
+const BACKEND_LABELS = { dom: 'DOM 合成', webgpu: 'WebGPU', '2d': 'Canvas 2D' };
+
 export function registerMenus(S) {
   // 弹幕性能浮窗拖动后的位置，重开时沿用。
   let perfPos = null;
@@ -206,7 +209,7 @@ export function registerMenus(S) {
 
     function paint() {
       const stats = S.danmaku.sampleStats();
-      const backend = stats.backend === 'webgpu' ? 'WebGPU' : stats.backend === '2d' ? 'Canvas 2D' : '未知';
+      const backend = BACKEND_LABELS[stats.backend] || '未知';
       const canvas = stats.canvasWidth
         ? `${stats.canvasWidth} × ${stats.canvasHeight}（像素比 ${stats.dpr}）`
         : '—';
