@@ -12,6 +12,7 @@ import {
   DEFAULT_SETTINGS,
   collectAccounts,
   followKey,
+  followTagsOf,
   HISTORY_LIMIT,
   loadFollow,
   loadHistory,
@@ -78,8 +79,8 @@ export function bundleScope() {
     '窗口位置与大小、聊天栏宽度',
     // 按平台记的「第几档清晰度」：桌面存 1080 搬到手机上会直接卡死。
     '各平台记住的清晰度',
-    // 各直播间的音量：与设备和听感绑定，只在本机有意义。
-    '每个直播间的音量',
+    // 播放音量：与设备和听感绑定，只在本机有意义。
+    '播放音量',
   ];
   // 关闭的项排在前面。
   if (!includeAccounts) excluded.unshift('登录 Cookie（已关闭）');
@@ -156,7 +157,10 @@ export function buildBundle() {
       face: item.avatar || '',
       cover: item.cover || '',
       area: item.area || '',
-      tag: item.tag || '默认',
+      // tag 保留给只认单标签的旧版；tags 是本版的多标签列表。
+      tag: followTagsOf(item)[0] || '默认',
+      tags: followTagsOf(item),
+      starred: Boolean(item.starred),
       addedAt: Number(item.added_at) || 0,
       clicks: Number(item.clicks) || 0,
       lastVisit: Number(item.lastVisit) || 0,
@@ -254,6 +258,14 @@ function importBundle(data, options = {}) {
       }
       const key = followKey(platform, roomId);
       const base = followMap.get(key) || {};
+      // 多标签包直接取 tags；只认单标签的包按 tag 转换，缺省沿用本机已有标签。
+      let tags;
+      if (Array.isArray(item.tags)) {
+        tags = [...new Set(item.tags.map((tag) => String(tag).trim()).filter(Boolean))];
+      } else {
+        const tag = normalizeTag(item.tag || base.tag);
+        tags = tag === '默认' ? followTagsOf(base) : [tag];
+      }
       followMap.set(key, {
         ...base,
         platform,
@@ -265,7 +277,9 @@ function importBundle(data, options = {}) {
         online: Number(item.online) || Number(base.online) || 0,
         live: Boolean(base.live),
         area: item.area || base.area || '',
-        tag: normalizeTag(item.tag || base.tag),
+        tag: tags[0] || '默认',
+        tags,
+        starred: item.starred === undefined ? Boolean(base.starred) : Boolean(item.starred),
         added_at: Number(item.addedAt) || Number(item.added_at) || Number(base.added_at) || Date.now(),
         clicks: Number(item.clicks) || Number(base.clicks) || 0,
         lastVisit: Number(item.lastVisit) || Number(base.lastVisit) || 0,
@@ -360,10 +374,13 @@ function importBundle(data, options = {}) {
       delete patch.danmaku.blockUsers;
       if (patch.danmaku.fps === 30) patch.danmaku.fps = 60;
     }
-    // 剔除已由 player.gpu 取代的两项。
+    // 剔除已由 player.gpu 取代的两项；缓冲档位只剩低延迟与标准。
     if (patch.player && typeof patch.player === 'object') {
       delete patch.player.hardwareDecode;
       delete patch.player.highPerformanceGpu;
+      if (patch.player.buffer !== undefined) {
+        patch.player.buffer = patch.player.buffer === 'low' ? 'low' : 'normal';
+      }
     }
     if (patch.other && typeof patch.other === 'object') delete patch.other.log;
     if (patch.sync && typeof patch.sync === 'object') {

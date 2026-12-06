@@ -180,7 +180,7 @@ export function registerDelay(S) {
         <button class="btn primary small" id="delay-apply">应用</button>
         <button class="btn small" id="delay-off">关闭延迟</button>
       </div>
-      <p class="dual-note">延迟靠「先攒够再开播」实现，所以刚打开（或调大）时会先黑屏缓冲一会儿；调小会往前跳过一段画面——直播没有快进。只作用于本直播间，同屏的 B 不受影响。</p>`;
+      <p class="dual-note">延迟靠「先攒够再开播」实现，所以刚打开（或调大）时会先黑屏缓冲一会儿；调小会往前跳过一段画面——直播没有快进。只作用于本直播间，同屏房间不受影响。</p>`;
     bindDelayPanel();
   }
   function bindDelayPanel() {

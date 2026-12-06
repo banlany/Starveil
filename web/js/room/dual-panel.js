@@ -12,7 +12,7 @@ export function registerDualPanel(S) {
     S.dualPanelBody = body;
     openModal({
       title: '同屏播放',
-      subtitle: 'B 出画面，A 出声音和小窗',
+      subtitle: '同屏房间出画面，本房出声音和小窗',
       width: 470,
       body,
       onClose: () => {
@@ -24,7 +24,7 @@ export function registerDualPanel(S) {
   function dualTip() {
     const current = S.dual.state;
     if (current.error) return current.error;
-    if (current.loading) return '正在载入 B…';
+    if (current.loading) return '正在载入同屏房间…';
     if (current.open) {
       const name = PLATFORM_META[current.platform]?.name || '外部流';
       return `画面来自「${current.title || 'B'}」 · ${name}`;
@@ -55,39 +55,39 @@ export function registerDualPanel(S) {
         <span class="dual-row-label">声音</span>
         <div class="dual-volumes">
           <div class="dual-volume">
-            <span class="dual-vol-tag">A</span>
+            <span class="dual-vol-tag">本房</span>
             <input type="range" class="dual-range" id="dual-vol-a" min="0" max="100" step="1"
-              value="${volA}" aria-label="A 的音量" />
+              value="${volA}" aria-label="本房的音量" />
             <span class="dual-vol-num" id="dual-vol-a-num">${volA}</span>
           </div>
           <div class="dual-volume">
-            <span class="dual-vol-tag">B</span>
+            <span class="dual-vol-tag">同屏</span>
             <input type="range" class="dual-range" id="dual-vol-b" min="0" max="100" step="1"
-              value="${volB}" aria-label="B 的音量"${current.open ? '' : ' disabled'} />
+              value="${volB}" aria-label="同屏房间的音量"${current.open ? '' : ' disabled'} />
             <span class="dual-vol-num" id="dual-vol-b-num">${current.open ? volB : '—'}</span>
           </div>
         </div>
-        <span class="dual-row-hint">A 的音量就是底部控制条那个，B 是单独的</span>
+        <span class="dual-row-hint">「本房」就是底部控制条的音量，「同屏」单独调节</span>
       </div>
       <div class="dual-row">
-        <span class="dual-row-label">A 小窗</span>
+        <span class="dual-row-label">本房小窗</span>
         <div class="dual-choices">
           <button class="dual-choice" data-pip="on" aria-pressed="${pipOn}"${current.open ? '' : ' disabled'}>开启</button>
           <button class="dual-choice" data-pip="off" aria-pressed="${!pipOn}"${current.open ? '' : ' disabled'}>关闭</button>
         </div>
         <span class="dual-row-hint">${
           current.open
-            ? (S.session.dualFlip ? 'A 在主画面，B 在小窗' : '拖动可移动，点一下和主画面互换')
-            : '载入 B 之后可用'
+            ? (S.session.dualFlip ? '本房在主画面，同屏房间在小窗' : '拖动可移动，点一下和主画面互换')
+            : '载入同屏房间后可用'
         }</span>
       </div>
       <div class="dual-row">
         <span class="dual-row-label">弹幕</span>
         <div class="dual-choices">
-          <button class="dual-choice" data-source="a" aria-pressed="${source === 'a'}">只看 A</button>
-          <button class="dual-choice" data-source="b" aria-pressed="${source === 'b'}"${canUseB ? '' : ' disabled'}>只看 B</button>
+          <button class="dual-choice" data-source="a" aria-pressed="${source === 'a'}">只看本房</button>
+          <button class="dual-choice" data-source="b" aria-pressed="${source === 'b'}"${canUseB ? '' : ' disabled'}>只看同屏</button>
         </div>
-        <span class="dual-row-hint">${canUseB ? '同一时刻只连一路，切换会重连' : 'B 没有可用的弹幕'}</span>
+        <span class="dual-row-hint">${canUseB ? '同一时刻只连一路，切换会重连' : '同屏房间没有可用的弹幕'}</span>
       </div>
       <div class="dual-block">
         <span class="dual-row-label">时间偏移</span>
@@ -102,10 +102,10 @@ export function registerDualPanel(S) {
         </div>
         <div class="dual-row">
           <button class="btn small" id="dual-apply"${current.open ? '' : ' disabled'}>应用</button>
-          <span class="dual-row-hint">正数 B 慢，负数 A 慢；只落在已缓冲的范围内，最多 ${S.DUAL_OFFSET_MAX} 秒</span>
+          <span class="dual-row-hint">正数让同屏变慢，负数让本房变慢；只能调到已缓冲的范围内，最多 ${S.DUAL_OFFSET_MAX} 秒</span>
         </div>
       </div>
-      ${current.open ? '<button class="btn dual-close" id="dual-close">关闭同屏，恢复 A 的画面</button>' : ''}`;
+      ${current.open ? '<button class="btn dual-close" id="dual-close">关闭同屏，恢复本房画面</button>' : ''}`;
     bindDualPanel();
   }
   function bindDualPanel() {
@@ -312,7 +312,7 @@ export function registerDualPanel(S) {
     if (!S.session.audioOnlyUser) return;
     S.session.audioOnlyUser = false;
     S.syncAudioOnly();
-    toast('A 的小窗需要画面，已关闭「只播放音频」', 'info', 2600);
+    toast('本房小窗需要画面，已关闭「只播放音频」', 'info', 2600);
   }
   function bindPipDrag(el) {
     let drag = null;

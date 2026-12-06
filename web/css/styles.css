@@ -1308,6 +1308,29 @@ textarea.input {
   font-size: 13px;
 }
 
+.font-picker-loading {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 28px 10px;
+  color: var(--dim);
+  font-size: 13px;
+}
+
+.font-picker-loading .spinner {
+  flex: none;
+}
+
+.font-picker-more {
+  flex: none;
+  padding: 10px;
+  color: var(--dim);
+  font-size: 11.5px;
+  text-align: center;
+}
+
 .font-picker-note {
   margin: 8px 2px 0;
   color: var(--dim);
@@ -1670,4 +1693,102 @@ body.is-fullscreen .resize-handle,
 /* 触屏按下回馈。 */
 .room-card:active {
   transform: scale(0.985);
+}
+
+/* ------------------------------------------------------------ 关键词屏蔽弹窗 */
+
+.block-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.block-add {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.block-input {
+  flex: 1;
+  min-width: 0;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line-strong);
+  background: var(--wash-2);
+  color: var(--fg);
+  font-size: 12px;
+  outline: none;
+}
+
+.block-input:focus {
+  border-color: var(--accent);
+}
+
+.block-add-btn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.block-hint {
+  margin: 0;
+  color: var(--dim);
+  font-size: 10.5px;
+  line-height: 1.6;
+}
+
+.block-count {
+  margin: 0;
+  color: var(--dim);
+  font-size: 10.5px;
+}
+
+.block-empty {
+  margin: 0;
+  padding: 10px 2px;
+  color: var(--dim);
+  font-size: 11.5px;
+  text-align: center;
+}
+
+.block-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 46vh;
+  overflow-y: auto;
+}
+
+.block-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 4px 4px 4px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--wash-2);
+  color: var(--fg-muted);
+  font-size: 12px;
+}
+
+.block-row > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.block-remove {
+  flex: none;
+  display: flex;
+  padding: 4px;
+  border-radius: 50%;
+  color: var(--dim);
+}
+
+.block-remove:hover {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
 }

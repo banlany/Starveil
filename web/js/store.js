@@ -15,6 +15,7 @@ const SETTINGS_KEY = 'simple-live.settings.v2';
 // 一次性迁移记录：做完就不再按旧默认值覆盖用户的选择。
 const MIGRATIONS_KEY = 'starveil.migrations.v1';
 const FOLLOW_KEY = 'simple-live.follow.v2';
+const FOLLOW_TAGS_KEY = 'simple-live.follow-tags.v1';
 const HISTORY_KEY = 'simple-live.history.v2';
 const SEARCH_KEY = 'simple-live.search.v2';
 const STATS_KEY = 'simple-live.stats.v2';
@@ -95,7 +96,7 @@ export const DEFAULT_SETTINGS = {
     muteOnStart: false,
     autoSwitchLine: true,
     autoRefresh: true,
-    // 缓冲档位：low 低延迟 / normal 标准 / smooth 流畅优先（见 player-buffer.js）。
+    // 缓冲档位：low 低延迟 / normal 标准（见 player-buffer.js）。
     buffer: 'normal',
     scaleMode: 'contain',
     forceHttps: true,
@@ -210,11 +211,14 @@ export const state = {
   homes: {},
   categories: {},
   categoryRooms: { items: [], page: 0, loading: false, done: false, title: '', parentId: '', subId: '', error: '' },
-  search: { keyword: '', mode: 'room', results: [], anchors: [], loading: false, error: '', recent: loadSearch() },
+  // platform 为 'all' 时同时搜所有平台的直播间与主播。
+  search: { keyword: '', mode: 'room', platform: 'all', results: [], anchors: [], loading: false, error: '', recent: loadSearch() },
   room: null,
   // 关注页筛选条件：标签 + 状态/平台 + 关键词。
   followFilter: { mode: 'status', status: 'all', platform: 'all', tag: 'all', keyword: '' },
   followView: 'grid',
+  // 分类页视图：favorites 常看 / platform 平台分类树。
+  categoryView: 'favorites',
   history: loadHistory(),
   settings: loadSettings(),
   unlistenDanmaku: null,
@@ -336,6 +340,8 @@ function loadSettings() {
   delete settings.player?.showStats;
   // 30 帧上限已移除，落到 60 帧。
   if (settings.danmaku?.fps === 30) settings.danmaku.fps = 60;
+  // 缓冲档位只留低延迟与标准，「流畅优先」落到标准。
+  if (settings.player?.buffer !== 'low') settings.player.buffer = 'normal';
   // 日志开关没有接入实现，落盘旧值一并清掉。
   delete settings.other?.log;
   return migrateSettings(settings);
@@ -671,14 +677,60 @@ function isLightColor(value) {
 export function loadFollow() {
   try {
     const list = JSON.parse(localStorage.getItem(FOLLOW_KEY) || '[]');
-    return Array.isArray(list) ? list : [];
+    if (!Array.isArray(list)) return [];
+    // 旧记录只有一个 tag 字符串，读出来统一成 tags 数组；「默认」视为未分组。
+    return list.map((item) => {
+      if (!item || typeof item !== 'object') return item;
+      const next = { ...item, tags: followTagsOf(item) };
+      delete next.tag;
+      return next;
+    });
   } catch {
     return [];
   }
 }
 
+/// 关注项所属标签。兼容旧版单标签字段，返回值总是数组。
+export function followTagsOf(item) {
+  if (Array.isArray(item?.tags)) {
+    return item.tags.filter((tag) => typeof tag === 'string' && tag.trim());
+  }
+  const tag = String(item?.tag || '').trim();
+  return tag && tag !== '默认' ? [tag] : [];
+}
+
 export function saveFollow(list) {
   localStorage.setItem(FOLLOW_KEY, JSON.stringify(list));
+}
+
+/// 标签表：独立保存，空标签也能留下；关注项里出现的标签读取时一并合并。
+export function loadFollowTags() {
+  try {
+    const list = JSON.parse(localStorage.getItem(FOLLOW_TAGS_KEY) || '[]');
+    return Array.isArray(list) ? list.filter((tag) => typeof tag === 'string' && tag.trim()) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveFollowTags(list) {
+  const unique = [...new Set(list.map((tag) => String(tag).trim()).filter(Boolean))];
+  localStorage.setItem(FOLLOW_TAGS_KEY, JSON.stringify(unique));
+  return unique;
+}
+
+/// 标签表顺序优先，再补上关注项里出现但表里没有的标签。
+export function allFollowTags() {
+  const tags = loadFollowTags();
+  const seen = new Set(tags);
+  for (const item of loadFollow()) {
+    for (const tag of followTagsOf(item)) {
+      if (seen.has(tag)) continue;
+      seen.add(tag);
+      tags.push(tag);
+    }
+  }
+  return tags;
 }
 
 export function followKey(platform, roomId) {
@@ -709,7 +761,8 @@ export function toggleFollow(room) {
     live: Boolean(room.live),
     area: room.area || '',
     url: room.url || roomUrl(room.platform, room.room_id),
-    tag: room.tag || '默认',
+    tags: followTagsOf(room),
+    starred: false,
     added_at: Date.now(),
   });
   saveFollow(list);

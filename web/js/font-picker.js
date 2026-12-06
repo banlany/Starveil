@@ -1,7 +1,12 @@
-// 字体选择浮层：搜索框 + 按字体自身字形渲染的列表。
+// 字体选择浮层：窗口立即出现，字体清单在后台读取，读完后分批渲染。
 // 设置页的界面字体、弹幕字体，以及直播间弹幕面板共用；字体清单来自后端 `list_fonts`。
 import { listFonts } from './api.js';
 import { icon } from './icons.js';
+
+/// 每次渲染的条目数。系统字体可上千条，一次性建完会卡住首帧。
+const BATCH = 60;
+/// 距列表底部多少像素时继续加载下一批。
+const LOAD_AHEAD = 200;
 
 /// 字体名 → 显示名；清单里没有时原样返回，空值给 `fallback`。
 export async function fontLabelOf(name, fallback = '跟随默认') {
@@ -34,6 +39,9 @@ export function openFontPicker({ current = '', followLabel = '跟随默认', onP
   let fonts = [];
   let loaded = false;
   let closed = false;
+  let rows = [];
+  let shown = 0;
+  let tail = null;
 
   const close = () => {
     if (closed) return;
@@ -49,52 +57,116 @@ export function openFontPicker({ current = '', followLabel = '跟随默认', onP
     }
   };
 
-  // 跟随项 + 字体项；按关键字过滤后重建列表。
-  const paint = () => {
+  /// 跟随项在前，其后是按关键字过滤的字体。
+  const collect = () => {
     const query = input.value.trim().toLowerCase();
-    list.innerHTML = '';
-    const rows = [];
-    if (!query || followLabel.toLowerCase().includes(query)) {
-      rows.push({ name: '', label: followLabel });
-    }
+    const result = [];
+    if (!query || followLabel.toLowerCase().includes(query)) result.push({ name: '', label: followLabel });
     for (const font of fonts) {
       if (query && !font.label.toLowerCase().includes(query) && !font.name.toLowerCase().includes(query)) continue;
-      rows.push(font);
+      result.push(font);
     }
-    if (!rows.length) {
-      list.innerHTML = '<div class="font-picker-empty">没有匹配的字体</div>';
-      return;
-    }
-    for (const row of rows) {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = `font-picker-item${row.name === current ? ' active' : ''}`;
-      button.setAttribute('role', 'option');
-      button.setAttribute('aria-selected', String(row.name === current));
-      // 字体名走样式而不是 HTML，避免名字里的引号破坏标记。
-      if (row.name) button.style.fontFamily = `"${row.name}"`;
-      const label = document.createElement('span');
-      label.className = 'font-picker-name';
-      label.textContent = row.label;
-      const sample = document.createElement('span');
-      sample.className = 'font-picker-sample';
-      sample.textContent = row.name ? 'Aa 直播' : '';
-      button.append(label, sample);
-      if (row.name === current) button.insertAdjacentHTML('beforeend', icon('check', 16));
-      button.addEventListener('click', () => {
-        close();
-        onPick?.(row.name);
-      });
-      list.appendChild(button);
-    }
-    // 拿不到清单（非 Windows）时给一句说明，跟随项仍然可点。
-    if (loaded && !fonts.length) {
-      const note = document.createElement('div');
-      note.className = 'font-picker-empty';
-      note.textContent = '这个平台读不到系统字体清单';
-      list.appendChild(note);
+    return result;
+  };
+
+  const itemOf = (row) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = `font-picker-item${row.name === current ? ' active' : ''}`;
+    button.setAttribute('role', 'option');
+    button.setAttribute('aria-selected', String(row.name === current));
+    // 字体名走样式而不是 HTML，避免名字里的引号破坏标记。
+    if (row.name) button.style.fontFamily = `"${row.name}"`;
+    const label = document.createElement('span');
+    label.className = 'font-picker-name';
+    label.textContent = row.label;
+    const sample = document.createElement('span');
+    sample.className = 'font-picker-sample';
+    sample.textContent = row.name ? 'Aa 直播' : '';
+    button.append(label, sample);
+    if (row.name === current) button.insertAdjacentHTML('beforeend', icon('check', 16));
+    button.addEventListener('click', () => {
+      close();
+      onPick?.(row.name);
+    });
+    return button;
+  };
+
+  /// 列表底部的「还有 N 个」，滚动到这里就继续加载。
+  const updateTail = () => {
+    tail?.remove();
+    tail = null;
+    if (shown >= rows.length) return;
+    tail = document.createElement('div');
+    tail.className = 'font-picker-more';
+    tail.textContent = `继续滚动查看更多（还剩 ${rows.length - shown} 个）`;
+    list.appendChild(tail);
+  };
+
+  const appendBatch = () => {
+    const end = Math.min(rows.length, shown + BATCH);
+    const frag = document.createDocumentFragment();
+    for (; shown < end; shown += 1) frag.appendChild(itemOf(rows[shown]));
+    tail?.remove();
+    tail = null;
+    list.appendChild(frag);
+    updateTail();
+  };
+
+  /// 一批填不满视口时（窗口高、条目少）继续补，否则滚不动就看不到剩下的。
+  const fillViewport = () => {
+    if (closed || shown >= rows.length) return;
+    if (list.scrollHeight - list.clientHeight < LOAD_AHEAD / 4) {
+      appendBatch();
+      requestAnimationFrame(fillViewport);
     }
   };
+
+  const paintLoading = () => {
+    rows = [];
+    shown = 0;
+    tail = null;
+    list.replaceChildren();
+    const box = document.createElement('div');
+    box.className = 'font-picker-loading';
+    box.innerHTML = `<span class="spinner"></span><span>正在读取系统字体…</span>`;
+    list.appendChild(box);
+  };
+
+  const paintEmpty = (text) => {
+    rows = [];
+    shown = 0;
+    tail = null;
+    list.replaceChildren();
+    const box = document.createElement('div');
+    box.className = 'font-picker-empty';
+    box.textContent = text;
+    list.appendChild(box);
+  };
+
+  // 建立列表：筛选结果从头开始，一次渲染一批。
+  const paint = () => {
+    if (!loaded) {
+      paintLoading();
+      return;
+    }
+    rows = collect();
+    shown = 0;
+    tail = null;
+    if (!rows.length) {
+      paintEmpty(fonts.length ? '没有匹配的字体' : '这个平台读不到系统字体清单');
+      return;
+    }
+    list.replaceChildren();
+    appendBatch();
+    requestAnimationFrame(fillViewport);
+  };
+
+  list.addEventListener('scroll', () => {
+    if (shown >= rows.length) return;
+    if (list.scrollTop + list.clientHeight < list.scrollHeight - LOAD_AHEAD) return;
+    appendBatch();
+  });
 
   overlay.querySelector('.font-picker-close').addEventListener('click', close);
   overlay.addEventListener('mousedown', (event) => {
@@ -108,7 +180,7 @@ export function openFontPicker({ current = '', followLabel = '跟随默认', onP
   document.addEventListener('keydown', onKey, true);
 
   document.body.appendChild(overlay);
-  paint();
+  paintLoading();
   input.focus();
 
   listFonts().then((result) => {

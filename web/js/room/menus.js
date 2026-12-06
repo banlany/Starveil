@@ -372,8 +372,8 @@ export function registerMenus(S) {
     const body = document.createElement('div');
     body.className = 'room-settings-modal';
     openModal({
-      title: '弹幕与SC设置',
-      subtitle: '弹幕 / 屏蔽 / SC',
+      title: '弹幕与聊天区设置',
+      subtitle: '弹幕 / 屏蔽 / 聊天区',
       width: 420,
       body,
     });
@@ -382,7 +382,7 @@ export function registerMenus(S) {
   function openQuickSettings() {
     openMenu(S.$('ctrl-settings'), [
       {
-        label: '弹幕与SC设置',
+        label: '弹幕与聊天区设置',
         icon: 'danmaku',
         onClick: () => {
           // 铺满时聊天栏隐藏，两种全屏都改用弹窗展示设置。

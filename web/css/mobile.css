@@ -179,17 +179,11 @@ html.is-mobile .rail-btn .ico {
 }
 
 /* ------------------------------------------------------------ 顶栏 */
-
 html.is-mobile .topbar {
-  /* 窄屏下标签条横向滚动，并为右侧搜索按钮留位。 */
-  justify-content: flex-start;
-  padding-left: 12px;
-  padding-right: 96px;
-}
-
-/* 首页左上角是刷新按钮：标签条得从它右边开始，否则第一个平台标签被压在按钮底下。 */
-html.is-mobile .topbar.has-refresh {
-  padding-left: 58px;
+  /* 标签条居中；两侧留同样的宽度给刷新与搜索按钮，居中才是按屏幕算的。 */
+  justify-content: center;
+  padding-left: 72px;
+  padding-right: 72px;
 }
 
 /* 首页左上角是刷新按钮，从标签条左边独立出来。 */
@@ -226,6 +220,10 @@ html.is-mobile .topbar::after {
 
 html.is-mobile .platform-tabs {
   flex: 0 1 auto;
+  /* 内容窄时按内容宽度并居中，超宽时收缩到可用宽度照常横滑。 */
+  width: max-content;
+  max-width: 100%;
+  margin: 0 auto;
   min-width: 0;
   /* 标签间距 2px。 */
   gap: 2px;
@@ -258,6 +256,19 @@ html.is-mobile .icon-btn {
 
 /* ------------------------------------------------------------ 列表与卡片 */
 
+/* 搜索页：返回与搜索按钮在框外，两侧只留窄边。 */
+html.is-mobile .search-top {
+  padding: 10px 12px 0;
+}
+
+html.is-mobile .search-row {
+  gap: 4px;
+}
+
+html.is-mobile .search-bar {
+  height: 44px;
+}
+
 html.is-mobile .page-pad,
 html.is-mobile .settings-page:not(.is-pane),
 html.is-mobile .category-page,
@@ -282,6 +293,11 @@ html.is-mobile .page-pad {
   }
 
   html.is-mobile .follow-grid {
+    grid-template-columns: repeat(auto-fill, minmax(clamp(136px, 24vw, 200px), 1fr));
+    gap: 10px;
+  }
+
+  html.is-mobile .fav-grid {
     grid-template-columns: repeat(auto-fill, minmax(clamp(136px, 24vw, 200px), 1fr));
     gap: 10px;
   }
@@ -348,7 +364,7 @@ html.is-mobile .setting-row.clickable:active {
   }
 
   html.is-mobile .settings-frame {
-    grid-template-columns: 168px minmax(0, 1fr);
+    grid-template-columns: minmax(168px, max-content) minmax(0, 1fr);
   }
 
   html.is-mobile .settings-side {

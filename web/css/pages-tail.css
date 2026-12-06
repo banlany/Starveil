@@ -9,12 +9,6 @@
   display: none;
 }
 
-.setting-row.stack .settings-textarea {
-  flex-basis: 100%;
-  width: 100%;
-  padding: 8px 0 0;
-}
-
 .setting-control .value-text {
   min-width: 48px;
   max-width: 46vw;

@@ -70,29 +70,6 @@
   color: var(--dim);
 }
 
-.chat-setting-field {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  padding: 4px;
-  color: var(--fg-muted);
-  font-size: 12px;
-}
-
-.chat-setting-textarea {
-  width: 100%;
-  min-height: 62px;
-  resize: vertical;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--line-strong);
-  background: var(--wash-2);
-  color: var(--fg);
-  padding: 7px 8px;
-  font-size: 11.5px;
-  line-height: 1.5;
-  outline: none;
-}
-
 .chat-setting-row {
   display: flex;
   align-items: center;
@@ -112,8 +89,7 @@
 
 /* 开关开态色由 --switch-on 决定。 */
 
-.chat-setting-select:focus,
-.chat-setting-textarea:focus {
+.chat-setting-select:focus {
   border-color: var(--accent);
 }
 
@@ -126,6 +102,16 @@
   color: var(--dim);
   font-size: 10.5px;
   line-height: 1.6;
+}
+
+/* 点开二级页的行 */
+.chat-setting-row.clickable {
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.chat-setting-row.clickable:hover {
+  background: var(--row-hover);
 }
 
 /* ------------------------------------------------------------ 底部动作栏 */
@@ -545,7 +531,7 @@
   width: 84px;
 }
 
-/* 声音：A / B 各一条滑块。A 就是主音量，B 独立。 */
+/* 声音：本房与同屏房间各一条滑块，同屏房间的音量独立。 */
 .dual-volumes {
   display: flex;
   flex-direction: column;
@@ -560,11 +546,11 @@
 
 .dual-vol-tag {
   flex: none;
-  width: 13px;
+  min-width: 26px;
   font-size: 12px;
   font-weight: 600;
   color: var(--muted);
-  text-align: center;
+  white-space: nowrap;
 }
 
 .dual-range {

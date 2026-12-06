@@ -2,6 +2,7 @@
 import { api } from '../api.js';
 import { icon } from '../icons.js';
 import { state } from '../store.js';
+import { isCategoryFavorite, toggleCategoryFavorite } from '../category-favorites.js';
 import { emptyState, loadMore, roomCard, skeletonGrid, spinner, toast } from '../ui.js';
 
 export function renderCategoryRooms(ctx, params) {
@@ -10,6 +11,7 @@ export function renderCategoryRooms(ctx, params) {
     parentId: params.parentId || '',
     subId: params.subId || '',
     name: params.name || '全部直播',
+    parentName: params.parentName || '',
   };
   state.categoryRooms = {
     ...state.categoryRooms,
@@ -35,6 +37,24 @@ export function renderCategoryRooms(ctx, params) {
   refreshButton.className = 'icon-btn';
   refreshButton.title = '刷新';
   refreshButton.innerHTML = icon('refresh', 18);
+
+  // 常看：把当前二级分区加入/移出本机的常看列表。
+  const favButton = document.createElement('button');
+  favButton.className = 'icon-btn';
+  const paintFavorite = () => {
+    const on = isCategoryFavorite(context.platform, context.subId);
+    favButton.classList.toggle('is-on', on);
+    favButton.title = on ? '取消常看' : '加入常看';
+    favButton.innerHTML = icon('star', 18);
+  };
+  if (context.subId) {
+    paintFavorite();
+    favButton.addEventListener('click', () => {
+      const on = toggleCategoryFavorite(context);
+      paintFavorite();
+      toast(on ? `已把「${context.name}」加入常看` : '已取消常看', 'success');
+    });
+  }
 
   body.appendChild(skeletonGrid(16));
   const tail = document.createElement('div');
@@ -170,7 +190,7 @@ export function renderCategoryRooms(ctx, params) {
   view.addEventListener('scroll', onScroll, { passive: true });
 
   return {
-    header: { title: context.name, extra: [refreshButton] },
+    header: { title: context.name, extra: context.subId ? [favButton, refreshButton] : [refreshButton] },
     cleanup: () => {
       ctx.setPullRefresh(null);
       view.removeEventListener('scroll', onScroll);

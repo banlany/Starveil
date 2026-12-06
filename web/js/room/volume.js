@@ -1,47 +1,38 @@
-// 按直播间记音量：只存本机，不进同步包。
-// 键形如 douyu:6657，值为 0–1 的音量；不存静音状态，静音属于临时操作。
-const VOLUME_KEY = 'simple-live.room-volume.v1';
-/// 最多记多少个直播间，超出后按最近使用淘汰。
-const MAX_ROOMS = 300;
+// 播放音量只有一份：所有直播间共用，只存本机，不进同步包。
+// 不存静音状态，静音属于临时操作。
+const VOLUME_KEY = 'simple-live.volume.v1';
+// 0.10.2 及以前按直播间记录音量，键里存的是「房间 → 音量」的映射。这一份已不再读取。
+const LEGACY_VOLUME_KEY = 'simple-live.room-volume.v1';
 /// 拖动滑条与手势调音一次会连发多个 volumechange，合并成一次写入。
 const SAVE_DELAY = 400;
 
-function readAll() {
+/// 读记住的音量；没有记录或记录非法时返回 null。
+function readVolume() {
+  const value = Number(localStorage.getItem(VOLUME_KEY));
+  return Number.isFinite(value) && value > 0 ? Math.min(1, value) : null;
+}
+
+/// 清掉按直播间记录音量的旧数据。
+function dropLegacyVolume() {
   try {
-    const data = JSON.parse(localStorage.getItem(VOLUME_KEY) || '{}');
-    return data && typeof data === 'object' && !Array.isArray(data) ? data : {};
+    localStorage.removeItem(LEGACY_VOLUME_KEY);
   } catch {
-    return {};
+    // 存储被禁用时忽略。
   }
 }
 
-/// 写入并把这个房间排到最近使用：删除后重新赋值，键序即为最后一次使用顺序。
-function write(key, volume) {
-  const all = readAll();
-  delete all[key];
-  all[key] = volume;
-  const keys = Object.keys(all);
-  const stale = keys.length - MAX_ROOMS;
-  for (let i = 0; i < stale; i += 1) delete all[keys[i]];
+function writeVolume(volume) {
   try {
-    localStorage.setItem(VOLUME_KEY, JSON.stringify(all));
+    localStorage.setItem(VOLUME_KEY, String(volume));
   } catch {
     // 存储写满时放弃这一次，音量照常按内存里的值走。
   }
 }
 
-/// 读这个房间记住的音量；没有记录或记录非法时返回 null。
-export function loadRoomVolume(platform, roomId) {
-  const value = Number(readAll()[`${platform}:${roomId}`]);
-  if (!Number.isFinite(value) || value <= 0) return null;
-  return Math.min(1, value);
-}
-
-/// 恢复本房间的音量，并在音量变化后落盘。
-export function initRoomVolume(S) {
-  const key = `${S.session.platform}:${S.session.roomId}`;
-  const saved = loadRoomVolume(S.session.platform, S.session.roomId);
-  S.video.volume = saved ?? 0.8;
+/// 恢复音量，并在音量变化后落盘。
+export function initVolume(S) {
+  dropLegacyVolume();
+  S.video.volume = readVolume() ?? 0.8;
   S.session.lastVolume = S.video.volume || 0.8;
   S.session.volumeTimer = 0;
 
@@ -51,15 +42,21 @@ export function initRoomVolume(S) {
     clearTimeout(S.session.volumeTimer);
     S.session.volumeTimer = setTimeout(() => {
       S.session.volumeTimer = 0;
-      write(key, S.video.volume);
+      writeVolume(S.video.volume);
     }, SAVE_DELAY);
   };
   S.video.addEventListener('volumechange', S.onVolumeChange);
 
   /// 退出直播间时补上还没落盘的那一次改动。
-  S.flushRoomVolume = () => {
+  S.flushVolume = () => {
     clearTimeout(S.session.volumeTimer);
     S.session.volumeTimer = 0;
-    if (!S.video.muted && S.video.volume > 0) write(key, S.video.volume);
+    if (!S.video.muted && S.video.volume > 0) writeVolume(S.video.volume);
   };
+
+  // 应用切到后台或被关闭时不一定走 result()，这里也补写一次。
+  S.onVolumeHide = () => {
+    if (document.visibilityState === 'hidden') S.flushVolume();
+  };
+  document.addEventListener('visibilitychange', S.onVolumeHide);
 }

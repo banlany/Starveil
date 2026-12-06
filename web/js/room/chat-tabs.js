@@ -8,6 +8,7 @@ import { loadFollow, saveSettings, state, updateFollow } from '../store.js';
 import { avatarHtml, bindImageFallback, escapeHtml, openMenu, toast } from '../ui.js';
 import { currentMotion, motionDelay } from '../motion.js';
 import { presetChoices, fixedChoices } from './format.js';
+import { blockKeywordsOf, openBlockKeywordsDialog } from '../block-keywords.js';
 import * as cfg from './config.js';
 const { SC_FLOAT_MAX_CHOICES, SC_FLOAT_MAX_DEFAULT, CS_PRESETS } = cfg;
 
@@ -246,7 +247,7 @@ export function registerChatTabs(S) {
       <div class="chat-settings-group">
         <h4>屏蔽设置</h4>
         <div class="chat-setting-row"><span>启用屏蔽</span><button class="switch" id="cs-block" aria-checked="${config.block}"></button></div>
-        <label class="chat-setting-field"><span>关键词屏蔽</span><textarea class="chat-setting-textarea" id="cs-block-keywords" placeholder="每行一个关键词">${escapeHtml(config.blockKeywords || '')}</textarea></label>
+        <div class="chat-setting-row clickable" id="cs-block-keywords-row"><span>关键词屏蔽</span><button type="button" class="chat-setting-select" id="cs-block-keywords"><span class="chat-setting-value"></span>${icon('chevron', 13)}</button></div>
         <div class="chat-setting-row"><span>重复过滤</span><button class="switch" id="cs-dedupe" aria-checked="${config.dedupe}"></button></div>
         <div class="chat-setting-row"><span>过滤模式</span>${picker('cs-dedupe-mode', 'dedupeMode', fixedChoices([['content', '按内容'], ['user', '按用户'], ['strict', '刷屏严格']], config.dedupeMode), false)}</div>
         <div class="chat-setting-row"><span>过滤窗口</span>${picker('cs-dedupe-window', 'dedupeWindow', presetChoices(CS_PRESETS.dedupeWindow, config.dedupeWindow, (value) => `${value} 秒`))}</div>
@@ -297,11 +298,6 @@ export function registerChatTabs(S) {
         );
       });
     }
-    const bindTextarea = (id, key) => {
-      const area = wrap.querySelector(`#${id}`);
-      area.addEventListener('input', () => setConfig(key, area.value));
-    };
-
     // 字体：打开与设置页同一个选择浮层，选完立即写回并重建弹幕层。
     const fontButton = wrap.querySelector('#cs-font-family');
     if (fontButton) {
@@ -329,7 +325,15 @@ export function registerChatTabs(S) {
     bindSwitch('cs-emoji', 'emoji');
     bindSwitch('cs-stroke', 'stroke');
     bindSwitch('cs-block', 'block');
-    bindTextarea('cs-block-keywords', 'blockKeywords');
+    // 关键词屏蔽在弹窗里编辑：按钮只显示已添加的数量。
+    const keywordValue = wrap.querySelector('#cs-block-keywords .chat-setting-value');
+    const paintKeywordCount = (items = blockKeywordsOf()) => {
+      keywordValue.textContent = items.length ? `${items.length} 个` : '未设置';
+    };
+    paintKeywordCount();
+    wrap.querySelector('#cs-block-keywords-row').addEventListener('click', () => {
+      openBlockKeywordsDialog({ onChange: paintKeywordCount });
+    });
     bindSwitch('cs-dedupe', 'dedupe');
     const bindPlayerSwitch = (id, key) => {
       const button = wrap.querySelector(`#${id}`);

@@ -53,6 +53,7 @@ import {
   toast,
 } from './settings/shared.js';
 import { SCALE_MODES, objectFitFor } from '../room/config.js';
+import { blockKeywordsOf, openBlockKeywordsDialog } from '../block-keywords.js';
 import { paintHistory } from './settings/history.js';
 import { paintLink } from './settings/link.js';
 import { paintAbout, paintLicenses, paintDisclaimer } from './settings/about.js';
@@ -590,14 +591,15 @@ function buildRow(config, repaint, ctx) {
       if (label?.classList.contains('settings-group-label')) label.remove();
     });
   } else if (config.type === 'action') {
+    let value = null;
     if (config.value) {
-      const value = document.createElement('span');
+      value = document.createElement('span');
       value.className = 'value-text';
       value.textContent = config.value;
       control.appendChild(value);
     }
     control.insertAdjacentHTML('beforeend', `<span class="chev">${icon('chevron', 17)}</span>`);
-    row.addEventListener('click', () => config.onClick?.(ctx, repaint));
+    row.addEventListener('click', () => config.onClick?.(ctx, repaint, value));
   } else if (config.type === 'info') {
     const value = document.createElement('span');
     value.className = 'value-text';
@@ -651,20 +653,6 @@ function buildRow(config, repaint, ctx) {
     });
     swatches.appendChild(picker);
     return swatches;
-  } else if (config.type === 'textarea') {
-    const wrap = document.createElement('div');
-    wrap.className = 'settings-textarea';
-    const area = document.createElement('textarea');
-    area.className = 'input';
-    area.placeholder = config.placeholder || '';
-    area.value = String(getSetting(config.key, '') ?? '');
-    area.addEventListener('change', () => {
-      setSetting(config.key, area.value);
-      config.onChange?.(area.value);
-    });
-    wrap.appendChild(area);
-    row.appendChild(wrap);
-    row.classList.add('stack');
   } else if (config.type === 'note') {
     row.classList.add('stack');
     const note = document.createElement('div');
@@ -976,7 +964,7 @@ function detailSections(key, ctx, repaint) {
               type: 'select',
               key: 'player.buffer',
               title: '播放缓冲',
-              desc: '觉得画面比弹幕慢好几秒就选低延迟；网络差、频繁卡顿就选流畅优先。改完重新进直播间生效。',
+              desc: '觉得画面比弹幕慢好几秒就选低延迟；网络一般时保持标准。改完重新进直播间生效。',
               valueMap: Object.fromEntries(Object.entries(BUFFER_PRESETS).map(([key, preset]) => [key, preset.label])),
               onChange: (value) => toast(`已切到「${BUFFER_PRESETS[value]?.label || value}」，重新进入直播间生效`),
             },
@@ -1040,7 +1028,18 @@ function detailSections(key, ctx, repaint) {
           label: '弹幕屏蔽',
           rows: [
             { type: 'switch', key: 'danmaku.block', title: '启用弹幕屏蔽', desc: '关闭后，关键词屏蔽会暂时失效' },
-            { type: 'textarea', key: 'danmaku.blockKeywords', title: '关键词屏蔽', desc: '每行一个关键词，命中后不显示该弹幕', placeholder: '例如：广告\n加群' },
+            {
+              type: 'action',
+              title: '关键词屏蔽',
+              desc: '弹幕内容包含其中任意一个词就不显示',
+              value: blockKeywordsOf().length ? `${blockKeywordsOf().length} 个` : '未设置',
+              onClick: (sectionCtx, repaint, valueEl) =>
+                openBlockKeywordsDialog({
+                  onChange: (items) => {
+                    if (valueEl) valueEl.textContent = items.length ? `${items.length} 个` : '未设置';
+                  },
+                }),
+            },
           ],
         },
         {

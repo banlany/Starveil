@@ -1,5 +1,5 @@
 // 应用入口：路由、左侧导航、平台切换、主题与首次启动免责声明。
-import { ALL_PLATFORMS, api, ENABLED_PLATFORMS, isPlatformEnabled } from './api.js';
+import { ALL_PLATFORMS, api, ENABLED_PLATFORMS, isPlatformEnabled, listFonts } from './api.js';
 import { icon, PLATFORM_META } from './icons.js';
 import {
   ACCOUNT_PLATFORMS,
@@ -101,6 +101,8 @@ const ctx = {
     state.routeParams = { ...state.routeParams, ...patch };
   },
   selectPlatform,
+  selectCategoryFavorites,
+  selectCategoryPlatform,
   openRoom,
   openCategoryRooms,
   isFollowing: (platform, roomId) => isFollowing(platform, roomId),
@@ -142,6 +144,11 @@ function go(route, params = {}, options = {}) {
   if (!options.replace && state.page) {
     backStack.push({ route: state.page, params: state.routeParams, key: currentKey });
     if (backStack.length > 40) backStack.shift();
+  }
+  // 从别的页面进分类时先落在「常看」；缓存的分区树属于平台视图，一并丢掉。
+  if (route === 'category' && state.page !== 'category') {
+    state.categoryView = 'favorites';
+    dropCachedPagesOf('category');
   }
   state.page = route;
   state.routeParams = params;
@@ -282,6 +289,8 @@ function canSlidePlatform() {
 function applyPlatform(platform) {
   state.platform = platform;
   resetSearchState();
+  // 分类页切平台就离开常看，回到该平台的分区树。
+  if (state.page === 'category') state.categoryView = 'platform';
   syncPlatformTabs();
   if (state.page === 'home' || state.page === 'category') {
     // 位移已由横滑层走完，这里不再叠入场动画。
@@ -372,15 +381,62 @@ function initUnderlineTracking() {
 }
 
 function syncPlatformTabs() {
+  // 分类页停在「常看」时平台标签都不选中，色条落在常看下面。
+  const favoritesMode = state.page === 'category' && state.categoryView === 'favorites';
   let active = null;
   for (const tab of platformTabs.querySelectorAll('.platform-tab')) {
-    const current = tab.dataset.platform === state.platform;
+    const isFavorites = tab.dataset.favorites === '1';
+    const current = isFavorites ? favoritesMode : !favoritesMode && tab.dataset.platform === state.platform;
     tab.classList.toggle('active', current);
+    tab.setAttribute('aria-selected', String(current));
     if (current) active = tab;
   }
   // 切页后把当前标签滚入视野（移动端标签条可横向滚动）。
   if (IS_MOBILE) active?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: scrollBehavior() });
   placePlatformUnderline(active);
+}
+
+/// 分类页顶栏最左侧的「常看」标签，只在分类页出现。
+function ensureFavoritesTab(show) {
+  let tab = platformTabs.querySelector('.platform-tab-favorites');
+  if (!show) {
+    tab?.remove();
+    return;
+  }
+  if (tab) return;
+  tab = document.createElement('button');
+  tab.className = 'platform-tab platform-tab-favorites';
+  tab.dataset.favorites = '1';
+  tab.setAttribute('role', 'tab');
+  tab.innerHTML = '<span>常看</span>';
+  tab.addEventListener('click', () => selectCategoryFavorites());
+  platformTabs.prepend(tab);
+}
+
+/// 切到分类页的常看列表；已在分类页时直接重画。
+function selectCategoryFavorites() {
+  state.categoryView = 'favorites';
+  if (state.page !== 'category') {
+    go('category', {}, { replace: true });
+    return;
+  }
+  render({ fresh: true, animate: false });
+}
+
+/// 从「常看」切回某个平台的分区树。分类页里点当前平台的标签时，
+/// selectPlatform 会因为平台没变而直接返回，所以这里单独处理。
+function selectCategoryPlatform(platform) {
+  if (!isPlatformEnabled(platform)) {
+    showPlatformLocked(platform);
+    return;
+  }
+  if (state.page === 'category' && state.categoryView === 'favorites') {
+    // 常看不属于任何平台，点标签直接落到该平台的分区树，不走横滑。
+    state.categoryView = 'platform';
+    applyPlatform(platform);
+    return;
+  }
+  selectPlatform(platform, { slide: true });
 }
 
 function renderPlatformTabs() {
@@ -393,7 +449,8 @@ function renderPlatformTabs() {
     return `<button class="platform-tab${active ? ' active' : ''}${envEnabled ? '' : ' is-disabled'}" data-platform="${platform}" role="tab" aria-selected="${active}" title="${escapeHtml(meta.name)}${envEnabled ? '' : '（即将支持）'}"><span>${escapeHtml(label)}</span></button>`;
   }).join('') + '<span class="tab-underline" aria-hidden="true"></span>';
   for (const tab of platformTabs.querySelectorAll('.platform-tab')) {
-    tab.addEventListener('click', () => selectPlatform(tab.dataset.platform, { slide: true }));
+    if (tab.dataset.favorites === '1') continue;
+    tab.addEventListener('click', () => selectCategoryPlatform(tab.dataset.platform));
   }
 }
 
@@ -440,6 +497,7 @@ function renderChrome() {
   if (refreshButton) refreshButton.hidden = state.page !== 'home';
   topbar.classList.toggle('has-refresh', state.page === 'home');
   view.className = `view ${config.className || ''}`.trim();
+  ensureFavoritesTab(state.page === 'category');
   // 分类房间与搜索属于首页这一支，导航高亮停在首页。
   const activeRail = state.page === 'categoryRooms' || state.page === 'search' ? 'home' : state.page;
   for (const button of rail.querySelectorAll('.rail-btn[data-nav]')) {
@@ -528,6 +586,24 @@ function dropCachedPage(cacheKey) {
   runCleanup(entry.cleanup, true);
 }
 
+/// 丢掉某个一级页面在所有平台下的缓存。
+function dropCachedPagesOf(route) {
+  for (const key of [...pageCache.keys()]) {
+    if (key.startsWith(`${route}:`)) dropCachedPage(key);
+  }
+}
+
+/// 分类页有两套内容（常看 / 平台分区树），缓存的页面属于另一套时不能用，
+/// 否则从常看切回平台会看到上一次的常看列表；遇到就丢掉这份缓存。
+function staleViewCache(cacheKey) {
+  const entry = cacheKey ? pageCache.get(cacheKey) : null;
+  if (!entry) return false;
+  if (state.page !== 'category') return false;
+  if (entry.node?.dataset.categoryView === state.categoryView) return false;
+  dropCachedPage(cacheKey);
+  return true;
+}
+
 /// 二级页的标准返回栏：返回箭头 + 标题 + 右侧操作。页面通过 render 返回 header 描述，
 /// 由外壳插到页面最前面，返回动作统一走 back()。
 function subpageHeader({ title, extra }) {
@@ -564,7 +640,7 @@ function render({ keepScroll = false, dir = 'forward', animate = true, fresh = f
   renderChrome();
   const cacheKey = cacheKeyOf(state.page);
   if (fresh) dropCachedPage(cacheKey);
-  const cached = cacheKey ? pageCache.get(cacheKey) : null;
+  const cached = staleViewCache(cacheKey) ? null : pageCache.get(cacheKey);
   if (cached) {
     pageCache.delete(cacheKey);
     view.replaceChildren(cached.node);
@@ -653,6 +729,11 @@ function initRail() {
     button.addEventListener('click', () => {
       const route = button.dataset.nav;
       if (state.page === route) {
+        // 分类页停在某个平台时，点导航回到常看。
+        if (route === 'category' && state.categoryView !== 'favorites') {
+          selectCategoryFavorites();
+          return;
+        }
         view.scrollTo({ top: 0, behavior: scrollBehavior() });
         return;
       }
@@ -1145,6 +1226,8 @@ function init() {
         slot.loading = false;
       });
   }, 1200);
+  // 系统字体清单首次枚举要一两秒，空闲时先读一次，打开字体选择时直接可用。
+  setTimeout(() => listFonts(), 3000);
 }
 
 /// 启动顺序：先加载皮肤图标表，再 init。

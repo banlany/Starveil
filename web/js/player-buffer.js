@@ -18,27 +18,15 @@ export const BUFFER_PRESETS = {
   },
   normal: {
     label: '标准',
-    desc: '留 1MB 左右的初始缓冲，不主动追帧；网络一般时最稳',
+    desc: '留 0.5MB 左右的初始缓冲，不主动追帧；网络一般时最稳',
     flv: {
       enableStashBuffer: true,
-      stashInitialSize: 1024,
+      stashInitialSize: 512,
       liveBufferLatencyChasing: false,
-      autoCleanupMaxBackwardDuration: 60,
-      autoCleanupMinBackwardDuration: 30,
+      autoCleanupMaxBackwardDuration: 45,
+      autoCleanupMinBackwardDuration: 20,
     },
-    hls: { liveSyncDurationCount: 3, liveMaxLatencyDurationCount: 8, maxBufferLength: 20 },
-  },
-  smooth: {
-    label: '流畅优先',
-    desc: '缓冲更大，起播稍慢但更抗抖动；适合网络差或投屏看',
-    flv: {
-      enableStashBuffer: true,
-      stashInitialSize: 3072,
-      liveBufferLatencyChasing: false,
-      autoCleanupMaxBackwardDuration: 120,
-      autoCleanupMinBackwardDuration: 60,
-    },
-    hls: { liveSyncDurationCount: 4, liveMaxLatencyDurationCount: 12, maxBufferLength: 40 },
+    hls: { liveSyncDurationCount: 3, liveMaxLatencyDurationCount: 6, maxBufferLength: 15 },
   },
 };
 

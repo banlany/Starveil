@@ -13,12 +13,20 @@
   padding: 14px 22px 0;
 }
 
+.search-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .search-bar {
+  flex: 1;
+  min-width: 0;
   height: 48px;
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 0 8px 0 14px;
+  padding: 0 14px;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-pill);
   background: transparent;
@@ -60,6 +68,23 @@
 
 .search-type:hover {
   background: var(--surface-2);
+}
+
+/* 全部平台时房间与主播一起搜，类型按钮隐藏（作者样式的 display:flex 会盖掉 hidden）。 */
+.search-type[hidden] {
+  display: none;
+}
+
+/* 「全部」搜索的结果分组标题 */
+.search-group-title {
+  margin: 18px 0 10px;
+  color: var(--fg);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.search-hint + .search-group-title {
+  margin-top: 6px;
 }
 
 .search-bar input {
