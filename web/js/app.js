@@ -33,6 +33,7 @@ import { clearSwipeState, createPageSlider } from './page-slide.js';
 import { initTooltips } from './tooltip.js';
 import { applyPlatformFlags, IS_MOBILE } from './platform.js';
 import { addEnterClass, currentMotion, scrollBehavior } from './motion.js';
+import { forgetCovers, resumeCovers, trimCovers } from './image-cache.js';
 
 const view = document.getElementById('view');
 const rail = document.getElementById('rail');
@@ -544,15 +545,17 @@ function runCleanup(fn, keepHandlers = false) {
 }
 
 /// 把当前页从 view 上摘下来：可缓存的连同监听与刷新入口一起留着，其余销毁。
+/// 返回留在缓存里的页面节点，交给调用方回收它的封面。
 function stashPage() {
   const leaving = currentPage;
   currentPage = null;
-  if (!leaving) return;
+  if (!leaving) return null;
   // 按页面自己所属的平台归档：此刻 state.platform 已经是切换后的目标平台。
   const cacheKey = cacheKeyOf(leaving.route, leaving.platform);
   if (!cacheKey || !leaving.node) {
+    forgetCovers(leaving.node);
     runCleanup(leaving.cleanup);
-    return;
+    return null;
   }
   leaving.scroll = view.scrollTop;
   // 页面注册的刷新动作跟着页面走，切回时还给顶栏按钮与下拉手势。
@@ -564,9 +567,13 @@ function stashPage() {
   pageActivate = null;
   // 同一槽位已有旧页面时先销毁它，别让它挂在缓存里没人管。
   const stale = pageCache.get(cacheKey);
-  if (stale && stale !== leaving) runCleanup(stale.cleanup, true);
+  if (stale && stale !== leaving) {
+    forgetCovers(stale.node);
+    runCleanup(stale.cleanup, true);
+  }
   pageCache.set(cacheKey, leaving);
   trimPageCache();
+  return leaving.node;
 }
 
 function trimPageCache() {
@@ -574,6 +581,7 @@ function trimPageCache() {
     const oldest = pageCache.keys().next().value;
     const entry = pageCache.get(oldest);
     pageCache.delete(oldest);
+    forgetCovers(entry.node);
     runCleanup(entry.cleanup, true);
   }
 }
@@ -583,6 +591,7 @@ function dropCachedPage(cacheKey) {
   const entry = pageCache.get(cacheKey);
   if (!entry) return;
   pageCache.delete(cacheKey);
+  forgetCovers(entry.node);
   runCleanup(entry.cleanup, true);
 }
 
@@ -628,7 +637,7 @@ function render({ keepScroll = false, dir = 'forward', animate = true, fresh = f
   // 重画前把滑动层收干净：手势被打断时它可能还挂着半屏位移。
   slider?.reset();
   const leavingScroll = view.scrollTop;
-  stashPage();
+  const leavingNode = stashPage();
   if (currentKey) {
     scrollPositions.delete(currentKey);
     scrollPositions.set(currentKey, leavingScroll);
@@ -654,6 +663,7 @@ function render({ keepScroll = false, dir = 'forward', animate = true, fresh = f
     currentPage = cached;
     // 页面没离开过，退回原来的滚动位置。
     view.scrollTop = cached.scroll || 0;
+    resumeCovers();
     // 回到前台的页面自己判断要不要补数据，不重画整页。
     pageActivate?.();
   } else {
@@ -705,6 +715,8 @@ function render({ keepScroll = false, dir = 'forward', animate = true, fresh = f
     // 从缓存取回的页面带着上次的入场 class，挂回文档会重播，这里摘掉。
     pageEl.classList.remove('page-enter', 'back');
   }
+  // 新页挂好后再回收：此刻离开的页面已脱离文档，封面能按保留数释放。
+  trimCovers(leavingNode);
 }
 
 function initRail() {

@@ -1,6 +1,7 @@
 // 通用 UI：卡片、提示、弹窗、空态、骨架屏。
 import { api, avatarImage, coverImage, formatOnline } from './api.js';
 import { icon, platformIcon } from './icons.js';
+import { deferCovers } from './image-cache.js';
 import { motionDelay, showOnNextFrame } from './motion.js';
 import { IS_MOBILE } from './platform.js';
 
@@ -41,7 +42,7 @@ export function bindImageFallback(root = document) {
       img.closest('.cover')?.classList.add('cover-broken');
       img.removeAttribute('src');
     }, { once: true });
-    if (img.complete && img.naturalWidth === 0) {
+    if (img.complete && img.naturalWidth === 0 && img.getAttribute('src')) {
       img.classList.add('is-broken');
       img.closest('.cover')?.classList.add('cover-broken');
     }
@@ -58,7 +59,7 @@ export function roomCard(room, options = {}) {
   const title = room.title || '未命名直播间';
   card.innerHTML = `
     <div class="cover${cover ? '' : ' cover-broken'}">
-      ${cover ? `<img class="cover-img" src="${escapeHtml(cover)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" data-fallback />` : ''}
+      ${cover ? `<img class="cover-img" data-src="${escapeHtml(cover)}" alt="" decoding="async" referrerpolicy="no-referrer" data-fallback />` : ''}
       <div class="cover-fallback"><span>${escapeHtml(title.slice(0, 18))}</span></div>
       <div class="cover-top">
         <span class="live-badge" title="${room.live === false ? '未开播' : '直播中'}">${platformIcon(platform, 17)}</span>
@@ -72,6 +73,7 @@ export function roomCard(room, options = {}) {
       <span class="room-online">${icon('flame', 12)}${formatOnline(room.online)}</span>
     </div>`;
   bindImageFallback(card);
+  deferCovers(card);
   // 入场动画只播一次：播完摘掉标记，页面被换到别处再挂回时不会重播一遍。
   card.classList.add('card-enter');
   card.addEventListener('animationend', (event) => {
