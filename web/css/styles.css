@@ -208,8 +208,6 @@ img {
   display: flex;
   align-items: stretch;
   gap: 4px;
-  /* 指示条比标签左右各缩进这么多，别顶到标签的文字和图标的边。 */
-  --tab-underline-inset: 17px;
 }
 
 .platform-tab {
@@ -293,6 +291,29 @@ img {
 
 .topbar-refresh[hidden] {
   display: none;
+}
+
+/* 分类页的「常看」同样钉在左侧，不随平台标签横向滚动。 */
+.topbar-favorites {
+  position: absolute;
+  left: 20px;
+  top: 50%;
+  transform: translateY(-50%);
+  height: var(--topbar-height);
+  z-index: 1;
+}
+
+.topbar-favorites[hidden] {
+  display: none;
+}
+
+.topbar-favorites .tab-underline {
+  opacity: 0;
+  transition: opacity var(--dur-fast) var(--ease);
+}
+
+.topbar-favorites.active .tab-underline {
+  opacity: 1;
 }
 
 .topbar-search {

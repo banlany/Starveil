@@ -34,7 +34,8 @@ export function registerSc(S) {
   function removeScMessage(entry, reason = 'expired') {
     if (!S.session.scMessages.includes(entry)) return;
     clearScTimer(entry);
-    clearScFloatTimer(entry);
+    // 手动结束同时撤掉屏上的卡；平台到期只归档，屏上的卡按自己的时间走。
+    if (reason === 'manual') dropScFloat(entry);
     S.session.scMessages = S.session.scMessages.filter((item) => item !== entry);
     S.session.scHistory.unshift({ ...entry, endedAt: Date.now(), reason });
     if (S.session.scHistory.length > 200) S.session.scHistory.pop();
@@ -61,9 +62,26 @@ export function registerSc(S) {
     if (timer) clearTimeout(timer);
     S.session.scFloatTimers.delete(entry);
   }
-  function dismissScFloat(entry) {
+  /// 新 SC 进屏：浮动层自己一份，退出不依赖 SC 面板里的那条。
+  function addScFloat(entry) {
+    if (!entry.sc || entry.historical || entry.floatDismissed) return;
+    if (!S.session.scFloats.includes(entry)) S.session.scFloats.push(entry);
+  }
+  function dropScFloat(entry) {
     clearScFloatTimer(entry);
+    const index = S.session.scFloats.indexOf(entry);
+    if (index >= 0) S.session.scFloats.splice(index, 1);
+  }
+  function dismissScFloat(entry) {
     entry.floatDismissed = true;
+    dropScFloat(entry);
+    renderScOverlay();
+  }
+  /// 到时撤下屏上的卡：只动浮动层，SC 面板那条不受影响。
+  function expireScFloat(entry) {
+    S.session.scFloatTimers.delete(entry);
+    const index = S.session.scFloats.indexOf(entry);
+    if (index >= 0) S.session.scFloats.splice(index, 1);
     renderScOverlay();
   }
   function scFloatLifetime(sc) {
@@ -75,28 +93,24 @@ export function registerSc(S) {
     const ratio = Math.min(1, Math.log1p(price) / Math.log1p(SC_PRICE_FULL));
     return Math.round(min + (max - min) * ratio);
   }
+  /// 排一次屏上撤下：均衡开着按金额算时长，关着跟随平台到期时间。
+  /// 与 SC 面板的「到期自动消失」互不影响。
   function scheduleScFloatHide(entry) {
     clearScFloatTimer(entry);
-    // 手动关闭过的卡不再恢复。
-    if (entry.floatDismissed) return;
-    const lifetime = entry.sc && !entry.historical ? scFloatLifetime(entry.sc) : 0;
-    if (!lifetime) {
-      // 不做额外限制时回到平台到期时间；已过期的保持撤下。
-      const end = Number(entry.sc?.end_time) || 0;
-      if (end > 0 && end * 1000 <= Date.now()) return;
-      entry.floatUntil = 0;
+    if (!S.session.scFloats.includes(entry) || entry.floatDismissed) return;
+    const lifetime = scFloatLifetime(entry.sc);
+    const end = (Number(entry.sc?.end_time) || 0) * 1000;
+    const deadline = lifetime ? Date.now() + lifetime : end;
+    entry.floatUntil = deadline;
+    if (!deadline) return;
+    const delay = deadline - Date.now();
+    if (delay <= 0) {
+      expireScFloat(entry);
       return;
     }
-    // 已撤下的卡不因设置变化重新出现。
-    if (entry.floatUntil && entry.floatUntil <= Date.now()) return;
-    const until = Date.now() + lifetime;
-    entry.floatUntil = until;
     S.session.scFloatTimers.set(
       entry,
-      setTimeout(() => {
-        S.session.scFloatTimers.delete(entry);
-        renderScOverlay();
-      }, Math.min(lifetime, 24 * 60 * 60 * 1000))
+      setTimeout(() => expireScFloat(entry), Math.min(delay, 24 * 60 * 60 * 1000))
     );
   }
   function purgeExpiredSc() {
@@ -117,11 +131,9 @@ export function registerSc(S) {
     // 老设置里没有这个键：缺省按折叠处理，别让老用户升级后突然糊一屏。
     const foldByDefault = state.settings.player.superChatFold !== false;
     const now = Date.now();
-    const active = S.session.scMessages.filter(
-      (entry) =>
-        !entry.historical &&
-        !entry.floatDismissed &&
-        (!entry.floatUntil || entry.floatUntil > now)
+    // 屏上的卡独立于 SC 面板：面板里归档了，这里仍按自己的时间挂着。
+    const active = S.session.scFloats.filter(
+      (entry) => !entry.floatDismissed && (!entry.floatUntil || entry.floatUntil > now)
     );
     // DOM 倒着放：CSS 是 `column-reverse`，最新的排在最下面，超出高度时老的先被裁掉。
     for (const entry of [...active].reverse()) {
@@ -164,5 +176,5 @@ export function registerSc(S) {
     }
     bindImageFallback(layer);
   }
-  Object.assign(S, { scTierColors, paintScChatLine, clearScTimer, removeScMessage, scheduleScRemoval, clearScFloatTimer, dismissScFloat, scFloatLifetime, scheduleScFloatHide, purgeExpiredSc, renderScOverlay });
+  Object.assign(S, { scTierColors, paintScChatLine, clearScTimer, removeScMessage, scheduleScRemoval, clearScFloatTimer, addScFloat, dismissScFloat, scFloatLifetime, scheduleScFloatHide, purgeExpiredSc, renderScOverlay });
 }

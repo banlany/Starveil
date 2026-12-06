@@ -187,7 +187,8 @@ html.is-mobile .topbar {
 }
 
 /* 首页左上角是刷新按钮，从标签条左边独立出来。 */
-html.is-mobile .topbar-refresh {
+html.is-mobile .topbar-refresh,
+html.is-mobile .topbar-favorites {
   left: 10px;
 }
 
@@ -232,8 +233,6 @@ html.is-mobile .platform-tabs {
   scrollbar-width: none;
   -webkit-overflow-scrolling: touch;
   scroll-snap-type: x proximity;
-  /* 标签左右内边距是 9px，指示条跟着缩进这么多。 */
-  --tab-underline-inset: 9px;
   /* 右侧渐隐，避免标签在搜索按钮前面被硬生生切断。 */
   --mask-solid: #000; /* skin:allow 蒙版只取 alpha，不是配色 */
   mask-image: linear-gradient(to right, var(--mask-solid) 0, var(--mask-solid) calc(100% - 16px), transparent 100%);

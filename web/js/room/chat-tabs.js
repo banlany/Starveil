@@ -5,7 +5,7 @@ import { icon, PLATFORM_META } from '../icons.js';
 import { IS_MOBILE } from '../platform.js';
 import { openFontPicker, fontLabelOf } from '../font-picker.js';
 import { loadFollow, saveSettings, state, updateFollow } from '../store.js';
-import { avatarHtml, bindImageFallback, escapeHtml, openMenu, toast } from '../ui.js';
+import { avatarHtml, bindImageFallback, escapeHtml, openMenu, textSpanOf, toast } from '../ui.js';
 import { currentMotion, motionDelay } from '../motion.js';
 import { presetChoices, fixedChoices } from './format.js';
 import { blockKeywordsOf, openBlockKeywordsDialog } from '../block-keywords.js';
@@ -260,7 +260,7 @@ export function registerChatTabs(S) {
         <div class="chat-setting-row"><span>浮动卡默认折叠</span><button class="switch" id="cs-sc-fold" aria-checked="${state.settings.player.superChatFold !== false}"></button></div>
         <div class="chat-setting-row"><span>浮动时长均衡</span><button class="switch" id="cs-sc-balance" aria-checked="${state.settings.player.superChatBalance !== false}"></button></div>
         <div class="chat-setting-row"><span>最长停留</span>${picker('cs-sc-max', 'superChatMax', fixedChoices(SC_FLOAT_MAX_CHOICES, state.settings.player.superChatMax || SC_FLOAT_MAX_DEFAULT), true, 'player')}</div>
-        <p class="chat-settings-note">「浮动卡默认折叠」只决定新卡的初始状态，两种状态下都能点头部来回切；「浮动时长均衡」开着时只看金额，停留时间落在 8 秒～上限之间（金额越高越久），关掉则按平台给的到期时间。浮动卡上的 × 只把卡片从视频上撤下，SC 页签那条仍在「正在显示」里，要点它自己的 × 才进历史。</p>
+        <p class="chat-settings-note">「浮动卡默认折叠」只决定新卡的初始状态，两种状态下都能点头部来回切。均衡开启时，画面上的卡按金额独立计时（8 秒～上限，金额越高越久），SC 页签里到期归档不影响它；关掉则跟随平台到期时间。画面上的 × 只撤下那张卡；SC 页签里的 × 会同时撤下画面上的卡并归档。</p>
       </div>`;
     target.appendChild(wrap);
 
@@ -360,7 +360,7 @@ export function registerChatTabs(S) {
     if (key === 'superChatOverlay' || key === 'superChatFold') S.renderScOverlay();
     // 时长这两项要重排屏上每条的撤下时间：刚打开均衡化时，正在挂的贵 SC 也要立刻收。
     if (key === 'superChatBalance' || key === 'superChatMax') {
-      for (const entry of S.session.scMessages) S.scheduleScFloatHide(entry);
+      for (const entry of S.session.scFloats) S.scheduleScFloatHide(entry);
       S.renderScOverlay();
     }
   }
@@ -508,11 +508,13 @@ export function registerChatTabs(S) {
   function syncChatTabUnderline() {
     const active = S.page.querySelector('.chat-tab.active');
     if (!S.chatTabUnderline || !active) return;
-    // 左右各缩 22%，色条略长于文字。
-    const inset = active.offsetWidth * 0.22;
+    // 色条与页签文字等长（含 SC 的计数），不额外缩进。
+    const span = textSpanOf(active);
+    const left = active.offsetLeft + (span ? span.left : 0);
+    const width = span ? span.width : active.offsetWidth;
     if (!S.chatTabUnderlineReady) S.chatTabUnderline.style.transition = 'none';
-    S.chatTabUnderline.style.width = `${Math.max(0, active.offsetWidth - inset * 2)}px`;
-    S.chatTabUnderline.style.transform = `translateX(${active.offsetLeft + inset}px)`;
+    S.chatTabUnderline.style.width = `${Math.max(0, width)}px`;
+    S.chatTabUnderline.style.transform = `translateX(${left}px)`;
     if (!S.chatTabUnderlineReady) {
       // 首次定位不加动画。
       void S.chatTabUnderline.offsetWidth;

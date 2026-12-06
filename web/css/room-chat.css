@@ -179,7 +179,8 @@ body.is-resizing-chat .room-chat {
   flex: none;
   display: flex;
   padding: 8px 10px 6px;
-  background: var(--bg-elev);
+  /* 和聊天面板同色，只看得到胶囊按钮。 */
+  background: var(--room-panel);
 }
 
 .sc-history-item {

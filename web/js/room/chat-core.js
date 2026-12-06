@@ -48,6 +48,7 @@ export function registerChatCore(S) {
       const counter = S.$('sc-count');
       if (counter) counter.textContent = String(S.session.scMessages.length);
       S.scheduleScRemoval(entry);
+      S.addScFloat(entry);
       S.scheduleScFloatHide(entry);
       S.renderScOverlay();
       if (S.session.tab === 'sc') {

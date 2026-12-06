@@ -16,6 +16,7 @@ export function registerDanmakuSource(S) {
     // 换路时清空旧消息：两路不属于同一个聊天频道。
     S.session.messages = [];
     S.session.scMessages = [];
+    S.session.scFloats = [];
     S.resetChatWindow();
     S.cancelChatFlush();
     if (S.session.tab === 'chat' || S.session.tab === 'sc') S.renderChatTab();

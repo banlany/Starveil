@@ -166,6 +166,8 @@ export function initFrame(S) {
     refreshTimer: 0,
     scMessages: [],
     scHistory: [],
+    // 屏上挂着的 SC 卡：独立于 scMessages，面板里归档不影响它。
+    scFloats: [],
     // SC 面板视图：current = 正在显示，history = 历史归档。
     scView: 'active',
     scTimers: new Map(),

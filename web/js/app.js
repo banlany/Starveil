@@ -15,7 +15,7 @@ import {
   toggleFollow,
   toggleTheme,
 } from './store.js';
-import { dismissOverlays, escapeHtml, openModal, toast } from './ui.js';
+import { dismissOverlays, escapeHtml, openModal, textSpanOf, toast } from './ui.js';
 import { webdavUrl } from './pages/settings/shared.js';
 import { renderHome } from './pages/home.js';
 import { renderCategory } from './pages/category.js';
@@ -39,6 +39,7 @@ const view = document.getElementById('view');
 const rail = document.getElementById('rail');
 const topbar = document.getElementById('topbar');
 const platformTabs = document.getElementById('platform-tabs');
+const favoritesButton = document.getElementById('topbar-favorites');
 const searchButton = document.getElementById('topbar-search');
 const refreshButton = document.getElementById('topbar-refresh');
 
@@ -299,9 +300,13 @@ function applyPlatform(platform) {
   }
 }
 
-/// 平台标签下方色条的左右缩进。
-function underlineInset() {
-  return parseFloat(getComputedStyle(platformTabs).getPropertyValue('--tab-underline-inset')) || 0;
+/// 下划线与标签文字等长：取文字实际边界，没有文字时退回整个标签。
+function tabUnderlineBox(tab) {
+  const span = textSpanOf(tab);
+  return {
+    left: tab.offsetLeft + (span ? span.left : 0),
+    width: span ? span.width : tab.offsetWidth,
+  };
 }
 
 function platformTabElement(platform) {
@@ -312,11 +317,16 @@ function platformTabElement(platform) {
 let platformUnderlineReady = false;
 function placePlatformUnderline(active) {
   const underline = platformTabs.querySelector('.tab-underline');
-  if (!underline || !active) return;
-  const inset = underlineInset();
+  if (!underline) return;
+  // 停在「常看」时平台标签都不选中，色条收起。
+  if (!active) {
+    underline.style.width = '0px';
+    return;
+  }
+  const box = tabUnderlineBox(active);
   if (!platformUnderlineReady) underline.style.transition = 'none';
-  underline.style.width = `${Math.max(0, active.offsetWidth - inset * 2)}px`;
-  underline.style.transform = `translateX(${active.offsetLeft + inset}px)`;
+  underline.style.width = `${Math.max(0, box.width)}px`;
+  underline.style.transform = `translateX(${box.left}px)`;
   if (!platformUnderlineReady) {
     // 首帧直接定位，别让色条从最左边滑进第一个标签。
     void underline.offsetWidth;
@@ -341,12 +351,13 @@ function syncTabProgress(progress, ms, platform) {
   const to = platformTabElement(platform);
   if (!underline || !from || !to) return;
   if (!ms && progress === 0) tabScrollFrom = platformTabs.scrollLeft;
-  const inset = underlineInset();
-  const width = from.offsetWidth + (to.offsetWidth - from.offsetWidth) * progress;
-  const left = from.offsetLeft + (to.offsetLeft - from.offsetLeft) * progress;
+  const fromBox = tabUnderlineBox(from);
+  const toBox = tabUnderlineBox(to);
+  const width = fromBox.width + (toBox.width - fromBox.width) * progress;
+  const left = fromBox.left + (toBox.left - fromBox.left) * progress;
   underline.style.transition = ms ? `transform ${ms}ms var(--ease), width ${ms}ms var(--ease)` : 'none';
-  underline.style.width = `${Math.max(0, width - inset * 2)}px`;
-  underline.style.transform = `translateX(${left + inset}px)`;
+  underline.style.width = `${Math.max(0, width)}px`;
+  underline.style.transform = `translateX(${left}px)`;
   const leaving = Math.round((1 - progress) * 100);
   from.style.color = leaving === 100 ? '' : `color-mix(in srgb, var(--accent) ${leaving}%, var(--muted))`;
   to.style.color = `color-mix(in srgb, var(--accent) ${Math.round(progress * 100)}%, var(--muted))`;
@@ -382,12 +393,11 @@ function initUnderlineTracking() {
 }
 
 function syncPlatformTabs() {
-  // 分类页停在「常看」时平台标签都不选中，色条落在常看下面。
+  // 分类页停在「常看」时平台标签都不选中，色条落在「常看」下面。
   const favoritesMode = state.page === 'category' && state.categoryView === 'favorites';
   let active = null;
   for (const tab of platformTabs.querySelectorAll('.platform-tab')) {
-    const isFavorites = tab.dataset.favorites === '1';
-    const current = isFavorites ? favoritesMode : !favoritesMode && tab.dataset.platform === state.platform;
+    const current = !favoritesMode && tab.dataset.platform === state.platform;
     tab.classList.toggle('active', current);
     tab.setAttribute('aria-selected', String(current));
     if (current) active = tab;
@@ -395,23 +405,22 @@ function syncPlatformTabs() {
   // 切页后把当前标签滚入视野（移动端标签条可横向滚动）。
   if (IS_MOBILE) active?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: scrollBehavior() });
   placePlatformUnderline(active);
+  syncFavoritesTab(favoritesMode);
 }
 
-/// 分类页顶栏最左侧的「常看」标签，只在分类页出现。
-function ensureFavoritesTab(show) {
-  let tab = platformTabs.querySelector('.platform-tab-favorites');
-  if (!show) {
-    tab?.remove();
-    return;
-  }
-  if (tab) return;
-  tab = document.createElement('button');
-  tab.className = 'platform-tab platform-tab-favorites';
-  tab.dataset.favorites = '1';
-  tab.setAttribute('role', 'tab');
-  tab.innerHTML = '<span>常看</span>';
-  tab.addEventListener('click', () => selectCategoryFavorites());
-  platformTabs.prepend(tab);
+/// 分类页顶栏左侧固定的「常看」，不参与平台标签的横向滚动。
+function syncFavoritesTab(active) {
+  if (!favoritesButton) return;
+  const show = state.page === 'category';
+  favoritesButton.hidden = !show;
+  if (!show) return;
+  favoritesButton.classList.toggle('active', active);
+  favoritesButton.setAttribute('aria-selected', String(active));
+  const underline = favoritesButton.querySelector('.tab-underline');
+  const span = textSpanOf(favoritesButton);
+  if (!underline || !span) return;
+  underline.style.width = `${span.width}px`;
+  underline.style.transform = `translateX(${span.left}px)`;
 }
 
 /// 切到分类页的常看列表；已在分类页时直接重画。
@@ -450,7 +459,6 @@ function renderPlatformTabs() {
     return `<button class="platform-tab${active ? ' active' : ''}${envEnabled ? '' : ' is-disabled'}" data-platform="${platform}" role="tab" aria-selected="${active}" title="${escapeHtml(meta.name)}${envEnabled ? '' : '（即将支持）'}"><span>${escapeHtml(label)}</span></button>`;
   }).join('') + '<span class="tab-underline" aria-hidden="true"></span>';
   for (const tab of platformTabs.querySelectorAll('.platform-tab')) {
-    if (tab.dataset.favorites === '1') continue;
     tab.addEventListener('click', () => selectCategoryPlatform(tab.dataset.platform));
   }
 }
@@ -498,7 +506,6 @@ function renderChrome() {
   if (refreshButton) refreshButton.hidden = state.page !== 'home';
   topbar.classList.toggle('has-refresh', state.page === 'home');
   view.className = `view ${config.className || ''}`.trim();
-  ensureFavoritesTab(state.page === 'category');
   // 分类房间与搜索属于首页这一支，导航高亮停在首页。
   const activeRail = state.page === 'categoryRooms' || state.page === 'search' ? 'home' : state.page;
   for (const button of rail.querySelectorAll('.rail-btn[data-nav]')) {
@@ -725,6 +732,7 @@ function initRail() {
     refreshButton.innerHTML = icon('refresh', 19);
     refreshButton.addEventListener('click', () => homeRefreshHandler?.());
   }
+  if (favoritesButton) favoritesButton.addEventListener('click', () => selectCategoryFavorites());
   // 导航图标两版（线框/实心）同时写入 DOM，由 CSS 按 .active 切换。
   // 第四项显示为「我的」，路由名仍为 settings。
   const icons = {
