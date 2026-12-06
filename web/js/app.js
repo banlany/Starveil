@@ -392,7 +392,17 @@ function initUnderlineTracking() {
   if (typeof ResizeObserver === 'function') new ResizeObserver(sync).observe(platformTabs);
 }
 
+/// 顶栏分隔线的位置：标签条在顶栏两侧的留白写进 `--tabs-inset`，两侧的线各自再让出 8px。
+function syncTabsInset() {
+  const box = platformTabs.getBoundingClientRect();
+  const bar = topbar.getBoundingClientRect();
+  if (!box.width || !bar.width) return;
+  topbar.style.setProperty('--tabs-inset', `${Math.round(box.left - bar.left)}px`);
+  topbar.classList.add('has-tabs-inset');
+}
+
 function syncPlatformTabs() {
+  syncTabsInset();
   // 分类页停在「常看」时平台标签都不选中，色条落在「常看」下面。
   const favoritesMode = state.page === 'category' && state.categoryView === 'favorites';
   let active = null;

@@ -203,16 +203,9 @@ img {
   display: none !important;
 }
 
-.platform-tabs {
-  position: relative;
-  display: flex;
-  align-items: stretch;
-  gap: 4px;
-}
-
-/* 平台标签两侧的竖线，把标签条与两侧的按钮分开；移动端的标签条可横滑会裁掉，另在 mobile.css 里画。 */
-html:not(.is-mobile) .platform-tabs::before,
-html:not(.is-mobile) .platform-tabs::after {
+/* 顶栏分隔线：平台标签两侧各一条，落在标签条左右各 8px；偏移由 app.js 实测后写进 --tabs-inset。 */
+.topbar::before,
+.topbar::after {
   content: "";
   position: absolute;
   top: 50%;
@@ -221,14 +214,29 @@ html:not(.is-mobile) .platform-tabs::after {
   background: var(--line-strong);
   transform: translateY(-50%);
   pointer-events: none;
+  display: none;
 }
 
-html:not(.is-mobile) .platform-tabs::before {
-  left: -8px;
+.topbar.has-tabs-inset::before {
+  left: calc(var(--tabs-inset) - 8px);
 }
 
-html:not(.is-mobile) .platform-tabs::after {
-  right: -8px;
+.topbar.has-tabs-inset::after {
+  right: calc(var(--tabs-inset) - 8px);
+}
+
+/* 右侧线跟着标签条出现；左侧线只在顶栏左侧有按钮时出现（首页刷新、分类常看）。 */
+.topbar.has-tabs-inset::after,
+.topbar.has-tabs-inset.has-refresh::before,
+.topbar.has-tabs-inset.has-favorites::before {
+  display: block;
+}
+
+.platform-tabs {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
 }
 
 .platform-tab {
