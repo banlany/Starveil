@@ -192,7 +192,7 @@ html.is-mobile .topbar-favorites {
   left: 10px;
 }
 
-/* 顶栏分隔线：首页有刷新时两侧都显示，分类页只留右侧。 */
+/* 顶栏分隔线：左侧按钮（刷新 / 常看）与平台标签之间一条，标签与搜索之间一条。 */
 html.is-mobile .topbar::before,
 html.is-mobile .topbar::after {
   content: '';
@@ -205,12 +205,14 @@ html.is-mobile .topbar::after {
   pointer-events: none;
 }
 
+/* 刷新按钮 44px、常看 46px，都从 10px 起；线落在标签条左边缘前 8px 处。 */
 html.is-mobile .topbar::before {
-  left: 57px;
+  left: 64px;
   display: none;
 }
 
-html.is-mobile .topbar.has-refresh::before {
+html.is-mobile .topbar.has-refresh::before,
+html.is-mobile .topbar.has-favorites::before {
   display: block;
 }
 

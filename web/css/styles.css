@@ -210,6 +210,27 @@ img {
   gap: 4px;
 }
 
+/* 平台标签两侧的竖线，把标签条与两侧的按钮分开；移动端的标签条可横滑会裁掉，另在 mobile.css 里画。 */
+html:not(.is-mobile) .platform-tabs::before,
+html:not(.is-mobile) .platform-tabs::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  width: 1px;
+  height: 18px;
+  background: var(--line-strong);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+html:not(.is-mobile) .platform-tabs::before {
+  left: -8px;
+}
+
+html:not(.is-mobile) .platform-tabs::after {
+  right: -8px;
+}
+
 .platform-tab {
   position: relative;
   display: flex;

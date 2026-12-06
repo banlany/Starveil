@@ -410,8 +410,9 @@ function syncPlatformTabs() {
 
 /// 分类页顶栏左侧固定的「常看」，不参与平台标签的横向滚动。
 function syncFavoritesTab(active) {
-  if (!favoritesButton) return;
   const show = state.page === 'category';
+  topbar.classList.toggle('has-favorites', show);
+  if (!favoritesButton) return;
   favoritesButton.hidden = !show;
   if (!show) return;
   favoritesButton.classList.toggle('active', active);
