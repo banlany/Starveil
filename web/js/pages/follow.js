@@ -84,6 +84,7 @@ export function renderFollow(ctx) {
     <header class="follow-header">
       <div class="header-left">
         <button class="icon-btn" id="follow-refresh" title="刷新直播状态">${icon('refresh', 19)}</button>
+        <button class="icon-btn" id="follow-tag-manage" title="标签管理">${icon('tag', 19)}</button>
       </div>
       <div class="follow-search">
         <input id="follow-search-input" type="text" autocomplete="off" spellcheck="false" placeholder="按主播昵称搜索关注" />
@@ -634,10 +635,10 @@ export function renderFollow(ctx) {
     paint();
   }
 
+  page.querySelector('#follow-tag-manage').addEventListener('click', () => openTagManager());
+
   page.querySelector('#follow-more').addEventListener('click', (event) => {
     openMenu(event.currentTarget, [
-      { label: '标签管理', icon: 'tag', onClick: () => openTagManager() },
-      { separator: true },
       { label: '导出关注列表', icon: 'download', onClick: () => exportFollow() },
       { label: '导入关注列表', icon: 'upload', onClick: () => importFollow(refresh) },
       { separator: true },

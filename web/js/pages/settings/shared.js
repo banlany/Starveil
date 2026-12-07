@@ -75,7 +75,10 @@ export const SETTINGS_GROUPS = [
   },
   {
     label: '应用',
-    items: [{ key: 'about', icon: 'info', label: '关于 Starveil' }],
+    items: [
+      { key: 'other', icon: 'settings', label: '其他设置' },
+      { key: 'about', icon: 'info', label: '关于 Starveil' },
+    ],
   },
 ];
 
@@ -110,6 +113,7 @@ export const DETAIL_TITLES = {
   playback: '播放与直播',
   danmaku: '弹幕与聊天区设置',
   follow: '关注设置',
+  other: '其他设置',
   disclaimer: '免责声明',
   licenses: '许可与致谢',
   about: '关于 Starveil',
@@ -188,7 +192,7 @@ export function describeImport(summary) {
   if (summary.follows) parts.push(`关注 ${summary.follows} 个`);
   if (summary.history) parts.push(`观看记录 ${summary.history} 条`);
   if (summary.search) parts.push(`搜索历史 ${summary.search} 条`);
-  if (summary.favorites) parts.push(`分类常看 ${summary.favorites} 个`);
+  if (summary.favorites) parts.push(`分类书签 ${summary.favorites} 个`);
   if (summary.stats) parts.push(`观看统计 ${summary.stats} 个主播`);
   if (summary.settings) parts.push(`设置 ${summary.settings} 项`);
   if (summary.accounts?.length) parts.push(`登录 ${summary.accounts.length} 个平台`);
@@ -208,7 +212,7 @@ export function describeBundleContents(bundle) {
   if (bundle.follow?.length) parts.push(`关注 ${bundle.follow.length} 个`);
   if (bundle.history?.length) parts.push(`观看记录 ${bundle.history.length} 条`);
   if (bundle.search?.length) parts.push(`搜索历史 ${bundle.search.length} 条`);
-  if (bundle.categoryFavorites?.length) parts.push(`分类常看 ${bundle.categoryFavorites.length} 个`);
+  if (bundle.categoryFavorites?.length) parts.push(`分类书签 ${bundle.categoryFavorites.length} 个`);
   const rooms = bundle.stats?.rooms ? Object.keys(bundle.stats.rooms).length : 0;
   if (rooms) parts.push(`观看统计 ${rooms} 个主播`);
   const accounts = bundle.accounts ? Object.keys(bundle.accounts).length : 0;

@@ -1,6 +1,6 @@
-// 分类「常看」：平台下的具体二级分区，只存本机。
+// 分类「书签」：平台下的具体二级分区，只存本机。
 const FAVORITES_KEY = 'simple-live.category-favorites.v1';
-/// 上限：常看页是网格，留够用又不至于无限增长。
+/// 上限：书签页是网格，留够用又不至于无限增长。
 const MAX_FAVORITES = 120;
 
 export function loadCategoryFavorites() {
@@ -30,7 +30,7 @@ export function isCategoryFavorite(platform, subId) {
   return loadCategoryFavorites().some((item) => sameItem(item, platform, subId));
 }
 
-/// 加入或移除；返回加入后的状态。`pic` 是平台返回的分区图标，用于常看卡片。
+/// 加入或移除；返回加入后的状态。`pic` 是平台返回的分区图标，用于书签卡片。
 export function toggleCategoryFavorite({ platform, parentId, subId, name, parentName, pic }) {
   if (!platform || !subId) return false;
   const list = loadCategoryFavorites();

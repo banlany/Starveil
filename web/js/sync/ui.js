@@ -164,7 +164,7 @@ export function paintSync(content, ctx, repaint) {
   backup.className = 'tool-card';
   backup.innerHTML = `
     <h3>本机数据备份</h3>
-    <p>导出设置、关注列表、分类常看、观看记录、搜索历史、观看统计和登录信息为一个 JSON 文件；
+    <p>导出设置、关注列表、分类书签、观看记录、搜索历史、观看统计和登录信息为一个 JSON 文件；
        换机器或重装时可以再导入回来。</p>
     <div class="tool-actions">
       <button class="btn primary" id="sync-export">${icon('download', 16)} 导出备份</button>

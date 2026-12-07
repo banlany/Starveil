@@ -3,6 +3,9 @@
 import { motionDelay } from './motion.js';
 import { buildSwipePeek } from './swipe-peek.js';
 
+// 标签条上的槽位：除平台外，分类页最左边多一个「书签」，不归属任何平台。
+export const FAVORITES_SLOT = 'favorites';
+
 // 抬手指后的收尾时长；点击滑动的时长随位移加长，宽屏不会一闪而过。
 const SETTLE_MS = 220;
 const GLIDE_MIN_MS = 180;
@@ -24,20 +27,20 @@ export function clearSwipeState(node) {
 }
 
 /// view：被滑动的滚动容器；返回的 begin/move/settle 由手势驱动，glide 由点击驱动。
-/// hooks.onProgress(progress, ms, platform)：位移进度 0→1，ms 为 0 表示跟手不补过渡；
+/// hooks.onProgress(progress, ms, slot)：位移进度 0→1，ms 为 0 表示跟手不补过渡；
 /// hooks.onFinish()：滑动层收起，供调用方清掉跟随进度的样式。
 export function createPageSlider(view, hooks = {}) {
   let session = null;
 
   const apply = (dx, ms) => {
-    const { page, peek, width, sign, platform } = session;
+    const { page, peek, width, sign, slot } = session;
     page.style.transition = ms ? `transform ${ms}ms var(--ease)` : 'none';
     peek.style.transition = ms ? `transform ${ms}ms var(--ease)` : 'none';
     page.style.transform = `translateX(${dx}px)`;
     // 预览层始终贴在当前页的外侧：左划时从右边进来，右划时从左边。
     peek.style.transform = `translateX(${sign * width + dx}px)`;
     const progress = width ? Math.min(1, Math.abs(dx) / width) : 0;
-    hooks.onProgress?.(progress, ms, platform);
+    hooks.onProgress?.(progress, ms, slot);
   };
 
   const release = () => {
@@ -49,9 +52,9 @@ export function createPageSlider(view, hooks = {}) {
     hooks.onFinish?.();
   };
 
-  /// 开一层滑动：route 是当前页类型，platform 是目标平台，direction 是手指方向。
-  /// cached 是该平台留在缓存里的页面（{ node, scroll }），没有就画骨架。
-  const begin = (route, platform, direction, cached) => {
+  /// 开一层滑动：route 是当前页类型，slot 是目标槽位（平台名或书签），direction 是手指方向。
+  /// cached 是该槽位留在缓存里的页面（{ node, scroll }），没有就画骨架。
+  const begin = (route, slot, direction, cached) => {
     if (session) return false;
     const page = view.firstElementChild;
     if (!page) return false;
@@ -62,7 +65,7 @@ export function createPageSlider(view, hooks = {}) {
     peek.className = 'swipe-peek';
     peek.style.height = `${view.clientHeight}px`;
     peek.style.top = `${view.scrollTop}px`;
-    const content = cached?.node || buildSwipePeek(route, platform);
+    const content = cached?.node || buildSwipePeek(route, slot, slot === FAVORITES_SLOT);
     // 缓存节点可能带着上一次被打断的位移，先还原成静止的样子。
     clearSwipeState(content);
     content.classList.remove('page-enter', 'back');
@@ -74,7 +77,7 @@ export function createPageSlider(view, hooks = {}) {
     session = {
       page,
       peek,
-      platform,
+      slot,
       width: view.clientWidth,
       sign: direction === 'left' ? 1 : -1,
     };
@@ -96,24 +99,24 @@ export function createPageSlider(view, hooks = {}) {
     apply(clamped, 0);
   };
 
-  /// 收尾：commit 时滑到整屏并交出目标平台，否则弹回原位。
+  /// 收尾：commit 时滑到整屏并交出目标槽位，否则弹回原位。
   const settle = (commit, onCommit, ms) => {
     if (!session) return;
-    const { width, sign, platform } = session;
+    const { width, sign, slot } = session;
     const duration = motionDelay(ms ?? SETTLE_MS);
     apply(commit ? -sign * width : 0, duration);
     const done = () => {
       if (!session) return;
       release();
-      if (commit) onCommit?.(platform);
+      if (commit) onCommit?.(slot);
     };
     if (duration) setTimeout(done, duration);
     else done();
   };
 
   /// 点击平台标签：不开拖动，直接滑到目标页。
-  const glide = (route, platform, direction, onCommit, cached) => {
-    if (!begin(route, platform, direction, cached)) return false;
+  const glide = (route, slot, direction, onCommit, cached) => {
+    if (!begin(route, slot, direction, cached)) return false;
     // 先让起始位移落一帧，过渡才有起点。
     requestAnimationFrame(() => settle(true, onCommit, glideMs(view.clientWidth)));
     return true;

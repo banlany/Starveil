@@ -225,7 +225,7 @@ img {
   right: calc(var(--tabs-inset) - 8px);
 }
 
-/* 右侧线跟着标签条出现；左侧线只在顶栏左侧有按钮时出现（首页刷新、分类常看）。 */
+/* 右侧线跟着标签条出现；左侧线只在顶栏左侧有按钮时出现（首页刷新、分类书签）。 */
 .topbar.has-tabs-inset::after,
 .topbar.has-tabs-inset.has-refresh::before,
 .topbar.has-tabs-inset.has-favorites::before {
@@ -322,7 +322,7 @@ img {
   display: none;
 }
 
-/* 分类页的「常看」同样钉在左侧，不随平台标签横向滚动。 */
+/* 分类页的书签同样钉在左侧，不随平台标签横向滚动。 */
 .topbar-favorites {
   position: absolute;
   left: 20px;

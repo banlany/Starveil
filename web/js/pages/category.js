@@ -1,4 +1,4 @@
-// 分类：常看列表，或一级分区纵向排列、二级分类图标网格。
+// 分类：书签列表，或一级分区纵向排列、二级分类图标网格。
 import { api, categoryImage } from '../api.js';
 import { icon, PLATFORM_META, platformIcon } from '../icons.js';
 import { categorySlot, state } from '../store.js';
@@ -11,15 +11,13 @@ const COLLAPSED_COUNT = 15;
 export function renderCategory(ctx) {
   const page = document.createElement('section');
   page.className = 'category-page';
-  // 标记这套 DOM 属于哪一套视图：缓存回来时外壳据此判断能不能复用。
-  page.dataset.categoryView = state.categoryView;
   page.innerHTML = '<div id="category-body"></div>';
   const body = page.querySelector('#category-body');
 
   if (state.categoryView === 'favorites') {
     document.getElementById('view').appendChild(page);
     const repaint = renderFavorites();
-    // 从分区页返回时重读一次：期间可能刚加入或取消了常看。
+    // 从分区页返回时重读一次：期间可能刚加入或取消了书签。
     ctx.setPageActivate(() => {
       if (state.categoryView === 'favorites') repaint();
     });
@@ -132,7 +130,7 @@ export function renderCategory(ctx) {
     load();
   }
 
-  /// 常看：只存本机的二级分区，卡片点开直接进该分区的直播列表。
+  /// 书签：只存本机的二级分区，卡片点开直接进该分区的直播列表。
   function renderFavorites() {
     let favorites = loadCategoryFavorites();
     function paint() {
@@ -140,9 +138,9 @@ export function renderCategory(ctx) {
       if (!favorites.length) {
         body.appendChild(
           emptyState({
-            iconName: 'star',
-            title: '还没有常看的分区',
-            text: '进入某个平台的分类，点分区页右上角的「常看」，常用的分区会集中在这里。',
+            iconName: 'bookmark',
+            title: '还没有书签',
+            text: '进入某个平台的分类，点分区页右上角的书签图标，常用的分区会集中在这里。',
             actionLabel: '去看平台分类',
             onAction: () => {
               state.categoryView = 'platform';
@@ -165,7 +163,7 @@ export function renderCategory(ctx) {
           <div class="fav-main">
             <div class="fav-name">${escapeHtml(item.name)}</div>
             <div class="fav-meta">${platformIcon(item.platform, 13)}<span>${escapeHtml(platformName)}${item.parentName ? ` · ${escapeHtml(item.parentName)}` : ''}</span></div>
-            <button class="fav-remove">取消常看</button>
+            <button class="fav-remove">取消书签</button>
           </div>
           <span class="fav-icon">${pic ? `<img src="${escapeHtml(pic)}" alt="" loading="lazy" referrerpolicy="no-referrer" />` : escapeHtml(initial)}</span>`;
         const image = card.querySelector('.fav-icon img');
@@ -192,7 +190,7 @@ export function renderCategory(ctx) {
           event.stopPropagation();
           favorites = removeCategoryFavorite(item.platform, item.subId);
           paint();
-          toast('已取消常看');
+          toast('已取消书签');
         });
         grid.appendChild(card);
       }

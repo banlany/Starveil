@@ -200,6 +200,8 @@ export const DEFAULT_SETTINGS = {
     rememberWindow: true,
     // 自绘标题栏；关闭后改用系统标题栏。仅桌面端。
     customTitlebar: true,
+    // 内存管理等级：normal 资源页保留 10 分钟，low 缩到 1 分钟。
+    memoryLevel: 'normal',
   },
 };
 
@@ -208,18 +210,16 @@ export const state = {
   platform: 'bilibili',
   previous: null,
   detailKey: null,
-  categoryRoomsContext: null,
   // 每个平台各留一份列表数据：切平台、进出二级页都不清空，切回来内容还在。
   homes: {},
   categories: {},
-  categoryRooms: { items: [], page: 0, loading: false, done: false, title: '', parentId: '', subId: '', error: '' },
   // platform 为 'all' 时同时搜所有平台的直播间与主播。
   search: { keyword: '', mode: 'room', platform: 'all', results: [], anchors: [], loading: false, error: '', recent: loadSearch() },
   room: null,
   // 关注页筛选条件：标签 + 状态/平台 + 关键词。
   followFilter: { mode: 'status', status: 'all', platform: 'all', tag: 'all', keyword: '' },
   followView: 'grid',
-  // 分类页视图：favorites 常看 / platform 平台分类树。
+  // 分类页视图：favorites 书签 / platform 平台分类树。
   categoryView: 'favorites',
   history: loadHistory(),
   settings: loadSettings(),

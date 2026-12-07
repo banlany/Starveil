@@ -12,11 +12,11 @@ export function renderCategoryRooms(ctx, params) {
     subId: params.subId || '',
     name: params.name || '全部直播',
     parentName: params.parentName || '',
-    // 分区图标：加入常看时一并存下来，常看卡片用它。
+    // 分区图标：加入书签时一并存下来，书签卡片用它。
     pic: params.pic || '',
   };
-  state.categoryRooms = {
-    ...state.categoryRooms,
+  // 页面自己的数据槽：每个分区页各持一份，缓存回来不会串到别的分区。
+  const slot = {
     items: [],
     page: 0,
     loading: false,
@@ -40,21 +40,21 @@ export function renderCategoryRooms(ctx, params) {
   refreshButton.title = '刷新';
   refreshButton.innerHTML = icon('refresh', 18);
 
-  // 常看：把当前二级分区加入/移出本机的常看列表。
+  // 书签：把当前二级分区加入/移出本机的书签列表。
   const favButton = document.createElement('button');
   favButton.className = 'icon-btn';
   const paintFavorite = () => {
     const on = isCategoryFavorite(context.platform, context.subId);
     favButton.classList.toggle('is-on', on);
-    favButton.title = on ? '取消常看' : '加入常看';
-    favButton.innerHTML = icon('star', 18);
+    favButton.title = on ? '取消书签' : '加入书签';
+    favButton.innerHTML = icon('bookmark', 18);
   };
   if (context.subId) {
     paintFavorite();
     favButton.addEventListener('click', () => {
       const on = toggleCategoryFavorite(context);
       paintFavorite();
-      toast(on ? `已把「${context.name}」加入常看` : '已取消常看', 'success');
+      toast(on ? `已把「${context.name}」加入书签` : '已取消书签', 'success');
     });
   }
 
@@ -92,19 +92,19 @@ export function renderCategoryRooms(ctx, params) {
 
   function renderTail() {
     tail.innerHTML = '';
-    if (state.categoryRooms.loading) {
-      tail.appendChild(spinner(state.categoryRooms.page ? '正在加载更多…' : '正在加载直播间…'));
-    } else if (state.categoryRooms.error) {
+    if (slot.loading) {
+      tail.appendChild(spinner(slot.page ? '正在加载更多…' : '正在加载直播间…'));
+    } else if (slot.error) {
       const error = document.createElement('div');
       error.className = 'page-error';
-      error.innerHTML = `<span>${escape(state.categoryRooms.error)}</span><button class="btn small">重试</button>`;
+      error.innerHTML = `<span>${escape(slot.error)}</span><button class="btn small">重试</button>`;
       error.querySelector('button').addEventListener('click', () => load(true));
       tail.appendChild(error);
-    } else if (!state.categoryRooms.items.length) {
+    } else if (!slot.items.length) {
       tail.replaceChildren(
         emptyState({ iconName: 'live', title: '这个分类下还没有直播', text: '换一个分类，或者稍后再来看看。' })
       );
-    } else if (state.categoryRooms.done) {
+    } else if (slot.done) {
       const end = document.createElement('div');
       end.className = 'list-end';
       end.textContent = '没有更多直播了';
@@ -120,20 +120,20 @@ export function renderCategoryRooms(ctx, params) {
   let loadToken = 0;
 
   async function load(reset, spin = false) {
-    if (!reset && state.categoryRooms.loading) return;
+    if (!reset && slot.loading) return;
     const token = ++loadToken;
     if (spin) setSpinning(true);
     if (reset) {
-      state.categoryRooms.items = [];
-      state.categoryRooms.page = 0;
-      state.categoryRooms.done = false;
-      state.categoryRooms.error = '';
+      slot.items = [];
+      slot.page = 0;
+      slot.done = false;
+      slot.error = '';
       grid = null;
       body.replaceChildren(skeletonGrid(16), tail);
     }
-    state.categoryRooms.loading = true;
+    slot.loading = true;
     renderTail();
-    const nextPage = state.categoryRooms.page + 1;
+    const nextPage = slot.page + 1;
     try {
       const items = await api.categoryRooms(
         context.platform,
@@ -143,21 +143,21 @@ export function renderCategoryRooms(ctx, params) {
         nextPage
       );
       if (ctx.route() !== 'categoryRooms' || token !== loadToken) return;
-      const seen = new Set(state.categoryRooms.items.map((room) => room.room_id));
+      const seen = new Set(slot.items.map((room) => room.room_id));
       const fresh = items.filter((room) => !seen.has(room.room_id)).map((room) => ({ ...room, platform: context.platform }));
-      state.categoryRooms.items.push(...fresh);
-      state.categoryRooms.page = nextPage;
-      state.categoryRooms.done = fresh.length < 12;
+      slot.items.push(...fresh);
+      slot.page = nextPage;
+      slot.done = fresh.length < 12;
       appendRooms(fresh);
     } catch (error) {
       if (token !== loadToken) return;
-      state.categoryRooms.error = String(error);
+      slot.error = String(error);
     } finally {
       if (spin) setSpinning(false);
       // 先复位 loading 再画页脚：renderTail 用 loading 决定显示转圈还是按钮，
       // 顺序反了页脚会一直停在「正在加载更多」。
       if (token === loadToken) {
-        state.categoryRooms.loading = false;
+        slot.loading = false;
         renderTail();
       }
     }
@@ -185,7 +185,7 @@ export function renderCategoryRooms(ctx, params) {
 
   const view = document.getElementById('view');
   const onScroll = () => {
-    if (state.categoryRooms.loading || state.categoryRooms.done) return;
+    if (slot.loading || slot.done) return;
     if (view.scrollTop < 140) return;
     if (view.scrollTop + view.clientHeight > view.scrollHeight - 420) load(false);
   };

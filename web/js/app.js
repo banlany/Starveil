@@ -30,11 +30,22 @@ import { refreshFollowStatus } from './follow-refresh.js';
 import { installLogForwarding } from './log.js';
 import { initTitlebar } from './titlebar.js';
 import { bindHorizontalSwipe } from './swipe.js';
-import { clearSwipeState, createPageSlider } from './page-slide.js';
+import { clearSwipeState, createPageSlider, FAVORITES_SLOT } from './page-slide.js';
 import { initTooltips } from './tooltip.js';
 import { applyPlatformFlags, IS_MOBILE } from './platform.js';
 import { addEnterClass, currentMotion, scrollBehavior } from './motion.js';
 import { forgetCovers, resumeCovers, trimCovers } from './image-cache.js';
+import {
+  PAGE_OTHER,
+  PAGE_PLAIN,
+  PAGE_RESOURCE,
+  dropPage,
+  keepPage,
+  peekPage,
+  setPageDispose,
+  startPageSweep,
+  takePage,
+} from './page-cache.js';
 
 const view = document.getElementById('view');
 const rail = document.getElementById('rail');
@@ -50,10 +61,11 @@ const refreshButton = document.getElementById('topbar-refresh');
 //   up —— 页面内部还有一层，由 hasUp / up 决定（设置页的分区退回列表）；
 //   room —— 退出直播间。
 // rail 为函数时按当前参数算，用于设置页：单栏开着分区时收起底栏。
+// cache 为离开时的释放方式，见 page-cache.js。
 const PAGES = {
-  home: { render: renderHome, rail: true, topbar: true, search: true, className: '', back: 'none' },
-  category: { render: renderCategory, rail: true, topbar: true, search: false, className: '', back: 'none' },
-  follow: { render: renderFollow, rail: true, topbar: false, search: false, className: '', back: 'none' },
+  home: { render: renderHome, rail: true, topbar: true, search: true, className: '', back: 'none', cache: PAGE_RESOURCE },
+  category: { render: renderCategory, rail: true, topbar: true, search: false, className: '', back: 'none', cache: PAGE_RESOURCE },
+  follow: { render: renderFollow, rail: true, topbar: false, search: false, className: '', back: 'none', cache: PAGE_PLAIN },
   settings: {
     render: renderSettings,
     rail: (params) => !params.section || useWideSettings(),
@@ -61,12 +73,13 @@ const PAGES = {
     search: false,
     className: '',
     back: 'up',
+    cache: PAGE_PLAIN,
     hasUp: settingsHasUp,
     up: (params) => settingsUp(ctx, params),
   },
-  categoryRooms: { render: renderCategoryRooms, rail: false, topbar: false, search: false, className: '', back: 'stack' },
-  search: { render: renderSearch, rail: false, topbar: false, search: false, className: '', back: 'stack' },
-  room: { render: renderRoom, rail: false, topbar: false, search: false, className: 'is-room', back: 'room' },
+  categoryRooms: { render: renderCategoryRooms, rail: false, topbar: false, search: false, className: '', back: 'stack', cache: PAGE_RESOURCE },
+  search: { render: renderSearch, rail: false, topbar: false, search: false, className: '', back: 'stack', cache: PAGE_RESOURCE },
+  room: { render: renderRoom, rail: false, topbar: false, search: false, className: 'is-room', back: 'room', cache: PAGE_OTHER },
 };
 
 const backStack = [];
@@ -148,10 +161,9 @@ function go(route, params = {}, options = {}) {
     backStack.push({ route: state.page, params: state.routeParams, key: currentKey });
     if (backStack.length > 40) backStack.shift();
   }
-  // 从别的页面进分类时先落在「常看」；缓存的分区树属于平台视图，一并丢掉。
+  // 从别的页面进分类时先落在书签；书签与平台分区树各自有缓存，互不影响。
   if (route === 'category' && state.page !== 'category') {
     state.categoryView = 'favorites';
-    dropCachedPagesOf('category');
   }
   state.page = route;
   state.routeParams = params;
@@ -255,7 +267,7 @@ function selectPlatform(platform, options = {}) {
   }
   if (state.platform === platform) return true;
   if (options.slide && canSlidePlatform()) {
-    const direction = platformDirection(platform);
+    const direction = slotDirection(platform);
     const cached = cachedPageOf(state.page, platform);
     if (direction && slider.glide(state.page, platform, direction, (target) => applyPlatform(target), cached)) {
       return true;
@@ -265,17 +277,41 @@ function selectPlatform(platform, options = {}) {
   return true;
 }
 
-/// 目标平台留在缓存里的页面，滑动时直接拿它当预览，切过去不会又变回骨架。
-function cachedPageOf(route, platform) {
-  const entry = pageCache.get(`${route}:${platform}`);
+/// 目标槽位留在缓存里的页面，滑动时直接拿它当预览，切过去不会又变回骨架。
+function cachedPageOf(route, slot) {
+  const key = cacheKeyOf(route, {
+    platform: slot,
+    categoryView: slot === FAVORITES_SLOT ? 'favorites' : 'platform',
+    params: {},
+  });
+  const entry = peekPage(key);
   return entry ? { node: entry.node, scroll: entry.scroll || 0 } : null;
 }
 
-/// 平台在标签条上的方位：目标在后就是左滑（页面向左退出），在前就右滑。
-function platformDirection(platform) {
-  const order = ALL_PLATFORMS.filter((item) => isPlatformEnabled(item));
-  const from = order.indexOf(state.platform);
-  const to = order.indexOf(platform);
+/// 当前停在标签条的哪个槽位：分类页的书签独立于平台。
+function activeSlot() {
+  return state.page === 'category' && state.categoryView === 'favorites' ? FAVORITES_SLOT : state.platform;
+}
+
+/// 标签条上的槽位顺序：分类页的书签固定在最左边。
+function slotOrder() {
+  const platforms = ALL_PLATFORMS.filter((item) => isPlatformEnabled(item));
+  return state.page === 'category' ? [FAVORITES_SLOT, ...platforms] : platforms;
+}
+
+/// 相邻槽位：按槽位顺序取前一个/后一个，到两端返回空串。
+function neighbourSlot(direction) {
+  const order = slotOrder();
+  const index = order.indexOf(activeSlot());
+  if (index < 0) return '';
+  return order[index + (direction === 'left' ? 1 : -1)] || '';
+}
+
+/// 目标槽位在当前槽位的哪一侧：目标在后就是左滑（页面向左退出），在前就右滑。
+function slotDirection(slot) {
+  const order = slotOrder();
+  const from = order.indexOf(activeSlot());
+  const to = order.indexOf(slot);
   if (from < 0 || to < 0 || from === to) return '';
   return to > from ? 'left' : 'right';
 }
@@ -292,13 +328,24 @@ function canSlidePlatform() {
 function applyPlatform(platform) {
   state.platform = platform;
   resetSearchState();
-  // 分类页切平台就离开常看，回到该平台的分区树。
+  // 分类页切平台就离开书签，回到该平台的分区树。
   if (state.page === 'category') state.categoryView = 'platform';
   syncPlatformTabs();
   if (state.page === 'home' || state.page === 'category') {
     // 位移已由横滑层走完，这里不再叠入场动画。
     render({ keepScroll: false, animate: false });
   }
+}
+
+/// 落地上滑到的槽位：书签与平台共用同一层滑动。
+function applySlot(slot) {
+  if (slot === FAVORITES_SLOT) {
+    state.categoryView = 'favorites';
+    syncPlatformTabs();
+    render({ keepScroll: false, animate: false });
+    return;
+  }
+  applyPlatform(slot);
 }
 
 /// 下划线与标签文字等长：取文字实际边界，没有文字时退回整个标签。
@@ -319,7 +366,7 @@ let platformUnderlineReady = false;
 function placePlatformUnderline(active) {
   const underline = platformTabs.querySelector('.tab-underline');
   if (!underline) return;
-  // 停在「常看」时平台标签都不选中，色条收起。
+  // 停在书签时平台标签都不选中，色条收起。
   if (!active) {
     underline.style.width = '0px';
     return;
@@ -343,31 +390,40 @@ function tabScrollFor(tab) {
   return Math.max(0, Math.min(center, max));
 }
 
+/// 槽位对应的标签元素：书签是顶栏左侧固定的按钮，其余是平台标签。
+function slotElement(slot) {
+  return slot === FAVORITES_SLOT ? favoritesButton : platformTabElement(slot);
+}
+
 /// 滑动中让标签条跟上页面进度：色条在两标签之间插值，文字颜色按进度混合，
 /// 窄屏溢出时把目标标签一并滚进视野。ms 为 0 时跟手不补过渡，与页面位移同步。
+/// 书签与平台标签的下划线分属两个容器，跨到书签时只做文字渐变。
 let tabScrollFrom = 0;
-function syncTabProgress(progress, ms, platform) {
+function syncTabProgress(progress, ms, slot) {
+  const from = slotElement(activeSlot());
+  const to = slotElement(slot);
+  if (!from || !to) return;
   const underline = platformTabs.querySelector('.tab-underline');
-  const from = platformTabElement(state.platform);
-  const to = platformTabElement(platform);
-  if (!underline || !from || !to) return;
-  if (!ms && progress === 0) tabScrollFrom = platformTabs.scrollLeft;
-  const fromBox = tabUnderlineBox(from);
-  const toBox = tabUnderlineBox(to);
-  const width = fromBox.width + (toBox.width - fromBox.width) * progress;
-  const left = fromBox.left + (toBox.left - fromBox.left) * progress;
-  underline.style.transition = ms ? `transform ${ms}ms var(--ease), width ${ms}ms var(--ease)` : 'none';
-  underline.style.width = `${Math.max(0, width)}px`;
-  underline.style.transform = `translateX(${left}px)`;
+  const acrossFavorites = from === favoritesButton || to === favoritesButton;
+  if (underline && !acrossFavorites) {
+    if (!ms && progress === 0) tabScrollFrom = platformTabs.scrollLeft;
+    const fromBox = tabUnderlineBox(from);
+    const toBox = tabUnderlineBox(to);
+    const width = fromBox.width + (toBox.width - fromBox.width) * progress;
+    const left = fromBox.left + (toBox.left - fromBox.left) * progress;
+    underline.style.transition = ms ? `transform ${ms}ms var(--ease), width ${ms}ms var(--ease)` : 'none';
+    underline.style.width = `${Math.max(0, width)}px`;
+    underline.style.transform = `translateX(${left}px)`;
+    if (progress === 0 && ms) {
+      // 没滑过去：标签条滚回起步位置。
+      platformTabs.scrollTo({ left: tabScrollFrom, behavior: scrollBehavior() });
+    } else {
+      platformTabs.scrollLeft = tabScrollFrom + (tabScrollFor(to) - tabScrollFrom) * progress;
+    }
+  }
   const leaving = Math.round((1 - progress) * 100);
   from.style.color = leaving === 100 ? '' : `color-mix(in srgb, var(--accent) ${leaving}%, var(--muted))`;
   to.style.color = `color-mix(in srgb, var(--accent) ${Math.round(progress * 100)}%, var(--muted))`;
-  if (progress === 0 && ms) {
-    // 没滑过去：标签条滚回起步位置。
-    platformTabs.scrollTo({ left: tabScrollFrom, behavior: scrollBehavior() });
-  } else {
-    platformTabs.scrollLeft = tabScrollFrom + (tabScrollFor(to) - tabScrollFrom) * progress;
-  }
 }
 
 /// 滑动层收起：交还过渡与文字颜色，位置留给 syncPlatformTabs 重设。
@@ -375,6 +431,7 @@ function endTabSlide() {
   const underline = platformTabs.querySelector('.tab-underline');
   if (underline) underline.style.transition = '';
   for (const tab of platformTabs.querySelectorAll('.platform-tab')) tab.style.color = '';
+  if (favoritesButton) favoritesButton.style.color = '';
 }
 
 /// 重新测量并移动色条：ResizeObserver 观察标签条，resize/orientationchange 兜底，debounce 120ms。
@@ -404,7 +461,7 @@ function syncTabsInset() {
 
 function syncPlatformTabs() {
   syncTabsInset();
-  // 分类页停在「常看」时平台标签都不选中，色条落在「常看」下面。
+  // 分类页停在书签时平台标签都不选中，色条落在书签下面。
   const favoritesMode = state.page === 'category' && state.categoryView === 'favorites';
   let active = null;
   for (const tab of platformTabs.querySelectorAll('.platform-tab')) {
@@ -419,7 +476,7 @@ function syncPlatformTabs() {
   syncFavoritesTab(favoritesMode);
 }
 
-/// 分类页顶栏左侧固定的「常看」，不参与平台标签的横向滚动。
+/// 分类页顶栏左侧固定的书签页，不参与平台标签的横向滚动。
 function syncFavoritesTab(active) {
   const show = state.page === 'category';
   topbar.classList.toggle('has-favorites', show);
@@ -435,7 +492,7 @@ function syncFavoritesTab(active) {
   underline.style.transform = `translateX(${span.left}px)`;
 }
 
-/// 切到分类页的常看列表；已在分类页时直接重画。
+/// 切到分类页的书签列表；已在分类页时直接重画。
 function selectCategoryFavorites() {
   state.categoryView = 'favorites';
   if (state.page !== 'category') {
@@ -445,7 +502,7 @@ function selectCategoryFavorites() {
   render({ fresh: true, animate: false });
 }
 
-/// 从「常看」切回某个平台的分区树。分类页里点当前平台的标签时，
+/// 从书签切回某个平台的分区树。分类页里点当前平台的标签时，
 /// selectPlatform 会因为平台没变而直接返回，所以这里单独处理。
 function selectCategoryPlatform(platform) {
   if (!isPlatformEnabled(platform)) {
@@ -453,7 +510,7 @@ function selectCategoryPlatform(platform) {
     return;
   }
   if (state.page === 'category' && state.categoryView === 'favorites') {
-    // 常看不属于任何平台，点标签直接落到该平台的分区树，不走横滑。
+    // 书签不属于任何平台，点标签直接落到该平台的分区树，不走横滑。
     state.categoryView = 'platform';
     applyPlatform(platform);
     return;
@@ -475,15 +532,7 @@ function renderPlatformTabs() {
   }
 }
 
-/// 相邻平台：按已启用平台顺序取前一个/后一个，到两端返回空串。
-function neighbourPlatform(direction) {
-  const list = ALL_PLATFORMS.filter((platform) => isPlatformEnabled(platform));
-  const index = list.indexOf(state.platform);
-  if (index < 0) return '';
-  return list[index + (direction === 'left' ? 1 : -1)] || '';
-}
-
-/// 整页横滑：跟手拖动当前页，同时把相邻平台的骨架页从侧边推出来。
+/// 整页横滑：跟手拖动当前页，同时把相邻槽位的骨架页从侧边推出来。
 /// 抬起后按位移/速度决定是接上还是弹回。手势只在移动端绑定，
 /// 点击平台标签在桌面与移动端都走同一层滑动。
 function initPageSlider() {
@@ -494,16 +543,16 @@ function initPageSlider() {
       // 点击滑动正在跑时，别再插一手拖动。
       if (slider.isBusy()) return false;
       if (state.page !== 'home' && state.page !== 'category') return false;
-      // 有浮层时手势归浮层，别在下面偷偷切平台。
+      // 有浮层时手势归浮层，别在下面偷偷切页。
       return !document.querySelector('.modal-overlay, .menu-overlay:not(.closing)');
     },
     onStart: (direction) => {
-      const platform = neighbourPlatform(direction);
-      if (!platform) return false;
-      return slider.begin(state.page, platform, direction, cachedPageOf(state.page, platform));
+      const slot = neighbourSlot(direction);
+      if (!slot) return false;
+      return slider.begin(state.page, slot, direction, cachedPageOf(state.page, slot));
     },
     onMove: (dx) => slider.move(dx),
-    onEnd: (_, commit) => slider.settle(commit, (platform) => applyPlatform(platform)),
+    onEnd: (_, commit) => slider.settle(commit, (slot) => applySlot(slot)),
     onCancel: () => slider.settle(false),
   });
 }
@@ -526,24 +575,32 @@ function renderChrome() {
   syncPlatformTabs();
 }
 
-// 一级列表页按平台各留一份 DOM：切平台、进出二级页都不重建，卡片与滚动位置原样留着。
-const CACHED_PAGES = new Set(['home', 'category']);
-const pageCache = new Map();
-// 5 个平台 × 2 个列表页全部留住，再超才淘汰最早的一份。
-const CACHE_LIMIT = 12;
-// 缓存页离开超过这么久就整页销毁，再进来重新请求；扫描间隔取 30 秒，够用又不常驻唤醒。
-const CACHE_TTL_MS = 10 * 60 * 1000;
-const CACHE_SWEEP_MS = 30 * 1000;
-// 当前页：{ route, node, cleanup, scroll, homeRefresh, pullRefresh }。
+// 页面的留与丢交给 page-cache.js 统一管理：资源页按内存等级计时释放，其余离开即销毁。
+// 当前页：{ route, platform, categoryView, params, node, cleanup, scroll, ... }。
 let currentPage = null;
 
-/// 可缓存页面的槽键；其余页面用完即弃。
-function cacheKeyOf(route, platform = state.platform) {
-  return CACHED_PAGES.has(route) ? `${route}:${platform}` : '';
+/// 缓存键：路由 + 平台 + 视图 + 参数；不保留的页面返回空串。
+function cacheKeyOf(route, { platform, categoryView, params } = {}) {
+  if (PAGES[route]?.cache !== PAGE_RESOURCE) return '';
+  // 分类页的书签与平台分区树是两份内容，各存一份；书签不属于任何平台。
+  if (route === 'category') return categoryView === 'favorites' ? 'category|favorites' : `category|${platform}`;
+  // 首页按平台各留一份。
+  if (route === 'home') return `home|${platform}`;
+  // 二级页与搜索按参数区分，参数里带着平台与分区。
+  return `${route}|${paramKey(params)}`;
+}
+
+/// 参数的稳定文本：键排序后拼接，供缓存键使用。
+function paramKey(params) {
+  return Object.entries(params || {})
+    .filter(([, value]) => value !== undefined && value !== null && value !== '')
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .map(([key, value]) => `${key}:${value}`)
+    .join('\u0001');
 }
 
 /// 执行页面的清理钩子。keepHandlers 为真时把当前的刷新注册原样还回去：
-/// 淘汰后台缓存不能把前台页面的顶栏按钮与下拉刷新一起清掉。
+/// 释放后台缓存不能把前台页面的顶栏按钮与下拉刷新一起清掉。
 function runCleanup(fn, keepHandlers = false) {
   if (!fn) return;
   const saved = keepHandlers
@@ -566,21 +623,20 @@ function runCleanup(fn, keepHandlers = false) {
   }
 }
 
-/// 把当前页从 view 上摘下来：可缓存的连同监听与刷新入口一起留着，其余销毁。
+/// 把当前页从 view 上摘下来：资源页连同监听与刷新入口一起留在缓存里，其余销毁。
 /// 返回留在缓存里的页面节点，交给调用方回收它的封面。
 function stashPage() {
   const leaving = currentPage;
   currentPage = null;
   if (!leaving) return null;
-  // 按页面自己所属的平台归档：此刻 state.platform 已经是切换后的目标平台。
-  const cacheKey = cacheKeyOf(leaving.route, leaving.platform);
+  const cacheKey = cacheKeyOf(leaving.route, leaving);
   if (!cacheKey || !leaving.node) {
     forgetCovers(leaving.node);
     runCleanup(leaving.cleanup);
     return null;
   }
   leaving.scroll = view.scrollTop;
-  // 从这一刻开始算缓存寿命：超过上限整页销毁，再进来重新加载。
+  // 从这一刻开始算保留时长：到期整页销毁，再进来重新加载。
   leaving.awayAt = Date.now();
   // 页面注册的刷新动作跟着页面走，切回时还给顶栏按钮与下拉手势。
   leaving.homeRefresh = homeRefreshHandler;
@@ -589,46 +645,21 @@ function stashPage() {
   homeRefreshHandler = null;
   pullRefreshHandler = null;
   pageActivate = null;
-  // 同一槽位已有旧页面时先销毁它，别让它挂在缓存里没人管。
-  const stale = pageCache.get(cacheKey);
-  if (stale && stale !== leaving) {
-    forgetCovers(stale.node);
-    runCleanup(stale.cleanup, true);
-  }
-  pageCache.set(cacheKey, leaving);
-  trimPageCache();
+  keepPage(cacheKey, leaving);
   return leaving.node;
 }
 
-function trimPageCache() {
-  while (pageCache.size > CACHE_LIMIT) {
-    const oldest = pageCache.keys().next().value;
-    const entry = pageCache.get(oldest);
-    pageCache.delete(oldest);
-    forgetCovers(entry.node);
-    runCleanup(entry.cleanup, true);
-  }
-}
+/// 释放一份缓存的页面：封面登记、监听与（到期的）数据槽一起清掉。
+setPageDispose((entry, reason) => {
+  forgetCovers(entry.node);
+  runCleanup(entry.cleanup, true);
+  if (reason === 'expired') resetPageData(entry);
+});
 
-/// 页面离开够久就整页销毁：DOM、监听、封面登记与数据槽一起清掉，
-/// 再进来按首次渲染走，重新请求数据，等价于刚启动。
-function evictAgedPages() {
-  if (!pageCache.size) return;
-  const now = Date.now();
-  for (const [key, entry] of [...pageCache]) {
-    if (!entry.awayAt || now - entry.awayAt < CACHE_TTL_MS) continue;
-    pageCache.delete(key);
-    forgetCovers(entry.node);
-    runCleanup(entry.cleanup, true);
-    resetPageData(key);
-  }
-}
-
-/// 清掉该页各平台的数据槽，下次渲染不再复用内存里的列表。
-function resetPageData(cacheKey) {
-  const [route, platform] = String(cacheKey).split(':');
-  if (route === 'home') {
-    Object.assign(homeSlot(platform), {
+/// 清掉该页的数据槽，下次渲染不再复用内存里的列表。
+function resetPageData(entry) {
+  if (entry.route === 'home') {
+    Object.assign(homeSlot(entry.platform), {
       items: [],
       page: 0,
       loading: false,
@@ -636,39 +667,17 @@ function resetPageData(cacheKey) {
       error: '',
       loadedAt: 0,
     });
-  } else if (route === 'category') {
-    Object.assign(categorySlot(platform), { tree: [], expanded: {}, loading: false, error: '' });
+  } else if (entry.route === 'category' && entry.categoryView !== 'favorites') {
+    Object.assign(categorySlot(entry.platform), { tree: [], expanded: {}, loading: false, error: '' });
+  } else if (entry.route === 'search') {
+    // 搜索页的节点没了，结果也不再留着：再进来等同重启后的空页。
+    resetSearchState();
+    state.search.anchors = [];
   }
+  // 分类书签与二级列表的数据跟着页面节点一起没了，不需要额外清。
 }
 
-setInterval(evictAgedPages, CACHE_SWEEP_MS);
-
-/// 强制重画时丢掉目标页的缓存，连同它的监听一起清掉。
-function dropCachedPage(cacheKey) {
-  const entry = pageCache.get(cacheKey);
-  if (!entry) return;
-  pageCache.delete(cacheKey);
-  forgetCovers(entry.node);
-  runCleanup(entry.cleanup, true);
-}
-
-/// 丢掉某个一级页面在所有平台下的缓存。
-function dropCachedPagesOf(route) {
-  for (const key of [...pageCache.keys()]) {
-    if (key.startsWith(`${route}:`)) dropCachedPage(key);
-  }
-}
-
-/// 分类页有两套内容（常看 / 平台分区树），缓存的页面属于另一套时不能用，
-/// 否则从常看切回平台会看到上一次的常看列表；遇到就丢掉这份缓存。
-function staleViewCache(cacheKey) {
-  const entry = cacheKey ? pageCache.get(cacheKey) : null;
-  if (!entry) return false;
-  if (state.page !== 'category') return false;
-  if (entry.node?.dataset.categoryView === state.categoryView) return false;
-  dropCachedPage(cacheKey);
-  return true;
-}
+startPageSweep();
 
 /// 二级页的标准返回栏：返回箭头 + 标题 + 右侧操作。页面通过 render 返回 header 描述，
 /// 由外壳插到页面最前面，返回动作统一走 back()。
@@ -704,11 +713,14 @@ function render({ keepScroll = false, dir = 'forward', animate = true, fresh = f
   }
   currentKey = routeKey(state.page, state.routeParams);
   renderChrome();
-  const cacheKey = cacheKeyOf(state.page);
-  if (fresh) dropCachedPage(cacheKey);
-  const cached = staleViewCache(cacheKey) ? null : pageCache.get(cacheKey);
+  const cacheKey = cacheKeyOf(state.page, {
+    platform: state.platform,
+    categoryView: state.categoryView,
+    params: state.routeParams,
+  });
+  if (fresh) dropPage(cacheKey);
+  const cached = takePage(cacheKey);
   if (cached) {
-    pageCache.delete(cacheKey);
     view.replaceChildren(cached.node);
     // 挂回文档会重播仍在队列里的入场动画、也可能带着上次被打断的位移，一并摘干净。
     clearSwipeState(cached.node);
@@ -750,6 +762,8 @@ function render({ keepScroll = false, dir = 'forward', animate = true, fresh = f
     currentPage = {
       route: state.page,
       platform: state.platform,
+      categoryView: state.categoryView,
+      params: state.routeParams,
       // 渲染失败的错误页不进缓存，下次进来重新试。
       node: pageFailed ? null : view.firstElementChild,
       cleanup: pageCleanup,
@@ -799,7 +813,7 @@ function initRail() {
     button.addEventListener('click', () => {
       const route = button.dataset.nav;
       if (state.page === route) {
-        // 分类页停在某个平台时，点导航回到常看。
+        // 分类页停在某个平台时，点导航回到书签。
         if (route === 'category' && state.categoryView !== 'favorites') {
           selectCategoryFavorites();
           return;

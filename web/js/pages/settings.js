@@ -59,6 +59,7 @@ import { paintLink } from './settings/link.js';
 import { paintAbout, paintLicenses, paintDisclaimer } from './settings/about.js';
 import { paintAccount } from './settings/account.js';
 import { paintSync, stopLanSync } from '../sync/ui.js';
+import { dropAllPages, pageCount, sweepPages, keepTime } from '../page-cache.js';
 import { applyCustomTitlebar } from '../titlebar.js';
 
 
@@ -1174,6 +1175,42 @@ function detailSections(key, ctx, repaint) {
           ],
         },
       ];
+    case 'other': {
+      const ttl = Math.round(keepTime() / 60000);
+      const kept = pageCount();
+      return [
+        {
+          label: '内存管理',
+          rows: [
+            {
+              type: 'radioGroup',
+              key: 'other.memoryLevel',
+              options: [
+                { label: '默认', value: 'normal', desc: '需要平台资源的页面离开后保留 10 分钟，回来不用重新加载' },
+                { label: '低内存', value: 'low', desc: '保留时间缩到 1 分钟，回来重新请求；长时间开着更省内存' },
+              ],
+              onChange: () => sweepPages(),
+            },
+            {
+              type: 'info',
+              title: '保留中的页面',
+              desc: `离开超过 ${ttl} 分钟未回到的页面整页释放，回来重新加载；关注与设置离开即释放，直播间离开即断开播放与弹幕连接`,
+              value: kept ? `${kept} 个` : '无',
+            },
+            {
+              type: 'action',
+              title: '立即释放',
+              desc: '清掉保留中的全部页面，再进入时重新加载',
+              onClick: (_, repaint) => {
+                dropAllPages();
+                repaint();
+                toast('已释放保留的页面');
+              },
+            },
+          ],
+        },
+      ];
+    }
     default:
       return [{ label: '设置', rows: [{ type: 'info', title: '这个页面还在整理中', value: '' }] }];
   }

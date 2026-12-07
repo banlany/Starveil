@@ -78,6 +78,8 @@ export function bundleScope() {
     '首次运行状态（免责声明确认）',
     // 跟物理设备绑定：窗口位置搬到手机上没有意义，聊天栏宽度换屏就错位。
     '窗口位置与大小、聊天栏宽度',
+    // 内存管理等级同理：按设备内存定。
+    '内存管理等级',
     // 按平台记的「第几档清晰度」：桌面存 1080 搬到手机上会直接卡死。
     '各平台记住的清晰度',
     // 播放音量：与设备和听感绑定，只在本机有意义。
@@ -124,6 +126,8 @@ export function buildBundle() {
   // 首次运行状态不跨设备传递。
   delete settings.disclaimerAccepted;
   delete settings.firstRun;
+  // 内存管理等级按设备内存定，不跟着包走。
+  delete settings.other?.memoryLevel;
 
   const { includeHistory, includeAppearance, includeDanmaku, includeShield, includeAccounts } =
     bundleOptions();
@@ -168,7 +172,7 @@ export function buildBundle() {
     })),
     // 搜索历史始终带上；观看记录与统计由同步内容开关决定。
     search: loadSearchHistory(),
-    // 分类常看：只存本机的小列表，随包一起带；导入按平台 + 分区合并。
+    // 分类书签：只存本机的小列表，随包一起带；导入按平台 + 分区合并。
     categoryFavorites: loadCategoryFavorites().map((item) => ({
       platform: item.platform,
       parentId: item.parentId || '',
@@ -396,7 +400,11 @@ function importBundle(data, options = {}) {
         patch.player.buffer = patch.player.buffer === 'low' ? 'low' : 'normal';
       }
     }
-    if (patch.other && typeof patch.other === 'object') delete patch.other.log;
+    if (patch.other && typeof patch.other === 'object') {
+      delete patch.other.log;
+      // 内存管理等级按设备定，包里的值不采用。
+      delete patch.other.memoryLevel;
+    }
     if (patch.sync && typeof patch.sync === 'object') {
       // 同步通道配置只属于本机：旧包可能带着对端的 WebDAV 地址与内容开关，
       // 合并进来会让本机拿自己的口令去连别人的服务器，或把 Cookie 一起发出去。
@@ -424,7 +432,7 @@ function importBundle(data, options = {}) {
   if (data.stats && typeof data.stats === 'object') {
     statsCount = mergeStats(data.stats);
   }
-  // 分类常看：按平台 + 分区合并，缺的补进来，已有的只补图标与上级分区名。
+  // 分类书签：按平台 + 分区合并，缺的补进来，已有的只补图标与上级分区名。
   let favoritesCount = 0;
   if (Array.isArray(data.categoryFavorites)) {
     favoritesCount = mergeCategoryFavorites(data.categoryFavorites);
