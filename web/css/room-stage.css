@@ -147,6 +147,13 @@
   visibility: hidden;
 }
 
+/* 重复弹幕合并的计数：尾部定宽，只换文字，正文与节点宽度都不动。 */
+.danmaku-dom-count {
+  display: inline-block;
+  text-align: left;
+  white-space: pre;
+}
+
 /* ------------------------------------------------------------ 加载/错误 */
 
 .stage-hint {

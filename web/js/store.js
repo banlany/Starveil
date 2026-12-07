@@ -140,6 +140,8 @@ export const DEFAULT_SETTINGS = {
     dedupeMode: 'content',
     dedupeWindow: 10,
     dedupeStep: 2,
+    // 重复弹幕合并：同一条只上一次屏并标 ×N；开启时不丢弃条目，过滤步长不参与。
+    merge: false,
     block: false,
     blockKeywords: '',
     safeTop: 8,

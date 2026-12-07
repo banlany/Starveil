@@ -2,6 +2,7 @@
 // 支持的输入：starveil 备份、中立同步包。
 
 import { canonicalImage, ENABLED_PLATFORMS, normalizePlatform, roomUrl } from '../api.js';
+import { loadCategoryFavorites, mergeCategoryFavorites } from '../category-favorites.js';
 import { hasSkin } from '../theme/registry.js';
 import { sanitizeOverrides } from '../theme/overrides.js';
 import { sanitizeMotion } from '../motion.js';
@@ -167,6 +168,16 @@ export function buildBundle() {
     })),
     // 搜索历史始终带上；观看记录与统计由同步内容开关决定。
     search: loadSearchHistory(),
+    // 分类常看：只存本机的小列表，随包一起带；导入按平台 + 分区合并。
+    categoryFavorites: loadCategoryFavorites().map((item) => ({
+      platform: item.platform,
+      parentId: item.parentId || '',
+      subId: String(item.subId ?? ''),
+      name: item.name || '',
+      parentName: item.parentName || '',
+      pic: item.pic || '',
+      addedAt: Number(item.addedAt) || 0,
+    })),
   };
 
   // 关闭时整段不写，导入侧据此保持本机原样。
@@ -193,7 +204,9 @@ export function buildBundle() {
 function detectFormat(data) {
   if (!data || typeof data !== 'object' || Array.isArray(data)) return null;
   if (Array.isArray(data.follows) || Array.isArray(data.accounts)) return 'starveil-backup';
-  if (Array.isArray(data.follow) || Array.isArray(data.history)) return 'bundle';
+  if (Array.isArray(data.follow) || Array.isArray(data.history) || Array.isArray(data.categoryFavorites)) {
+    return 'bundle';
+  }
   return null;
 }
 
@@ -215,6 +228,7 @@ export function importData(data) {
         // 旧备份包没有这两段：取不到就跳过，不覆盖本机。
         search: data.search,
         stats: data.stats,
+        categoryFavorites: data.categoryFavorites,
       },
       { accounts: data.accounts, format }
     );
@@ -410,6 +424,11 @@ function importBundle(data, options = {}) {
   if (data.stats && typeof data.stats === 'object') {
     statsCount = mergeStats(data.stats);
   }
+  // 分类常看：按平台 + 分区合并，缺的补进来，已有的只补图标与上级分区名。
+  let favoritesCount = 0;
+  if (Array.isArray(data.categoryFavorites)) {
+    favoritesCount = mergeCategoryFavorites(data.categoryFavorites);
+  }
 
   // 登录信息：备份走 options.accounts，同步包走 accounts 字段，前者优先。
   const incomingAccounts = options.accounts || data.accounts || {};
@@ -425,6 +444,7 @@ function importBundle(data, options = {}) {
     format: options.format || 'bundle',
     follows: followCount,
     history: historyCount,
+    favorites: favoritesCount,
     settings: settingsCount,
     search: searchCount,
     stats: statsCount,

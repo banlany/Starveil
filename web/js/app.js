@@ -5,6 +5,7 @@ import {
   ACCOUNT_PLATFORMS,
   applyTheme,
   categorySlot,
+  homeSlot,
   isFollowing,
   loadFollow,
   loadLogin,
@@ -530,6 +531,9 @@ const CACHED_PAGES = new Set(['home', 'category']);
 const pageCache = new Map();
 // 5 个平台 × 2 个列表页全部留住，再超才淘汰最早的一份。
 const CACHE_LIMIT = 12;
+// 缓存页离开超过这么久就整页销毁，再进来重新请求；扫描间隔取 30 秒，够用又不常驻唤醒。
+const CACHE_TTL_MS = 10 * 60 * 1000;
+const CACHE_SWEEP_MS = 30 * 1000;
 // 当前页：{ route, node, cleanup, scroll, homeRefresh, pullRefresh }。
 let currentPage = null;
 
@@ -576,6 +580,8 @@ function stashPage() {
     return null;
   }
   leaving.scroll = view.scrollTop;
+  // 从这一刻开始算缓存寿命：超过上限整页销毁，再进来重新加载。
+  leaving.awayAt = Date.now();
   // 页面注册的刷新动作跟着页面走，切回时还给顶栏按钮与下拉手势。
   leaving.homeRefresh = homeRefreshHandler;
   leaving.pullRefresh = pullRefreshHandler;
@@ -603,6 +609,39 @@ function trimPageCache() {
     runCleanup(entry.cleanup, true);
   }
 }
+
+/// 页面离开够久就整页销毁：DOM、监听、封面登记与数据槽一起清掉，
+/// 再进来按首次渲染走，重新请求数据，等价于刚启动。
+function evictAgedPages() {
+  if (!pageCache.size) return;
+  const now = Date.now();
+  for (const [key, entry] of [...pageCache]) {
+    if (!entry.awayAt || now - entry.awayAt < CACHE_TTL_MS) continue;
+    pageCache.delete(key);
+    forgetCovers(entry.node);
+    runCleanup(entry.cleanup, true);
+    resetPageData(key);
+  }
+}
+
+/// 清掉该页各平台的数据槽，下次渲染不再复用内存里的列表。
+function resetPageData(cacheKey) {
+  const [route, platform] = String(cacheKey).split(':');
+  if (route === 'home') {
+    Object.assign(homeSlot(platform), {
+      items: [],
+      page: 0,
+      loading: false,
+      done: false,
+      error: '',
+      loadedAt: 0,
+    });
+  } else if (route === 'category') {
+    Object.assign(categorySlot(platform), { tree: [], expanded: {}, loading: false, error: '' });
+  }
+}
+
+setInterval(evictAgedPages, CACHE_SWEEP_MS);
 
 /// 强制重画时丢掉目标页的缓存，连同它的监听一起清掉。
 function dropCachedPage(cacheKey) {

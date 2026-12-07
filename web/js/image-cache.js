@@ -174,11 +174,17 @@ export function trimCovers(root) {
 }
 
 /// 页面被销毁：连同登记一起摘掉，别让 DOM 被缓存引用着。
+/// 仍未完成的请求也一并退出排队，解码后的位图直接释放。
 export function forgetCovers(root) {
   if (!root) return;
   for (const img of root.querySelectorAll('img[data-src]')) {
     registry.delete(img);
     hosts.delete(img);
+    queued.delete(img);
+    active.delete(img);
+    img.removeAttribute('src');
+    delete img.dataset.done;
+    delete img.dataset.inView;
   }
   pages.delete(root);
 }

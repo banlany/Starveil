@@ -23,6 +23,13 @@ export const FALLBACK_FONT =
 /// 与视频一起每帧合成时占满显存带宽；超过上限就降 dpr，最低 1。
 const MAX_CANVAS_PIXELS = 2_400_000;
 
+/// 重复弹幕合并：按这串文字预留计数宽度，显示时只换数字，正文位置不变。
+const COUNT_RESERVE = ' ×999';
+/// 合并显示上限，与预留宽度一致。
+const COUNT_MAX = 999;
+/// 合并表的条数上限，超出按最早入表淘汰。
+const MERGE_LIMIT = 400;
+
 function clamp(value, min, max) {
   return Math.min(max, Math.max(min, value));
 }
@@ -68,6 +75,45 @@ export function createEngine({ backend, tex, scheduler, config = null, bodyFont 
   /// 表情位图：由主线程加载后转交，未就绪的弹幕不上屏。
   /// 位图所有权在引擎里，淘汰、覆盖与销毁都要 close。
   const images = new Map();
+
+  /// 重复弹幕合并：合并键 → 屏上那条。条目离场或窗口过期就摘掉，下次从 ×1 重新计。
+  const merges = new Map();
+
+  /// 合并窗口（毫秒），取设置的「过滤窗口」。
+  function mergeWindowMs() {
+    return Math.max(1, Number(settings.dedupeWindow) || 10) * 1000;
+  }
+
+  /// 这条还能接新计数：排队的等满等待上限，上屏的按离场时间。
+  function mergeable(item) {
+    if (!item.born) return clock - (item.at || clock) <= scheduler.state.maxWait;
+    return item.exitAt > clock;
+  }
+
+  /// 命中窗口内同一条：计数加一，返回 true。
+  function mergeInto(key) {
+    const item = merges.get(key);
+    if (!item) return false;
+    const at = item.mergeAt || item.at || clock;
+    if (!mergeable(item) || clock - at >= mergeWindowMs()) {
+      merges.delete(key);
+      return false;
+    }
+    item.mergeAt = clock;
+    item.count = Math.min(COUNT_MAX, item.count + 1);
+    return true;
+  }
+
+  /// 清掉离场的合并键；计数变了的条目重建位图，新位图没好就继续用旧的。
+  function refreshMerges() {
+    for (const [key, item] of merges) {
+      if (!mergeable(item)) {
+        merges.delete(key);
+        continue;
+      }
+      if (item.countDrawn !== item.count) prepare(item);
+    }
+  }
 
   /// 淘汰最久未用的位图。待上屏条目仍引用的地址保留，避免生成位图时取到空图。
   function evictImages(keepUrl) {
@@ -179,6 +225,7 @@ export function createEngine({ backend, tex, scheduler, config = null, bodyFont 
   }
 
   /// 生成一条待上屏的弹幕：样式与尺寸在入队时固定，之后只读。
+  /// 重复合并的条目在正文后预留计数宽度，计数变化不影响 `w`，调度器不用重算轨道与离场时间。
   function createItem(message) {
     const fontSize = clamp(Number(settings.font) || FALLBACK_CONFIG.font, 12, 48);
     const slotH = lineHeightFor(fontSize);
@@ -198,7 +245,9 @@ export function createEngine({ backend, tex, scheduler, config = null, bodyFont 
       strokeWidth: strokeWidthFor(),
       slotH,
     };
-    const size = tex.measure(segs, style);
+    const mergeKey = settings.merge ? String(message.mergeKey || '') : '';
+    const baseSize = tex.measure(segs, style);
+    const size = mergeKey ? tex.measure([...segs, { type: 'text', text: COUNT_RESERVE }], style) : baseSize;
     return {
       id: ++seq,
       kind,
@@ -207,6 +256,12 @@ export function createEngine({ backend, tex, scheduler, config = null, bodyFont 
       size,
       w: size.w,
       h: size.h,
+      // 合并计数：屏上条数、已画进位图的条数、预留的计数宽度。
+      count: 1,
+      countDrawn: 1,
+      countW: size.w - baseSize.w,
+      mergeKey,
+      mergeAt: 0,
       // 以下字段在分配轨道时写入。
       W: 0,
       v: 0,
@@ -219,18 +274,29 @@ export function createEngine({ backend, tex, scheduler, config = null, bodyFont 
     };
   }
 
+  /// 合并条目的正文：计数从第 2 条起标在尾部。
+  function segsOf(item) {
+    if (!item.countW || item.count < 2) return item.segs;
+    return [...item.segs, { type: 'text', text: ` ×${Math.min(COUNT_MAX, item.count)}` }];
+  }
+
   /// 位图就绪才能上屏；表情图未加载或本帧光栅化预算用完时留到下一帧。
+  /// 计数变化会重建位图，新位图就绪前继续用旧的那张。
   function prepare(item) {
-    if (item.tex) return true;
+    if (item.tex && item.countDrawn === item.count) return true;
     // DOM 后端直接排版文本与表情，不需要位图，也就不必等表情图加载。
-    if (backend.needsBitmap === false) return true;
+    if (backend.needsBitmap === false) {
+      item.countDrawn = item.count;
+      return true;
+    }
     for (const url of item.images) {
       const entry = images.get(url);
       if (entry && !entry.ready && !entry.failed) return false;
     }
-    const entry = tex.build(item.segs, item.style, item.size, (url) => images.get(url)?.bitmap || null);
+    const entry = tex.build(segsOf(item), item.style, item.size, (url) => images.get(url)?.bitmap || null);
     if (!entry || !entry.bitmapDone) return false;
     item.tex = entry;
+    item.countDrawn = item.count;
     backend.upload?.(entry);
     return true;
   }
@@ -316,8 +382,20 @@ export function createEngine({ backend, tex, scheduler, config = null, bodyFont 
     /** 立刻交给调度；放不下时排队，超过等待上限才丢弃。 */
     send(message) {
       if (destroyed || !enabled) return;
+      if (settings.merge && message.mergeKey && mergeInto(message.mergeKey)) return;
       const item = createItem(message);
-      if (item) scheduler.push(item, clock);
+      if (!item) return;
+      item.mergeAt = clock;
+      scheduler.push(item, clock);
+      if (item.mergeKey) {
+        merges.set(item.mergeKey, item);
+        if (merges.size > MERGE_LIMIT) {
+          for (const key of merges.keys()) {
+            if (merges.size <= MERGE_LIMIT) break;
+            merges.delete(key);
+          }
+        }
+      }
     },
     /** 表情图就绪。 */
     setImage(url, bitmap) {
@@ -348,6 +426,7 @@ export function createEngine({ backend, tex, scheduler, config = null, bodyFont 
       // 真实 rAF 间隔交给光栅化预算，平滑后的时钟只用于位置与调度。
       tex.tick(frameMs);
       scheduler.step(now, prepare);
+      refreshMerges();
       backend.render(
         scheduler.items,
         scheduler.fixed,
@@ -402,12 +481,14 @@ export function createEngine({ backend, tex, scheduler, config = null, bodyFont 
       if (!enabled) {
         hovered = null;
         scheduler.clear();
+        merges.clear();
         backend.clear();
       }
     },
     clear() {
       hovered = null;
       scheduler.clear();
+      merges.clear();
       backend.clear();
     },
     /** 字体就绪：位图要按最终字形重新光栅化。 */

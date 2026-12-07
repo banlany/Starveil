@@ -738,8 +738,8 @@
 .fav-card {
   position: relative;
   display: flex;
-  flex-direction: column;
-  gap: 6px;
+  align-items: center;
+  gap: 12px;
   padding: 14px;
   border-radius: var(--card-radius);
   border: var(--card-border);
@@ -753,15 +753,37 @@
   border-color: var(--line-strong);
 }
 
-.fav-platform {
-  position: absolute;
-  right: 10px;
-  top: 10px;
-  opacity: 0.85;
+.fav-main {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+}
+
+/* 分区图标：平台返回的二级分区图，缺图时用分区名首字。 */
+.fav-icon {
+  flex: none;
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line);
+  background: var(--bg-elev);
+  color: var(--muted);
+  font-size: 19px;
+  font-weight: 600;
+}
+
+.fav-icon img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .fav-name {
-  padding-right: 24px;
   color: var(--fg);
   font-size: 15px;
   font-weight: 600;
@@ -771,8 +793,16 @@
 }
 
 .fav-meta {
+  display: flex;
+  align-items: center;
+  gap: 5px;
   color: var(--muted);
   font-size: 12px;
+}
+
+.fav-meta .platform-img {
+  flex: none;
+  opacity: 0.85;
 }
 
 .fav-remove {

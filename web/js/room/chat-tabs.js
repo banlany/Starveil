@@ -249,9 +249,11 @@ export function registerChatTabs(S) {
         <div class="chat-setting-row"><span>启用屏蔽</span><button class="switch" id="cs-block" aria-checked="${config.block}"></button></div>
         <div class="chat-setting-row clickable" id="cs-block-keywords-row"><span>关键词屏蔽</span><button type="button" class="chat-setting-select" id="cs-block-keywords"><span class="chat-setting-value"></span>${icon('chevron', 13)}</button></div>
         <div class="chat-setting-row"><span>重复过滤</span><button class="switch" id="cs-dedupe" aria-checked="${config.dedupe}"></button></div>
-        <div class="chat-setting-row"><span>过滤模式</span>${picker('cs-dedupe-mode', 'dedupeMode', fixedChoices([['content', '按内容'], ['user', '按用户'], ['strict', '刷屏严格']], config.dedupeMode), false)}</div>
-        <div class="chat-setting-row"><span>过滤窗口</span>${picker('cs-dedupe-window', 'dedupeWindow', presetChoices(CS_PRESETS.dedupeWindow, config.dedupeWindow, (value) => `${value} 秒`))}</div>
-        <div class="chat-setting-row"><span>过滤步长</span>${picker('cs-dedupe-step', 'dedupeStep', presetChoices(CS_PRESETS.dedupeStep, config.dedupeStep, (value) => `${value} 条`))}</div>
+        <div class="chat-setting-row"><span>重复合并</span><button class="switch" id="cs-merge" aria-checked="${config.merge}"></button></div>
+        <div class="chat-setting-row"><span>判定模式</span>${picker('cs-dedupe-mode', 'dedupeMode', fixedChoices([['content', '按内容'], ['user', '按用户'], ['strict', '刷屏严格']], config.dedupeMode), false)}</div>
+        <div class="chat-setting-row"><span>判定窗口</span>${picker('cs-dedupe-window', 'dedupeWindow', presetChoices(CS_PRESETS.dedupeWindow, config.dedupeWindow, (value) => `${value} 秒`))}</div>
+        <div class="chat-setting-row" id="cs-dedupe-step-row"><span>过滤步长</span>${picker('cs-dedupe-step', 'dedupeStep', presetChoices(CS_PRESETS.dedupeStep, config.dedupeStep, (value) => `${value} 条`))}</div>
+        <p class="chat-settings-note">「重复过滤」按步长丢弃，开合并则改为只保留一条并在尾部标 ×N，此时过滤步长不生效；判定模式与判定窗口由两者共用。</p>
       </div>
       <div class="chat-settings-group">
         <h4>SC 设置</h4>
@@ -283,6 +285,7 @@ export function registerChatTabs(S) {
         else setConfig(key, value);
       };
       button.addEventListener('click', () => {
+        if (button.closest('.is-disabled')) return;
         const value = numeric ? Number(button.dataset.value) : button.dataset.value;
         openMenu(
           button,
@@ -335,6 +338,16 @@ export function registerChatTabs(S) {
       openBlockKeywordsDialog({ onChange: paintKeywordCount });
     });
     bindSwitch('cs-dedupe', 'dedupe');
+    bindSwitch('cs-merge', 'merge');
+    // 合并开启时过滤步长不生效：整行禁用，菜单不再弹出。
+    const syncStepRow = () => {
+      const row = wrap.querySelector('#cs-dedupe-step-row');
+      const off = Boolean(state.settings.danmaku.merge);
+      row.classList.toggle('is-disabled', off);
+      row.setAttribute('aria-disabled', String(off));
+    };
+    wrap.querySelector('#cs-merge').addEventListener('click', syncStepRow);
+    syncStepRow();
     const bindPlayerSwitch = (id, key) => {
       const button = wrap.querySelector(`#${id}`);
       button.addEventListener('click', () => {

@@ -50,20 +50,21 @@ export function registerDanmaku(S) {
     const keywords = String(config.blockKeywords || '').split('\n').map((item) => item.trim()).filter(Boolean);
     return keywords.some((keyword) => message.text.includes(keyword));
   }
+  /// 重复判定用的键：content 只看内容；user 看「同一人说的同一句话」；strict 看同一人。
+  /// 过滤与合并共用，改模式即时生效。
+  function dedupeKeyOf(message) {
+    const mode = state.settings.danmaku.dedupeMode;
+    if (mode === 'content') return message.text;
+    if (mode === 'strict') return `user:${message.user || ''}`;
+    return `${message.user}|${message.text}`;
+  }
   function deduped(message) {
     const config = state.settings.danmaku;
     if (!config.dedupe) return false;
     const now = Date.now();
     const windowMs = Math.max(1, Number(config.dedupeWindow) || 10) * 1000;
     const step = Math.max(2, Number(config.dedupeStep) || 2);
-    const mode = config.dedupeMode;
-    // content 只看内容；user 看「同一人说的同一句话」；strict 看同一人（不管说什么）。
-    const key =
-      mode === 'content'
-        ? message.text
-        : mode === 'strict'
-          ? `user:${message.user || ''}`
-          : `${message.user}|${message.text}`;
+    const key = dedupeKeyOf(message);
     const entry = S.session.dedupe.get(key);
     const count = entry && now - entry.at < windowMs ? entry.count + 1 : 1;
     S.session.dedupe.set(key, { at: now, count });
@@ -82,12 +83,19 @@ export function registerDanmaku(S) {
   }
   function spawnDanmaku(message) {
     if (!S.session.danmakuEnabled || message.system || message.sc) return false;
-    if (blocked(message) || deduped(message)) return false;
     if (!S.danmaku) return false;
+    // 关键词命中的弹幕不上屏，与重复合并无关。
+    if (blocked(message)) return false;
+    // 重复合并：同一条在窗口内只上一次屏，计数交给引擎；此时过滤步长不参与。
+    if (state.settings.danmaku.merge) {
+      S.danmaku.send({ ...message, mergeKey: dedupeKeyOf(message) });
+      return true;
+    }
+    if (deduped(message)) return false;
     S.danmaku.send(message);
     return true;
   }
-  Object.assign(S, { initDanmaku, applyDanmakuStyle, applyBigEmojiSize, setDanmakuEnabled, syncEnabledSwitches, blocked, deduped, spawnDanmaku });
+  Object.assign(S, { initDanmaku, applyDanmakuStyle, applyBigEmojiSize, setDanmakuEnabled, syncEnabledSwitches, blocked, deduped, dedupeKeyOf, spawnDanmaku });
 }
 
 export function initDanmaku(S) {

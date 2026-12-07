@@ -275,6 +275,14 @@ html.is-mobile .page-pad {
   }
 }
 
+/* 窄卡片里图标收小，给标题留出宽度。 */
+html.is-mobile .fav-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 11px;
+  font-size: 16px;
+}
+
 /* 关注卡片一行两张，头像缩小、留白收紧。 */
 html.is-mobile .follow-card {
   min-height: 126px;

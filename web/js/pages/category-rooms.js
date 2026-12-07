@@ -12,6 +12,8 @@ export function renderCategoryRooms(ctx, params) {
     subId: params.subId || '',
     name: params.name || '全部直播',
     parentName: params.parentName || '',
+    // 分区图标：加入常看时一并存下来，常看卡片用它。
+    pic: params.pic || '',
   };
   state.categoryRooms = {
     ...state.categoryRooms,

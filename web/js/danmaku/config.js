@@ -27,6 +27,8 @@ export const FALLBACK_CONFIG = {
   texCache: 0,
   emoji: true,
   bigEmojiLines: 2,
+  // 重复弹幕合并：只保留一条并标 ×N；与 dedupe（直接丢弃）共用模式与窗口。
+  merge: false,
   queueWait: QUEUE_WAIT_DEFAULT,
   // auto：依次尝试 DOM 合成、WebGPU、Canvas 2D。
   renderer: 'auto',

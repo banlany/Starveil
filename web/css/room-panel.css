@@ -114,6 +114,12 @@
   background: var(--row-hover);
 }
 
+/* 失效项：置灰且不再响应点击。 */
+.chat-setting-row.is-disabled {
+  opacity: 0.4;
+  pointer-events: none;
+}
+
 /* ------------------------------------------------------------ 底部动作栏 */
 
 .room-footer {

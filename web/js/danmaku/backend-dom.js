@@ -71,6 +71,7 @@ export function createBackendDom(host) {
   }
 
   /// 文本段与表情段混排：与 canvas 后端的 segs 结构一一对应。
+  /// 返回合并计数的定宽 span（没有计数时为 null），之后只改它的文字。
   function paint(node, item) {
     node.textContent = '';
     const css = node.style;
@@ -94,7 +95,16 @@ export function createBackendDom(host) {
         node.appendChild(document.createTextNode(seg.text));
       }
     }
+    let countSpan = null;
+    if (item.countW > 0) {
+      countSpan = document.createElement('span');
+      countSpan.className = 'danmaku-dom-count';
+      countSpan.style.width = `${Math.round(item.countW)}px`;
+      countSpan.textContent = item.count >= 2 ? ` ×${item.count}` : '';
+      node.appendChild(countSpan);
+    }
     css.visibility = 'visible';
+    return countSpan;
   }
 
   function startScroll(rec, item, now) {
@@ -127,14 +137,19 @@ export function createBackendDom(host) {
     let rec = live.get(item.id);
     if (!rec) {
       const node = acquire();
-      paint(node, item);
-      rec = { node, anim: null, frozen: false, done: false, seen: frameSeq };
+      const countSpan = paint(node, item);
+      rec = { node, countSpan, count: item.count, anim: null, frozen: false, done: false, seen: frameSeq };
       live.set(item.id, rec);
       if (item.kind === 'scroll') startScroll(rec, item, now);
       else startFixed(rec, item);
       return true;
     }
     rec.seen = frameSeq;
+    // 合并计数只换尾部 span 的文字，节点宽度与动画不动。
+    if (rec.countSpan && rec.count !== item.count) {
+      rec.count = item.count;
+      rec.countSpan.textContent = item.count >= 2 ? ` ×${item.count}` : '';
+    }
     // 悬停暂停：合成器动画暂停后位置停住，恢复时从原地继续。
     if (rec.anim && !rec.done) {
       const frozen = item.frozenAt > 0;

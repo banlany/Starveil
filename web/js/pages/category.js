@@ -2,7 +2,7 @@
 import { api, categoryImage } from '../api.js';
 import { icon, PLATFORM_META, platformIcon } from '../icons.js';
 import { categorySlot, state } from '../store.js';
-import { loadCategoryFavorites, removeCategoryFavorite } from '../category-favorites.js';
+import { loadCategoryFavorites, removeCategoryFavorite, setCategoryFavoritePics } from '../category-favorites.js';
 import { emptyState, escapeHtml, skeletonCategoryLines, toast } from '../ui.js';
 import { scrollBehavior } from '../motion.js';
 
@@ -100,6 +100,7 @@ export function renderCategory(ctx) {
             subId: child.id,
             name: child.name,
             parentName: parent.name,
+            pic: child.pic || '',
           });
         });
         grid.appendChild(item);
@@ -155,30 +156,37 @@ export function renderCategory(ctx) {
       grid.className = 'fav-grid';
       for (const item of favorites) {
         const platformName = PLATFORM_META[item.platform]?.short || item.platform;
+        const pic = categoryImage(item.pic || '');
+        const initial = (item.name || '?').slice(0, 1);
         const card = document.createElement('article');
         card.className = 'fav-card';
         card.tabIndex = 0;
         card.innerHTML = `
-          <span class="fav-platform">${platformIcon(item.platform, 17)}</span>
-          <div class="fav-name">${escapeHtml(item.name)}</div>
-          <div class="fav-meta">${escapeHtml(platformName)}${item.parentName ? ` · ${escapeHtml(item.parentName)}` : ''}</div>
-          <button class="fav-remove">取消常看</button>`;
-        card.addEventListener('click', () => {
+          <div class="fav-main">
+            <div class="fav-name">${escapeHtml(item.name)}</div>
+            <div class="fav-meta">${platformIcon(item.platform, 13)}<span>${escapeHtml(platformName)}${item.parentName ? ` · ${escapeHtml(item.parentName)}` : ''}</span></div>
+            <button class="fav-remove">取消常看</button>
+          </div>
+          <span class="fav-icon">${pic ? `<img src="${escapeHtml(pic)}" alt="" loading="lazy" referrerpolicy="no-referrer" />` : escapeHtml(initial)}</span>`;
+        const image = card.querySelector('.fav-icon img');
+        if (image) {
+          image.addEventListener('error', () => {
+            card.querySelector('.fav-icon').textContent = initial;
+          }, { once: true });
+        }
+        const open = () => {
           ctx.openCategoryRooms({
             platform: item.platform,
             parentId: item.parentId,
             subId: item.subId,
             name: item.name,
+            pic: item.pic || '',
           });
-        });
+        };
+        card.addEventListener('click', open);
         card.addEventListener('keydown', (event) => {
           if (event.key !== 'Enter') return;
-          ctx.openCategoryRooms({
-            platform: item.platform,
-            parentId: item.parentId,
-            subId: item.subId,
-            name: item.name,
-          });
+          open();
         });
         card.querySelector('.fav-remove').addEventListener('click', (event) => {
           event.stopPropagation();
@@ -189,7 +197,45 @@ export function renderCategory(ctx) {
         grid.appendChild(card);
       }
       body.appendChild(grid);
+      // 老条目没存分区图标：从该平台的分类树补一次，写回本地记录后重画。
+      void backfillPics();
     }
+
+    async function backfillPics() {
+      const missing = favorites.filter((item) => !item.pic);
+      if (!missing.length) return;
+      const patches = [];
+      for (const platform of new Set(missing.map((item) => item.platform))) {
+        const slot = categorySlot(platform);
+        let tree = slot.tree;
+        if (!tree?.length) {
+          if (slot.loading) continue;
+          slot.loading = true;
+          try {
+            tree = await api.categories(platform);
+            slot.tree = tree;
+          } catch {
+            tree = [];
+          } finally {
+            slot.loading = false;
+          }
+        }
+        const index = new Map();
+        for (const parent of tree) {
+          for (const child of parent.children || []) index.set(String(child.id), child);
+        }
+        for (const item of missing) {
+          if (item.platform !== platform) continue;
+          const pic = index.get(String(item.subId))?.pic;
+          if (pic) patches.push({ platform, subId: item.subId, pic });
+        }
+      }
+      if (!patches.length || !body.isConnected) return;
+      if (!setCategoryFavoritePics(patches)) return;
+      favorites = loadCategoryFavorites();
+      paint();
+    }
+
     paint();
     return () => {
       favorites = loadCategoryFavorites();
