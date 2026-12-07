@@ -153,6 +153,8 @@ export const DEFAULT_SETTINGS = {
     renderer: 'auto',
     // 位图缓存条数；0 表示按性能档位取默认值。
     texCache: 0,
+    // 本地弹幕：所有平台的聊天栏都给输入框，发出的内容只进本机弹幕层与聊天区。
+    localSend: false,
     // 发送弹幕默认关闭：写操作会用账号 Cookie，让用户主动开启。
     sendEnabled: false,
     // 发送弹幕的解锁结果；设置项在解锁前不显示。

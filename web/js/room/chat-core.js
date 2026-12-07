@@ -61,6 +61,26 @@ export function registerChatCore(S) {
     if (!entry.system && !entry.sc) S.spawnDanmaku(entry);
     if (S.session.tab === 'chat') S.queueChatLine(entry);
   }
+  /// 本地弹幕的主题色：从界面变量取，弹幕层在 Worker 里跑，取不到 DOM 计算值，
+  /// 所以发送时在主线程取好随消息一起带下去。
+  function accentColor() {
+    try {
+      const value = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
+      if (value) return value;
+    } catch {
+      /* 取不到就用默认皮肤的雾蓝 */
+    }
+    return '#5b8def';
+  }
+  /// 本地弹幕：只进本机的弹幕层与聊天区，不发往平台。
+  function pushLocalDanmaku(text) {
+    const entry = { user: '我', text: String(text ?? ''), system: false, local: true, at: Date.now() };
+    if (!entry.text) return;
+    S.session.messages.push(entry);
+    if (S.session.messages.length > messageLimit()) S.trimMessages();
+    S.danmaku?.send({ ...entry, box: accentColor() });
+    if (S.session.tab === 'chat') S.queueChatLine(entry);
+  }
   /// 进房补齐尚未到期的 SC（B 站 getInfoByRoom），只进 SC 页签列表。
   function backfillSuperChats(list) {
     if (!Array.isArray(list) || !list.length) return;
@@ -136,6 +156,8 @@ export function registerChatCore(S) {
         const who = document.createElement('span');
         who.className = 'who';
         who.textContent = `${message.user}：`;
+        // 本地弹幕的「我」用主题色，正文保持聊天区默认色。
+        if (message.local) who.classList.add('is-self');
         const text = document.createElement('span');
         text.className = 'text';
         fillChatText(text, message);
@@ -152,5 +174,5 @@ export function registerChatCore(S) {
     }
     return line;
   }
-  Object.assign(S, { pushMessage, backfillSuperChats, escapeRegExp, chatEmojiImage, fillChatText, buildChatLine });
+  Object.assign(S, { pushMessage, pushLocalDanmaku, accentColor, backfillSuperChats, escapeRegExp, chatEmojiImage, fillChatText, buildChatLine });
 }

@@ -36,7 +36,7 @@ export function paintAbout(content, ctx) {
       <div class="setting-row"><div class="setting-info"><div class="setting-title">致敬</div><div class="setting-desc">界面与交互参考 dart_simple_live（xiaoyaocz）</div></div></div>
     </div>`;
   content.appendChild(card);
-  // 连点版本号 7 次解锁「发送弹幕」（见 docs/hidden-features.md）。
+  // 连点版本号 7 次解锁实验开关。
   const versionLabel = card.querySelector('#about-version');
   let taps = 0;
   let lastTap = 0;

@@ -111,6 +111,7 @@ export function createTextCache({ dpr = 1, perf = 'balanced' } = {}) {
       style.fontFamily,
       style.strokeWidth,
       style.color,
+      style.box || '',
       digest(segs),
     ].join('|');
   }
@@ -180,6 +181,23 @@ export function createTextCache({ dpr = 1, perf = 'balanced' } = {}) {
     }
   }
 
+  /// 本地弹幕的边框：方形描边加很淡的填充，满屏弹幕里一眼能认出自己发的那条。
+  /// 文字与边框的间距由调用方算进 pad，边框不会切到字形。
+  function paintBox(ctx, color, left, top, boxW, boxH, line) {
+    const half = line / 2;
+    ctx.save();
+    // 方角：build() 里为文字描边设的 round 线帽不能带到这里。
+    ctx.lineJoin = 'miter';
+    ctx.globalAlpha = 0.16;
+    ctx.fillStyle = color;
+    ctx.fillRect(left + half, top + half, boxW - line, boxH - line);
+    ctx.globalAlpha = 1;
+    ctx.lineWidth = line;
+    ctx.strokeStyle = color;
+    ctx.strokeRect(left + half, top + half, boxW - line, boxH - line);
+    ctx.restore();
+  }
+
   /// 取缓存；未命中返回 null 并更新 LRU 顺序。
   function get(key) {
     const entry = entries.get(key);
@@ -200,8 +218,10 @@ export function createTextCache({ dpr = 1, perf = 'balanced' } = {}) {
 
     const { ops, widthDevice } = layout(segs, style);
     const radius = strokeDevice(style);
+    // 带边框的条目四周要多留出边框的间距，位图本身就按这个外扩。
+    const boxPad = style.box ? Math.max(3, Math.round(5 * dpr)) : 0;
     // 不描边时也留一像素：字形抗锯齿会溢出一半分像素，贴着位图边缘会被裁掉。
-    const pad = Math.max(1, radius);
+    const pad = Math.max(1, radius) + boxPad;
     const contentH = Math.max(1, Math.ceil(size.h * dpr));
     const width = Math.max(1, widthDevice + pad * 2);
     const height = Math.max(1, contentH + pad * 2);
@@ -213,6 +233,10 @@ export function createTextCache({ dpr = 1, perf = 'balanced' } = {}) {
     ctx.font = fontOf(style);
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
+    if (style.box) {
+      const line = Math.max(2, Math.round(2.5 * dpr));
+      paintBox(ctx, style.box, pad - boxPad + line / 2, pad - boxPad + line / 2, widthDevice + boxPad * 2 - line, contentH + boxPad * 2 - line, line);
+    }
     const baseY = pad + Math.round(contentH / 2);
     for (const op of ops) {
       const x = pad + op.x;

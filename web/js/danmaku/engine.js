@@ -238,6 +238,8 @@ export function createEngine({ backend, tex, scheduler, config = null, bodyFont 
       color,
       strokeWidth: strokeWidthFor(),
       slotH,
+      // 本地弹幕（只在本机显示）加一圈主题色边框，颜色由发送方在主线程取好传进来。
+      box: message.local ? String(message.box || '') : '',
     };
     const mergeKey = settings.merge ? String(message.mergeKey || '') : '';
     const baseSize = tex.measure(segs, style);

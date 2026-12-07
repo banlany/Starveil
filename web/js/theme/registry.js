@@ -29,14 +29,14 @@ export const BUILTIN_SKINS = [
       // 浅色档改用中深灰，避免白底上看不见。
       { id: 'snow', name: '雪白', color: '#e9eaee', light: '#3a3d45' },
     ],
-    desc: '中性深灰打底，七种主题色可选。深色/浅色都支持，适合长时间挂着看。',
+    desc: '把喜欢的直播放到这一幕，其余都退到背景里。',
     modes: ['dark', 'light'],
   },
   {
     id: 'apple',
     name: '苹果',
     accents: [{ id: 'blue', name: '系统蓝', color: '#0071e3' }],
-    desc: '浅灰画布、白卡片、一支系统蓝。全圆角按钮与慢一档的动效，只提供浅色。',
+    desc: '苹果公司塑造了现代消费电子里，简约、细腻、软硬共生的设计语言。',
     // 只有一套配色，明暗档锁定浅色。
     modes: ['light'],
     // 左侧 macOS 红绿灯，颜色由 skin.css 的 --traffic-* 决定。
@@ -59,7 +59,7 @@ export const BUILTIN_SKINS = [
       { id: 'velvet', name: '幕布红', color: '#e0524f' },
       { id: 'ivory', name: '象牙白', color: '#eae6dc' },
     ],
-    desc: '纯黑画布、硬边细线；画面上的控件退成浮字，高亮跟随主题色。只提供深色。',
+    desc: '关掉房间的灯，画面就是唯一的光源。',
     modes: ['dark'],
     icons: true,
     // 硬边与紧凑间距是这套皮肤的一部分，高级外观固定。

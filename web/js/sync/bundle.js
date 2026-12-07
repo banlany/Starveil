@@ -165,6 +165,10 @@ export function buildBundle() {
   // 弹幕显示设置与屏蔽词各自成段：关掉哪段就摘掉哪段的字段，
   // 导入侧没收到这些字段就保留本机值。
   if (settings.danmaku) {
+    // 发送相关开关与解锁状态只属于本机：一个是本机娱乐开关，一个不外露。
+    delete settings.danmaku.sendUnlocked;
+    delete settings.danmaku.sendEnabled;
+    delete settings.danmaku.localSend;
     const kept = includeDanmaku ? { ...settings.danmaku } : {};
     for (const key of SHIELD_KEYS) {
       if (includeShield && key in settings.danmaku) kept[key] = settings.danmaku[key];
@@ -439,6 +443,10 @@ function importBundle(data, options = {}) {
     // 剔除已废弃的 danmaku.blockUsers；30 帧上限已移除。
     if (patch.danmaku && typeof patch.danmaku === 'object') {
       delete patch.danmaku.blockUsers;
+      // 发送相关开关与解锁状态只属于本机，包里的值不采用。
+      delete patch.danmaku.sendUnlocked;
+      delete patch.danmaku.sendEnabled;
+      delete patch.danmaku.localSend;
       if (patch.danmaku.fps === 30) patch.danmaku.fps = 60;
     }
     // 剔除已由 player.gpu 取代的两项；缓冲档位只剩低延迟与标准。

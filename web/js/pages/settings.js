@@ -459,8 +459,13 @@ function buildRow(config, repaint, ctx) {
     button.className = 'switch';
     button.setAttribute('role', 'switch');
     button.setAttribute('aria-checked', String(Boolean(getSetting(config.key))));
-    button.addEventListener('click', () => {
+    button.addEventListener('click', async () => {
       const next = !getSetting(config.key);
+      // 打开前要交代后果的开关：取消就保持原状，也不落盘。
+      if (next && config.confirm) {
+        const ok = await confirmDialog(config.confirm);
+        if (!ok) return;
+      }
       setSetting(config.key, next);
       button.setAttribute('aria-checked', String(next));
       config.onChange?.(next);
@@ -1069,6 +1074,22 @@ function detailSections(key, ctx, repaint) {
           ],
         },
         {
+          label: '发送弹幕',
+          rows: [
+            {
+              type: 'switch',
+              key: 'danmaku.localSend',
+              title: '本地弹幕',
+              desc: '所有平台的直播间聊天栏底部出现输入框；内容只在本机的弹幕层与聊天区显示，不接入平台的弹幕与聊天系统',
+              confirm: {
+                title: '开启本地弹幕',
+                text: '输入框会在所有平台的直播间出现，发送的内容只显示在这台设备上，不会发送到平台，其他人看不到。纯本地娱乐功能。',
+                okLabel: '开启',
+              },
+            },
+          ],
+        },
+        {
           label: '性能',
           rows: [
             {
@@ -1133,13 +1154,13 @@ function detailSections(key, ctx, repaint) {
       // 发送弹幕默认隐藏，需在「关于」页连点版本号 7 次解锁。
       if (getSetting('danmaku.sendUnlocked')) {
         groups.push({
-          label: '发送弹幕（实验）',
+          label: '平台发送（实验）',
           rows: [
             {
               type: 'switch',
               key: 'danmaku.sendEnabled',
               title: '允许发送弹幕',
-              desc: '开启后直播间聊天栏底部出现输入框；仅支持纯文本，目前只有哔哩哔哩实现了发送接口',
+              desc: '开启后哔哩哔哩直播间的聊天栏底部出现输入框，发送前还会再确认一次；仅支持纯文本',
             },
             {
               type: 'info',

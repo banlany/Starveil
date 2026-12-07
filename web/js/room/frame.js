@@ -94,6 +94,7 @@ export function initFrame(S) {
         <div class="chat-status" id="chat-status" hidden></div>
         <div class="chat-list" id="chat-list"><div class="chat-pane" id="chat-pane"></div></div>
         <form class="chat-composer hidden" id="chat-composer" autocomplete="off">
+          <span class="chat-composer-note hidden" id="chat-composer-note">发送的是平台弹幕，其他人也能看到</span>
           <input class="chat-input" id="chat-input" type="text" maxlength="100" placeholder="发个弹幕…" />
           <button class="chat-send" type="submit" title="发送">${icon('send', 17)}</button>
         </form>
@@ -128,6 +129,7 @@ export function initFrame(S) {
   S.chat = S.$('room-chat');
   S.chatToBottom = S.$('chat-to-bottom');
   S.composer = S.$('chat-composer');
+  S.composerNote = S.$('chat-composer-note');
   S.chatInput = S.$('chat-input');
 
   S.session = {

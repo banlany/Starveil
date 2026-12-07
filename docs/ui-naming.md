@@ -263,7 +263,11 @@
 | Chat List | 消息列表 | `.chat-list` |
 | Chat Pane | 消息内容层 | `.chat-pane`（翻页时只平移这一层） |
 | Chat Row | 单条消息 | 用户名 + 内容 + 时间 |
-| Composer | 弹幕输入条 | `.chat-composer` / `.chat-input` / `.chat-send` |
+| Self Chat Row | 自己的消息 | 本地弹幕在聊天区的行，用户名 `.is-self` 取主题色，正文默认色 |
+| Composer | 弹幕输入条 | `.chat-composer` / `.chat-input` / `.chat-send`；平台发送与本地弹幕共用，占位文案区分两者 |
+| Composer Note | 输入条提示行 | `.chat-composer-note`（`#chat-composer-note`）；只在平台发送时显示，说明弹幕会发到平台 |
+| Local Danmaku Switch | 本地弹幕开关 | 两处：Settings → 弹幕与聊天区设置的「本地弹幕」行、Room Settings Pane 的 `#cs-local`；每次打开先弹确认框 |
+| Local Danmaku | 本地弹幕 | 只进本机弹幕层与聊天区、不发往平台的弹幕；弹幕层里带主题色方框，聊天区记为 `我：` |
 | To Bottom | 回到底部 | `#chat-to-bottom` |
 | Chat Expand | 展开聊天区 | `#chat-expand`（收起后的浮起按钮） |
 | SC Pane | SC 面板 | `.sc-history-*`、`.sc-card-*`；有「进行中 / 历史」两视图 |

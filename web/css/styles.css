@@ -72,6 +72,11 @@ img {
   stroke-linejoin: var(--icon-join, round);
 }
 
+/* 首页外轮廓比其他图标粗一档：按基础线宽放大 20%（1.75 → 2.1）。实心版 stroke 为 none，不受影响。 */
+.ico[data-icon='home'] {
+  stroke-width: calc(var(--icon-stroke, 1.75) * 1.2); /* skin:allow 倍数作用在 --icon-stroke 上，不是绝对值 */
+}
+
 .hidden,
 .is-hidden {
   display: none !important;

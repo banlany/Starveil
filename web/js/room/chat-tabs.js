@@ -5,7 +5,7 @@ import { icon, PLATFORM_META } from '../icons.js';
 import { IS_MOBILE } from '../platform.js';
 import { openFontPicker, fontLabelOf } from '../font-picker.js';
 import { loadFollow, saveSettings, state, updateFollow } from '../store.js';
-import { avatarHtml, bindImageFallback, escapeHtml, openMenu, textSpanOf, toast } from '../ui.js';
+import { avatarHtml, bindImageFallback, confirmDialog, escapeHtml, openMenu, textSpanOf, toast } from '../ui.js';
 import { currentMotion, motionDelay } from '../motion.js';
 import { presetChoices, fixedChoices } from './format.js';
 import { blockKeywordsOf, openBlockKeywordsDialog } from '../block-keywords.js';
@@ -227,6 +227,7 @@ export function registerChatTabs(S) {
       <div class="chat-settings-group">
         <h4>弹幕与聊天区</h4>
         <div class="chat-setting-row"><span>弹幕开关</span><button class="switch" id="cs-enabled" aria-checked="${S.session.danmakuEnabled}"></button></div>
+        <div class="chat-setting-row"><span>本地弹幕</span><button class="switch" id="cs-local" aria-checked="${config.localSend === true}"></button></div>
         <div class="chat-setting-row"><span>弹幕表情</span><button class="switch" id="cs-emoji" aria-checked="${config.emoji !== false}"></button></div>
         <div class="chat-setting-row"><span>大表情大小</span>${picker('cs-big-emoji', 'bigEmojiLines', presetChoices(CS_PRESETS.bigEmoji, config.bigEmojiLines, (value) => `${value} 行`))}</div>
         <div class="chat-setting-row"><span>不透明度</span>${picker('cs-opacity', 'opacity', presetChoices(CS_PRESETS.opacity, config.opacity, (value) => `${value}%`))}</div>
@@ -242,7 +243,7 @@ export function registerChatTabs(S) {
         <div class="chat-setting-row"><span>底部边距</span>${picker('cs-safe-bottom', 'safeBottom', presetChoices(CS_PRESETS.safe, config.safeBottom, (value) => `${value} px`))}</div>
         <div class="chat-setting-row"><span>性能档位</span>${picker('cs-perf', 'perf', fixedChoices(PERF_OPTIONS.map((option) => [option.value, option.label]), config.perf), false)}</div>
         <div class="chat-setting-row"><span>帧率上限</span>${picker('cs-fps', 'fps', fixedChoices(FPS_OPTIONS.map((option) => [option.value, option.label]), config.fps))}</div>
-        <p class="chat-settings-note">修改会立即保存并作用于当前弹幕；弹幕轨道按实际位置避让，不叠字。切换性能档位会重建渲染器，屏上的弹幕会被清掉。</p>
+        <p class="chat-settings-note">修改会立即保存并作用于当前弹幕；弹幕轨道按实际位置避让，不叠字。切换性能档位会重建渲染器，屏上的弹幕会被清掉。「本地弹幕」打开后所有平台的聊天栏底部都有输入框，发出的内容只在本机显示，不会发到平台，其他人看不到。</p>
       </div>
       <div class="chat-settings-group">
         <h4>屏蔽设置</h4>
@@ -328,6 +329,21 @@ export function registerChatTabs(S) {
     bindSwitch('cs-emoji', 'emoji');
     bindSwitch('cs-stroke', 'stroke');
     bindSwitch('cs-block', 'block');
+    // 每次打开本地弹幕都先确认一次：内容只在本机显示，容易误以为真发出去了。
+    const localSwitch = wrap.querySelector('#cs-local');
+    localSwitch.addEventListener('click', async () => {
+      const next = localSwitch.getAttribute('aria-checked') !== 'true';
+      if (next) {
+        const ok = await confirmDialog({
+          title: '开启本地弹幕',
+          text: '发出去的内容只会出现在这台设备的弹幕层与聊天区，不会发送到平台，其他人看不到。纯本地娱乐功能，不含任何平台发送。',
+          okLabel: '开启本地弹幕',
+        });
+        if (!ok) return;
+      }
+      localSwitch.setAttribute('aria-checked', String(next));
+      setLocalSend(next);
+    });
     // 关键词屏蔽在弹窗里编辑：按钮只显示已添加的数量。
     const keywordValue = wrap.querySelector('#cs-block-keywords .chat-setting-value');
     const paintKeywordCount = (items = blockKeywordsOf()) => {
@@ -537,15 +553,52 @@ export function registerChatTabs(S) {
       S.chatTabUnderlineReady = true;
     }
   }
+  function setLocalSend(value) {
+    state.settings.danmaku.localSend = Boolean(value);
+    saveSettings();
+    updateComposer();
+  }
+  /// 输入框走哪条路：平台发送（实验功能，目前只有哔哩哔哩实现）优先，其次本地弹幕。
+  /// 其他平台没有发送接口，开着平台发送也只走本地弹幕。
+  function composerMode() {
+    const config = state.settings.danmaku;
+    if (config.sendEnabled && S.session.platform === 'bilibili') return 'platform';
+    return config.localSend ? 'local' : 'off';
+  }
   function updateComposer() {
-    const enabled = Boolean(state.settings.danmaku.sendEnabled);
-    const visible = enabled && S.session.tab === 'chat';
+    const mode = composerMode();
+    const visible = mode !== 'off' && S.session.tab === 'chat';
     S.composer.classList.toggle('hidden', !visible);
+    // 平台发送与本地弹幕共用一条输入框，靠提示条与占位文案区分，避免误发到平台。
+    const platform = mode === 'platform';
+    S.composerNote?.classList.toggle('hidden', !platform);
+    S.chatInput.placeholder = platform
+      ? '已连接到弹幕服务器，非本地弹幕…'
+      : mode === 'local'
+        ? '发个弹幕…（只在本机显示）'
+        : '发个弹幕…';
   }
   async function submitDanmaku(event) {
     event?.preventDefault();
     const text = S.chatInput.value.trim();
     if (!text || S.session.sendingDanmaku) return;
+    // 本地弹幕不走网络，直接进聊天区与弹幕层。
+    if (composerMode() === 'local') {
+      S.chatInput.value = '';
+      S.pushLocalDanmaku(text);
+      S.chatInput.focus();
+      return;
+    }
+    const name = PLATFORM_META[S.session.platform]?.name || '平台';
+    const ok = await confirmDialog({
+      title: '发送到平台',
+      text: `这条弹幕会真的发到${name}的弹幕服务器，直播间的其他人也能看到。`,
+      okLabel: '发送',
+    });
+    if (!ok) {
+      S.chatInput.focus();
+      return;
+    }
     S.session.sendingDanmaku = true;
     S.composer.classList.add('is-sending');
     try {
@@ -560,7 +613,7 @@ export function registerChatTabs(S) {
       if (!S.session.destroyed) S.chatInput.focus();
     }
   }
-  Object.assign(S, { placeholder, chatPlaceholderText, refreshChatPlaceholder, refreshRoomFollowStatus, renderChatTab, renderChatSettings, setPlayerConfig, setConfig, chatGapToBottom, updateChatToBottom, scrollChatToBottom, chatDirection, neighbourChatTab, chatSlideApply, chatSlideRelease, chatSlideBegin, chatSlideMove, chatSlideSettle, applyChatTab, setChatTab, syncChatTabUnderline, updateComposer, submitDanmaku });
+  Object.assign(S, { placeholder, chatPlaceholderText, refreshChatPlaceholder, refreshRoomFollowStatus, renderChatTab, renderChatSettings, setPlayerConfig, setConfig, setLocalSend, composerMode, chatGapToBottom, updateChatToBottom, scrollChatToBottom, chatDirection, neighbourChatTab, chatSlideApply, chatSlideRelease, chatSlideBegin, chatSlideMove, chatSlideSettle, applyChatTab, setChatTab, syncChatTabUnderline, updateComposer, submitDanmaku });
 }
 
 export function initChatTabs(S) {
@@ -599,7 +652,7 @@ export function initChatTabs(S) {
     S.chatTabsObserver.observe(S.chatTabsBox);
   }
 
-  // 发送框仅在「聊天」标签且允许发送时显示。
+  // 发送框仅在「聊天」标签、且平台发送或本地弹幕开启时显示。
 
   // 发送纯文本弹幕，失败原因原样提示。
 

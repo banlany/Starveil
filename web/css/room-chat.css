@@ -678,10 +678,24 @@ body.is-resizing-chat .room-chat {
 .chat-composer {
   flex: none;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   padding: 8px 10px;
   border-top: 1px solid var(--room-line);
+}
+
+/* 平台发送时的说明条，占满一行；本地弹幕不显示。 */
+.chat-composer-note {
+  flex: 1 0 100%;
+  margin: -2px 2px -4px;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--accent);
+}
+
+.chat-composer-note.hidden {
+  display: none;
 }
 
 .chat-composer.hidden {
@@ -798,6 +812,11 @@ body.is-resizing-chat .room-chat {
 
 .chat-line .who {
   color: var(--fg-subtle);
+}
+
+/* 本地弹幕的「我」用主题色，与其他人的发言区分开。 */
+.chat-line .who.is-self {
+  color: var(--accent);
 }
 
 .chat-line .text {

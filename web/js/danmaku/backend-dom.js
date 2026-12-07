@@ -82,6 +82,13 @@ export function createBackendDom(host) {
     css.color = style.color;
     css.lineHeight = `${style.slotH}px`;
     css.textShadow = strokeShadow(style.strokeWidth);
+    // 本地弹幕的主题色方框：box-shadow 不参与排版，弹幕宽度不变。
+    // 内层 3px 淡填充贴着文字，外层 5.5px 实色只露出 2.5px，等同画布后端的「间距 + 边框」。
+    css.boxShadow = style.box
+      ? `0 0 0 3px color-mix(in srgb, ${style.box} 16%, transparent), 0 0 0 5.5px ${style.box}`
+      : 'none';
+    css.borderRadius = '0';
+    css.background = 'none';
     for (const seg of item.segs) {
       if (seg.type === 'image') {
         const img = document.createElement('img');

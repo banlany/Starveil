@@ -130,7 +130,7 @@
   id,                     // 自增，不复用
   kind,                    // 'scroll' | 'top' | 'bottom'
   segs,                    // [{ type:'text', text } | { type:'image', url, w, h }]
-  style,                   // fontSize / fontFamily / weight / color / strokeWidth / slotH
+  style,                   // fontSize / fontFamily / weight / color / strokeWidth / slotH / box
   size, w, h,              // 量得的像素尺寸
   W, v,                    // 分配轨道时的画布宽、px/s
   top, born, exitAt,       // y、入轨时刻、离场时刻
@@ -141,6 +141,11 @@
 ```
 
 `born` 取「分配轨道成功的那一刻」。`position: 1` 为顶部、`2` 为底部，其余为滚动。
+
+`style.box` 是本地弹幕的主题色方框：有值时位图在文字外画一圈 2.5px 方形描边与 16% 淡填充，
+宽高按边框额外外扩，`item.w` / `item.h` 仍是文字尺寸，轨道计算不受影响。颜色由发送方在主线程从
+`--accent` 取好随消息传入（渲染在 Worker 里，读不到 DOM 计算值）；DOM 后端用两层 `box-shadow`
+绘制（内层淡填充、外层描边），同样不参与排版。
 
 ## 6. 轨道与避让
 
