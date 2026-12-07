@@ -1,5 +1,6 @@
 // 二级分类下的直播间列表。
 import { api } from '../api.js';
+import { filterBlocked } from '../blocked.js';
 import { icon } from '../icons.js';
 import { state } from '../store.js';
 import { isCategoryFavorite, toggleCategoryFavorite } from '../category-favorites.js';
@@ -68,8 +69,7 @@ export function renderCategoryRooms(ctx, params) {
   function cardOptions() {
     return {
       onOpen: (room) => ctx.openRoom(room.platform || context.platform, room.room_id),
-      favorite: (room) => ctx.isFollowing(room.platform || context.platform, room.room_id),
-      favoriteToggle: (room) => ctx.followFromCard(room),
+      block: true,
     };
   }
 
@@ -79,10 +79,12 @@ export function renderCategoryRooms(ctx, params) {
       grid.className = 'room-grid';
       body.replaceChildren(grid, tail);
     }
-    if (!rooms.length) return;
+    // 屏蔽只影响列表展示：数据槽里仍留着原条目，解除屏蔽后重新进页面就能回来。
+    const visible = filterBlocked(rooms, context.platform);
+    if (!visible.length) return;
     const options = cardOptions();
     const fragment = document.createDocumentFragment();
-    rooms.forEach((room, index) => {
+    visible.forEach((room, index) => {
       const card = roomCard(room, options);
       card.style.setProperty('--card-delay', (2.5 * (1 - Math.pow(0.95, index))).toFixed(4));
       fragment.appendChild(card);

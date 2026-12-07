@@ -7,7 +7,7 @@
 <p align="center"><strong>把喜欢的直播，放在同一幕</strong></p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-0.10.4-blue" alt="版本">
+  <img src="https://img.shields.io/badge/version-0.11.0-blue" alt="版本">
   <img src="https://img.shields.io/badge/platform-Windows%20%7C%20Android-green" alt="平台">
   <img src="https://img.shields.io/badge/license-GPL--3.0-orange" alt="许可">
   <img src="https://img.shields.io/badge/Tauri-2-red" alt="Tauri">
@@ -77,16 +77,18 @@ cargo tauri build --no-bundle      # 产物：target/release/starveil.exe
   底部控制条为三段式（音量 · 时间 / 画质 / 线路 / 弹幕 / 设置 · 全屏），窄屏按优先级收起；
   单击唤出控件；快捷键与触屏手势见 [快速开始](#快速开始)。
 - **首页 / 分类 / 搜索**：封面卡网格（平台角标、标题、主播、人气）与「加载更多」；
+  卡片右上角可**屏蔽主播**，被屏蔽的人不再出现在主页与分区直播，搜索仍能搜到，
+  名单在「我的 → 数据 → 屏蔽设置」里管理；
   分类页一级分区 + 二级图标网格，二级分区可加入书签，书签页按平台分组并显示分区图标，
   随本机备份与同步包导出；搜索支持关键词、房间号、直播间链接与主播模式。
-- **关注**：关注 / 取关、标签管理（刷新按钮右侧）、按直播状态或平台筛选、网格 / 列表切换、
+- **关注**：关注 / 取关（二次确认）、标签管理（刷新按钮右侧）、按直播状态或平台筛选、网格 / 列表切换、
   按进房热度排序、导入导出。
 - **观看记录与统计**：记录 / 统计两个视图，统计按本周 / 本月 / 今年 / 全部聚合，
   给出总时长、次数、主播数、日均与主播时长排行。
 - **数据同步**：本机备份、局域网直连（同 Wi-Fi 自动发现）、WebDAV（跨网络）。
   局域网同步带协议版本号，两端不一致时在设备列表提示并禁用按钮。
-  同步包内容五项可勾选：观看记录与统计、弹幕显示设置、弹幕屏蔽词、皮肤与高级外观
-  默认带上，登录 Cookie 默认不带。
+  同步包内容七项可勾选：关注与书签、观看记录与统计、弹幕显示设置、弹幕屏蔽词、屏蔽主播、
+  皮肤与高级外观默认带上，登录 Cookie 默认不带。
 - **皮肤**：配色、圆角、阴影、字体、动效、图标质感、窗口按钮形态、压在视频上的浮层与悬停提示
   全部来自皮肤变量，组件样式只消费变量；深浅色是独立维度，皮肤可只提供一档并锁定。
   内置「星幕」（七种预设色 + 自定义色，深 / 浅双档）、「苹果」（浅色单档，macOS 红绿灯）
@@ -184,7 +186,7 @@ Starveil/
 │  ├─ js/
 │  │  ├─ app.js             路由与页面外壳
 │  │  ├─ page-cache.js      页面释放与缓存：资源页按内存等级保留，其余离开即释放
-│  │  ├─ api / store / ui / icons / motion / tooltip / titlebar / log.js
+│  │  ├─ api / store / blocked / ui / icons / motion / tooltip / titlebar / log.js
 │  │  ├─ pages/             一级页面；pages/settings/ 拆分设置分区
 │  │  ├─ room/              直播间按域拆分：frame / playback / chat-core / chat-window /
 │  │  │                     chat-tabs / menus / layout / sc / danmaku / danmaku-source /

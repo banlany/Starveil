@@ -279,7 +279,7 @@ html.is-mobile .page-pad {
 html.is-mobile .fav-icon {
   width: 42px;
   height: 42px;
-  border-radius: 11px;
+  border-radius: var(--radius-md);
   font-size: 16px;
 }
 

@@ -1,5 +1,6 @@
 // 首页：平台热门推荐，分页加载；追加时只插入新卡片，不重建网格。
 import { api } from '../api.js';
+import { filterBlocked } from '../blocked.js';
 import { icon, PLATFORM_META } from '../icons.js';
 import { homeSlot, state } from '../store.js';
 import { loadMore, roomCard, skeletonGrid, spinner } from '../ui.js';
@@ -65,11 +66,13 @@ export function renderHome(ctx) {
   }
 
   function appendRooms(rooms) {
-    if (!rooms.length) return;
+    // 屏蔽只影响列表展示：数据槽里仍留着原条目，解除屏蔽后重新进页面就能回来。
+    const visible = filterBlocked(rooms, slot.platform);
+    if (!visible.length) return;
     const target = makeGrid();
     const fragment = document.createDocumentFragment();
-    for (const room of rooms) {
-      fragment.appendChild(roomCard(room, { onOpen: openRoom }));
+    for (const room of visible) {
+      fragment.appendChild(roomCard(room, { onOpen: openRoom, block: true }));
     }
     target.appendChild(fragment);
   }

@@ -58,6 +58,8 @@ const RUNTIME_VARS = new Set([
   '--sys-safe-right',
   '--ime-bottom',
   '--tab-underline-inset',
+  // app.js 的 syncTabsInset() 按标签条实测位置写进 topbar
+  '--tabs-inset',
   '--mask-solid',
   // room.js 的 applyStageSize 按视频比例量出来的竖屏舞台高度
   '--stage-h',

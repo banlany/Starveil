@@ -3,7 +3,7 @@ import { api, categoryImage } from '../api.js';
 import { icon, PLATFORM_META, platformIcon } from '../icons.js';
 import { categorySlot, state } from '../store.js';
 import { loadCategoryFavorites, removeCategoryFavorite, setCategoryFavoritePics } from '../category-favorites.js';
-import { emptyState, escapeHtml, skeletonCategoryLines, toast } from '../ui.js';
+import { confirmDialog, emptyState, escapeHtml, skeletonCategoryLines, toast } from '../ui.js';
 import { scrollBehavior } from '../motion.js';
 
 const COLLAPSED_COUNT = 15;
@@ -186,8 +186,16 @@ export function renderCategory(ctx) {
           if (event.key !== 'Enter') return;
           open();
         });
-        card.querySelector('.fav-remove').addEventListener('click', (event) => {
+        card.querySelector('.fav-remove').addEventListener('click', async (event) => {
           event.stopPropagation();
+          // 书签是用户自己攒的入口，误点一下就没了的代价比多一次确认高。
+          const ok = await confirmDialog({
+            title: '取消书签',
+            text: `把「${item.name}」从书签里移除？之后可以在该分区的右上角重新加入。`,
+            okLabel: '取消书签',
+            danger: true,
+          });
+          if (!ok) return;
           favorites = removeCategoryFavorite(item.platform, item.subId);
           paint();
           toast('已取消书签');

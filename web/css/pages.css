@@ -766,7 +766,7 @@
   flex: none;
   width: 52px;
   height: 52px;
-  border-radius: 14px;
+  border-radius: var(--radius-lg);
   overflow: hidden;
   display: grid;
   place-items: center;

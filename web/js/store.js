@@ -179,12 +179,15 @@ export const DEFAULT_SETTINGS = {
     once: false,
   },
   sync: {
-    // 同步包是否包含观看记录、弹幕显示设置、弹幕屏蔽词、外观设置与登录信息（Cookie）。
+    // 同步包是否包含关注/书签、观看记录、弹幕显示设置、屏蔽词、屏蔽主播、外观与登录信息（Cookie）。
+    includeFollows: true,
     includeHistory: true,
     includeDanmaku: true,
     includeShield: true,
     includeAppearance: true,
     includeAccounts: false,
+    // 屏蔽主播：随包同步，换机后不用重新一个个拉黑。
+    includeBlocked: true,
     // WebDAV 配置；密码明文存于本机 localStorage。
     webdav: {
       url: '',

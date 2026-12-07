@@ -659,9 +659,9 @@
   height: 1px;
   padding: 0;
   margin: 5px 12px;
-  background: rgba(128, 128, 128, 0.28);
+  background: var(--line-strong);
 }
 
-.perf-float .info-table > div b.good { color: #37b26b; }
-.perf-float .info-table > div b.warn { color: #e6a23c; }
-.perf-float .info-table > div b.bad { color: #ef5350; }
+.perf-float .info-table > div b.good { color: var(--success); }
+.perf-float .info-table > div b.warn { color: var(--warning); }
+.perf-float .info-table > div b.bad { color: var(--danger); }

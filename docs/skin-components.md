@@ -71,7 +71,7 @@
 | --- | --- | --- |
 | 封面 | `.cover` `.cover-img` | `--cover-bg-a` `--cover-bg-b` `--cover-scrim` `--radius-sm` |
 | 封面加载失败 | `.cover-fallback` | `--cover-fallback-a` `--cover-fallback-b` `--cover-fallback-fg` `--accent-glow` |
-| 封面角标 | `.cover-chip` | `--cover-chip` `--cover-chip-fg` |
+| 封面角标 / 屏蔽按钮 | `.live-badge` `.cover-block` | `--cover-chip` `--cover-chip-fg` |
 | 头像 | `.avatar` `.avatar-text` | `--avatar-fg` `--avatar-sat` `--avatar-light`；色相 `--avatar-hue`（运行时） |
 | 直播中圆点 | `.dot-live` `.chat-follow-dot` | `--success` `--success-soft`（尺寸固定，属几何） |
 | 骨架屏 | `.skeleton` | `--surface` `--shimmer` `--radius-2xs` |

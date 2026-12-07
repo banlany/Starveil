@@ -39,6 +39,9 @@ gpu-sandbox-broken.flag
 ToDo.md
 需求.md
 
+# 助手的工作记忆与临时产物（本地对话记录，不入库）
+.workbuddy/
+
 # 本机脚本目录（排查探针、一次性验证、预览服务）：新增文件一律不入库。
 # 已在库的 cdp.mjs / check-skin.mjs / make_icon.mjs / serve.py / shot.py 仍受跟踪，
 # gitignore 对已跟踪文件无效；要把它们也移出仓库需 `git rm --cached`。

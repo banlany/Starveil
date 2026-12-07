@@ -55,6 +55,7 @@ import {
 import { SCALE_MODES, objectFitFor } from '../room/config.js';
 import { blockKeywordsOf, openBlockKeywordsDialog } from '../block-keywords.js';
 import { paintHistory } from './settings/history.js';
+import { paintBlocked } from './settings/blocked.js';
 import { paintLink } from './settings/link.js';
 import { paintAbout, paintLicenses, paintDisclaimer } from './settings/about.js';
 import { paintAccount } from './settings/account.js';
@@ -263,6 +264,10 @@ function paintDetail(key, content, ctx, scroller) {
   };
   if (key === 'history') {
     paintHistory(content, ctx);
+    return done();
+  }
+  if (key === 'blocked') {
+    paintBlocked(content, ctx);
     return done();
   }
   if (key === 'sync') {

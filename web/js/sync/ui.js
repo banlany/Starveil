@@ -21,6 +21,7 @@ import {
   applyImport,
   webdavUrl,
 } from '../pages/settings/shared.js';
+import { loadBlocked } from '../blocked.js';
 
 const NOTE_TONE = {
   error: { cls: ' error', icon: 'info' },
@@ -65,10 +66,12 @@ function failureReason(error) {
 
 function paintSyncScope(content, repaint) {
   const scope = getSetting('sync', {}) || {};
+  const followsOn = scope.includeFollows !== false;
   const historyOn = scope.includeHistory !== false;
   const appearanceOn = scope.includeAppearance !== false;
   const danmakuOn = scope.includeDanmaku !== false;
   const shieldOn = scope.includeShield !== false;
+  const blockedOn = scope.includeBlocked !== false;
   const accountsOn = scope.includeAccounts === true;
 
   const card = document.createElement('div');
@@ -79,12 +82,16 @@ function paintSyncScope(content, repaint) {
        始终包含全部内容，不受这里影响。</p>
     <div class="sync-form">
       <div class="sync-toggles">
+        <div class="sync-toggle"><span>同步关注与书签</span>
+          <button class="switch" id="sync-inc-follows" aria-checked="${followsOn}"></button></div>
         <div class="sync-toggle"><span>同步观看记录与统计</span>
           <button class="switch" id="sync-inc-history" aria-checked="${historyOn}"></button></div>
         <div class="sync-toggle"><span>同步弹幕显示设置</span>
           <button class="switch" id="sync-inc-danmaku" aria-checked="${danmakuOn}"></button></div>
         <div class="sync-toggle"><span>同步弹幕屏蔽词</span>
           <button class="switch" id="sync-inc-shield" aria-checked="${shieldOn}"></button></div>
+        <div class="sync-toggle"><span>同步屏蔽主播</span>
+          <button class="switch" id="sync-inc-blocked" aria-checked="${blockedOn}"></button></div>
         <div class="sync-toggle"><span>同步皮肤与高级外观</span>
           <button class="switch" id="sync-inc-appearance" aria-checked="${appearanceOn}"></button></div>
         <div class="sync-toggle"><span>同步登录信息（Cookie）</span>
@@ -96,16 +103,18 @@ function paintSyncScope(content, repaint) {
   content.appendChild(card);
 
   const note = card.querySelector('#sync-inc-note');
-  const paintNote = (appearance, danmaku, shield) => {
+  const paintNote = (follows, appearance, danmaku, shield, blocked) => {
     const lines = [];
+    if (!follows) lines.push('关注与书签不随包同步：对端保持自己的关注列表与分类书签。');
     if (!danmaku) lines.push('弹幕显示设置不随包同步：对端保持自己的字号、速度与渲染档位。');
     if (!shield) lines.push('屏蔽词不随包同步：对端保持自己的屏蔽开关与词表。');
+    if (!blocked) lines.push('屏蔽主播不随包同步：对端保持自己的屏蔽名单。');
     if (!appearance) lines.push('外观不随包同步：对端保持自己的皮肤、明暗、主题色与高级外观。');
     note.innerHTML = lines
       .map((text) => `<div class="pill-note">${icon('info', 16)}<div>${escapeHtml(text)}</div></div>`)
       .join('');
   };
-  paintNote(appearanceOn, danmakuOn, shieldOn);
+  paintNote(followsOn, appearanceOn, danmakuOn, shieldOn, blockedOn);
 
   const warn = card.querySelector('#sync-inc-warn');
   const paintWarn = (on) => {
@@ -121,9 +130,11 @@ function paintSyncScope(content, repaint) {
   paintWarn(accountsOn);
 
   for (const [id, key] of [
+    ['sync-inc-follows', 'includeFollows'],
     ['sync-inc-history', 'includeHistory'],
     ['sync-inc-danmaku', 'includeDanmaku'],
     ['sync-inc-shield', 'includeShield'],
+    ['sync-inc-blocked', 'includeBlocked'],
     ['sync-inc-appearance', 'includeAppearance'],
     ['sync-inc-accounts', 'includeAccounts'],
   ]) {
@@ -164,7 +175,7 @@ export function paintSync(content, ctx, repaint) {
   backup.className = 'tool-card';
   backup.innerHTML = `
     <h3>本机数据备份</h3>
-    <p>导出设置、关注列表、分类书签、观看记录、搜索历史、观看统计和登录信息为一个 JSON 文件；
+    <p>导出设置、关注列表、分类书签、屏蔽主播、观看记录、搜索历史、观看统计和登录信息为一个 JSON 文件；
        换机器或重装时可以再导入回来。</p>
     <div class="tool-actions">
       <button class="btn primary" id="sync-export">${icon('download', 16)} 导出备份</button>
@@ -191,6 +202,8 @@ export function paintSync(content, ctx, repaint) {
       // 备份与同步包都带上这两项，否则换机后统计面板为空。
       search: loadSearchHistory(),
       stats: loadStats(),
+      // 本机备份始终是完整的一份：屏蔽名单不受「同步内容」开关影响。
+      blocked: loadBlocked(),
       // 登录信息（Cookie）一并导出，换机后导入即可恢复登录态。
       accounts: collectAccounts(),
     };

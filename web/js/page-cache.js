@@ -78,6 +78,15 @@ export function dropAllPages() {
   }
 }
 
+/// 按条件批量释放：屏蔽名单变了，缓存里的列表页要重新过滤一遍卡片。
+export function dropPagesWhere(test) {
+  for (const [key, entry] of [...entries]) {
+    if (!test(entry, key)) continue;
+    entries.delete(key);
+    dispose?.(entry, 'dropped');
+  }
+}
+
 /// 离开够久的页面整页销毁，再进来按首次渲染重新加载。
 export function sweepPages() {
   if (!entries.size) return;

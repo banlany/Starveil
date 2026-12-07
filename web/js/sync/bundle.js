@@ -3,6 +3,7 @@
 
 import { canonicalImage, ENABLED_PLATFORMS, normalizePlatform, roomUrl } from '../api.js';
 import { loadCategoryFavorites, mergeCategoryFavorites } from '../category-favorites.js';
+import { loadBlocked, mergeBlocked } from '../blocked.js';
 import { hasSkin } from '../theme/registry.js';
 import { sanitizeOverrides } from '../theme/overrides.js';
 import { sanitizeMotion } from '../motion.js';
@@ -52,19 +53,29 @@ const SHIELD_KEYS = ['block', 'blockKeywords'];
 
 /// 同步包内容清单，设置页据此渲染说明；增删字段时同步修改。
 export function bundleScope() {
-  const { includeHistory, includeAppearance, includeDanmaku, includeShield, includeAccounts } =
-    bundleOptions();
+  const {
+    includeFollows,
+    includeHistory,
+    includeAppearance,
+    includeDanmaku,
+    includeShield,
+    includeBlocked,
+    includeAccounts,
+  } = bundleOptions();
   const skip = [];
   if (!includeAppearance) skip.push('皮肤与高级外观');
   if (!includeDanmaku) skip.push('弹幕显示设置');
   if (!includeShield) skip.push('弹幕屏蔽词');
   skip.push('同步通道配置');
   const settingsNote = `设置（不含${skip.join('、')}）`;
-  const included = [settingsNote, '关注列表'];
+  const included = [settingsNote];
+  // 关联：关注列表与分类书签是同一类「我收藏的入口」，共用一个开关。
+  if (includeFollows) included.push('关注与分类书签');
   if (includeHistory) included.push('观看记录与统计');
   if (includeAppearance) included.push('皮肤与高级外观');
   if (includeDanmaku) included.push('弹幕显示设置');
   if (includeShield) included.push('弹幕屏蔽词');
+  if (includeBlocked) included.push('屏蔽主播列表');
   included.push('搜索历史');
   // 平台名从 ACCOUNT_PLATFORMS 派生。
   const accountNames = ACCOUNT_PLATFORMS.map((platform) => PLATFORM_LABELS[platform] || platform).join(' / ');
@@ -89,8 +100,10 @@ export function bundleScope() {
   if (!includeAccounts) excluded.unshift('登录 Cookie（已关闭）');
   if (!includeAppearance) excluded.unshift('皮肤与高级外观（已关闭）');
   if (!includeShield) excluded.unshift('弹幕屏蔽词（已关闭）');
+  if (!includeBlocked) excluded.unshift('屏蔽主播列表（已关闭）');
   if (!includeDanmaku) excluded.unshift('弹幕显示设置（已关闭）');
   if (!includeHistory) excluded.unshift('观看记录与统计（已关闭）');
+  if (!includeFollows) excluded.unshift('关注与分类书签（已关闭）');
   return { included, excluded };
 }
 
@@ -99,10 +112,12 @@ function bundleOptions() {
   const sync = state.settings?.sync ?? {};
   const fallback = DEFAULT_SETTINGS.sync;
   return {
+    includeFollows: sync.includeFollows ?? fallback.includeFollows,
     includeHistory: sync.includeHistory ?? fallback.includeHistory,
     includeAppearance: sync.includeAppearance ?? fallback.includeAppearance,
     includeDanmaku: sync.includeDanmaku ?? fallback.includeDanmaku,
     includeShield: sync.includeShield ?? fallback.includeShield,
+    includeBlocked: sync.includeBlocked ?? fallback.includeBlocked,
     includeAccounts: sync.includeAccounts ?? fallback.includeAccounts,
   };
 }
@@ -115,11 +130,13 @@ export function buildBundle() {
   const settings = clone(state.settings ?? {});
   if (settings.sync) {
     delete settings.sync.webdav;
+    delete settings.sync.includeFollows;
     delete settings.sync.includeHistory;
     delete settings.sync.includeAccounts;
     delete settings.sync.includeAppearance;
     delete settings.sync.includeDanmaku;
     delete settings.sync.includeShield;
+    delete settings.sync.includeBlocked;
     delete settings.sync.lastSyncAt;
     if (!Object.keys(settings.sync).length) delete settings.sync;
   }
@@ -129,8 +146,15 @@ export function buildBundle() {
   // 内存管理等级按设备内存定，不跟着包走。
   delete settings.other?.memoryLevel;
 
-  const { includeHistory, includeAppearance, includeDanmaku, includeShield, includeAccounts } =
-    bundleOptions();
+  const {
+    includeFollows,
+    includeHistory,
+    includeAppearance,
+    includeDanmaku,
+    includeShield,
+    includeBlocked,
+    includeAccounts,
+  } = bundleOptions();
   // 关闭时摘掉外观段：导入侧没有这一段就不动本机皮肤与高级外观。
   if (!includeAppearance) {
     delete settings.appearance;
@@ -154,7 +178,13 @@ export function buildBundle() {
     app: 'Starveil',
     exportedAt: new Date().toISOString(),
     settings,
-    follow: loadFollow().map((item) => ({
+    // 搜索历史始终带上；观看记录与统计由同步内容开关决定。
+    search: loadSearchHistory(),
+  };
+
+  // 关注与分类书签共用一个开关：两者都是「我收藏的入口」，拆开同步只会让对端半套数据。
+  if (includeFollows) {
+    bundle.follow = loadFollow().map((item) => ({
       platform: item.platform,
       roomId: String(item.room_id ?? ''),
       userName: item.user_name || '',
@@ -169,11 +199,9 @@ export function buildBundle() {
       addedAt: Number(item.added_at) || 0,
       clicks: Number(item.clicks) || 0,
       lastVisit: Number(item.lastVisit) || 0,
-    })),
-    // 搜索历史始终带上；观看记录与统计由同步内容开关决定。
-    search: loadSearchHistory(),
+    }));
     // 分类书签：只存本机的小列表，随包一起带；导入按平台 + 分区合并。
-    categoryFavorites: loadCategoryFavorites().map((item) => ({
+    bundle.categoryFavorites = loadCategoryFavorites().map((item) => ({
       platform: item.platform,
       parentId: item.parentId || '',
       subId: String(item.subId ?? ''),
@@ -181,8 +209,20 @@ export function buildBundle() {
       parentName: item.parentName || '',
       pic: item.pic || '',
       addedAt: Number(item.addedAt) || 0,
-    })),
-  };
+    }));
+  }
+
+  // 屏蔽主播：按同步内容开关决定带不带；不带时对端保持自己的列表。
+  if (includeBlocked) {
+    bundle.blocked = loadBlocked().map((item) => ({
+      platform: item.platform,
+      name: item.name || '',
+      roomId: item.roomId || '',
+      avatar: item.avatar || '',
+      cover: item.cover || '',
+      blockedAt: Number(item.blockedAt) || 0,
+    }));
+  }
 
   // 关闭时整段不写，导入侧据此保持本机原样。
   if (includeHistory) {
@@ -208,7 +248,15 @@ export function buildBundle() {
 function detectFormat(data) {
   if (!data || typeof data !== 'object' || Array.isArray(data)) return null;
   if (Array.isArray(data.follows) || Array.isArray(data.accounts)) return 'starveil-backup';
-  if (Array.isArray(data.follow) || Array.isArray(data.history) || Array.isArray(data.categoryFavorites)) {
+  // 所有内容开关都关掉的同步包只剩 settings 与搜索历史，也要能认出来。
+  if (
+    Array.isArray(data.follow) ||
+    Array.isArray(data.history) ||
+    Array.isArray(data.categoryFavorites) ||
+    Array.isArray(data.blocked) ||
+    Array.isArray(data.search) ||
+    (data.settings && typeof data.settings === 'object')
+  ) {
     return 'bundle';
   }
   return null;
@@ -217,7 +265,7 @@ function detectFormat(data) {
 /**
  * 导入任意支持格式，返回给 UI 展示的摘要。
  * @returns {{format:string, follows:number, history:number, settings:number,
- *            search:number, stats:number,
+ *            search:number, stats:number, favorites:number, blocked:number,
  *            accounts:string[], skipped:Object<string,number>, truncated:number}}
  */
 export function importData(data) {
@@ -233,6 +281,7 @@ export function importData(data) {
         search: data.search,
         stats: data.stats,
         categoryFavorites: data.categoryFavorites,
+        blocked: data.blocked,
       },
       { accounts: data.accounts, format }
     );
@@ -409,11 +458,13 @@ function importBundle(data, options = {}) {
       // 同步通道配置只属于本机：旧包可能带着对端的 WebDAV 地址与内容开关，
       // 合并进来会让本机拿自己的口令去连别人的服务器，或把 Cookie 一起发出去。
       delete patch.sync.webdav;
+      delete patch.sync.includeFollows;
       delete patch.sync.includeHistory;
       delete patch.sync.includeAccounts;
       delete patch.sync.includeAppearance;
       delete patch.sync.includeDanmaku;
       delete patch.sync.includeShield;
+      delete patch.sync.includeBlocked;
       delete patch.sync.lastSyncAt;
       if (!Object.keys(patch.sync).length) delete patch.sync;
     }
@@ -437,6 +488,8 @@ function importBundle(data, options = {}) {
   if (Array.isArray(data.categoryFavorites)) {
     favoritesCount = mergeCategoryFavorites(data.categoryFavorites);
   }
+  // 屏蔽主播：按平台 + 主播名合并，包内没有这一段时保持本机列表不动。
+  const blockedCount = Array.isArray(data.blocked) ? mergeBlocked(data.blocked) : 0;
 
   // 登录信息：备份走 options.accounts，同步包走 accounts 字段，前者优先。
   const incomingAccounts = options.accounts || data.accounts || {};
@@ -453,6 +506,7 @@ function importBundle(data, options = {}) {
     follows: followCount,
     history: historyCount,
     favorites: favoritesCount,
+    blocked: blockedCount,
     settings: settingsCount,
     search: searchCount,
     stats: statsCount,

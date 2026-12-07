@@ -686,6 +686,14 @@ textarea.input {
   contain-intrinsic-size: 220px 206px;
 }
 
+/* 屏蔽后当场退场：缩一下再淡出，和入场动画对称。 */
+.room-card.card-leave {
+  opacity: 0;
+  transform: scale(0.96);
+  pointer-events: none;
+  transition: opacity var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease);
+}
+
 /* 封面贴着卡片顶部：上圆角跟着卡片走，下面两角留直，避免露出卡片底色。 */
 .room-card > .cover {
   border-radius: var(--tile-radius) var(--tile-radius) 0 0;
@@ -779,7 +787,8 @@ textarea.input {
   height: 17px;
 }
 
-.cover-fav {
+/* 卡片右上角的屏蔽按钮：默认只在悬停/聚焦时出现，触屏没有悬停态，常驻显示。 */
+.cover-block {
   width: 26px;
   height: 26px;
   border-radius: 50%;
@@ -792,13 +801,19 @@ textarea.input {
   transition: opacity var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
 }
 
-.room-card:hover .cover-fav,
-.cover-fav.active {
+.room-card:hover .cover-block,
+.cover-block:focus-visible {
   opacity: 1;
 }
 
-.cover-fav.active {
-  color: var(--accent);
+.cover-block:hover {
+  color: var(--danger);
+}
+
+@media (hover: none) {
+  .cover-block {
+    opacity: 1;
+  }
 }
 
 .room-title {

@@ -1,5 +1,6 @@
 // 通用 UI：卡片、提示、弹窗、空态、骨架屏。
 import { api, avatarImage, coverImage, formatOnline } from './api.js';
+import { toggleBlock } from './blocked.js';
 import { icon, platformIcon } from './icons.js';
 import { deferCovers } from './image-cache.js';
 import { motionDelay, showOnNextFrame } from './motion.js';
@@ -84,7 +85,7 @@ export function roomCard(room, options = {}) {
       <div class="cover-fallback"><span>${escapeHtml(title.slice(0, 18))}</span></div>
       <div class="cover-top">
         <span class="live-badge" title="${room.live === false ? '未开播' : '直播中'}">${platformIcon(platform, 17)}</span>
-        ${options.favorite ? `<button class="cover-fav${options.favorite(room) ? ' active' : ''}" title="收藏">${icon('follow', 15)}</button>` : ''}
+        ${options.block ? `<button class="cover-block" title="屏蔽主播">${icon('ban', 15)}</button>` : ''}
       </div>
     </div>
     <h3 class="room-title" title="${escapeHtml(title)}">${escapeHtml(title)}</h3>
@@ -105,17 +106,28 @@ export function roomCard(room, options = {}) {
   const open = () => options.onOpen?.(room);
   card.addEventListener('click', open);
   card.addEventListener('keydown', (event) => {
+    // 卡片里的按钮自己处理回车/空格，别在冒泡到这里时又开一次直播间。
+    if (event.target !== card) return;
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
       open();
     }
   });
-  if (options.favorite) {
-    card.querySelector('.cover-fav')?.addEventListener('click', (event) => {
+  if (options.block) {
+    card.querySelector('.cover-block')?.addEventListener('click', (event) => {
       event.stopPropagation();
-      const button = event.currentTarget;
-      const result = options.favoriteToggle?.(room);
-      if (typeof result === 'boolean') button.classList.toggle('active', result);
+      const label = room.user_name || room.title || '这个主播';
+      const blocked = toggleBlock({ ...room, platform });
+      if (!blocked) {
+        toast(`已解除对「${label}」的屏蔽`, 'success');
+        return;
+      }
+      toast(`已屏蔽「${label}」，可在 我的 → 数据 → 屏蔽设置 里解除`, 'success');
+      // 卡片当场退场：留着一张刚被屏蔽的卡，看起来像没生效。
+      card.classList.add('card-leave');
+      const exit = motionDelay(180);
+      if (exit) setTimeout(() => card.remove(), exit);
+      else card.remove();
     });
   }
   return card;

@@ -6,14 +6,12 @@ import {
   applyTheme,
   categorySlot,
   homeSlot,
-  isFollowing,
   loadFollow,
   loadLogin,
   loadSkinIcons,
   saveSettings,
   skinLockedMode,
   state,
-  toggleFollow,
   toggleTheme,
 } from './store.js';
 import { dismissOverlays, escapeHtml, openModal, textSpanOf, toast } from './ui.js';
@@ -40,6 +38,7 @@ import {
   PAGE_PLAIN,
   PAGE_RESOURCE,
   dropPage,
+  dropPagesWhere,
   keepPage,
   peekPage,
   setPageDispose,
@@ -121,8 +120,6 @@ const ctx = {
   selectCategoryPlatform,
   openRoom,
   openCategoryRooms,
-  isFollowing: (platform, roomId) => isFollowing(platform, roomId),
-  followFromCard,
   restartTimer,
   sleepTimer: sleepTimerState,
   setSleepTimer,
@@ -236,13 +233,6 @@ function openRoom(platform, roomId) {
 
 function openCategoryRooms(params) {
   go('categoryRooms', params);
-}
-
-function followFromCard(room) {
-  const platform = room.platform || state.platform;
-  const following = toggleFollow({ ...room, platform });
-  toast(following ? '已加入关注' : '已取消关注', following ? 'success' : 'info');
-  return following;
 }
 
 function showPlatformLocked(platform) {
@@ -678,6 +668,11 @@ function resetPageData(entry) {
 }
 
 startPageSweep();
+
+// 屏蔽名单一变，缓存里的列表页还挂着旧卡片：整页释放，回来按新的名单重新过滤。
+window.addEventListener('simple-live:blocked', () => {
+  dropPagesWhere((entry) => entry.route === 'home' || entry.route === 'category' || entry.route === 'categoryRooms');
+});
 
 /// 二级页的标准返回栏：返回箭头 + 标题 + 右侧操作。页面通过 render 返回 header 描述，
 /// 由外壳插到页面最前面，返回动作统一走 back()。

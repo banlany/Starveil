@@ -440,7 +440,7 @@ html[data-skin="apple"][data-theme="light"] { /* 一套值 */ }
 | `--cover-bg-a` `--cover-bg-b` | 封面占位渐变两端 | `#24242d` / `#17171d` | ✓ |
 | `--cover-fallback-a` `--cover-fallback-b` `--cover-fallback-fg` | 封面加载失败占位 | `<color>` ×3 | ✓ |
 | `--cover-scrim` | 封面上下压暗 | `<gradient>` | ✓ |
-| `--cover-chip` `--cover-chip-fg` | 封面上的小胶囊（平台角标、收藏） | `rgba(10,10,14,.72)` / `#ffffff` | ✓ |
+| `--cover-chip` `--cover-chip-fg` | 封面上的小胶囊（平台角标、屏蔽按钮） | `rgba(10,10,14,.72)` / `#ffffff` | ✓ |
 | `--avatar-fg` `--avatar-sat` `--avatar-light` | 头像文字色与生成色相的饱和度 / 亮度 | `#ffffff` / `45%` / `38%` | ✓ |
 | `--logo-bg` | 品牌 logo 底；logo 是浅色图案，留在白底上 | `#ffffff` | ✓ |
 | `--qr-bg` | 二维码底，不随皮肤染色 | `#ffffff` | ✓ |
