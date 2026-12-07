@@ -3,7 +3,7 @@ import { api } from '../api.js';
 import { filterBlocked } from '../blocked.js';
 import { icon, PLATFORM_META } from '../icons.js';
 import { homeSlot, state } from '../store.js';
-import { loadMore, roomCard, skeletonGrid, spinner } from '../ui.js';
+import { emptyState, loadMore, roomCard, skeletonGrid, spinner } from '../ui.js';
 
 // 后端错误常带完整 URL 与多层前缀，状态行只留前两段，够定位又不撑破版面；
 // 完整原文留给 title 与日志。
@@ -68,8 +68,9 @@ export function renderHome(ctx) {
   function appendRooms(rooms) {
     // 屏蔽只影响列表展示：数据槽里仍留着原条目，解除屏蔽后重新进页面就能回来。
     const visible = filterBlocked(rooms, slot.platform);
-    if (!visible.length) return;
+    // 网格先建出来：整页都被屏蔽时也不会只剩一片空白，尾部提示才有地方可挂。
     const target = makeGrid();
+    if (!visible.length) return;
     const fragment = document.createDocumentFragment();
     for (const room of visible) {
       fragment.appendChild(roomCard(room, { onOpen: openRoom, block: true }));
@@ -93,6 +94,9 @@ export function renderHome(ctx) {
     body.insertBefore(skeleton, tail);
   }
 
+  /// 网格里还剩几张卡：用来区分「加载到底」和「这一批全被屏蔽」。
+  const shownCount = () => grid?.children.length || 0;
+
   function renderTail() {
     tail.innerHTML = '';
     paintStatus();
@@ -100,6 +104,18 @@ export function renderHome(ctx) {
       tail.appendChild(spinner(slot.page > 0 ? '正在加载更多…' : '正在加载热门直播…'));
     } else if (slot.error) {
       // 失败信息在顶部状态行，这里不再重复；占位卡片保留，版面不塌。
+    } else if (slot.items.length && !shownCount()) {
+      // 这一批全被屏蔽：光留一个「加载更多」容易被当成列表坏了，给条出口。
+      tail.appendChild(
+        emptyState({
+          iconName: 'ban',
+          title: '这一批主播都被屏蔽了',
+          text: '继续加载其它直播间，或到屏蔽设置里解除。',
+          actionLabel: '屏蔽设置',
+          onAction: () => ctx.go('settings', { section: 'blocked' }),
+          compact: true,
+        })
+      );
     } else if (slot.done || state.settings.home.showMore === false) {
       const end = document.createElement('div');
       end.className = 'list-end';

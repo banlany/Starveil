@@ -85,7 +85,7 @@ export function roomCard(room, options = {}) {
       <div class="cover-fallback"><span>${escapeHtml(title.slice(0, 18))}</span></div>
       <div class="cover-top">
         <span class="live-badge" title="${room.live === false ? '未开播' : '直播中'}">${platformIcon(platform, 17)}</span>
-        ${options.block ? `<button class="cover-block" title="屏蔽主播">${icon('ban', 15)}</button>` : ''}
+        ${options.block ? `<button class="cover-block" type="button" title="屏蔽主播" aria-label="屏蔽主播">${icon('ban', 15)}</button>` : ''}
       </div>
     </div>
     <h3 class="room-title" title="${escapeHtml(title)}">${escapeHtml(title)}</h3>
@@ -114,9 +114,17 @@ export function roomCard(room, options = {}) {
     }
   });
   if (options.block) {
-    card.querySelector('.cover-block')?.addEventListener('click', (event) => {
+    card.querySelector('.cover-block')?.addEventListener('click', async (event) => {
       event.stopPropagation();
       const label = room.user_name || room.title || '这个主播';
+      // 屏蔽会让人从主页和分区直播里彻底消失，误触代价比取关高，先问一句。
+      const ok = await confirmDialog({
+        title: '屏蔽主播',
+        text: `屏蔽后「${label}」不再出现在主页与分区直播，搜索里仍能找到。之后可以在 我的 → 数据 → 屏蔽设置 里解除。`,
+        okLabel: '屏蔽',
+        danger: true,
+      });
+      if (!ok) return;
       const blocked = toggleBlock({ ...room, platform });
       if (!blocked) {
         toast(`已解除对「${label}」的屏蔽`, 'success');

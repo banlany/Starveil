@@ -53,7 +53,7 @@ export function paintAccount(content, ctx) {
             : '未登录 · 支持网页登录'
         : '暂不支持账号登录';
     row.innerHTML = `
-      <div class="action-icon" style="background:transparent">${
+      <div class="action-icon is-plain">${
         logged && isBili && login.avatar
           ? avatarHtml(login.name, login.avatar, 30)
           : `<img class="platform-img" src="assets/${platformAsset(platform)}.png" width="28" height="28" alt="" />`

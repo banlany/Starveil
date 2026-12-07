@@ -196,7 +196,7 @@ Starveil/
 │  │  └─ sync/              同步包结构与「数据同步」页
 │  └─ vendor/               mpegts.js、hls.js、cryptojs、qrcode
 ├─ tools/                   check-skin / serve / cdp / shot / make_icon
-├─ docs/                    皮肤协议与组件变量、弹幕引擎设计、平台协议
+├─ docs/                    前端要素命名、皮肤协议与组件变量、弹幕引擎设计、平台协议
 ├─ dist/                    本机发布产物（可执行文件不入库）
 └─ .github/workflows/       CI：Windows 与 Android 并行构建，手动触发
 ```
@@ -227,6 +227,7 @@ Starveil/
 ## 文档
 
 - [CHANGELOG.md](CHANGELOG.md)：版本变更记录
+- [docs/ui-naming.md](docs/ui-naming.md)：前端要素命名（界面、区域、组件、弹层的统一叫法与代码定位）
 - [docs/skins.md](docs/skins.md)：皮肤协议（注册表字段、变量契约、新增皮肤步骤）
 - [docs/skin-components.md](docs/skin-components.md)：按界面区域查组件消费的变量，附常用配方
 - [docs/danmaku-engine.md](docs/danmaku-engine.md)：弹幕引擎的数据模型、避让判定与热更新规则

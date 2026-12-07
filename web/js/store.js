@@ -854,7 +854,8 @@ function statsKey(platform, roomId) {
 }
 
 /// 本地时区的「日」键，不能用 toISOString（那是 UTC，跨时区会把凌晨的观看算到前一天）。
-function dayKey(timestamp = Date.now()) {
+/// 观看统计与屏蔽日期都用它，保持同一种写法。
+export function dayKey(timestamp = Date.now()) {
   const date = new Date(timestamp);
   const month = String(date.getMonth() + 1).padStart(2, '0');
   const day = String(date.getDate()).padStart(2, '0');

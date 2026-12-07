@@ -15,8 +15,6 @@ html[data-motion="off"] {
 
 html[data-motion="reduced"] .page-enter,
 html[data-motion="reduced"] .page-enter.back,
-html[data-motion="reduced"] .page-enter.swipe-left,
-html[data-motion="reduced"] .page-enter.swipe-right,
 html[data-motion="reduced"] .pane-in,
 html[data-motion="reduced"] .room-grid > .room-card:not(.skeleton-card),
 html[data-motion="reduced"] .follow-grid > .follow-card,

@@ -642,6 +642,11 @@
   flex: none;
 }
 
+/* 图标位里放的是头像或平台 logo 时去掉底色，让图片自己占满。 */
+.settings-action-card .action-icon.is-plain {
+  background: transparent;
+}
+
 .settings-action-card .action-text {
   flex: 1;
   min-width: 0;

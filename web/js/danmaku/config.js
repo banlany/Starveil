@@ -67,11 +67,6 @@ export const SPEED_PX = Object.fromEntries(
   DANMAKU_SPEED_OPTIONS.map(({ value, px }) => [value, px]),
 );
 
-/// 档位值 → 显示名。
-export const SPEED_LABEL = Object.fromEntries(
-  DANMAKU_SPEED_OPTIONS.map(({ value, label }) => [value, label]),
-);
-
 /// 旧版秒数、NaN、脏数据一律回落到默认档位。
 export function normalizeSpeed(value) {
   return Object.prototype.hasOwnProperty.call(SPEED_PX, value) ? value : FALLBACK_CONFIG.speed;

@@ -10,7 +10,7 @@ let keyCache = null;
 
 /// 屏蔽项的主键 = 平台 + 主播名。抖音的 room_id 按场次下发，用名字才认得同一个人；
 /// 名字为空（接口没给）时退回房间号，至少不会把不同主播并成一条。
-export function blockKey(platform, name, roomId) {
+function blockKey(platform, name, roomId) {
   const id = String(name ?? '').trim().toLowerCase() || `#${String(roomId ?? '')}`;
   return `${platform}:${id}`;
 }
@@ -116,11 +116,13 @@ export function clearBlocked() {
 }
 
 /// 同步包合并：按平台 + 主播名去重，本机没有的补进来，已有的只补空缺字段。
+/// 返回包里的条数；全都已经在名单里时不写盘，免得白派发一次变更事件。
 export function mergeBlocked(incoming) {
   if (!Array.isArray(incoming)) return 0;
   const list = readBlocked();
   const index = new Map(list.map((item) => [item.key, item]));
   let count = 0;
+  let changed = false;
   for (const item of incoming) {
     const platform = normalizePlatform(item?.platform);
     const name = String(item?.name ?? item?.userName ?? '').trim();
@@ -130,8 +132,14 @@ export function mergeBlocked(incoming) {
     const key = blockKey(platform, name, roomId);
     const base = index.get(key);
     if (base) {
-      if (!base.avatar && item.avatar) base.avatar = canonicalImage(item.avatar);
-      if (!base.cover && item.cover) base.cover = canonicalImage(item.cover);
+      if (!base.avatar && item.avatar) {
+        base.avatar = canonicalImage(item.avatar);
+        changed = true;
+      }
+      if (!base.cover && item.cover) {
+        base.cover = canonicalImage(item.cover);
+        changed = true;
+      }
       continue;
     }
     index.set(key, {
@@ -143,7 +151,8 @@ export function mergeBlocked(incoming) {
       cover: canonicalImage(item.cover || ''),
       blockedAt: Number(item.blockedAt) || Date.now(),
     });
+    changed = true;
   }
-  if (count) writeBlocked([...index.values()]);
+  if (changed) writeBlocked([...index.values()]);
   return count;
 }

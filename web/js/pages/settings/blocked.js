@@ -10,16 +10,7 @@ import {
   toast,
 } from './shared.js';
 import { clearBlocked, loadBlocked, removeBlocked } from '../../blocked.js';
-
-/// 屏蔽时间只精确到日：这里用来看「什么时候拉黑的」，不需要时分秒。
-function blockedDate(value) {
-  const time = Number(value) || 0;
-  if (!time) return '';
-  const date = new Date(time);
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${date.getFullYear()}-${month}-${day}`;
-}
+import { dayKey } from '../../store.js';
 
 export function paintBlocked(content, ctx) {
   const repaint = () => {
@@ -57,11 +48,12 @@ export function paintBlocked(content, ctx) {
   for (const item of list) {
     const name = item.name || '未知主播';
     const platform = PLATFORM_META[item.platform]?.name || item.platform;
-    const date = blockedDate(item.blockedAt);
+    // 屏蔽时间只精确到日：这里看的是「什么时候拉黑的」，不需要时分秒。
+    const date = item.blockedAt ? dayKey(item.blockedAt) : '';
     const row = document.createElement('div');
     row.className = 'settings-action-card';
     row.innerHTML = `
-      <div class="action-icon" style="background:transparent">${avatarHtml(name, item.avatar || item.cover, 32)}</div>
+      <div class="action-icon is-plain">${avatarHtml(name, item.avatar || item.cover, 32)}</div>
       <div class="action-text"><h4>${escapeHtml(name)}</h4><p>${escapeHtml(platform)}${date ? ` · 屏蔽于 ${date}` : ''}</p></div>
       <button class="btn small ghost">解除屏蔽</button>`;
     row.querySelector('button').addEventListener('click', () => {

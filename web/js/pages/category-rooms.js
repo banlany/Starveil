@@ -92,6 +92,9 @@ export function renderCategoryRooms(ctx, params) {
     grid.appendChild(fragment);
   }
 
+  /// 网格里还剩几张卡：用来区分「没有更多了」和「这一批全被屏蔽」。
+  const shownCount = () => grid?.children.length || 0;
+
   function renderTail() {
     tail.innerHTML = '';
     if (slot.loading) {
@@ -105,6 +108,16 @@ export function renderCategoryRooms(ctx, params) {
     } else if (!slot.items.length) {
       tail.replaceChildren(
         emptyState({ iconName: 'live', title: '这个分类下还没有直播', text: '换一个分类，或者稍后再来看看。' })
+      );
+    } else if (!shownCount()) {
+      tail.replaceChildren(
+        emptyState({
+          iconName: 'ban',
+          title: '这个分类下的主播都被屏蔽了',
+          text: '继续加载其它直播间，或到屏蔽设置里解除。',
+          actionLabel: '屏蔽设置',
+          onAction: () => ctx.go('settings', { section: 'blocked' }),
+        })
       );
     } else if (slot.done) {
       const end = document.createElement('div');

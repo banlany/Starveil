@@ -1,0 +1,365 @@
+# 前端要素命名
+
+> 讨论界面时的统一叫法。说「Home Grid」「Scope Note」时不用再补一句「就是那个……」，
+> 也不用去翻 CSS。英文名是唯一叫法，中文名只是对照，写 issue、提交信息、评审意见都用英文名。
+> 代码定位一列指向真正实现它的地方，改名不影响那边。
+
+## 目录
+
+1. [怎么用](#1-怎么用)
+2. [层级与后缀](#2-层级与后缀)
+3. [外壳 Shell](#3-外壳-shell)
+4. [页面 Screen](#4-页面-screen)
+5. [区域 Region](#5-区域-region)
+6. [组件 Component](#6-组件-component)
+7. [弹层 Overlay](#7-弹层-overlay)
+8. [直播间层 Room Layer](#8-直播间层-room-layer)
+9. [设置页分区 Settings Section](#9-设置页分区-settings-section)
+10. [同步页 Sync](#10-同步页-sync)
+11. [旧叫法对照](#11-旧叫法对照)
+12. [代码定位速查](#12-代码定位速查)
+
+---
+
+## 1. 怎么用
+
+- **只有一套叫法**。同一件东西在文档、对话、代码注释里用同一个英文名；中文名随语境，可以口语化。
+- **粒度到「看得见的一块」**。比「页面」小、比「一个 div」大：一张卡片、一条提示、一排开关都算。
+- **名字描述职责，不描述位置**。叫 `Block Button` 而不是 `Cover Top Right Button`，这样它挪位置也不用改名。
+- **不追求与 CSS 类同名**。类名是样式实现，命名是交流语言；两者对得上更好，对不上以本文为准。
+
+## 2. 层级与后缀
+
+| 层级 | 含义 | 命名示例 |
+| --- | --- | --- |
+| **Shell** | 跨页面常驻的外壳 | Rail、Topbar、Titlebar |
+| **Screen** | 一个路由对应的整页 | Home Screen、Settings Screen |
+| **Region** | 页面里的一块区域，通常可滚动或有独立边界 | Home Grid、Chat Panel |
+| **Component** | 可复用的小件，可能出现在多个 Screen | Room Card、Empty State、Switch |
+| **Overlay** | 浮在页面之上的层 | Modal、Menu、Toast |
+| **Layer** | 直播间舞台上的叠层 | Danmaku Layer、SC Float Layer |
+
+后缀约定：`Button` / `Toggle` / `Switch` 可点；`Row` 是一行；`Card` 是带边框的块；
+`Note` 是说明性文字块；`Hint` 是弱提示；`Bar` 是横条；`Panel` 是较大的容器；`Layer` 是叠层。
+
+## 3. 外壳 Shell
+
+| 英文名 | 中文叫法 | 代码定位 | 说明 |
+| --- | --- | --- | --- |
+| Titlebar | 自绘标题栏 | `.titlebar` / `titlebar.js` | 桌面独有；移动端由 `html.is-mobile` 隐藏 |
+| Window Controls | 窗口按钮组 | `#tb-min` `#tb-max` `#tb-close` | 最小化 / 最大化 / 关闭，图形由 `winIcon` 画 |
+| Resize Handles | 缩放热区 | `.resize-handle[data-direction]` | 无边框窗口的四边八角 |
+| Rail | 侧栏 | `.rail`、`.rail-btn[data-nav]` | 桌面在左；移动端整体挪到底部当 Tab 栏 |
+| Rail Item | 侧栏项 | `data-nav="home\|follow\|category\|settings"` | 首页 / 关注 / 分类 / 我的 |
+| Theme Toggle | 深浅色开关 | `.rail-mini[data-action="theme"]` | 挂在 Rail 底部 |
+| Main Column | 主列 | `.main` | 顶栏 + View |
+| Topbar | 顶栏 | `.topbar` / `#topbar` | 只有首页与分类页有 |
+| Refresh Button | 顶栏刷新 | `#topbar-refresh` | 触发首页重新拉推荐 |
+| Bookmarks Tab | 书签标签 | `#topbar-favorites` | 独立槽位，不参与平台标签的左右滑动 |
+| Tab Strip | 平台标签条 | `.platform-tabs` / `#platform-tabs` | 哔哩哔哩 / 斗鱼 / 虎牙 / 抖音 / 快手 |
+| Platform Tab | 平台标签 | `.platform-tab` | 带下划线 `.tab-underline` |
+| Search Entry | 顶栏搜索入口 | `#topbar-search` | 进 Search Screen |
+| View | 页面容器 | `#view` | 整页切换与横滑都在这里 |
+| Overlay Root | 弹层根 | `#overlay-root` | Modal / Menu 的挂载点 |
+| Toast Root | 提示根 | `#toast-root` | Toast 的挂载点 |
+
+## 4. 页面 Screen
+
+`PAGES` 里的七个路由，一一对应。
+
+| 英文名 | 中文叫法 | 路由 | 实现 |
+| --- | --- | --- | --- |
+| Home Screen | 首页 | `home` | `web/js/pages/home.js` |
+| Category Screen | 分类页 | `category` | `web/js/pages/category.js` |
+| Follow Screen | 关注页 | `follow` | `web/js/pages/follow.js` |
+| Settings Screen | 我的 / 设置 | `settings` | `web/js/pages/settings.js` |
+| Category Rooms Screen | 分区直播 | `categoryRooms` | `web/js/pages/category-rooms.js` |
+| Search Screen | 搜索页 | `search` | `web/js/pages/search.js` |
+| Room Screen | 直播间 | `room` | `web/js/pages/room.js` |
+
+> 「分区直播」指某个二级分类下的直播间列表，不是「视频流」。历史文档里出现过的「分区视频流」一律按这个改。
+
+## 5. 区域 Region
+
+### 5.1 Home Screen
+
+| 英文名 | 中文叫法 | 代码定位 |
+| --- | --- | --- |
+| Status Line | 状态行 | `.home-status`：状态灯 + 平台名 + 失败重试 |
+| Sort Toggle | 排序切换 | `.sort`（按人气排序） |
+| Home Grid | 推荐网格 | `.room-grid` |
+| Home Tail | 尾部区 | `.home-tail`：spinner / 加载更多 / 到底提示 / 全屏蔽提示 |
+
+### 5.2 Category Screen
+
+| 英文名 | 中文叫法 | 代码定位 |
+| --- | --- | --- |
+| Bookmarks View | 书签视图 | 分类页默认视图，入口是顶栏的 Bookmarks Tab |
+| Bookmark Card | 书签卡片 | `.fav-icon` `.fav-main` `.fav-name` `.fav-meta` `.fav-remove` |
+| Platform Category View | 平台分类视图 | `.category-section` |
+| Category Section | 分类分组 | `.category-title` + `.category-grid` |
+| Category Item | 分区项 | `.category-item`（图标 + 名称） |
+
+### 5.3 Category Rooms Screen
+
+| 英文名 | 中文叫法 | 代码定位 |
+| --- | --- | --- |
+| Subpage Header | 二级页返回栏 | `subpageHeader()`：返回 + 标题 + 右侧操作 |
+| Rooms Grid | 直播间网格 | `.room-grid`（`.category-rooms-body`） |
+| Tail | 尾部区 | spinner / 加载更多 / 空态 |
+| Floating Refresh | 悬浮刷新 | `#cat-fab`（`.floating-refresh`） |
+| Bookmark Toggle | 分区书签开关 | 顶栏 `bookmark` 图标，选中时 `.is-on` 填实 |
+
+### 5.4 Follow Screen
+
+| 英文名 | 中文叫法 | 代码定位 |
+| --- | --- | --- |
+| Follow Sticky Header | 吸顶头部 | `.follow-sticky` + `.follow-sticky-sentinel` |
+| Follow Toolbar | 标签工具行 | `.follow-toolbar`：标签、计数、模式 |
+| Follow Card | 关注卡片 | `.follow-card` |
+| Tag Picker | 标签选择 | `.tag-picker-*` |
+| Tag Manager Dialog | 标签管理弹窗 | `openModal({ title: '标签管理' })` |
+| Remove Button | 取关按钮 | `.remove-btn`，先弹 Confirm Dialog |
+
+### 5.5 Search Screen
+
+| 英文名 | 中文叫法 | 代码定位 |
+| --- | --- | --- |
+| Search Row | 搜索行 | `.search-top` / `.search-row` / `.search-bar` |
+| Type Switch | 搜索类型 | `.search-type`（直播间 / 主播） |
+| Search Tabs | 平台切换 | `.search-tabs` |
+| Search Body | 结果区 | `.search-body` |
+| Anchor Row | 主播行 | `.anchor-*`（主播搜索结果） |
+
+> 搜索页不提供 Block Button：被屏蔽的主播要能在这里找回来。
+
+### 5.6 Settings Screen
+
+| 英文名 | 中文叫法 | 代码定位 |
+| --- | --- | --- |
+| Settings Shell | 设置外壳 | `.settings-shell` |
+| Profile Row | 头像行 | `.profile-row`（logo、昵称、箭头） |
+| Group List | 分组列表 | `.settings-list` + `SETTINGS_GROUPS` |
+| Settings Frame | 两栏框架 | `.settings-frame`（宽屏） |
+| Side Nav | 分区侧栏 | `.side-nav` `.side-item` |
+| Pane Head | 内容区标题栏 | `.pane-head`：返回 + 标题 |
+| Section Pane | 分区内容 | `.settings-pane` / `.settings-content` |
+| Setting Row | 设置行 | 标题 + 说明 + 右侧控件 |
+| Setting Info | 只读信息行 | `setting-info`（不可点，展示数值） |
+| Action Card | 操作卡片 | `.settings-action-card` |
+| Danger Action Card | 危险操作卡片 | `.settings-action-card.danger` |
+| Pill Note | 说明胶囊 | `.pill-note`（图标 + 一段说明） |
+
+### 5.7 Room Screen
+
+见 [§8](#8-直播间层-room-layer)。
+
+## 6. 组件 Component
+
+| 英文名 | 中文叫法 | 代码定位 | 备注 |
+| --- | --- | --- | --- |
+| Room Card | 直播卡片 | `roomCard()` | 首页、分区直播共用 |
+| Cover | 封面 | `.cover` / `.cover-img` / `.cover-fallback` | 加载失败走 fallback 底色 + 标题 |
+| Cover Badge | 封面角标 | `.live-badge` | 平台图标，兼作开播状态 |
+| Block Button | 屏蔽按钮 | `.cover-block` | 圆圈斜杠；点击先弹 Confirm Dialog |
+| Room Title | 卡片标题 | `.room-title` | |
+| Room Meta | 卡片信息行 | `.room-meta`：头像 + 主播名 + 在线人数 | |
+| Card Enter | 入场动画 | `.card-enter` + `--card-delay` | 只播一次 |
+| Card Leave | 退场动画 | `.card-leave` | 屏蔽后原地淡出 |
+| Skeleton Grid | 骨架网格 | `skeletonGrid()` | |
+| Spinner | 转圈 | `spinner()` | |
+| Load More | 加载更多 | `loadMore()` | |
+| List End | 到底提示 | `.list-end` | |
+| Empty State | 空态 | `emptyState()` | 图标 + 标题 + 说明 + 可选按钮；`compact` 为紧凑版 |
+| Page Error | 错误块 | `.page-error` | 文案 + 重试 |
+| Toast | 轻提示 | `toast()` | info / success / error 三色，右下（移动端居中偏下） |
+| Search Hint | 计数提示 | `.search-hint` | 「共 N 位主播被屏蔽」这类 |
+| Avatar | 头像 | `avatarHtml()` | 无图时按名字生成 |
+| Platform Icon | 平台图标 | `platformIcon()` | |
+| Switch | 开关 | `.switch` | |
+| Radio Group | 单选组 | `radioGroup` / `.chip` | |
+| Stepper | 步进器 | `.stepper` + `.stepper-value` | |
+| Picker Row | 选项行 | `.chat-setting-select` | 点开是 Choice Menu |
+
+## 7. 弹层 Overlay
+
+| 英文名 | 中文叫法 | 代码定位 | 说明 |
+| --- | --- | --- | --- |
+| Modal | 通用弹窗 | `openModal()`，`.modal-overlay` / `.modal` | 标题 + 副标题 + 内容 + 动作区 |
+| Modal Head | 弹窗头部 | `.modal-head` | 含右上关闭按钮 |
+| Modal Body | 弹窗内容 | `.modal-body` | |
+| Modal Actions | 弹窗动作区 | `.modal-actions` | 右侧对齐，主按钮最右 |
+| Confirm Dialog | 二次确认 | `confirmDialog()` | 宽 400；`danger` 时确认按钮填红 |
+| Prompt Dialog | 输入弹窗 | `promptDialog()` | 带单行输入框，自动聚焦 |
+| Menu | 悬浮菜单 | `openMenu()`，`.menu` / `.menu-item` / `.menu-sep` | 锚点定位，超出视口会翻转 |
+| Choice Menu | 选择菜单 | `openMenu()` + `active` | 当前项打勾，用于清晰度、线路、字体等 |
+| Font Picker | 字体选择器 | `openFontPicker()`，`.font-picker` | 搜索 + 列表预览 |
+| Block Keywords Dialog | 关键词屏蔽弹窗 | `openBlockKeywordsDialog()` | 增删关键词列表 |
+| Tag Picker | 标签选择弹窗 | Follow Screen 内 | 勾选标签 |
+| Login Dialog | 登录弹窗 | `settings/account.js` | 扫码 / Cookie 两种方式 |
+| Room Info Dialog | 房间信息弹窗 | `menus.js` `showRoomInfo` | 信息表 |
+| Playback Stats Dialog | 播放统计弹窗 | `menus.js` `showPlaybackStats` | 每秒刷新 |
+| Danmaku Perf Float | 弹幕性能浮层 | `.perf-float` | 可拖动、可关闭，不遮遮罩层 |
+| Disclaimer Dialog | 免责声明弹窗 | `app.js` | 首次启动，一次性 |
+| Color Picker Dialog | 自定义主题色 | `settings.js` `自定义主题色` | 外观分区内 |
+
+**层级规则**：Modal 之上再开 Menu 时，Menu 挂进最上层 Modal（`menuRoot()`），否则会被遮罩压住。
+`dismissOverlays()` 一次性关掉当前所有弹层，返回键与页面切换都走它。
+
+## 8. 直播间层 Room Layer
+
+### 8.1 舞台 Stage
+
+| 英文名 | 中文叫法 | 代码定位 |
+| --- | --- | --- |
+| Stage | 舞台 | `.stage` / `#stage` |
+| Stage Background | 舞台底色 | `.stage-bg` |
+| Danmaku Layer | 弹幕层 | `.danmaku-layer`（canvas 或 DOM 后端） |
+| SC Float Layer | SC 浮层 | `.sc-float-layer` / `.sc-float` |
+| Stage Hint | 舞台提示 | `.stage-hint`（读取房间、错误、重连） |
+| Gesture Dim | 手势遮罩 | `.gesture-dim`（拖动亮度/音量时的压暗） |
+| Gesture HUD | 手势读数 | `.gesture-hud` |
+| Audio-only Badge | 纯音频标记 | `#audio-only-badge`，点一下恢复画面 |
+| PiP Close | 小窗关闭 | `#pip-close` |
+| Secondary Player | 第二路画面 | `#player-b`（同屏播放时的 B 路） |
+
+### 8.2 房间头部与底栏
+
+| 英文名 | 中文叫法 | 代码定位 |
+| --- | --- | --- |
+| Room Topbar | 房间头部 | `.room-topbar`：返回 + 标题 + 关注/分享/更多 |
+| Room Heading | 房间标题区 | `.room-heading`（标题 + 副信息） |
+| Follow Button | 关注按钮 | `#room-follow` / `#chat-follow` / `#footer-follow` |
+| Share Button | 分享按钮 | `#room-share` / `#footer-share`（复制直播间链接） |
+| More Button | 更多按钮 | `#room-more`，打开 Menu |
+| Room Footer | 房间底栏 | `.room-footer`：刷新 / 关注 / 标签 / 分享 |
+
+### 8.3 播放控制
+
+| 英文名 | 中文叫法 | 代码定位 |
+| --- | --- | --- |
+| Player Controls | 控制条 | `.player-controls` |
+| Controls Left / Mid / Right | 控制条三段 | `.pc-left` / `.pc-mid` / `.pc-right` |
+| Volume Pop | 音量浮层 | `.volume-pop`（桌面 hover、移动端按钮上方） |
+| Player Clock | 时间 | `#player-clock` |
+| Quality Button | 清晰度 | `#ctrl-quality` → Choice Menu |
+| Line Button | 线路 | `#ctrl-line` → Choice Menu |
+| Danmaku Toggle | 弹幕开关 | `#ctrl-danmaku` |
+| Settings Button | 房间设置入口 | `#ctrl-settings` → Menu |
+| PiP Button | 画中画 | `#ctrl-pip` |
+| Fullscreen Button | 全屏 | `#ctrl-fullscreen` |
+| Live Progress | 直播进度条 | `.live-progress` |
+
+### 8.4 聊天区 Chat Panel
+
+| 英文名 | 中文叫法 | 代码定位 |
+| --- | --- | --- |
+| Chat Panel | 聊天区 | `.room-chat` |
+| Chat Resizer | 拖宽手柄 | `.chat-resizer`（桌面） |
+| Chat Head | 聊天区头部 | `.chat-head`（头像、名称、统计、收起） |
+| Chat Stats | 房间统计 | `.chat-head-stats`（贵宾、钻粉） |
+| Chat Tabs | 聊天区标签 | `.chat-tabs`：聊天 / SC / 关注 / 设置 |
+| Chat Status Bar | 弹幕连接状态 | `.chat-status`（`is-connecting` / `is-connected` / `is-failed`） |
+| Chat List | 消息列表 | `.chat-list` |
+| Chat Pane | 消息内容层 | `.chat-pane`（翻页时只平移这一层） |
+| Chat Row | 单条消息 | 用户名 + 内容 + 时间 |
+| Composer | 弹幕输入条 | `.chat-composer` / `.chat-input` / `.chat-send` |
+| To Bottom | 回到底部 | `#chat-to-bottom` |
+| Chat Expand | 展开聊天区 | `#chat-expand`（收起后的浮起按钮） |
+| SC Pane | SC 面板 | `.sc-history-*`、`.sc-card-*`；有「进行中 / 历史」两视图 |
+| SC Card | SC 卡片 | `.sc-card-head` / `.sc-price` / `.sc-card-text` |
+| Follow Info Pane | 关注信息面板 | `chat-tabs.js` 的关注 tab |
+| Room Settings Pane | 房间设置面板 | `chat-tabs.js` 的设置 tab（弹幕 / 屏蔽 / 聊天区） |
+
+### 8.5 房间弹层与浮层
+
+| 英文名 | 中文叫法 | 实现 |
+| --- | --- | --- |
+| Room More Menu | 房间「更多」菜单 | `menus.js` 的 `openMenu` |
+| Room Settings Menu | 房间设置入口菜单 | `#ctrl-settings` 弹出的菜单 |
+| Timer Menu | 定时关闭菜单 | 「定时关闭」子项 |
+| Room Info Dialog | 房间信息 | `showRoomInfo` |
+| Playback Stats Dialog | 播放统计 | `showPlaybackStats` |
+| Danmaku Perf Float | 弹幕性能浮层 | `showDanmakuStats`，可拖动 |
+| Dual Panel | 同屏播放面板 | `.dual-block`（第二路地址、音量、偏移） |
+| Delay Panel | 延迟播放面板 | `delay.js` 的 `.dual-block` 变体 |
+| Danmaku Source Menu | 弹幕来源菜单 | `danmaku-source.js` |
+
+## 9. 设置页分区 Settings Section
+
+`routeParams.section` 的取值，也是 `SETTINGS_GROUPS` 的 key。
+
+| key | 英文名 | 中文叫法 | 分组 |
+| --- | --- | --- | --- |
+| `appearance` | Appearance Section | 外观设置 | 通用 |
+| `home` | Home Section | 主页设置 | 通用 |
+| `playback` | Playback Section | 播放与直播 | 直播 |
+| `danmaku` | Danmaku Section | 弹幕与聊天区设置 | 直播 |
+| `follow` | Follow Section | 关注设置 | 直播 |
+| `link` | Link Section | 链接解析 | 直播 |
+| `history` | History Section | 观看记录 | 数据 |
+| `blocked` | Blocked Section | 屏蔽设置 | 数据 |
+| `account` | Account Section | 账号管理 | 数据 |
+| `sync` | Sync Section | 数据同步 | 数据 |
+| `other` | Other Section | 其他设置 | 应用 |
+| `about` | About Section | 关于 Starveil | 应用 |
+| `licenses` | Licenses Section | 许可与致谢 | 挂在 `about` 下 |
+| `disclaimer` | Disclaimer Section | 免责声明 | 挂在 `about` 下 |
+
+> 宽屏是两栏（Side Nav + Section Pane），窄屏是单栏列表点进去（整页换成该分区）。
+> 分区不是独立路由，仍在 `settings` 下，所以 `SECTION_PARENT` 决定返回去哪。
+
+## 10. 同步页 Sync
+
+| 英文名 | 中文叫法 | 代码定位 |
+| --- | --- | --- |
+| Sync Form | 同步表单 | `.sync-form` |
+| Content Toggle List | 内容开关列表 | `.sync-toggles` / `.sync-toggle` |
+| Scope Note | 范围提示 | `.pill-note` / `.warn`：这次会带走什么、跳过什么 |
+| WebDAV Field | WebDAV 配置 | `.sync-field`（地址 / 账号 / 口令 / 测试） |
+| Backup Actions | 备份动作 | 导出整包、导入整包 |
+| LAN Section | 局域网同步 | `.lan-self` / `.lan-peers` / `.lan-manual` |
+| Self Card | 本机卡片 | `.lan-self-line`（本机地址与开关） |
+| Peer Card | 对端卡片 | `.lan-peer-*`（发现到的设备、推 / 拉） |
+| Manual Join | 手动连接 | `.lan-manual`（输入对端地址） |
+| LAN Empty | 无设备提示 | `.lan-empty` |
+
+七个内容开关（顺序即界面顺序）：
+
+| 开关 | 设置键 | 带走什么 |
+| --- | --- | --- |
+| Sync Follows & Bookmarks | `sync.includeFollows` | 关注列表 + 分类书签（同一个开关） |
+| Sync History & Stats | `sync.includeHistory` | 观看记录与统计 |
+| Sync Danmaku Display | `sync.includeDanmaku` | 弹幕显示设置 |
+| Sync Shielded Words | `sync.includeShield` | 屏蔽词 |
+| Sync Blocked Streamers | `sync.includeBlocked` | 屏蔽主播名单 |
+| Sync Skin & Appearance | `sync.includeAppearance` | 皮肤与高级外观 |
+| Sync Login (Cookie) | `sync.includeAccounts` | 各平台登录信息 |
+
+## 11. 旧叫法对照
+
+| 旧叫法 | 现在叫什么 | 说明 |
+| --- | --- | --- |
+| 分区视频流 | Category Rooms Screen（分区直播） | 「视频流」指的是 stream，这里是直播间列表 |
+| 常看 | Bookmarks（书签） | 功能与文案都已改，别再混用 |
+| 收藏按钮（卡片右上角） | Block Button（屏蔽按钮） | 语义从「收藏关注」改成「屏蔽」 |
+| 弹幕设置浮层 | Room Settings Pane（房间设置面板） | 是聊天区里的一个 tab，不是浮层 |
+| 分享弹窗 | Share Button | 实际是复制链接 + Toast，没有弹窗 |
+| 顶部导航 | Topbar（顶栏） / Rail（侧栏） | 两者不是一回事，按位置分开叫 |
+| 我的 | Settings Screen | 路由是 `settings`；「我的」只是 Rail 上那一项的名字 |
+
+## 12. 代码定位速查
+
+| 想改什么 | 去哪 |
+| --- | --- |
+| 外壳结构与顶栏 | `web/index.html`、`web/js/app.js`、`web/css/styles.css` |
+| 页面路由与切换 | `web/js/app.js`（`PAGES`） |
+| 页面释放与缓存 | `web/js/page-cache.js` |
+| 卡片、弹窗、提示、空态、菜单 | `web/js/ui.js` |
+| 屏蔽名单读写 | `web/js/blocked.js` |
+| 设置页骨架与分组 | `web/js/pages/settings.js`、`web/js/pages/settings/shared.js` |
+| 同步包与同步页 | `web/js/sync/bundle.js`、`web/js/sync/ui.js` |
+| 直播间骨架 | `web/js/room/frame.js` |
+| 直播间各面板 | `web/js/room/*.js` |
+| 皮肤变量 | `web/skins/<id>/skin.css`、`web/skins/base.css` |
+| 组件吃哪些变量 | [skin-components.md](skin-components.md) |
