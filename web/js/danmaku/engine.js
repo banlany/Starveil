@@ -79,27 +79,21 @@ export function createEngine({ backend, tex, scheduler, config = null, bodyFont 
   /// 重复弹幕合并：合并键 → 屏上那条。条目离场或窗口过期就摘掉，下次从 ×1 重新计。
   const merges = new Map();
 
-  /// 合并窗口（毫秒），取设置的「过滤窗口」。
-  function mergeWindowMs() {
-    return Math.max(1, Number(settings.dedupeWindow) || 10) * 1000;
-  }
-
-  /// 这条还能接新计数：排队的等满等待上限，上屏的按离场时间。
+  /// 这条还能接新计数：排队的等满等待上限，上屏的看是否还在屏上。
+  /// 合并只由在屏时长决定，判定窗口仅作用于重复过滤。
   function mergeable(item) {
     if (!item.born) return clock - (item.at || clock) <= scheduler.state.maxWait;
     return item.exitAt > clock;
   }
 
-  /// 命中窗口内同一条：计数加一，返回 true。
+  /// 命中屏上同一条：计数加一，返回 true。
   function mergeInto(key) {
     const item = merges.get(key);
     if (!item) return false;
-    const at = item.mergeAt || item.at || clock;
-    if (!mergeable(item) || clock - at >= mergeWindowMs()) {
+    if (!mergeable(item)) {
       merges.delete(key);
       return false;
     }
-    item.mergeAt = clock;
     item.count = Math.min(COUNT_MAX, item.count + 1);
     return true;
   }
@@ -261,7 +255,6 @@ export function createEngine({ backend, tex, scheduler, config = null, bodyFont 
       countDrawn: 1,
       countW: size.w - baseSize.w,
       mergeKey,
-      mergeAt: 0,
       // 以下字段在分配轨道时写入。
       W: 0,
       v: 0,
@@ -385,7 +378,6 @@ export function createEngine({ backend, tex, scheduler, config = null, bodyFont 
       if (settings.merge && message.mergeKey && mergeInto(message.mergeKey)) return;
       const item = createItem(message);
       if (!item) return;
-      item.mergeAt = clock;
       scheduler.push(item, clock);
       if (item.mergeKey) {
         merges.set(item.mergeKey, item);

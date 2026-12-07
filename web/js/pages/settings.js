@@ -1111,11 +1111,13 @@ function detailSections(key, ctx, repaint) {
               type: 'switch',
               key: 'danmaku.merge',
               title: '重复弹幕合并',
-              desc: '同一条弹幕在窗口内只上一次屏，尾部标 ×N，离开屏幕后重新计数；开启时不丢弃条目，过滤步长不生效',
+              desc: '同一条弹幕在屏上只留一条，尾部标 ×N 并随新消息增长，离开屏幕后从 ×1 重新计数；开启时不丢弃条目，判定窗口与过滤步长都不生效',
             },
             { type: 'switch', key: 'danmaku.dedupe', title: '重复过滤', desc: '窗口内重复到第 N 条起直接丢弃，不上屏' },
             { type: 'select', key: 'danmaku.dedupeMode', title: '判定模式', valueMap: { content: '按内容', user: '按用户', strict: '刷屏严格' } },
-            presetRow('danmaku.dedupeWindow', '判定窗口', DANMAKU_PRESETS.dedupeWindow, (value) => `${value} 秒`, '重复判定的时间范围，超出后重新计数'),
+            getSetting('danmaku.merge')
+              ? { type: 'info', title: '判定窗口', desc: '重复合并按弹幕在屏时长计数，离开屏幕后从 ×1 重新开始；这一项只对重复过滤生效', value: '不影响合并' }
+              : presetRow('danmaku.dedupeWindow', '判定窗口', DANMAKU_PRESETS.dedupeWindow, (value) => `${value} 秒`, '重复判定的时间范围，超出后重新计数'),
             getSetting('danmaku.merge')
               ? { type: 'info', title: '过滤步长', desc: '重复合并开启时不再丢弃条目，这一项不生效', value: '已停用' }
               : presetRow('danmaku.dedupeStep', '过滤步长', DANMAKU_PRESETS.dedupeStep, (value) => `${value}`, '窗口内重复到第几条开始丢，2 表示第二条就丢，后面的也一起丢'),

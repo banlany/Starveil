@@ -67,7 +67,8 @@ cargo tauri build --no-bundle      # 产物：target/release/starveil.exe
   **同屏播放**（B 铺满画面、当前房间缩为小窗，可互换主次）。
 - **弹幕**：Canvas 2D / WebGPU 渲染 + 按像素区间避让（Worker + 离屏画布、位图缓存与包围盒裁剪），
   支持颜色、字号、粗细、字体、不透明度、描边、显示区域、行数、五档滚动速度、帧率上限、
-  重复过滤与关键词屏蔽；性能档位（平衡 / 流畅 / 极速）。亚像素渲染让高刷屏上的运动连续；
+  重复过滤、重复合并与关键词屏蔽；合并开启时同一条弹幕在屏上只留一条，尾部标 ×N 并随新消息增长，
+  离开屏幕后从 ×1 重新计数。性能档位（平衡 / 流畅 / 极速）。亚像素渲染让高刷屏上的运动连续；
   性能浮窗分「流畅度」（出帧达成率、卡顿丢时）与「拥塞程度」（近 5 秒延迟 / 丢弃）两组，
   并给出屏幕刷新率与出帧率对照；出帧节拍类读数只作参考。
   大表情按 1 ~ 5 行显示并按实际占用轨道避让。弹幕流与直播流互相独立，
@@ -76,9 +77,9 @@ cargo tauri build --no-bundle      # 产物：target/release/starveil.exe
   底部控制条为三段式（音量 · 时间 / 画质 / 线路 / 弹幕 / 设置 · 全屏），窄屏按优先级收起；
   单击唤出控件；快捷键与触屏手势见 [快速开始](#快速开始)。
 - **首页 / 分类 / 搜索**：封面卡网格（平台角标、标题、主播、人气）与「加载更多」；
-  分类页一级分区 + 二级图标网格，二级分区可加入书签（本机保存，随同步包导出）；
-  搜索支持关键词、房间号、直播间链接与主播模式。
-- **关注**：关注 / 取关、标签分组、按直播状态或平台筛选、网格 / 列表切换、
+  分类页一级分区 + 二级图标网格，二级分区可加入书签，书签页按平台分组并显示分区图标，
+  随本机备份与同步包导出；搜索支持关键词、房间号、直播间链接与主播模式。
+- **关注**：关注 / 取关、标签管理（刷新按钮右侧）、按直播状态或平台筛选、网格 / 列表切换、
   按进房热度排序、导入导出。
 - **观看记录与统计**：记录 / 统计两个视图，统计按本周 / 本月 / 今年 / 全部聚合，
   给出总时长、次数、主播数、日均与主播时长排行。
@@ -101,17 +102,13 @@ cargo tauri build --no-bundle      # 产物：target/release/starveil.exe
 
 ## 截图
 
-| 首页 | 分类 | 分类房间列表 |
+| 首页 | 分类书签 | 直播间 |
 | --- | --- | --- |
-| ![首页](docs/img/home.png) | ![分类](docs/img/category.png) | ![分类房间列表](docs/img/category-rooms.png) |
+| ![首页](docs/img/home.png) | ![分类书签](docs/img/bookmark.png) | ![直播间](docs/img/room.png) |
 
-| 直播间 | 关注 | 设置 |
+| 关注 | 搜索 | 我的 |
 | --- | --- | --- |
-| ![直播间](docs/img/room.png) | ![关注](docs/img/following.png) | ![设置](docs/img/setting.png) |
-
-| 搜索 | 标题栏（深色） | 标题栏（浅色） |
-| --- | --- | --- |
-| ![搜索](docs/img/search.png) | ![深色](docs/img/dark.png) | ![浅色](docs/img/light.png) |
+| ![关注](docs/img/following.png) | ![搜索](docs/img/searching.png) | ![我的](docs/img/user.png) |
 
 > 图片可能过期，请以实际为准
 
@@ -122,7 +119,7 @@ cargo tauri build --no-bundle      # 产物：target/release/starveil.exe
 | 外壳 | Tauri 2 | Windows 用 WebView2，Android 用系统 WebView |
 | 界面 | HTML / CSS / ES Modules | 无构建步骤，改完刷新即可 |
 | 播放 | mpegts.js / hls.js | FLV over MSE 与 HLS |
-| 弹幕 | 自研引擎 | Canvas 2D / WebGPU，按像素区间避让，亚像素渲染 |
+| 弹幕 | 自研引擎 | Canvas 2D / WebGPU，按像素区间避让，亚像素渲染，重复合并 |
 | 协议层 | Rust `live_core` | 五站详情、取流、推荐、分类、搜索、弹幕 |
 | 流代理 | 内置 `127.0.0.1` 转发 | 补齐 CDN 需要的 Referer / CORS，到期换上游不断流 |
 
@@ -186,6 +183,7 @@ Starveil/
 │  ├─ skins/                base.css 派生层、motion.css、<id>/skin.css
 │  ├─ js/
 │  │  ├─ app.js             路由与页面外壳
+│  │  ├─ page-cache.js      页面释放与缓存：资源页按内存等级保留，其余离开即释放
 │  │  ├─ api / store / ui / icons / motion / tooltip / titlebar / log.js
 │  │  ├─ pages/             一级页面；pages/settings/ 拆分设置分区
 │  │  ├─ room/              直播间按域拆分：frame / playback / chat-core / chat-window /

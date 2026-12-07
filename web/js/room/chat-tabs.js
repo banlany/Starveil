@@ -251,9 +251,9 @@ export function registerChatTabs(S) {
         <div class="chat-setting-row"><span>重复过滤</span><button class="switch" id="cs-dedupe" aria-checked="${config.dedupe}"></button></div>
         <div class="chat-setting-row"><span>重复合并</span><button class="switch" id="cs-merge" aria-checked="${config.merge}"></button></div>
         <div class="chat-setting-row"><span>判定模式</span>${picker('cs-dedupe-mode', 'dedupeMode', fixedChoices([['content', '按内容'], ['user', '按用户'], ['strict', '刷屏严格']], config.dedupeMode), false)}</div>
-        <div class="chat-setting-row"><span>判定窗口</span>${picker('cs-dedupe-window', 'dedupeWindow', presetChoices(CS_PRESETS.dedupeWindow, config.dedupeWindow, (value) => `${value} 秒`))}</div>
+        <div class="chat-setting-row" id="cs-dedupe-window-row"><span>判定窗口</span>${picker('cs-dedupe-window', 'dedupeWindow', presetChoices(CS_PRESETS.dedupeWindow, config.dedupeWindow, (value) => `${value} 秒`))}</div>
         <div class="chat-setting-row" id="cs-dedupe-step-row"><span>过滤步长</span>${picker('cs-dedupe-step', 'dedupeStep', presetChoices(CS_PRESETS.dedupeStep, config.dedupeStep, (value) => `${value} 条`))}</div>
-        <p class="chat-settings-note">「重复过滤」按步长丢弃，开合并则改为只保留一条并在尾部标 ×N，此时过滤步长不生效；判定模式与判定窗口由两者共用。</p>
+        <p class="chat-settings-note">「重复过滤」按步长丢弃，窗口内重复到第 N 条起不再上屏。「重复合并」改为屏上只留一条并在尾部标 ×N，计数按这条弹幕的在屏时长走，离开屏幕后从 ×1 重新开始；此时判定窗口与过滤步长都不生效。判定模式是两者的判定口径。</p>
       </div>
       <div class="chat-settings-group">
         <h4>SC 设置</h4>
@@ -339,15 +339,17 @@ export function registerChatTabs(S) {
     });
     bindSwitch('cs-dedupe', 'dedupe');
     bindSwitch('cs-merge', 'merge');
-    // 合并开启时过滤步长不生效：整行禁用，菜单不再弹出。
-    const syncStepRow = () => {
-      const row = wrap.querySelector('#cs-dedupe-step-row');
+    // 合并开启时判定窗口与过滤步长都不生效：整行禁用，菜单不再弹出。
+    const syncDedupeRows = () => {
       const off = Boolean(state.settings.danmaku.merge);
-      row.classList.toggle('is-disabled', off);
-      row.setAttribute('aria-disabled', String(off));
+      for (const id of ['#cs-dedupe-window-row', '#cs-dedupe-step-row']) {
+        const row = wrap.querySelector(id);
+        row.classList.toggle('is-disabled', off);
+        row.setAttribute('aria-disabled', String(off));
+      }
     };
-    wrap.querySelector('#cs-merge').addEventListener('click', syncStepRow);
-    syncStepRow();
+    wrap.querySelector('#cs-merge').addEventListener('click', syncDedupeRows);
+    syncDedupeRows();
     const bindPlayerSwitch = (id, key) => {
       const button = wrap.querySelector(`#${id}`);
       button.addEventListener('click', () => {
