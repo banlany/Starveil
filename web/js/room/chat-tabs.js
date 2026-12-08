@@ -220,21 +220,23 @@ export function registerChatTabs(S) {
     const picker = (id, key, choices, numeric = true, scope = 'danmaku') => {
       pickers.push({ id, key, choices, numeric, scope });
       const current = choices.find((item) => item.selected) || choices[0];
-      return `<button type="button" class="chat-setting-select" id="${id}" data-value="${escapeHtml(String(current.value))}" aria-haspopup="menu"><span class="chat-setting-value">${escapeHtml(current.label)}</span>${icon('chevronDown', 13)}</button>`;
+      return `<button type="button" class="chat-setting-select" id="${id}" data-value="${escapeHtml(String(current.value))}" aria-haspopup="menu"><span class="chat-setting-value">${escapeHtml(current.label)}</span>${icon('chevron', 13)}</button>`;
     };
 
     wrap.innerHTML = `
       <div class="chat-settings-group">
         <h4>弹幕与聊天区</h4>
         <div class="chat-setting-row"><span>弹幕开关</span><button class="switch" id="cs-enabled" aria-checked="${S.session.danmakuEnabled}"></button></div>
+        <div class="chat-setting-desc">修改立即保存并作用于当前弹幕；轨道按实际位置避让，不叠字。</div>
         <div class="chat-setting-row"><span>本地弹幕</span><button class="switch" id="cs-local" aria-checked="${config.localSend === true}"></button></div>
+        <div class="chat-setting-desc">打开后所有平台的聊天栏底部都有输入框，发出的内容只在本机显示，不会发到平台。</div>
         <div class="chat-setting-row"><span>弹幕表情</span><button class="switch" id="cs-emoji" aria-checked="${config.emoji !== false}"></button></div>
         <div class="chat-setting-row"><span>大表情大小</span>${picker('cs-big-emoji', 'bigEmojiLines', presetChoices(CS_PRESETS.bigEmoji, config.bigEmojiLines, (value) => `${value} 行`))}</div>
         <div class="chat-setting-row"><span>不透明度</span>${picker('cs-opacity', 'opacity', presetChoices(CS_PRESETS.opacity, config.opacity, (value) => `${value}%`))}</div>
         <div class="chat-setting-row"><span>显示区域</span>${picker('cs-area', 'area', presetChoices(CS_PRESETS.area, config.area, (value) => `${value}%`))}</div>
         <div class="chat-setting-row"><span>显示行数</span>${picker('cs-lines', 'lines', presetChoices(CS_PRESETS.lines, config.lines, (value) => `${value} 行`))}</div>
         <div class="chat-setting-row"><span>字体大小</span>${picker('cs-font', 'font', presetChoices(CS_PRESETS.font, config.font, (value) => `${value} px`))}</div>
-        ${IS_MOBILE ? '' : `<div class="chat-setting-row"><span>字体</span><button type="button" class="chat-setting-select" id="cs-font-family" aria-haspopup="dialog"><span class="chat-setting-value"${config.fontFamily ? ` style="font-family:'${escapeHtml(config.fontFamily)}'"` : ''}>${escapeHtml(config.fontFamily || '跟随界面')}</span>${icon('chevronDown', 13)}</button></div>`}
+        ${IS_MOBILE ? '' : `<div class="chat-setting-row"><span>字体</span><button type="button" class="chat-setting-select" id="cs-font-family" aria-haspopup="dialog"><span class="chat-setting-value"${config.fontFamily ? ` style="font-family:'${escapeHtml(config.fontFamily)}'"` : ''}>${escapeHtml(config.fontFamily || '跟随界面')}</span>${icon('chevron', 13)}</button></div>`}
         <div class="chat-setting-row"><span>字体粗细</span>${picker('cs-weight', 'weight', fixedChoices([[300, '极细'], [400, '很细'], [500, '正常'], [600, '小粗'], [700, '偏粗'], [800, '很粗'], [900, '极粗']], config.weight))}</div>
         <div class="chat-setting-row"><span>滚动速度</span>${picker('cs-speed', 'speed', fixedChoices(DANMAKU_SPEED_OPTIONS.map(({ value, label }) => [value, label]), config.speed), false)}</div>
         <div class="chat-setting-row"><span>弹幕描边</span><button class="switch" id="cs-stroke" aria-checked="${config.stroke}"></button></div>
@@ -242,28 +244,33 @@ export function registerChatTabs(S) {
         <div class="chat-setting-row"><span>顶部边距</span>${picker('cs-safe-top', 'safeTop', presetChoices(CS_PRESETS.safe, config.safeTop, (value) => `${value} px`))}</div>
         <div class="chat-setting-row"><span>底部边距</span>${picker('cs-safe-bottom', 'safeBottom', presetChoices(CS_PRESETS.safe, config.safeBottom, (value) => `${value} px`))}</div>
         <div class="chat-setting-row"><span>性能档位</span>${picker('cs-perf', 'perf', fixedChoices(PERF_OPTIONS.map((option) => [option.value, option.label]), config.perf), false)}</div>
+        <div class="chat-setting-desc">切换档位会重建渲染器，屏上的弹幕会被清掉。</div>
         <div class="chat-setting-row"><span>帧率上限</span>${picker('cs-fps', 'fps', fixedChoices(FPS_OPTIONS.map((option) => [option.value, option.label]), config.fps))}</div>
-        <p class="chat-settings-note">修改会立即保存并作用于当前弹幕；弹幕轨道按实际位置避让，不叠字。切换性能档位会重建渲染器，屏上的弹幕会被清掉。「本地弹幕」打开后所有平台的聊天栏底部都有输入框，发出的内容只在本机显示，不会发到平台，其他人看不到。</p>
       </div>
       <div class="chat-settings-group">
         <h4>屏蔽设置</h4>
         <div class="chat-setting-row"><span>启用屏蔽</span><button class="switch" id="cs-block" aria-checked="${config.block}"></button></div>
         <div class="chat-setting-row clickable" id="cs-block-keywords-row"><span>关键词屏蔽</span><button type="button" class="chat-setting-select" id="cs-block-keywords"><span class="chat-setting-value"></span>${icon('chevron', 13)}</button></div>
         <div class="chat-setting-row"><span>重复过滤</span><button class="switch" id="cs-dedupe" aria-checked="${config.dedupe}"></button></div>
+        <div class="chat-setting-desc">按步长丢弃：窗口内重复到第 N 条起不再上屏。</div>
         <div class="chat-setting-row"><span>重复合并</span><button class="switch" id="cs-merge" aria-checked="${config.merge}"></button></div>
+        <div class="chat-setting-desc">屏上只留一条，尾部标 ×N，计数按这条弹幕的在屏时长走，离开屏幕后从 ×1 重新开始；此时判定窗口与过滤步长都不生效。</div>
         <div class="chat-setting-row"><span>判定模式</span>${picker('cs-dedupe-mode', 'dedupeMode', fixedChoices([['content', '按内容'], ['user', '按用户'], ['strict', '刷屏严格']], config.dedupeMode), false)}</div>
+        <div class="chat-setting-desc">重复过滤与重复合并共用的判定口径。</div>
         <div class="chat-setting-row" id="cs-dedupe-window-row"><span>判定窗口</span>${picker('cs-dedupe-window', 'dedupeWindow', presetChoices(CS_PRESETS.dedupeWindow, config.dedupeWindow, (value) => `${value} 秒`))}</div>
         <div class="chat-setting-row" id="cs-dedupe-step-row"><span>过滤步长</span>${picker('cs-dedupe-step', 'dedupeStep', presetChoices(CS_PRESETS.dedupeStep, config.dedupeStep, (value) => `${value} 条`))}</div>
-        <p class="chat-settings-note">「重复过滤」按步长丢弃，窗口内重复到第 N 条起不再上屏。「重复合并」改为屏上只留一条并在尾部标 ×N，计数按这条弹幕的在屏时长走，离开屏幕后从 ×1 重新开始；此时判定窗口与过滤步长都不生效。判定模式是两者的判定口径。</p>
       </div>
       <div class="chat-settings-group">
         <h4>SC 设置</h4>
         <div class="chat-setting-row"><span>到期自动消失</span><button class="switch" id="cs-sc-auto" aria-checked="${state.settings.player.superChatAutoRemove}"></button></div>
         <div class="chat-setting-row"><span>左下角浮动显示</span><button class="switch" id="cs-sc-float" aria-checked="${state.settings.player.superChatOverlay}"></button></div>
+        <div class="chat-setting-desc">画面上的 × 只撤下那张卡；SC 页签里的 × 会同时撤下并归档。</div>
         <div class="chat-setting-row"><span>浮动卡默认折叠</span><button class="switch" id="cs-sc-fold" aria-checked="${state.settings.player.superChatFold !== false}"></button></div>
+        <div class="chat-setting-desc">只决定新卡的初始状态，两种状态下都能点头部来回切。</div>
         <div class="chat-setting-row"><span>浮动时长均衡</span><button class="switch" id="cs-sc-balance" aria-checked="${state.settings.player.superChatBalance !== false}"></button></div>
+        <div class="chat-setting-desc">开启时按金额独立计时（8 秒～上限，金额越高越久），SC 页签归档不影响它；关掉则跟随平台到期时间。</div>
         <div class="chat-setting-row"><span>最长停留</span>${picker('cs-sc-max', 'superChatMax', fixedChoices(SC_FLOAT_MAX_CHOICES, state.settings.player.superChatMax || SC_FLOAT_MAX_DEFAULT), true, 'player')}</div>
-        <p class="chat-settings-note">「浮动卡默认折叠」只决定新卡的初始状态，两种状态下都能点头部来回切。均衡开启时，画面上的卡按金额独立计时（8 秒～上限，金额越高越久），SC 页签里到期归档不影响它；关掉则跟随平台到期时间。画面上的 × 只撤下那张卡；SC 页签里的 × 会同时撤下画面上的卡并归档。</p>
+        <div class="chat-setting-desc">均衡开启时的计时上限，金额最高的卡也停到这里为止。</div>
       </div>`;
     target.appendChild(wrap);
 

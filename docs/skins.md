@@ -415,7 +415,7 @@ html[data-skin="apple"][data-theme="light"] { /* 一套值 */ }
 
 | 变量 | 作用 | 类型 / 示例 | 必填 |
 | --- | --- | --- | --- |
-| `--room-bg` `--room-panel` `--room-bar` `--room-field` | 房间外壳 / 聊天栏 / 底部动作栏 / 输入框 | `#050507` / `#101015` / `#0b0b0f` / `#1a1a22` | ✓ |
+| `--room-bg` `--room-panel` `--room-bar` | 房间外壳 / 聊天栏 / 底部动作栏 | `#050507` / `#101015` / `#0b0b0f` | ✓ |
 | `--room-line` | 直播间分隔线 | `rgba(255,255,255,.06)` | ✓ |
 | `--room-float-bg` `--room-float-fg` `--room-float-line` `--room-float-shadow` | 聊天栏上的浮层（回到底部） | `rgba(30,32,40,.92)` / `rgba(255,255,255,.86)` / `<color>` / `<shadow>` | ✓ |
 

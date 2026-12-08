@@ -274,6 +274,8 @@
 | SC Card | SC 卡片 | `.sc-card-head` / `.sc-price` / `.sc-card-text` |
 | Follow Info Pane | 关注信息面板 | `chat-tabs.js` 的关注 tab |
 | Room Settings Pane | 房间设置面板 | `chat-tabs.js` 的设置 tab（弹幕 / 屏蔽 / 聊天区） |
+| Setting Row | 设置行 | `.chat-setting-row`：左侧标题不折行，右侧开关或下拉 |
+| Row Description | 行说明 | `.chat-setting-desc`：紧跟在该行下方的小字 |
 
 ### 8.5 房间弹层与浮层
 
@@ -323,8 +325,9 @@
 | WebDAV Field | WebDAV 配置 | `.sync-field`（地址 / 账号 / 口令 / 测试） |
 | Backup Actions | 备份动作 | 导出整包、导入整包 |
 | LAN Section | 局域网同步 | `.lan-self` / `.lan-peers` / `.lan-manual` |
+| Push Mode | 推送形式 | `.lan-mode` + `.lan-mode-hint`：合并 / 覆盖 |
 | Self Card | 本机卡片 | `.lan-self-line`（本机地址与开关） |
-| Peer Card | 对端卡片 | `.lan-peer-*`（发现到的设备、推 / 拉） |
+| Peer Card | 对端卡片 | `.lan-peer-*`（发现到的设备与推送按钮） |
 | Manual Join | 手动连接 | `.lan-manual`（输入对端地址） |
 | LAN Empty | 无设备提示 | `.lan-empty` |
 

@@ -85,9 +85,9 @@
 | 播放控制条 | `.player-controls` | `--media-fade-bottom` `--media-surface` `--media-line` `--media-track` `--media-fg` `--media-fg-muted` |
 | 聊天栏 | `.room-chat` `.chat-tabs` | `--room-panel` `--room-line` `--fg` `--fg-muted`；宽度 `--chat-width`（运行时） |
 | 聊天标签 | `.chat-tab` | `--fg-muted` `--fg` `--accent` `--tab-underline-*` |
-| 聊天输入 | `.chat-input` | `--room-field` `--room-line` `--fg` `--accent` |
-| 设置面板 | `.chat-settings` `.chat-settings-group` | `--card-*` `--room-field` `--room-line` `--radius-xs` `--accent` |
-| 自绘下拉 | `.chat-setting-select` | `--room-field` `--room-line` `--radius-xs` `--fg` |
+| 聊天输入 | `.chat-input` | `--wash-2` `--wash-3` `--line-strong` `--fg` `--accent` |
+| 设置面板 | `.chat-settings` `.chat-settings-group` | `--card-*` `--room-line` `--radius-xs` `--accent` |
+| 自绘下拉 | `.chat-setting-select` | `--muted` `--dim` `--fg` `--row-hover` `--radius-sm` |
 | 底部动作栏 | `.room-actions` | `--room-bar` `--room-line` `--fg-muted` |
 | 音量浮层 | `.volume-pop` | `--media-surface` `--media-line` `--media-shadow` `--media-fg` |
 | 同屏 | `.dual-panel` | `--room-line` `--media-surface` `--media-line`；遮罩 `--mask-solid`（布局） |

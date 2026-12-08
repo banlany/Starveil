@@ -227,8 +227,9 @@ export function describeBundleContents(bundle) {
 }
 
 /// 导入数据并把 Cookie 注回后端；文件导入、WebDAV、局域网三条路共用。
-export async function applyImport(data) {
-  const summary = importData(data);
+/// `mode` 决定多条目数据怎么落地（`merge` 取并集 / `replace` 整份替换），文件与 WebDAV 用缺省的合并。
+export async function applyImport(data, mode = 'merge') {
+  const summary = importData(data, mode);
   for (const platform of summary.accounts || []) {
     const login = loadLogin(platform);
     if (login?.cookie) await api.setCookie(platform, login.cookie).catch(() => {});

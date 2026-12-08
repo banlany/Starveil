@@ -233,8 +233,16 @@ export function paintSync(content, ctx, repaint) {
   lan.className = 'tool-card';
   lan.innerHTML = `
     <h3>局域网同步</h3>
-    <p>同一 Wi-Fi 下打开了本页的设备会自动互相发现。可以直接拉取对方的配置覆盖本机，
-       也可以把自己的配置发过去覆盖对方；数据只在两台设备之间传输。</p>
+    <p>同一 Wi-Fi 下打开了本页的设备会自动互相发现。只能把本机的配置推送给对方，
+       数据只在两台设备之间传输。</p>
+    <div class="lan-mode">
+      <span>推送形式</span>
+      <div class="segmented" id="lan-mode" role="group" aria-label="推送形式">
+        <button type="button" data-mode="merge" class="active">合并</button>
+        <button type="button" data-mode="replace">覆盖</button>
+      </div>
+    </div>
+    <p class="lan-mode-hint" id="lan-mode-hint"></p>
     <div class="lan-self" id="lan-self"></div>
     <div class="lan-peers" id="lan-peers"></div>
     <div class="lan-manual">
@@ -252,21 +260,32 @@ export function paintSync(content, ctx, repaint) {
   const lanPeers = lan.querySelector('#lan-peers');
   const lanState = lan.querySelector('#lan-state');
 
-  // 发现列表每 2 秒刷新，自身数据每 15 秒发布一次。
-  let lastPublish = 0;
-  let busy = false;
+  // 推送形式：合并取并集，覆盖整份替换对方那份。选择只在本次会话里记着。
+  const MODE_HINTS = {
+    merge: '合并：对方的关注、分类书签、屏蔽名单、观看记录、搜索历史、观看统计与屏蔽词与本机取并集，两边独有的都保留。',
+    replace: '覆盖：对方的上述列表被本机的整份替换，对方独有的条目会消失，无法撤销。',
+  };
+  let pushMode = 'merge';
+  const modeHint = lan.querySelector('#lan-mode-hint');
+  const modeButtons = [...lan.querySelectorAll('#lan-mode button')];
+  const paintMode = () => {
+    for (const button of modeButtons) button.classList.toggle('active', button.dataset.mode === pushMode);
+    modeHint.textContent = MODE_HINTS[pushMode];
+  };
+  for (const button of modeButtons) {
+    button.addEventListener('click', () => {
+      pushMode = button.dataset.mode === 'replace' ? 'replace' : 'merge';
+      paintMode();
+    });
+  }
+  paintMode();
+
   /// 本机的同步协议版本，取自 lanSyncStatus；旧版本没有这个字段时按 1 处理。
   let localProtocol = 1;
-  /// 手动填地址连上的设备：广播发现不到它，但要能对它拉取 / 发送。
+  /// 收到配置包时置位，避免 2 秒轮询在确认框上叠出第二个。
+  let busy = false;
+  /// 手动填地址连上的设备：广播发现不到它，但要能对它推送。
   let manualPeers = [];
-  const publish = async () => {
-    try {
-      await api.lanSyncPublish(JSON.stringify(buildBundle()));
-      lastPublish = Date.now();
-    } catch (error) {
-      console.warn('发布本机数据失败', error);
-    }
-  };
 
   const renderPeers = (peers) => {
     // 手动填地址连上的设备不在广播列表里，单独补进来，否则连完看不到按钮。
@@ -300,54 +319,35 @@ export function paintSync(content, ctx, repaint) {
           }
         </div>
         <div class="lan-peer-actions">
-          <button class="btn small" data-act="pull" ${compatible ? '' : 'disabled'}>拉取配置</button>
-          <button class="btn small primary" data-act="push" ${compatible ? '' : 'disabled'}>发送配置</button>
+          <button class="btn small primary" data-act="push" ${compatible ? '' : 'disabled'}>推送配置</button>
         </div>`;
       const peerLabel = peer.name || `${peer.address}:${peer.port}`;
-      row.querySelector('[data-act="pull"]').addEventListener('click', async () => {
-        paintNote(lanState, `正在从「${peerLabel}」拉取配置…`, 'pending');
-        try {
-          const payload = await api.lanSyncPull(peer.address, peer.port, peer.token);
-          if (!payload) throw new Error('浏览器演示模式没有局域网服务');
-          const bundle = JSON.parse(payload);
-          const ok = await confirmDialog({
-            title: '拉取对方的配置',
-            text: `「${peerLabel}」的${describeBundleContents(bundle)}会合并进本机：同名条目以对方为准，本机独有的保留（设置整段按对方覆盖）。`,
-            okLabel: '覆盖本机',
-            danger: true,
-          });
-          if (!ok) {
-            paintNote(lanState, '已取消，本机数据没有改动');
-            return;
-          }
-          const summary = await applyImport(bundle);
-          setSetting('sync.lastSyncAt', Date.now());
-          paintNote(lanState, `已从「${peerLabel}」同步：${describeImport(summary)}，正在重新载入…`, 'success');
-          setTimeout(() => location.reload(), 900);
-        } catch (error) {
-          paintNote(lanState, `拉取失败：${failureReason(error)}`, 'error');
-        }
-      });
       row.querySelector('[data-act="push"]').addEventListener('click', async () => {
         const outgoing = buildBundle();
+        const replace = pushMode === 'replace';
         const ok = await confirmDialog({
-          title: '发送配置给对端',
-          text: `本机的${describeBundleContents(outgoing)}会覆盖「${peerLabel}」上的同名数据，对方那边无法撤销。`,
-          okLabel: '发送',
+          title: replace ? '覆盖对方的数据' : '合并到对方',
+          text: `本机的${describeBundleContents(outgoing)}会推送给「${peerLabel}」。${
+            replace
+              ? '对方的关注、分类书签、屏蔽名单、观看记录、搜索历史、观看统计与屏蔽词会被整份替换，对方独有的条目会消失，无法撤销。'
+              : '对方的这些列表与本机取并集，两边独有的条目都保留。'
+          }设置按本机覆盖。`,
+          okLabel: replace ? '覆盖推送' : '合并推送',
+          danger: replace,
         });
         if (!ok) return;
-        paintNote(lanState, `正在发送给「${peerLabel}」…`, 'pending');
+        paintNote(lanState, `正在推送给「${peerLabel}」…`, 'pending');
         try {
           const size = await api.lanSyncPush(
             peer.address,
             peer.port,
             peer.token,
-            JSON.stringify(outgoing)
+            JSON.stringify({ ...outgoing, applyMode: pushMode })
           );
           setSetting('sync.lastSyncAt', Date.now());
-          paintNote(lanState, `已发送，对端收到 ${formatBytes(size?.bytes)}`, 'success');
+          paintNote(lanState, `已推送，对端收到 ${formatBytes(size?.bytes)}`, 'success');
         } catch (error) {
-          paintNote(lanState, `发送失败：${failureReason(error)}`, 'error');
+          paintNote(lanState, `推送失败：${failureReason(error)}`, 'error');
         }
       });
       lanPeers.appendChild(row);
@@ -385,10 +385,8 @@ export function paintSync(content, ctx, repaint) {
         lanSelf.innerHTML = '';
         return;
       }
-      // 每 15 秒把最新的一份数据交给后端，别人来拉时拿到的是当下的状态。
+      // 设备清单与自身地址每 2 秒刷新；本机数据只在推送时打包，不再周期性交给后端。
       localProtocol = Number(status.device?.protocol) || 1;
-      if (Date.now() - lastPublish > 15000) await publish();
-      if (!alive()) return;
       const peers = (await api.lanSyncPeers()) || [];
       if (!alive()) return;
       renderSelf(status);
@@ -407,11 +405,17 @@ export function paintSync(content, ctx, repaint) {
         paintNote(lanState, '收到的配置包内容不是 JSON，已丢弃', 'error');
         return;
       }
+      // 对端推送时选了哪种形式，包里的 applyMode 说了算；旧版本没有这个字段按合并处理。
+      const mode = incoming.applyMode === 'replace' ? 'replace' : 'merge';
       const ok = await confirmDialog({
-        title: '收到配置包',
-        text: `「${item.from || item.address}」发来一份配置（${formatBytes(item.bytes)}）：${describeBundleContents(
+        title: mode === 'replace' ? '收到覆盖包' : '收到合并包',
+        text: `「${item.from || item.address}」推来一份配置（${formatBytes(item.bytes)}）：${describeBundleContents(
           incoming
-        )}。应用后会覆盖本机同名数据。`,
+        )}。${
+          mode === 'replace'
+            ? '对方选择的是覆盖：本机的同类列表会被整份替换。'
+            : '对方选择的是合并：同类列表取并集。'
+        }设置按对方覆盖。`,
         okLabel: '应用',
         danger: true,
       });
@@ -421,7 +425,7 @@ export function paintSync(content, ctx, repaint) {
         return;
       }
       try {
-        const summary = await applyImport(incoming);
+        const summary = await applyImport(incoming, mode);
         if (!alive()) return;
         setSetting('sync.lastSyncAt', Date.now());
         paintNote(lanState, `已应用对端配置：${describeImport(summary)}，正在重新载入…`, 'success');
@@ -455,7 +459,7 @@ export function paintSync(content, ctx, repaint) {
       paintNote(
         lanState,
         protocol === localProtocol
-          ? `已找到「${peer.name || address}」，它下面的按钮可以直接拉取或发送`
+          ? `已找到「${peer.name || address}」，可以在它下面推送配置`
           : `「${peer.name || address}」的同步协议是 ${protocol}，本机是 ${localProtocol}，请把两台设备升级到同一版本`,
         protocol === localProtocol ? 'success' : 'error'
       );

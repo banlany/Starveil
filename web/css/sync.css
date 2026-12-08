@@ -155,6 +155,24 @@
 
 /* ------------------------------------------------------------ 局域网同步 */
 
+/* 推送形式：合并 / 覆盖 两枚胶囊，说明跟在下面一行 */
+.lan-mode {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin: 0 0 6px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.lan-mode-hint {
+  margin: 0 0 12px;
+  color: var(--dim);
+  font-size: 12px;
+  line-height: 1.65;
+}
+
 /* 本机信息：一行小字，告诉用户「别人要填哪个地址」 */
 .lan-self-line {
   display: flex;

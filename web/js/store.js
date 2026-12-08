@@ -1085,8 +1085,9 @@ export function loadSearchHistory() {
 }
 
 /// 导入时合并搜索历史：本机顺序保留，对端独有的关键词追加在后面，仍按 12 条截断。
-export function mergeSearchHistory(list) {
-  const current = loadSearch().slice();
+/// `replace` 为 true 时丢掉本机那份，只留对端的关键词。
+export function mergeSearchHistory(list, options = {}) {
+  const current = options.replace === true ? [] : loadSearch().slice();
   const seen = new Set(current);
   let added = 0;
   for (const item of Array.isArray(list) ? list : []) {
@@ -1105,11 +1106,12 @@ export function mergeSearchHistory(list) {
 
 /// 导入/同步观看统计：按房间、按天合并，冲突字段取较大值。
 /// 只接受 `{v:1, rooms:{...}}` 结构，写入前走 saveStats 的裁剪与体积保护。
-export function mergeStats(stats) {
+/// `replace` 为 true 时以空表为底，等于用包里的统计整份替换本机那份。
+export function mergeStats(stats, options = {}) {
   if (!stats || typeof stats !== 'object' || !stats.rooms || typeof stats.rooms !== 'object') {
     return 0;
   }
-  const merged = loadStats();
+  const merged = options.replace === true ? emptyStats() : loadStats();
   let touched = 0;
   for (const [rawKey, entry] of Object.entries(stats.rooms)) {
     if (!entry || typeof entry !== 'object') continue;

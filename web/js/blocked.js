@@ -117,9 +117,11 @@ export function clearBlocked() {
 
 /// 同步包合并：按平台 + 主播名去重，本机没有的补进来，已有的只补空缺字段。
 /// 返回包里的条数；全都已经在名单里时不写盘，免得白派发一次变更事件。
-export function mergeBlocked(incoming) {
+/// `replace` 为 true 时以空名单为底，等于用包里的名单整份替换本机那份。
+export function mergeBlocked(incoming, options = {}) {
   if (!Array.isArray(incoming)) return 0;
-  const list = readBlocked();
+  const replace = options.replace === true;
+  const list = replace ? [] : readBlocked();
   const index = new Map(list.map((item) => [item.key, item]));
   let count = 0;
   let changed = false;
@@ -153,6 +155,6 @@ export function mergeBlocked(incoming) {
     });
     changed = true;
   }
-  if (changed) writeBlocked([...index.values()]);
+  if (changed || replace) writeBlocked([...index.values()]);
   return count;
 }

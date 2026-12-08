@@ -341,6 +341,10 @@ export function dismissOverlays() {
 
 export function openMenu(anchor, items, { align = 'end', placement = 'bottom', gap = 6 } = {}) {
   const rect = anchor.getBoundingClientRect();
+  // 下拉箭头：展开时朝下，收起后恢复朝右。只认 chevron，其他图标不动。
+  const arrow = anchor.querySelector('.ico[data-icon="chevron"]');
+  const arrowSize = arrow ? Number(arrow.getAttribute('width')) || 14 : 0;
+  if (arrow) arrow.outerHTML = icon('chevronDown', arrowSize);
   // 弹窗里的下拉要挂进弹窗，否则会被弹窗遮罩盖住（见 menuRoot）。
   const root = menuRoot();
   const overlay = document.createElement('div');
@@ -383,6 +387,10 @@ export function openMenu(anchor, items, { align = 'end', placement = 'bottom', g
     const exit = motionDelay(140);
     if (exit) setTimeout(() => overlay.remove(), exit);
     else overlay.remove();
+    if (arrowSize) {
+      const open = anchor.querySelector('.ico[data-icon="chevronDown"]');
+      if (open) open.outerHTML = icon('chevron', arrowSize);
+    }
   };
   const outside = (event) => {
     if (!menu.contains(event.target)) close();

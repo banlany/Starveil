@@ -271,16 +271,9 @@ export const api = {
   lanSyncPeers() {
     return call('lan_sync_peers');
   },
-  /// 把自己这一份数据交给后端缓存，别的设备来拉时拿到的就是它。
-  lanSyncPublish(content) {
-    return call('lan_sync_publish', { content });
-  },
   /// 取走尚未处理的对端配置包（取走即清空，避免重复弹窗）。
   lanSyncInbox() {
     return call('lan_sync_inbox');
-  },
-  lanSyncPull(address, port, token) {
-    return call('lan_sync_pull', { address, port, token });
   },
   lanSyncPush(address, port, token, content) {
     return call('lan_sync_push', { address, port, token, content });

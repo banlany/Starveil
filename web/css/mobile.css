@@ -353,13 +353,13 @@ html.is-mobile .setting-row.clickable:active {
 
   html.is-mobile .side-item {
     gap: 9px;
-    min-height: 34px;
+    min-height: 38px;
     padding: 0 8px;
-    font-size: 13px;
+    font-size: 14px;
   }
 
   html.is-mobile .side-icon {
-    width: 18px;
+    width: 19px;
   }
 
   html.is-mobile .settings-page.is-pane .pane-head {

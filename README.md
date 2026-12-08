@@ -88,7 +88,9 @@ cargo tauri build --no-bundle      # 产物：target/release/starveil.exe
 - **观看记录与统计**：记录 / 统计两个视图，统计按本周 / 本月 / 今年 / 全部聚合，
   给出总时长、次数、主播数、日均与主播时长排行。
 - **数据同步**：本机备份、局域网直连（同 Wi-Fi 自动发现）、WebDAV（跨网络）。
-  局域网同步带协议版本号，两端不一致时在设备列表提示并禁用按钮。
+  局域网同步带协议版本号，两端不一致时在设备列表提示并禁用按钮；只有推送一个方向，
+  推送前可选「合并」（关注、书签、屏蔽名单、观看记录、搜索历史、统计与屏蔽词两边取并集）
+  或「覆盖」（用本机那份整份替换对方）。
   同步包内容七项可勾选：关注与书签、观看记录与统计、弹幕显示设置、弹幕屏蔽词、屏蔽主播、
   皮肤与高级外观默认带上，登录 Cookie 默认不带。
 - **皮肤**：配色、圆角、阴影、字体、动效、图标质感、窗口按钮形态、压在视频上的浮层与悬停提示
@@ -220,7 +222,7 @@ Starveil/
 | `set_cookie` / `clear_cookie` / `login_status` | 登录态注入、清除与校验 |
 | `open_login_window` / `capture_login` / `bili_qr_*` | 独立登录窗口、读取 Cookie、B 站扫码 |
 | `webdav_test` / `webdav_upload` / `webdav_download` | WebDAV 探活与整包收发 |
-| `lan_sync_*` | 局域网同步服务的启停、发布、收取与对端拉推 |
+| `lan_sync_*` | 局域网同步服务的启停、设备发现、收件箱与对端推送 |
 | `set_gpu_mode` / `gpu_mode` | 显卡加速模式（切换后需重启） |
 | `set_screen_orientation` / `set_system_bar` / `set_immersive` / `enter_picture_in_picture` | 安卓方向、系统栏、沉浸模式、小窗 |
 | `log_level` / `set_log_level` / `read_log` / `clear_log` / `share_log_text` / `open_log_dir` / `log_enabled` / `set_log_enabled` | 运行日志的读取、清空、分享、级别与记录开关 |

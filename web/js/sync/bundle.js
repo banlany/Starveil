@@ -268,11 +268,12 @@ function detectFormat(data) {
 
 /**
  * 导入任意支持格式，返回给 UI 展示的摘要。
+ * `mode` 决定多条目数据怎么落地：`merge` 取并集，`replace` 用包里的整份替换本机那份。
  * @returns {{format:string, follows:number, history:number, settings:number,
  *            search:number, stats:number, favorites:number, blocked:number,
  *            accounts:string[], skipped:Object<string,number>, truncated:number}}
  */
-export function importData(data) {
+export function importData(data, mode = 'merge') {
   const format = detectFormat(data);
   if (!format) throw new Error('无法识别的文件格式');
   if (format === 'starveil-backup') {
@@ -287,10 +288,10 @@ export function importData(data) {
         categoryFavorites: data.categoryFavorites,
         blocked: data.blocked,
       },
-      { accounts: data.accounts, format }
+      { accounts: data.accounts, format, mode }
     );
   }
-  return importBundle(data, { format });
+  return importBundle(data, { format, mode });
 }
 
 /// 分组名缺省时归到「默认」，空值与旧导出里的「全部」都合并过去。
@@ -302,8 +303,26 @@ function normalizeTag(tag) {
 
 // ------------------------------------------------------------ 中立包 / 本机备份
 
+/// 屏蔽词表是换行分隔的文本：合并时按行取并集，本机顺序在前。
+function unionKeywords(local, incoming) {
+  const lines = String(local || '')
+    .split('\n')
+    .map((item) => item.trim())
+    .filter(Boolean);
+  const seen = new Set(lines);
+  for (const line of String(incoming || '').split('\n')) {
+    const text = line.trim();
+    if (!text || seen.has(text)) continue;
+    seen.add(text);
+    lines.push(text);
+  }
+  return lines.join('\n');
+}
+
 function importBundle(data, options = {}) {
   const skipped = {};
+  // 多条目数据的落地方式：合并取并集，覆盖用包里的整份替换本机那份。
+  const replace = options.mode === 'replace';
   let truncated = 0;
   let followCount = 0;
   let historyCount = 0;
@@ -317,7 +336,9 @@ function importBundle(data, options = {}) {
   }
 
   if (Array.isArray(data.follow)) {
-    const followMap = new Map(loadFollow().map((item) => [followKey(item.platform, item.room_id), item]));
+    const followMap = new Map(
+      (replace ? [] : loadFollow()).map((item) => [followKey(item.platform, item.room_id), item])
+    );
     for (const item of data.follow) {
       const platform = normalizePlatform(item?.platform);
       // 中立包用驼峰，starveil 自己的结构是蛇形，两种都认。
@@ -362,7 +383,9 @@ function importBundle(data, options = {}) {
   }
 
   if (Array.isArray(data.history)) {
-    const historyMap = new Map(loadHistory().map((item) => [followKey(item.platform, item.room_id), item]));
+    const historyMap = new Map(
+      (replace ? [] : loadHistory()).map((item) => [followKey(item.platform, item.room_id), item])
+    );
     for (const item of data.history) {
       const platform = normalizePlatform(item?.platform);
       const roomId = String(item?.roomId ?? item?.room_id ?? '');
@@ -448,6 +471,13 @@ function importBundle(data, options = {}) {
       delete patch.danmaku.sendEnabled;
       delete patch.danmaku.localSend;
       if (patch.danmaku.fps === 30) patch.danmaku.fps = 60;
+      // 屏蔽词表是多条目数据：合并时按行取并集，覆盖时直接用包里那份。
+      if (!replace && typeof patch.danmaku.blockKeywords === 'string') {
+        patch.danmaku.blockKeywords = unionKeywords(
+          state.settings.danmaku?.blockKeywords,
+          patch.danmaku.blockKeywords
+        );
+      }
     }
     // 剔除已由 player.gpu 取代的两项；缓冲档位只剩低延迟与标准。
     if (patch.player && typeof patch.player === 'object') {
@@ -485,19 +515,19 @@ function importBundle(data, options = {}) {
   // 搜索历史与统计仅当包内带这两段时才合并；统计按房间按天取大值。
   let searchCount = 0;
   if (Array.isArray(data.search)) {
-    searchCount = mergeSearchHistory(data.search);
+    searchCount = mergeSearchHistory(data.search, { replace });
   }
   let statsCount = 0;
   if (data.stats && typeof data.stats === 'object') {
-    statsCount = mergeStats(data.stats);
+    statsCount = mergeStats(data.stats, { replace });
   }
   // 分类书签：按平台 + 分区合并，缺的补进来，已有的只补图标与上级分区名。
   let favoritesCount = 0;
   if (Array.isArray(data.categoryFavorites)) {
-    favoritesCount = mergeCategoryFavorites(data.categoryFavorites);
+    favoritesCount = mergeCategoryFavorites(data.categoryFavorites, { replace });
   }
   // 屏蔽主播：按平台 + 主播名合并，包内没有这一段时保持本机列表不动。
-  const blockedCount = Array.isArray(data.blocked) ? mergeBlocked(data.blocked) : 0;
+  const blockedCount = Array.isArray(data.blocked) ? mergeBlocked(data.blocked, { replace }) : 0;
 
   // 登录信息：备份走 options.accounts，同步包走 accounts 字段，前者优先。
   const incomingAccounts = options.accounts || data.accounts || {};

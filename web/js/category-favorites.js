@@ -70,9 +70,11 @@ export function setCategoryFavoritePics(patches) {
 }
 
 /// 同步包合并：按平台 + 分区去重，本机没有的补进来，已有的只补空缺字段。
-export function mergeCategoryFavorites(incoming) {
+/// `replace` 为 true 时以空表为底，等于用包里的书签整份替换本机那份。
+export function mergeCategoryFavorites(incoming, options = {}) {
   if (!Array.isArray(incoming)) return 0;
-  const list = loadCategoryFavorites();
+  const replace = options.replace === true;
+  const list = replace ? [] : loadCategoryFavorites();
   const index = new Map(list.map((item) => [`${item.platform}|${item.subId}`, item]));
   let count = 0;
   for (const item of incoming) {
@@ -97,7 +99,7 @@ export function mergeCategoryFavorites(incoming) {
       addedAt: Number(item.addedAt) || Date.now(),
     });
   }
-  if (count) saveCategoryFavorites([...index.values()]);
+  if (count || replace) saveCategoryFavorites([...index.values()]);
   return count;
 }
 

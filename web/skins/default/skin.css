@@ -218,7 +218,6 @@ html[data-skin="default"] {
   --room-bg: #050507;
   --room-panel: #101015;
   --room-bar: #0b0b0f;
-  --room-field: #1a1a22;
   --room-line: rgba(255, 255, 255, 0.06);
   /* 浮在聊天栏上的小控件（回到底部、展开聊天） */
   --room-float-bg: rgba(30, 32, 40, 0.92);
@@ -397,7 +396,6 @@ html[data-skin="default"][data-theme="light"] {
   --room-bg: #f2f3f7;
   --room-panel: #ffffff;
   --room-bar: #ffffff;
-  --room-field: #ffffff;
   --room-line: rgba(0, 0, 0, 0.07);
   --room-float-bg: rgba(255, 255, 255, 0.96);
   --room-float-fg: #35353d;
