@@ -21,7 +21,7 @@ import { icon, PLATFORM_META } from '../../icons.js';
 import { PERF_OPTIONS, RENDERER_OPTIONS, FPS_OPTIONS, TEX_CACHE_OPTIONS } from '../../danmaku/config.js';
 
 // 兜底版本号，与 tauri.conf.json 一致；运行时优先用 app.getVersion()。
-export const FALLBACK_VERSION = '0.11.0';
+export const FALLBACK_VERSION = '0.11.1';
 // 本项目自己的仓库（「设置 → 开源主页」与关于页的「项目主页」都指向这里）。
 export const PROJECT_REPO = 'https://github.com/banlany/Starveil';
 // 参考项目（原版 dart_simple_live 的 fork），保留在关于页作为致敬入口。
@@ -142,6 +142,47 @@ export function formatBytes(bytes) {
   if (value < 1024) return `${value} 字节`;
   if (value < 1024 * 1024) return `${Math.round(value / 1024)} KB`;
   return `${(value / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+/// 动作行分类：page 进应用内页面或弹窗，external 打开外链或系统对话框，run 立即执行。
+function actionKind(config) {
+  return config.kind === 'external' || config.kind === 'run' ? config.kind : 'page';
+}
+
+/// 把动作接到行上：page 整行可点，其余只在右侧那块响应点击。
+export function bindActionRow(row, control, config, ctx, repaint, value) {
+  const kind = actionKind(config);
+  if (kind === 'page') {
+    if (value) control.appendChild(value);
+    control.insertAdjacentHTML('beforeend', `<span class="chev">${icon('chevron', 17)}</span>`);
+    row.classList.add('clickable');
+    row.addEventListener('click', () => config.onClick?.(ctx, repaint, value));
+    return;
+  }
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'row-action';
+  button.title = config.title;
+  button.setAttribute('aria-label', config.title);
+  if (value) button.appendChild(value);
+  button.insertAdjacentHTML('beforeend', icon(kind === 'external' ? 'external' : 'run', 20));
+  button.addEventListener('click', () => config.onClick?.(ctx, repaint, value));
+  control.appendChild(button);
+}
+
+/// 只有标题、描述与一个动作的行，关于页这类区块直接用它。
+export function actionRow(config, ctx, repaint) {
+  const row = document.createElement('div');
+  row.className = 'setting-row';
+  row.innerHTML = `<div class="setting-info">
+    <div class="setting-title">${config.icon ? `<span class="row-icon">${icon(config.icon, 20)}</span>` : ''}${escapeHtml(config.title)}</div>
+    ${config.desc ? `<div class="setting-desc">${escapeHtml(config.desc)}</div>` : ''}
+  </div>`;
+  const control = document.createElement('div');
+  control.className = 'setting-control';
+  row.appendChild(control);
+  bindActionRow(row, control, config, ctx, repaint, null);
+  return row;
 }
 
 /// 规整为 `#rrggbb`，接受 `#RGB` / `#RRGGBB` / 无 `#`，无法识别时返回 null。

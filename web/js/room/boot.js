@@ -70,7 +70,7 @@ export function registerBoot(S) {
         S.setHint({
           // 这里只处理直播流状态，弹幕状态由横幅展示。
           text: payload.detail.live ? '当前没有可用的直播流' : '主播当前未开播，开播后可以刷新进入',
-          actions: '<button class="btn primary" id="hint-reopen">刷新房间</button>',
+          actions: '<button class="btn primary nav" id="hint-reopen">刷新房间</button>',
         });
         S.hint.querySelector('#hint-reopen')?.addEventListener('click', () => {
           S.ctx.openRoom(S.session.platform, S.session.roomId);
@@ -121,7 +121,7 @@ export function registerBoot(S) {
         if (stalledFor < threshold) return;
         S.session.lastProgressAt = now;
         if (!state.settings.player.autoRefresh) {
-          S.setHint({ text: '直播流已停止，可以刷新继续观看', actions: '<button class="btn primary" id="hint-retry">刷新</button>' });
+          S.setHint({ text: '直播流已停止，可以刷新继续观看', actions: '<button class="btn primary nav" id="hint-retry">刷新</button>' });
           S.bindHintActions();
           return;
         }
@@ -136,7 +136,7 @@ export function registerBoot(S) {
             text: danmakuAlive
               ? '直播流已停止（主播可能已下播），弹幕仍在接收；稍后可以刷新重试'
               : '直播流已停止（主播可能已下播），稍后可以刷新重试',
-            actions: '<button class="btn primary" id="hint-retry">刷新</button>',
+            actions: '<button class="btn primary nav" id="hint-retry">刷新</button>',
           });
           S.bindHintActions();
           return;
@@ -158,7 +158,7 @@ export function registerBoot(S) {
       S.session.failed = true;
       S.setHint({
         text: `打不开这个直播间：${error}`,
-        actions: '<button class="btn" id="hint-back">返回</button><button class="btn" id="hint-browser">在浏览器打开</button><button class="btn primary" id="hint-retry">重试</button>',
+        actions: '<button class="btn nav" id="hint-back">返回</button><button class="btn" id="hint-browser">在浏览器打开</button><button class="btn primary nav" id="hint-retry">重试</button>',
       });
       S.hint.querySelector('#hint-back')?.addEventListener('click', () => S.ctx.back());
       S.bindHintActions();

@@ -175,7 +175,7 @@ export function registerChatTabs(S) {
       const follows = all.filter((item) => item.live).slice(0, 40);
       const toolbar = document.createElement('div');
       toolbar.className = 'chat-follow-toolbar';
-      toolbar.innerHTML = `<span>${follows.length} 位正在直播</span><button class="btn small" id="chat-follow-refresh">${icon('refresh', 13)} 刷新状态</button>`;
+      toolbar.innerHTML = `<span>${follows.length} 位正在直播</span><button class="btn small nav" id="chat-follow-refresh">${icon('refresh', 13)} 刷新状态</button>`;
       toolbar.querySelector('#chat-follow-refresh').addEventListener('click', refreshRoomFollowStatus);
       target.appendChild(toolbar);
       if (!follows.length) {
@@ -220,7 +220,7 @@ export function registerChatTabs(S) {
     const picker = (id, key, choices, numeric = true, scope = 'danmaku') => {
       pickers.push({ id, key, choices, numeric, scope });
       const current = choices.find((item) => item.selected) || choices[0];
-      return `<button type="button" class="chat-setting-select" id="${id}" data-value="${escapeHtml(String(current.value))}" aria-haspopup="menu"><span class="chat-setting-value">${escapeHtml(current.label)}</span>${icon('chevron', 13)}</button>`;
+      return `<button type="button" class="select-btn chat-setting-select" id="${id}" data-value="${escapeHtml(String(current.value))}" aria-haspopup="menu"><span class="chat-setting-value">${escapeHtml(current.label)}</span>${icon('chevronDown', 13)}</button>`;
     };
 
     wrap.innerHTML = `
@@ -236,7 +236,7 @@ export function registerChatTabs(S) {
         <div class="chat-setting-row"><span>显示区域</span>${picker('cs-area', 'area', presetChoices(CS_PRESETS.area, config.area, (value) => `${value}%`))}</div>
         <div class="chat-setting-row"><span>显示行数</span>${picker('cs-lines', 'lines', presetChoices(CS_PRESETS.lines, config.lines, (value) => `${value} 行`))}</div>
         <div class="chat-setting-row"><span>字体大小</span>${picker('cs-font', 'font', presetChoices(CS_PRESETS.font, config.font, (value) => `${value} px`))}</div>
-        ${IS_MOBILE ? '' : `<div class="chat-setting-row"><span>字体</span><button type="button" class="chat-setting-select" id="cs-font-family" aria-haspopup="dialog"><span class="chat-setting-value"${config.fontFamily ? ` style="font-family:'${escapeHtml(config.fontFamily)}'"` : ''}>${escapeHtml(config.fontFamily || '跟随界面')}</span>${icon('chevron', 13)}</button></div>`}
+        ${IS_MOBILE ? '' : `<div class="chat-setting-row"><span>字体</span><button type="button" class="select-btn chat-setting-select" id="cs-font-family" aria-haspopup="dialog"><span class="chat-setting-value"${config.fontFamily ? ` style="font-family:'${escapeHtml(config.fontFamily)}'"` : ''}>${escapeHtml(config.fontFamily || '跟随界面')}</span>${icon('chevronDown', 13)}</button></div>`}
         <div class="chat-setting-row"><span>字体粗细</span>${picker('cs-weight', 'weight', fixedChoices([[300, '极细'], [400, '很细'], [500, '正常'], [600, '小粗'], [700, '偏粗'], [800, '很粗'], [900, '极粗']], config.weight))}</div>
         <div class="chat-setting-row"><span>滚动速度</span>${picker('cs-speed', 'speed', fixedChoices(DANMAKU_SPEED_OPTIONS.map(({ value, label }) => [value, label]), config.speed), false)}</div>
         <div class="chat-setting-row"><span>弹幕描边</span><button class="switch" id="cs-stroke" aria-checked="${config.stroke}"></button></div>
@@ -244,13 +244,12 @@ export function registerChatTabs(S) {
         <div class="chat-setting-row"><span>顶部边距</span>${picker('cs-safe-top', 'safeTop', presetChoices(CS_PRESETS.safe, config.safeTop, (value) => `${value} px`))}</div>
         <div class="chat-setting-row"><span>底部边距</span>${picker('cs-safe-bottom', 'safeBottom', presetChoices(CS_PRESETS.safe, config.safeBottom, (value) => `${value} px`))}</div>
         <div class="chat-setting-row"><span>性能档位</span>${picker('cs-perf', 'perf', fixedChoices(PERF_OPTIONS.map((option) => [option.value, option.label]), config.perf), false)}</div>
-        <div class="chat-setting-desc">切换档位会重建渲染器，屏上的弹幕会被清掉。</div>
         <div class="chat-setting-row"><span>帧率上限</span>${picker('cs-fps', 'fps', fixedChoices(FPS_OPTIONS.map((option) => [option.value, option.label]), config.fps))}</div>
       </div>
       <div class="chat-settings-group">
         <h4>屏蔽设置</h4>
         <div class="chat-setting-row"><span>启用屏蔽</span><button class="switch" id="cs-block" aria-checked="${config.block}"></button></div>
-        <div class="chat-setting-row clickable" id="cs-block-keywords-row"><span>关键词屏蔽</span><button type="button" class="chat-setting-select" id="cs-block-keywords"><span class="chat-setting-value"></span>${icon('chevron', 13)}</button></div>
+        <div class="chat-setting-row clickable" id="cs-block-keywords-row"><span>关键词屏蔽</span><button type="button" class="select-btn chat-setting-select" id="cs-block-keywords"><span class="chat-setting-value"></span>${icon('chevronDown', 13)}</button></div>
         <div class="chat-setting-row"><span>重复过滤</span><button class="switch" id="cs-dedupe" aria-checked="${config.dedupe}"></button></div>
         <div class="chat-setting-desc">按步长丢弃：窗口内重复到第 N 条起不再上屏。</div>
         <div class="chat-setting-row"><span>重复合并</span><button class="switch" id="cs-merge" aria-checked="${config.merge}"></button></div>

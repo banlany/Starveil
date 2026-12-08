@@ -340,6 +340,31 @@
   color: var(--dim);
 }
 
+/* 右端独立动作：外链与立即执行只在这一块上响应点击，行其余部分不可点。 */
+.row-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  height: 30px;
+  margin-right: -7px;
+  padding: 0 7px;
+  border-radius: var(--radius-sm);
+  border: var(--btn-line, 1px solid var(--line-strong));
+  color: var(--dim);
+  cursor: pointer;
+  transition: color var(--dur-fast) var(--ease), background var(--dur-fast) var(--ease);
+}
+
+.row-action:hover {
+  color: var(--fg);
+  background: var(--surface-2);
+}
+
+.row-action:active {
+  background: var(--surface-3);
+  filter: brightness(0.94);
+}
+
 .setting-row .row-icon {
   width: 24px;
   height: 24px;
@@ -347,6 +372,16 @@
   align-items: center;
   justify-content: center;
   color: var(--muted);
+  flex: none;
+}
+
+/* 账号与屏蔽列表行左侧的头像或平台图标。 */
+.setting-row .row-avatar {
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   flex: none;
 }
 
@@ -465,6 +500,7 @@
   align-items: center;
   height: 32px;
   border-radius: var(--radius-pill);
+  border: var(--btn-line, 1px solid var(--line-strong));
   background: var(--surface-2);
   padding: 0 4px;
   gap: 2px;
@@ -504,6 +540,7 @@
   min-width: 34px;
   padding: 0 8px;
   border-radius: var(--radius-md);
+  border: var(--btn-line, 1px solid var(--line-strong));
   background: var(--surface-2);
   color: var(--muted);
   font-size: 12.5px;
@@ -616,58 +653,6 @@
   color: var(--dim);
   font-size: 11.5px;
   line-height: 1.7;
-}
-
-.settings-action-card {
-  margin-top: var(--card-gap);
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 15px 18px;
-  border-radius: var(--card-radius);
-  border: var(--card-border);
-  background: var(--card-bg);
-  box-shadow: var(--card-shadow);
-}
-
-.settings-action-card .action-icon {
-  width: 36px;
-  height: 36px;
-  border-radius: var(--radius-sm);
-  background: var(--surface-2);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--muted);
-  flex: none;
-}
-
-/* 图标位里放的是头像或平台 logo 时去掉底色，让图片自己占满。 */
-.settings-action-card .action-icon.is-plain {
-  background: transparent;
-}
-
-.settings-action-card .action-text {
-  flex: 1;
-  min-width: 0;
-}
-
-.settings-action-card .action-text h4 {
-  margin: 0;
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.settings-action-card .action-text p {
-  margin: 3px 0 0;
-  color: var(--muted);
-  font-size: 11.8px;
-  line-height: 1.5;
-}
-
-.settings-action-card.danger .action-icon {
-  color: var(--danger);
-  background: color-mix(in srgb, var(--danger) 10%, transparent);
 }
 
 /* 关于页 */

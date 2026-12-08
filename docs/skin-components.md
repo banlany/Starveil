@@ -29,18 +29,22 @@
 
 | 组件 | 选择器 | 变量 |
 | --- | --- | --- |
-| 按钮 | `.btn` | `--btn-h` `--btn-pad-x` `--btn-radius` `--btn-font` `--btn-weight`；底色 `--surface-2`，hover `--surface-3` |
-| 主按钮 | `.btn.primary` | `--accent` `--accent-on` `--btn-on-weight` |
-| 次按钮 / 危险 | `.btn.ghost` `.btn.danger` | `--muted` `--surface-2`；`--danger-soft` `--danger` |
+| 按钮（功能） | `.btn` | `--btn-h` `--btn-pad-x` `--btn-radius` `--btn-font` `--btn-weight` `--btn-line`；底色 `--surface-2`，hover `--surface-3`，按下 `brightness(0.92)` + `scale(0.98)`。触发后台动作、界面本身不变。 |
+| 按钮（导航） | `.btn.nav` | 同 `.btn`，去掉 `--btn-line` 描边；进页面、切界面、开浮层、弹窗取消用 |
+| 主按钮 | `.btn.primary` | `--accent` `--accent-on` `--btn-on-weight` `--btn-line`（描边取 `accent-on` 24%） |
+| 次按钮 / 危险 | `.btn.ghost` `.btn.danger` | `--muted` `--surface-2` `--surface-3`（按下）；`--danger-soft` `--danger` `--danger-line` |
 | 小按钮 | `.btn.small` | `--btn-small-h` `--btn-small-pad-x` `--btn-small-font` `--btn-small-radius` |
-| 图标按钮 | `.icon-btn` | `--radius-md` `--muted` `--surface-2`；选中 `--accent` `--accent-soft` |
+| 图标按钮 | `.icon-btn` | `--radius-md` `--muted` `--surface-2`；选中 `--accent` `--accent-soft`；导航用途，不描边 |
 | 胶囊按钮 | `.chip`（关注页筛选、设置页记录/统计、SC 页签共用） | `--chip-h` `--chip-pad-x` `--chip-radius` `--chip-font` `--chip-bg` `--chip-fg` `--chip-line` `--chip-shadow`；hover `--chip-hover-bg` `--chip-hover-fg`；选中 `--chip-on-bg` `--chip-on-fg` `--chip-on-line`；实心变体 `--chip-solid-bg` |
 | 输入框 | `.input` `textarea` | `--bg-elev` `--line-strong` `--fg` `--radius-md`；聚焦 `--accent`；占位 `--dim` |
 | **开关** | `.switch` | `--switch-w` `--switch-h` `--switch-pad` `--switch-knob-size` `--switch-travel` `--switch-radius` `--switch-knob-radius` `--switch-off` `--switch-on` `--switch-knob` `--switch-knob-off` `--switch-knob-shadow` `--switch-dur` `--switch-ease` |
 | **单选点** | `.radio` | `--radio-size` `--radio-ring` `--radio-radius` `--radio-dot` `--radio-dot-radius` `--radio-line` `--radio-line-on` `--radio-dot-fill` |
 | **主题色色板** | `.swatch` | `--swatch-size` `--swatch-radius` `--swatch-ring` `--swatch-check-w` `--swatch-check-h` `--swatch-check-stroke` `--swatch-check-on` |
 | **筛选切换**（关注页标签与筛选项、观看记录「记录 / 统计」与周月年、SC「正在显示 / 历史」）| `.chip` `.segmented button` `.follow-mode button` `.sc-view-nav button` | 同「胶囊按钮」一行 |
-| 自绘下拉按钮 | `.select-btn` | `--radius-sm` `--muted` `--surface-2` |
+| 自绘下拉按钮 | `.select-btn` | `--radius-sm` `--muted` `--surface-2`；不描边 |
+| 行内动作按钮 | `.row-action` | `--radius-sm` `--dim` `--surface-2` `--surface-3` `--btn-line`；仅 `external` / `run` 两种设置行 |
+| 步进器 | `.stepper` `.step-btn` | `--surface-2` `--surface-3` `--btn-line` |
+| 单项重置 | `.override-reset` | `--radius-pill` `--muted` `--wash-2` `--btn-line` |
 | 下拉菜单 | `.menu` `.menu-item` | `--surface-menu` `--line-strong` `--shadow-2` `--panel-blur` `--radius` `--radius-sm`；选中 `--accent` |
 | 弹窗 | `.modal` | `--surface-overlay` `--line-strong` `--radius-lg` `--shadow-3` `--panel-blur`；遮罩 `--scrim` `--blur-overlay` |
 | 提示条 | `.toast` | `--toast-bg` `--toast-fg` `--toast-border` `--shadow-3` `--radius-md` |
@@ -57,7 +61,7 @@
 | 设置两栏 | `.settings-side` `.settings-pane` | `--card-*`（左右各一张卡片，各自滚动） |
 | 分组里的行 | `.setting-row` | `--row-divider` `--row-pad-x` `--row-pad-y` `--row-min-h` `--row-hover` |
 | 一级设置项 | `.settings-item` | `--card-*` `--row-hover`；行高 `--item-min-h` |
-| 工具卡 / 动作卡 / 统计卡 | `.tool-card` `.settings-action-card` `.stats-card` | `--card-*` `--card-gap` |
+| 工具卡 / 统计卡 | `.tool-card` `.stats-card` | `--card-*` `--card-gap` |
 | 信息表 | `.info-table` `.info-table > div` | `--card-*` `--row-divider` |
 | 列表行 | `.stats-row` `.anchor-card` `.follow-card` `.chat-follow-card` `.lan-peer` `.sc-history-item` | `--card-*` `--row-hover` |
 | **图卡**（首页/分类） | `.room-card` `.category-item` `.category-icon` | `--tile-bg` `--tile-border` `--tile-radius` `--tile-shadow` |
@@ -87,7 +91,7 @@
 | 聊天标签 | `.chat-tab` | `--fg-muted` `--fg` `--accent` `--tab-underline-*` |
 | 聊天输入 | `.chat-input` | `--wash-2` `--wash-3` `--line-strong` `--fg` `--accent` |
 | 设置面板 | `.chat-settings` `.chat-settings-group` | `--card-*` `--room-line` `--radius-xs` `--accent` |
-| 自绘下拉 | `.chat-setting-select` | `--muted` `--dim` `--fg` `--row-hover` `--radius-sm` |
+| 自绘下拉 | `.select-btn.chat-setting-select` | 复用 `.select-btn`，只覆盖尺寸；`--muted` `--dim` `--fg` `--row-hover` `--radius-sm` |
 | 底部动作栏 | `.room-actions` | `--room-bar` `--room-line` `--fg-muted` |
 | 音量浮层 | `.volume-pop` | `--media-surface` `--media-line` `--media-shadow` `--media-fg` |
 | 同屏 | `.dual-panel` | `--room-line` `--media-surface` `--media-line`；遮罩 `--mask-solid`（布局） |
@@ -149,7 +153,7 @@ SC 浮卡的文字不走 `--media-*`：卡片底色是平台档位色，字色�
 可以覆盖的名字以 `web/js/icons.js` 的 `PATHS` 为准（`home` `follow` `followFilled` `category`
 `categoryFilled` `settings` `search` `back` `chevron` `refresh` `play` `volume` `fullscreen` `screen`
 `danmaku` `more` `share` `link` `copy` `send` `star` `tag` `close` `check` `history`
-`account` `sync` `moon` `sun` `contrast` `download` `upload` `shield` `info` `live`…）。
+`account` `sync` `moon` `sun` `contrast` `download` `upload` `external` `run` `shield` `info` `live`…）。
 写了不存在的名字不会生效，`check-skin` 会直接报错。
 
 苹果皮肤的 `js/theme/icons-apple.js` 是一份现成例子：关注是心形而不是四角星、

@@ -178,8 +178,8 @@ export function paintSync(content, ctx, repaint) {
     <p>导出设置、关注列表、分类书签、屏蔽主播、观看记录、搜索历史、观看统计和登录信息为一个 JSON 文件；
        换机器或重装时可以再导入回来。</p>
     <div class="tool-actions">
-      <button class="btn primary" id="sync-export">${icon('download', 16)} 导出备份</button>
-      <button class="btn" id="sync-import">${icon('upload', 16)} 导入备份</button>
+      <button class="btn primary" id="sync-export">${icon('upload', 16)} 导出备份</button>
+      <button class="btn" id="sync-import">${icon('download', 16)} 导入备份</button>
     </div>
     <div id="import-report"></div>`;
   const backupNote = document.createElement('div');

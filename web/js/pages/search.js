@@ -50,7 +50,7 @@ export function renderSearch(ctx, params = {}) {
     // 全部平台时房间与主播一起搜，模式按钮没有意义。
     typeButton.hidden = all;
     typeButton.disabled = all;
-    typeButton.innerHTML = `${searchType === 'anchor' ? '主播' : '房间'} ${icon('chevron', 14)}`;
+    typeButton.innerHTML = `${searchType === 'anchor' ? '主播' : '房间'} ${icon('chevronDown', 14)}`;
     input.placeholder = all
       ? '搜索直播间、主播，或粘贴直播链接'
       : searchType === 'anchor'

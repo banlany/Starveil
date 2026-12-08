@@ -44,6 +44,7 @@ import {
   openSection,
   setWideSectionSelector,
   fontLabelOf,
+  bindActionRow,
   confirmDialog,
   escapeHtml,
   DANMAKU_SPEED_OPTIONS,
@@ -410,7 +411,7 @@ function buildRow(config, repaint, ctx) {
   }
 
   const row = document.createElement('div');
-  row.className = `setting-row${config.type === 'action' || config.type === 'select' || config.type === 'colors' ? ' clickable' : ''}`;
+  row.className = 'setting-row';
   const info = document.createElement('div');
   info.className = 'setting-info';
   info.innerHTML = `<div class="setting-title">${config.icon ? `<span class="row-icon">${icon(config.icon, 20)}</span>` : ''}${escapeHtml(config.title)}${config.tag ? `<span class="chip solid mini">${escapeHtml(config.tag)}</span>` : ''}</div>${config.desc ? `<div class="setting-desc">${escapeHtml(config.desc)}</div>` : ''}`;
@@ -548,7 +549,7 @@ function buildRow(config, repaint, ctx) {
     const button = document.createElement('button');
     button.className = 'select-btn';
     const current = getSetting(config.key);
-    button.innerHTML = `<span>${escapeHtml(config.valueMap[current] ?? String(current ?? ''))}</span>${icon('chevron', 14)}`;
+    button.innerHTML = `<span>${escapeHtml(config.valueMap[current] ?? String(current ?? ''))}</span>${icon('chevronDown', 14)}`;
     button.addEventListener('click', () => {
       openMenu(
         button,
@@ -569,7 +570,7 @@ function buildRow(config, repaint, ctx) {
     const current = String(getSetting(config.key) || '');
     const button = document.createElement('button');
     button.className = 'select-btn';
-    button.innerHTML = `${icon('chevron', 14)}`;
+    button.innerHTML = `${icon('chevronDown', 14)}`;
     const label = document.createElement('span');
     label.textContent = current || config.followLabel || '跟随默认';
     // 当前值按字体自身字形显示；显示名（中文名）在清单到达后补上。
@@ -607,10 +608,8 @@ function buildRow(config, repaint, ctx) {
       value = document.createElement('span');
       value.className = 'value-text';
       value.textContent = config.value;
-      control.appendChild(value);
     }
-    control.insertAdjacentHTML('beforeend', `<span class="chev">${icon('chevron', 17)}</span>`);
-    row.addEventListener('click', () => config.onClick?.(ctx, repaint, value));
+    bindActionRow(row, control, config, ctx, repaint, value);
   } else if (config.type === 'info') {
     const value = document.createElement('span');
     value.className = 'value-text';
@@ -721,6 +720,7 @@ function detailSections(key, ctx, repaint) {
           rows: [
             {
               type: 'action',
+              kind: 'external',
               title: '安装皮肤包',
               desc: '从 JSON 文件安装；同 id 覆盖，安装后立即切换',
               onClick: (ctx, repaint) => pickJsonFile(async (file) => {
@@ -740,6 +740,7 @@ function detailSections(key, ctx, repaint) {
             },
             {
               type: 'action',
+              kind: 'external',
               title: '导出当前皮肤',
               desc: '内置皮肤导出空白模板，皮肤包导出原文；改完 vars 再装回来',
               onClick: async () => {
@@ -850,6 +851,7 @@ function detailSections(key, ctx, repaint) {
                   }))),
                   {
                     type: 'action',
+                    kind: 'run',
                     title: '恢复皮肤默认值',
                     desc: '清除全部覆盖项，回到当前皮肤自带的取值',
                     onClick: () => setSetting('appearance.overrides', {}),
@@ -1227,6 +1229,7 @@ function detailSections(key, ctx, repaint) {
             },
             {
               type: 'action',
+              kind: 'run',
               title: '立即释放',
               desc: '清掉保留中的全部页面，再进入时重新加载',
               onClick: (_, repaint) => {

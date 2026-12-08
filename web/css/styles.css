@@ -409,10 +409,13 @@ img {
   background: var(--accent-soft);
 }
 
+/* .btn 是功能按钮：触发后台动作、界面本身不变，用描边提示可点范围。
+   导航按钮（进页面、切界面、开浮层）加 .nav，去掉描边。 */
 .btn {
   height: var(--btn-h);
   padding: 0 var(--btn-pad-x);
   border-radius: var(--btn-radius);
+  border: var(--btn-line, 1px solid var(--line-strong));
   background: var(--surface-2);
   color: var(--fg);
   font-size: var(--btn-font);
@@ -430,12 +433,14 @@ img {
 
 .btn:active {
   transform: scale(0.98);
+  filter: brightness(0.92);
 }
 
 .btn.primary {
   background: var(--accent);
   color: var(--accent-on);
   font-weight: var(--btn-on-weight);
+  border-color: color-mix(in srgb, var(--accent-on) 24%, transparent);
 }
 
 .btn.primary:hover {
@@ -452,9 +457,20 @@ img {
   color: var(--fg);
 }
 
+/* ghost 平时透明，按下给一档底色才算有反馈。 */
+.btn.ghost:active {
+  background: var(--surface-3);
+}
+
 .btn.danger {
   background: var(--danger-soft);
   color: var(--danger);
+  border-color: var(--danger-line);
+}
+
+/* 导航按钮：同一外观，去掉描边。 */
+.btn.nav {
+  border-color: transparent;
 }
 
 .btn:disabled {
@@ -1449,14 +1465,6 @@ textarea.input {
   gap: 6px;
   /* 窄屏换行后靠右，别让按钮从路径那一行的左边跟过来。 */
   margin-left: auto;
-}
-
-/* 外观来自 .select-btn，这里只把尺寸对齐同一行的 ghost 小按钮。 */
-.log-bar .log-level {
-  height: var(--btn-small-h);
-  padding: 0 var(--btn-small-pad-x);
-  border-radius: var(--btn-small-radius);
-  font-size: var(--btn-small-font);
 }
 
 .log-view {

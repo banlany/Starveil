@@ -8,7 +8,7 @@ export function openLogPanel() {
       <div class="log-toggle"><span>记录日志</span><button class="switch log-switch" role="switch" aria-checked="true" aria-label="记录日志"></button></div>
       <span class="log-path"></span>
       <div class="log-actions">
-        <button class="select-btn log-level" aria-haspopup="menu" aria-label="日志级别"><span class="log-level-value">信息</span>${icon('chevron', 14)}</button>
+        <button class="select-btn small log-level" aria-haspopup="menu" aria-label="日志级别"><span class="log-level-value">信息</span>${icon('chevronDown', 14)}</button>
         <button class="btn small ghost log-copy">复制</button>
         <button class="btn small ghost log-export">${IS_MOBILE ? '分享' : '打开目录'}</button>
         <button class="btn small ghost danger log-clear">清空</button>

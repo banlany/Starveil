@@ -51,7 +51,7 @@ html[data-skin="apple"][data-theme="light"] {
   --danger-line: rgba(255, 59, 48, 0.28);
   --info: #0071e3;
 
-  /* -------------------------------------------------- 按钮：全圆角胶囊、无描边 */
+  /* -------------------------------------------------- 按钮：全圆角胶囊；功能按钮细描边 */
   --btn-h: 36px;
   --btn-pad-x: 20px;
   --btn-radius: var(--radius-pill);
@@ -62,6 +62,8 @@ html[data-skin="apple"][data-theme="light"] {
   --btn-small-pad-x: 15px;
   --btn-small-radius: var(--radius-pill);
   --btn-small-font: 13px;
+  /* 功能按钮（触发后台动作）的描边，与卡片边线同一透明度。 */
+  --btn-line: 1px solid var(--line-strong);
 
   /* 胶囊 chip：白底、10px 圆角、灰色文字；选中换成淡蓝底 + 系统蓝字 + 蓝色描边。
      描边宽度两态一致，选中时不改变盒子尺寸。 */

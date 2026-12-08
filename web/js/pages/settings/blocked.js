@@ -45,32 +45,37 @@ export function paintBlocked(content, ctx) {
   hint.innerHTML = `共 <strong>${list.length}</strong> 位主播被屏蔽`;
   content.appendChild(hint);
 
+  const group = document.createElement('div');
+  group.className = 'settings-group';
   for (const item of list) {
     const name = item.name || '未知主播';
     const platform = PLATFORM_META[item.platform]?.name || item.platform;
     // 屏蔽时间只精确到日：这里看的是「什么时候拉黑的」，不需要时分秒。
     const date = item.blockedAt ? dayKey(item.blockedAt) : '';
     const row = document.createElement('div');
-    row.className = 'settings-action-card';
+    row.className = 'setting-row';
     row.innerHTML = `
-      <div class="action-icon is-plain">${avatarHtml(name, item.avatar || item.cover, 32)}</div>
-      <div class="action-text"><h4>${escapeHtml(name)}</h4><p>${escapeHtml(platform)}${date ? ` · 屏蔽于 ${date}` : ''}</p></div>
+      <span class="row-avatar">${avatarHtml(name, item.avatar || item.cover, 32)}</span>
+      <div class="setting-info"><div class="setting-title">${escapeHtml(name)}</div><div class="setting-desc">${escapeHtml(platform)}${date ? ` · 屏蔽于 ${date}` : ''}</div></div>
       <button class="btn small ghost">解除屏蔽</button>`;
     row.querySelector('button').addEventListener('click', () => {
       removeBlocked(item.key);
       toast(`已解除对「${name}」的屏蔽`, 'success');
       repaint();
     });
-    content.appendChild(row);
+    group.appendChild(row);
   }
+  content.appendChild(group);
   bindImageFallback(content);
 
   const footer = document.createElement('div');
-  footer.className = 'settings-action-card danger';
+  footer.className = 'settings-group';
   footer.innerHTML = `
-    <div class="action-icon">${icon('ban', 20)}</div>
-    <div class="action-text"><h4>解除全部屏蔽</h4><p>清空这份列表，被屏蔽的主播会重新出现在主页与分区直播。</p></div>
-    <button class="btn small ghost">全部解除</button>`;
+    <div class="setting-row">
+      <span class="row-icon">${icon('ban', 20)}</span>
+      <div class="setting-info"><div class="setting-title">解除全部屏蔽</div><div class="setting-desc">清空这份列表，被屏蔽的主播会重新出现在主页与分区直播。</div></div>
+      <button class="btn small ghost danger">全部解除</button>
+    </div>`;
   footer.querySelector('button').addEventListener('click', async () => {
     const ok = await confirmDialog({
       title: '解除全部屏蔽',

@@ -35,10 +35,12 @@ export function paintAccount(content, ctx) {
     { platform: 'huya', login: null, canLogin: false },
   ];
 
+  const group = document.createElement('div');
+  group.className = 'settings-group';
   for (const entry of rows) {
     const { platform, login } = entry;
     const row = document.createElement('div');
-    row.className = 'settings-action-card';
+    row.className = 'setting-row';
     const logged = Boolean(login?.cookie);
     const isBili = platform === 'bilibili';
     const subtitle = logged
@@ -53,12 +55,12 @@ export function paintAccount(content, ctx) {
             : '未登录 · 支持网页登录'
         : '暂不支持账号登录';
     row.innerHTML = `
-      <div class="action-icon is-plain">${
+      <span class="row-avatar">${
         logged && isBili && login.avatar
           ? avatarHtml(login.name, login.avatar, 30)
           : `<img class="platform-img" src="assets/${platformAsset(platform)}.png" width="28" height="28" alt="" />`
-      }</div>
-      <div class="action-text"><h4>${escapeHtml(PLATFORM_META[platform].name)}</h4><p>${escapeHtml(subtitle)}</p></div>
+      }</span>
+      <div class="setting-info"><div class="setting-title">${escapeHtml(PLATFORM_META[platform].name)}</div><div class="setting-desc">${escapeHtml(subtitle)}</div></div>
       <button class="btn small ${logged ? 'ghost' : 'primary'}" ${entry.canLogin ? '' : 'disabled'}>${logged ? '退出登录' : '登录'}</button>`;
     const button = row.querySelector('button');
     if (logged) {
@@ -82,8 +84,9 @@ export function paintAccount(content, ctx) {
         else openWebLogin(platform, repaint);
       });
     }
-    content.appendChild(row);
+    group.appendChild(row);
   }
+  content.appendChild(group);
 }
 
 function openBiliLogin(onDone) {
@@ -113,7 +116,7 @@ function openBiliLogin(onDone) {
     subtitle: '扫码或在浏览器登录后粘贴 Cookie',
     width: 520,
     body,
-    actions: [{ label: '关闭', kind: 'ghost' }],
+    actions: [{ label: '关闭', kind: 'ghost nav' }],
     onClose: () => {
       stopped = true;
       clearInterval(timer);
@@ -229,7 +232,7 @@ function openDouyuLogin(onDone) {
     subtitle: '当前版本使用 Cookie 登录',
     width: 540,
     body,
-    actions: [{ label: '关闭', kind: 'ghost' }],
+    actions: [{ label: '关闭', kind: 'ghost nav' }],
   });
   body.querySelector('#douyu-open-web').addEventListener('click', () => api.openUrl('https://www.douyu.com/'));
   body.querySelector('#douyu-cookie-save').addEventListener('click', async () => {
@@ -278,7 +281,7 @@ function openWebLogin(platform, onDone) {
     subtitle: '独立登录窗口 · 登录后自动读取 Cookie',
     width: 540,
     body,
-    actions: [{ label: '关闭', kind: 'ghost' }],
+    actions: [{ label: '关闭', kind: 'ghost nav' }],
   });
 
   const status = body.querySelector('#web-login-status');

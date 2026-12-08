@@ -23,11 +23,19 @@
   gap: 6px;
   color: var(--muted);
   font-size: 12.5px;
+  cursor: pointer;
 }
 
 .select-btn:hover {
   color: var(--fg);
   background: var(--surface-2);
+}
+
+.select-btn.small {
+  height: var(--btn-small-h);
+  padding: 0 var(--btn-small-pad-x);
+  border-radius: var(--btn-small-radius);
+  font-size: var(--btn-small-font);
 }
 
 .select-btn .ico {
@@ -120,6 +128,7 @@ input[type="range"].override-slider::-webkit-slider-thumb {
   width: 26px;
   height: 26px;
   border-radius: var(--radius-pill);
+  border: var(--btn-line, 1px solid var(--line-strong));
   color: var(--muted);
 }
 

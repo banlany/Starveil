@@ -345,6 +345,7 @@ html[data-skin="apple"][data-theme="light"] { /* 一套值 */ }
 | `--btn-radius` `--btn-font` | 按钮圆角、字号 | `var(--radius-md)` / `13.5px` | ✓ |
 | `--btn-weight` `--btn-on-weight` | 常规 / 主按钮字重 | `<num>` `400` / `600` | ✓ |
 | `--btn-small-h` `--btn-small-pad-x` `--btn-small-radius` `--btn-small-font` | 小按钮四件套 | `28px` / `11px` / `var(--radius-sm)` / `12.5px` | ✓ |
+| `--btn-line` | 功能按钮描边；导航按钮用 `.btn.nav` 去掉。下拉、开关、图标按钮不参与 | `<border>` `1px solid var(--line-strong)` | ✓ |
 | `--chip-h` `--chip-pad-x` `--chip-radius` `--chip-font` | 胶囊 chip 几何与字号（关注页筛选、观看记录 segmented、SC 页签共用） | `30px` / `13px` / `var(--radius-pill)` / `13px` | ✓ |
 | `--chip-bg` `--chip-fg` `--chip-line` `--chip-shadow` | chip 未选中态 | `transparent` / `var(--muted)` / `1.5px solid var(--line-strong)` / `none` | ✓ |
 | `--chip-hover-bg` `--chip-hover-fg` | chip hover 态 | `var(--surface)` / `var(--fg)` | ✓ |
@@ -604,14 +605,14 @@ appearance.accents[皮肤 id] ──> resolveAccentValue() ──> accentForMode
 想连图形一起换：内置皮肤在 `js/theme/icons-<id>.js` 导出 `ICON_PATHS`（只写要覆盖的名字）
 并在注册表标 `icons: true`；皮肤包在 `icons` 里写同名对象。切皮肤时会就地重画已渲染的图标。
 
-可覆盖的名字（以 `web/js/icons.js` 的 `PATHS` 为全集，当前 66 个）：
+可覆盖的名字（以 `web/js/icons.js` 的 `PATHS` 为全集，当前 72 个）：
 
 `account` `accountFilled` `anchor` `back` `category` `categoryFilled` `check` `chevron`
 `chevronDown` `chevronUp` `close` `contrast` `copy` `danmaku` `danmakuOff` `delay`
-`download` `dual` `filter` `flame` `follow` `followFilled` `fullscreen` `fullscreenExit`
+`download` `dual` `external` `filter` `flame` `follow` `followFilled` `fullscreen` `fullscreenExit`
 `github` `gridView` `history` `home` `homeFilled` `info` `link` `list`
 `live` `minus` `moon` `more` `mute` `other` `parse` `pause`
-`play` `player` `plus` `quality` `refresh` `route` `screen` `search`
+`play` `player` `plus` `quality` `refresh` `route` `run` `screen` `search`
 `send` `settings` `share` `shield` `signal` `spark` `star` `stats`
 `sun` `sync` `tag` `text` `timer` `upload` `userMinus` `users`
 `volume` `wifi`

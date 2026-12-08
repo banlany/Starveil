@@ -35,7 +35,7 @@
   font-weight: 600;
 }
 
-/* 数值项与设置页的 .select-btn 同一形态：无边框，右侧当前值 + 箭头。 */
+/* 与设置页的 .select-btn 同一形态，只把尺寸收窄到面板行内。 */
 .chat-setting-select {
   flex: none;
   min-width: 0;
@@ -43,33 +43,15 @@
   margin-left: auto;
   height: 26px;
   padding: 0 4px 0 8px;
-  border: none;
-  border-radius: var(--radius-sm);
-  background: none;
-  color: var(--muted);
-  font-size: 12px;
-  display: inline-flex;
-  align-items: center;
   gap: 4px;
+  font-size: 12px;
   text-align: right;
-  cursor: pointer;
-  outline: none;
-}
-
-.chat-setting-select:hover {
-  color: var(--fg);
-  background: var(--row-hover);
 }
 
 .chat-setting-value {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.chat-setting-select .ico {
-  flex: none;
-  color: var(--dim);
 }
 
 .chat-setting-row {

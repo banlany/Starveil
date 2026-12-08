@@ -68,6 +68,8 @@ html[data-skin="default"] {
   --btn-small-pad-x: 11px;
   --btn-small-radius: var(--radius-sm);
   --btn-small-font: 12.5px;
+  /* 功能按钮（触发后台动作）的描边，与卡片边线同一透明度。 */
+  --btn-line: 1px solid var(--line-strong);
 
   /* 筛选切换（关注页标签、设置页记录/统计、SC 页签）共用一套胶囊外观：
      未选中是描边灰字，选中是主题色描边 + 主题色文字 + 淡主题色底。

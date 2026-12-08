@@ -57,6 +57,8 @@ html[data-skin="cinema"][data-theme="light"] {
   --btn-small-pad-x: 12px;
   --btn-small-radius: var(--radius-2xs);
   --btn-small-font: 12.5px;
+  /* 功能按钮（触发后台动作）的描边，与卡片边线同一透明度。 */
+  --btn-line: 1px solid var(--line-strong);
 
   /* -------------------------------------------------- 筛选切换 */
   --chip-h: 28px;

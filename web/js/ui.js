@@ -190,7 +190,7 @@ export function emptyState({ iconName = 'spark', title, text, actionLabel, onAct
     <div class="empty-icon">${icon(iconName, compact ? 26 : 38)}</div>
     <h3>${escapeHtml(title)}</h3>
     ${text ? `<p>${escapeHtml(text)}</p>` : ''}
-    ${actionLabel ? `<button class="btn primary empty-action">${escapeHtml(actionLabel)}</button>` : ''}`;
+    ${actionLabel ? `<button class="btn primary nav empty-action">${escapeHtml(actionLabel)}</button>` : ''}`;
   box.querySelector('.empty-action')?.addEventListener('click', onAction);
   return box;
 }
@@ -286,7 +286,7 @@ export function confirmDialog({ title = '确认', text = '', okLabel = '确定',
       width: 400,
       body: `<p class="modal-text">${escapeHtml(text)}</p>`,
       actions: [
-        { label: cancelLabel, kind: 'ghost', onClick: () => resolve(false) },
+        { label: cancelLabel, kind: 'ghost nav', onClick: () => resolve(false) },
         { label: okLabel, kind: danger ? 'danger' : 'primary', onClick: () => resolve(true) },
       ],
       onClose: () => resolve(false),
@@ -304,7 +304,7 @@ export function promptDialog({ title = '输入', text = '', placeholder = '', va
       width: 420,
       body,
       actions: [
-        { label: '取消', kind: 'ghost', onClick: () => { resolved = true; resolve(null); } },
+        { label: '取消', kind: 'ghost nav', onClick: () => { resolved = true; resolve(null); } },
         {
           label: okLabel,
           kind: 'primary',
@@ -341,10 +341,10 @@ export function dismissOverlays() {
 
 export function openMenu(anchor, items, { align = 'end', placement = 'bottom', gap = 6 } = {}) {
   const rect = anchor.getBoundingClientRect();
-  // 下拉箭头：展开时朝下，收起后恢复朝右。只认 chevron，其他图标不动。
-  const arrow = anchor.querySelector('.ico[data-icon="chevron"]');
+  // 下拉箭头：收起朝下，展开朝上。只认 chevron / chevronDown，其他图标不动。
+  const arrow = anchor.querySelector('.ico[data-icon="chevron"], .ico[data-icon="chevronDown"]');
   const arrowSize = arrow ? Number(arrow.getAttribute('width')) || 14 : 0;
-  if (arrow) arrow.outerHTML = icon('chevronDown', arrowSize);
+  if (arrow) arrow.outerHTML = icon('chevronUp', arrowSize);
   // 弹窗里的下拉要挂进弹窗，否则会被弹窗遮罩盖住（见 menuRoot）。
   const root = menuRoot();
   const overlay = document.createElement('div');
@@ -388,8 +388,8 @@ export function openMenu(anchor, items, { align = 'end', placement = 'bottom', g
     if (exit) setTimeout(() => overlay.remove(), exit);
     else overlay.remove();
     if (arrowSize) {
-      const open = anchor.querySelector('.ico[data-icon="chevronDown"]');
-      if (open) open.outerHTML = icon('chevron', arrowSize);
+      const open = anchor.querySelector('.ico[data-icon="chevronUp"]');
+      if (open) open.outerHTML = icon('chevronDown', arrowSize);
     }
   };
   const outside = (event) => {

@@ -16,6 +16,7 @@ import {
   LICENSE_UPSTREAM,
   LICENSE_LIBS,
   openSection,
+  actionRow,
 } from './shared.js';
 import { openLogPanel } from './log.js';
 import { applyCustomTitlebar } from '../../titlebar.js';
@@ -79,70 +80,43 @@ export function paintAbout(content, ctx) {
       /* 保持兜底版本 */
     }
   })();
-  const actions = document.createElement('div');
-  actions.className = 'settings-action-card';
-  actions.innerHTML = `
-    <div class="action-icon">${icon('github', 20)}</div>
-    <div class="action-text"><h4>项目主页</h4><p>本项目的源码、更新日志与问题反馈</p></div>
-    <button class="btn small">打开</button>`;
-  actions.querySelector('button').addEventListener('click', () => api.openUrl(PROJECT_REPO));
-  content.appendChild(actions);
-
-  const reference = document.createElement('div');
-  reference.className = 'settings-action-card';
-  reference.innerHTML = `
-    <div class="action-icon">${icon('github', 20)}</div>
-    <div class="action-text"><h4>参考项目</h4><p>dart_simple_live —— 界面与协议层的来源</p></div>
-    <button class="btn small">打开</button>`;
-  reference.querySelector('button').addEventListener('click', () => api.openUrl(REFERENCE_REPO));
-  content.appendChild(reference);
-
-  const licenses = document.createElement('div');
-  licenses.className = 'settings-action-card';
-  licenses.innerHTML = `
-    <div class="action-icon">${icon('shield', 20)}</div>
-    <div class="action-text"><h4>许可与致谢</h4><p>协议层来源、第三方开源库与素材署名</p></div>
-    <button class="btn small">查看</button>`;
-  licenses.querySelector('button').addEventListener('click', () => openSection('licenses', ctx));
-  content.appendChild(licenses);
+  const links = document.createElement('div');
+  links.className = 'settings-group';
+  for (const config of [
+    { icon: 'github', title: '项目主页', desc: '本项目的源码、更新日志与问题反馈', kind: 'external', onClick: () => api.openUrl(PROJECT_REPO) },
+    { icon: 'github', title: '参考项目', desc: 'dart_simple_live —— 界面与协议层的来源', kind: 'external', onClick: () => api.openUrl(REFERENCE_REPO) },
+    { icon: 'shield', title: '许可与致谢', desc: '协议层来源、第三方开源库与素材署名', onClick: (ctx) => openSection('licenses', ctx) },
+    { icon: 'shield', title: '免责声明', desc: '数据来源、使用范围与责任边界', onClick: (ctx) => openSection('disclaimer', ctx) },
+  ]) {
+    links.appendChild(actionRow(config, ctx));
+  }
+  content.appendChild(links);
 
   // 免责声明、运行日志、重置设置都属于「应用」层面的杂项，收在这里。
-  const disclaimer = document.createElement('div');
-  disclaimer.className = 'settings-action-card';
-  disclaimer.innerHTML = `
-    <div class="action-icon">${icon('shield', 20)}</div>
-    <div class="action-text"><h4>免责声明</h4><p>数据来源、使用范围与责任边界</p></div>
-    <button class="btn small">查看</button>`;
-  disclaimer.querySelector('button').addEventListener('click', () => openSection('disclaimer', ctx));
-  content.appendChild(disclaimer);
-
-  const logs = document.createElement('div');
-  logs.className = 'settings-action-card';
-  logs.innerHTML = `
-    <div class="action-icon">${icon('info', 20)}</div>
-    <div class="action-text"><h4>运行日志</h4><p>查看最近的记录；可关闭记录，出问题时复制或分享出来</p></div>
-    <button class="btn small">查看</button>`;
-  logs.querySelector('button').addEventListener('click', () => openLogPanel());
-  content.appendChild(logs);
-
-  const reset = document.createElement('div');
-  reset.className = 'settings-action-card';
-  reset.innerHTML = `
-    <div class="action-icon">${icon('refresh', 20)}</div>
-    <div class="action-text"><h4>重置所有设置</h4><p>恢复默认外观、播放、弹幕等选项；不会删除关注和观看记录</p></div>
-    <button class="btn small danger">重置</button>`;
-  reset.querySelector('button').addEventListener('click', async () => {
-    const ok = await confirmDialog({ title: '重置设置', text: '所有设置将恢复默认值，确定继续吗？', okLabel: '重置', danger: true });
-    if (!ok) return;
-    resetSettings();
-    applyCustomTitlebar();
-    // GPU 模式存在数据目录里，重置设置时一并回到自动。
-    if (!IS_MOBILE) api.setGpuMode('auto').catch(() => {});
-    applyTheme();
-    toast('已恢复默认设置', 'success');
-    ctx.go('settings');
-  });
-  content.appendChild(reset);
+  const maintenance = document.createElement('div');
+  maintenance.className = 'settings-group';
+  for (const config of [
+    { icon: 'info', title: '运行日志', desc: '查看最近的记录；可关闭记录，出问题时复制或分享出来', onClick: () => openLogPanel() },
+    {
+      icon: 'refresh',
+      title: '重置所有设置',
+      desc: '恢复默认外观、播放、弹幕等选项；不会删除关注和观看记录',
+      onClick: async (ctx) => {
+        const ok = await confirmDialog({ title: '重置设置', text: '所有设置将恢复默认值，确定继续吗？', okLabel: '重置', danger: true });
+        if (!ok) return;
+        resetSettings();
+        applyCustomTitlebar();
+        // GPU 模式存在数据目录里，重置设置时一并回到自动。
+        if (!IS_MOBILE) api.setGpuMode('auto').catch(() => {});
+        applyTheme();
+        toast('已恢复默认设置', 'success');
+        ctx.go('settings');
+      },
+    },
+  ]) {
+    maintenance.appendChild(actionRow(config, ctx));
+  }
+  content.appendChild(maintenance);
 }
 
 /// 运行日志面板：查看最近 300 行、开关记录、切级别、复制 / 分享 / 打开目录、清空。
@@ -157,14 +131,16 @@ export function paintLicenses(content, ctx) {
       本项目没有从零逆向，协议实现移植自上表所列的开源项目。</div></div>`;
   content.appendChild(intro);
 
-  const readme = document.createElement('div');
-  readme.className = 'settings-action-card';
-  readme.innerHTML = `
-    <div class="action-icon">${icon('github', 20)}</div>
-    <div class="action-text"><h4>完整声明</h4><p>仓库根目录的 THANKS.md（含素材与免责说明）</p></div>
-    <button class="btn small">打开</button>`;
-  readme.querySelector('button').addEventListener('click', () => api.openUrl(`${PROJECT_REPO}/blob/main/THANKS.md`));
-  content.appendChild(readme);
+  const readmeGroup = document.createElement('div');
+  readmeGroup.className = 'settings-group';
+  readmeGroup.appendChild(actionRow({
+    icon: 'github',
+    title: '完整声明',
+    desc: '仓库根目录的 THANKS.md（含素材与免责说明）',
+    kind: 'external',
+    onClick: () => api.openUrl(`${PROJECT_REPO}/blob/main/THANKS.md`),
+  }, ctx));
+  content.appendChild(readmeGroup);
 
   for (const [title, rows] of [
     ['协议层来源', LICENSE_UPSTREAM],
@@ -213,18 +189,20 @@ export function paintDisclaimer(content, ctx, repaint) {
     <p>如果你不希望自己的直播间被展示，请通过平台渠道联系下架；本应用不存储、不转播任何视频内容。</p>
     <div class="pill-note">${icon('shield', 16)}<div>继续使用即表示你已阅读并同意上述说明。</div></div>`;
   content.appendChild(card);
-  const action = document.createElement('div');
-  action.className = 'settings-action-card';
-  action.innerHTML = `
-    <div class="action-icon">${icon(state.settings.disclaimerAccepted ? 'check' : 'info', 20)}</div>
-    <div class="action-text"><h4>${state.settings.disclaimerAccepted ? '已阅读并同意' : '尚未确认'}</h4><p>首次启动时会弹出确认窗口</p></div>
-    <button class="btn small primary">${state.settings.disclaimerAccepted ? '重新阅读' : '已阅读并同意'}</button>`;
-  action.querySelector('button').addEventListener('click', () => {
-    state.settings.disclaimerAccepted = true;
-    state.settings.firstRun = false;
-    localStorage.setItem('simple-live.settings.v2', JSON.stringify(state.settings));
-    toast('已记录同意状态', 'success');
-    repaint();
-  });
-  content.appendChild(action);
+  const group = document.createElement('div');
+  group.className = 'settings-group';
+  group.appendChild(actionRow({
+    icon: state.settings.disclaimerAccepted ? 'check' : 'info',
+    title: state.settings.disclaimerAccepted ? '已阅读并同意' : '尚未确认',
+    desc: '首次启动时会弹出确认窗口；点右侧图标重新记录同意状态',
+    kind: 'run',
+    onClick: () => {
+      state.settings.disclaimerAccepted = true;
+      state.settings.firstRun = false;
+      localStorage.setItem('simple-live.settings.v2', JSON.stringify(state.settings));
+      toast('已记录同意状态', 'success');
+      repaint();
+    },
+  }, ctx, repaint));
+  content.appendChild(group);
 }

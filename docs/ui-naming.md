@@ -146,8 +146,8 @@
 | Section Pane | 分区内容 | `.settings-pane` / `.settings-content` |
 | Setting Row | 设置行 | 标题 + 说明 + 右侧控件 |
 | Setting Info | 只读信息行 | `setting-info`（不可点，展示数值） |
-| Action Card | 操作卡片 | `.settings-action-card` |
-| Danger Action Card | 危险操作卡片 | `.settings-action-card.danger` |
+| Action Row | 操作行 | `.setting-row`，由 `config.kind` 决定右侧图标：`page` 右三角、`external` 方框加右上箭头、`run` 圆圈播放 |
+| Row Action | 行内动作按钮 | `.row-action`；`external` 与 `run` 只有这块响应点击 |
 | Pill Note | 说明胶囊 | `.pill-note`（图标 + 一段说明） |
 
 ### 5.7 Room Screen
