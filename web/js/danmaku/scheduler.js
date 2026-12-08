@@ -89,7 +89,7 @@ export function createScheduler({ maxWait = QUEUE_WAIT_DEFAULT } = {}) {
   }
 
   /// 按当前槽高重建分桶，把活跃弹幕重新登记一遍。
-  /// 字号变化时调用：只重建索引，不动任何弹幕的位置。
+  /// 只重建索引，不改任何弹幕的位置；位置由 rescaleHeight 按锚点还原。
   /// 固定弹幕（顶部/底部）也登记，滚动弹幕据此避开它们所在的高度。
   function reindex() {
     const slots = slotCount();
@@ -117,7 +117,58 @@ export function createScheduler({ maxWait = QUEUE_WAIT_DEFAULT } = {}) {
     if (next.minSpace !== undefined) state.minSpace = Math.max(0, next.minSpace);
     if (next.baseSpeed !== undefined) state.baseSpeed = Math.max(1, next.baseSpeed);
     if (next.maxWait !== undefined) state.maxWait = Math.max(QUEUE_WAIT_MIN, next.maxWait);
+    if (state.height !== prevHeight || state.regionH !== prevRegion) rescaleHeight(prevHeight, prevRegion);
     if (state.slotH !== prevSlot || state.regionH !== prevRegion || state.height !== prevHeight) reindex();
+  }
+
+  /// 画布尺寸变化后重算屏上弹幕的纵向位置，行距始终是 slotH，不压缩：
+  /// 滚动弹幕按新显示区域算最大轨道，超出上界的退回队列重新排队；
+  /// 底部弹幕贴住新底边，画布装不下的结束显示；顶部弹幕不动。
+  function rescaleHeight(prevHeight, prevRegion) {
+    if (state.regionH !== prevRegion && prevRegion > 0 && state.regionH >= state.slotH) {
+      let write = 0;
+      for (const item of state.items) {
+        const limit = Math.floor((state.regionH - item.h) / state.slotH) * state.slotH;
+        if (item.top > limit) {
+          requeue(item);
+          continue;
+        }
+        state.items[write++] = item;
+      }
+      state.items.length = write;
+    }
+    if (state.height !== prevHeight && prevHeight > 0) {
+      let write = 0;
+      for (const item of state.fixed) {
+        if (item.kind === 'bottom') {
+          const top = state.height - item.h - item.bottomGap;
+          // 画布装不下时直接结束，不让同一条公告重播。
+          if (top < 0) continue;
+          item.top = top;
+        }
+        state.fixed[write++] = item;
+      }
+      state.fixed.length = write;
+    }
+  }
+
+  /// 退回队列：位置与离场时刻清零，位图与 id 保留，下一帧自动回收节点。
+  /// 插到滚动弹幕之前（与固定弹幕同等优先），否则排不上队仍会被等待上限丢掉。
+  /// 队列已满时丢弃，不突破 PENDING_LIMIT。
+  function requeue(item) {
+    item.born = 0;
+    item.exitAt = 0;
+    item.frozenAt = 0;
+    item.frozenExitAt = 0;
+    item.at = 0;
+    if (state.pending.length >= PENDING_LIMIT) {
+      state.dropped += 1;
+      record(outcomes, false);
+      return;
+    }
+    const at = state.pending.findIndex((queued) => queued.kind === 'scroll');
+    if (at < 0) state.pending.push(item);
+    else state.pending.splice(at, 0, item);
   }
 
   /// 速度档位给的是固定像素/秒，与画布宽度无关；长弹幕最多快 20%。
@@ -249,8 +300,10 @@ export function createScheduler({ maxWait = QUEUE_WAIT_DEFAULT } = {}) {
   }
 
   /// 写入位置并登记索引。查询与提交分开：只有能放下的条目才备位图。
+  /// 底部弹幕记下距底距离，画布高度变化后据此贴住新底边。
   function placeAt(item, y, now) {
     item.top = y;
+    if (item.kind === 'bottom') item.bottomGap = Math.max(0, state.height - y - item.h);
     item.born = now;
     item.exitAt =
       item.kind === 'scroll' ? now + ((item.W + item.w) / item.v) * 1000 : now + FIXED_DURATION;
@@ -352,17 +405,28 @@ export function createScheduler({ maxWait = QUEUE_WAIT_DEFAULT } = {}) {
     item.frozenExitAt = 0;
   }
 
-  /// 画布宽度变化后重算屏上滚动弹幕的行程，当前 x 保持连续。
+  /// 画布宽度变化后重算屏上滚动弹幕的行程。
+  /// 左边界留在新画布内（含部分可见）的条目保持当前 x；完全落到新右边界之外的
+  /// 条目退回队列，从右边界重新进入——它们本来就不可见，留着只会占轨道挡住新弹幕。
   function rescaleWidth(now) {
     const W = state.width;
+    let queued = 0;
+    let write = 0;
     for (const item of state.items) {
-      if (item.W === W || (!item.frozenAt && item.exitAt <= now)) continue;
+      if (item.exitAt <= now || item.W === W) {
+        state.items[write++] = item;
+        continue;
+      }
       const at = item.frozenAt || now;
       const x = item.W - (item.v * (at - item.born)) / 1000;
+      if (x >= W) {
+        requeue(item);
+        queued += 1;
+        continue;
+      }
       item.W = W;
       item.v = speedFor(item);
-      const travelled = Math.max(0, ((W - x) / item.v) * 1000);
-      item.born = at - travelled;
+      item.born = at - ((W - x) / item.v) * 1000;
       const exitAt = item.born + ((W + item.w) / item.v) * 1000;
       if (item.frozenAt) {
         item.frozenExitAt = exitAt;
@@ -370,7 +434,11 @@ export function createScheduler({ maxWait = QUEUE_WAIT_DEFAULT } = {}) {
       } else {
         item.exitAt = exitAt;
       }
+      state.items[write++] = item;
     }
+    state.items.length = write;
+    // 退回的条目还挂在旧分桶里，重建索引把它们摘掉。
+    if (queued) reindex();
   }
 
   /// 位图四周留描边余量，命中框按 padCss 外扩。
