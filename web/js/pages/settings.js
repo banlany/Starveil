@@ -55,6 +55,7 @@ import {
   toast,
 } from './settings/shared.js';
 import { SCALE_MODES, objectFitFor } from '../room/config.js';
+import { stepper } from '../controls.js';
 import { blockKeywordsOf, openBlockKeywordsDialog } from '../block-keywords.js';
 import { paintHistory } from './settings/history.js';
 import { paintBlocked } from './settings/blocked.js';
@@ -478,59 +479,20 @@ function buildRow(config, repaint, ctx) {
     wrap.append(slider, value, reset);
     control.appendChild(wrap);
   } else if (config.type === 'stepInput') {
-    // 两侧各一组步进按钮，中间是可填值的输入框。
-    const wrap = document.createElement('div');
-    wrap.className = 'stepper stepper-input';
-    const read = () => {
-      const stored = Number(getSetting(config.key, config.min ?? 0));
-      return Number.isFinite(stored) ? stored : config.min ?? 0;
-    };
-    const commit = (next) => {
-      const value = Math.max(config.min ?? 0, Math.min(config.max ?? 100, Math.round(next)));
-      setSetting(config.key, value);
-      input.value = String(value);
-      config.onChange?.(value);
-    };
-    const field = document.createElement('div');
-    field.className = 'stepper-field';
-    const input = document.createElement('input');
-    input.type = 'number';
-    input.className = 'stepper-field-value';
-    input.min = String(config.min ?? 0);
-    input.max = String(config.max ?? 100);
-    input.step = '1';
-    input.value = String(read());
-    input.setAttribute('aria-label', config.title);
-    const readInput = () => {
-      const parsed = Number(input.value);
-      return input.value.trim() !== '' && Number.isFinite(parsed) ? parsed : read();
-    };
-    input.addEventListener('change', () => commit(readInput()));
-    input.addEventListener('keydown', (event) => {
-      if (event.key !== 'Enter') return;
-      event.preventDefault();
-      commit(readInput());
-    });
-    field.appendChild(input);
-    if (config.unit) {
-      const unit = document.createElement('span');
-      unit.className = 'stepper-unit';
-      unit.textContent = config.unit;
-      field.appendChild(unit);
-    }
-    const makeStep = (step) => {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'stepper-btn wide';
-      button.textContent = step > 0 ? `+${step}` : String(step);
-      button.title = `${step > 0 ? '增加' : '减少'} ${Math.abs(step)}${config.unit || ''}`;
-      button.addEventListener('click', () => commit(read() + step));
-      return button;
-    };
-    for (const step of config.steps.filter((step) => step < 0).sort((a, b) => a - b)) wrap.appendChild(makeStep(step));
-    wrap.appendChild(field);
-    for (const step of config.steps.filter((step) => step > 0).sort((a, b) => a - b)) wrap.appendChild(makeStep(step));
-    control.appendChild(wrap);
+    control.appendChild(
+      stepper({
+        value: getSetting(config.key, config.min ?? 0),
+        min: config.min ?? 0,
+        max: config.max ?? 100,
+        steps: config.steps,
+        unit: config.unit,
+        label: config.title,
+        onChange: (value) => {
+          setSetting(config.key, value);
+          config.onChange?.(value);
+        },
+      }).el
+    );
   } else if (config.type === 'select') {
     const button = document.createElement('button');
     button.className = 'select-btn';

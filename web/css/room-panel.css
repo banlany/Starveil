@@ -308,6 +308,11 @@
   gap: 8px;
 }
 
+/* 步进控件按内容宽，不被列布局拉满整行。 */
+.dual-block > .stepper {
+  align-self: flex-start;
+}
+
 .dual-input-row {
   display: flex;
   gap: 8px;
@@ -394,28 +399,6 @@
   cursor: not-allowed;
 }
 
-.dual-offset-input {
-  width: 78px;
-  height: 32px;
-  padding: 0 8px;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-md);
-  background: var(--bg-elev);
-  color: var(--fg);
-  font-size: 13px;
-  text-align: center;
-  outline: none;
-}
-
-.dual-offset-input:focus {
-  border-color: var(--accent);
-}
-
-.dual-unit {
-  font-size: 12px;
-  color: var(--muted);
-}
-
 .dual-note {
   margin: 0;
   font-size: 11.5px;
@@ -474,18 +457,6 @@
 /* 控制条收起来时把标记也一起淡掉，别在黑屏上单留一个胶囊。 */
 .room-page.is-audio-only.ui-idle:not(.is-dual) .audio-only-badge {
   opacity: 0.35;
-}
-
-/* 步进控件，延迟播放与同屏时间偏移共用。 */
-.delay-stepper {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-
-.delay-stepper .dual-offset-input {
-  width: 84px;
 }
 
 /* 声音：本房与同屏房间各一条滑块，同屏房间的音量独立。 */

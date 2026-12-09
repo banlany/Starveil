@@ -43,7 +43,7 @@
 | **主题色色板** | `.swatch` | `--swatch-size` `--swatch-radius` `--swatch-ring` `--swatch-check-w` `--swatch-check-h` `--swatch-check-stroke` `--swatch-check-on` |
 | 自绘下拉按钮 | `.select-btn`（`.small` 为行内紧凑档） | `--radius-sm` `--btn-small-*` `--muted` `--surface-2`；不描边 |
 | 行内动作按钮 | `.row-action` | `--radius-sm` `--dim` `--surface-2` `--surface-3` `--btn-line`；仅 `external` / `run` 两种设置行 |
-| 步进器 | `.stepper` `.stepper-btn` `.stepper-value`；可填值 `.stepper-input` `.stepper-field` | `--surface-2` `--surface-3` `--btn-line` `--radius-sm` |
+| 步进器 | `.stepper` `.stepper-btn` `.stepper-field` `.stepper-unit` | `--surface-2` `--surface-3` `--btn-line` `--bg-elev` `--radius-sm` |
 | 单项重置 | `.override-reset` | `--radius-pill` `--muted` `--wash-2` `--btn-line` |
 | 下拉菜单 | `.menu` `.menu-item` | `--surface-menu` `--line-strong` `--shadow-2` `--panel-blur` `--radius` `--radius-sm`；选中 `--accent` |
 | 弹窗 | `.modal` | `--surface-overlay` `--line-strong` `--radius-lg` `--shadow-3` `--panel-blur`；遮罩 `--scrim` `--blur-overlay` |

@@ -185,7 +185,7 @@
 | Filter Trigger | 筛选触发器 | `.filter-trigger` | 宽度随已选项，一行放不下的收成 `+N`；点开是 Filter Panel |
 | Filter Panel | 筛选面板 | `filterPanel()`，`.filter-panel` | 分组多选，组内取并集、组间取交集；条目横排、排满换行；底部「已选 N 项 / 清空 / 完成」 |
 | Radio Group | 单选组 | `.radio` | 文字在左、标记在右；默认皮肤在选中行末出主题色对号，其余皮肤出圆点 |
-| Stepper | 步进器 | `.stepper` + `.stepper-btn` + `.stepper-value` | 可填值变体为 `.stepper stepper-input` + `.stepper-field` |
+| Stepper | 步进器 | `stepper()` / `.stepper stepper-input` | 唯一出口：负步进按钮 + 带单位的可填值输入框 + 正步进按钮；`precision` 定小数位与输入步长，值与按钮都夹在 min..max；设置页「滚轮调音量步进」、直播间「延迟播放」与「同屏播放」的时间偏移共用 |
 | Picker Row | 选项行 | `.select-btn.small.chat-setting-select` | 点开是 Choice Menu |
 
 ## 7. 弹层 Overlay

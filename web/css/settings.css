@@ -545,13 +545,6 @@
   background: var(--surface-3);
 }
 
-.stepper-value {
-  min-width: 40px;
-  text-align: center;
-  color: var(--fg);
-  font-size: 12.5px;
-}
-
 /* 可填值：两侧是加减跨度按钮，中间输入框带单位。 */
 .stepper-input {
   gap: 4px;

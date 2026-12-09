@@ -1,5 +1,6 @@
 // 延迟播放、只播放音频与立即同步。
 import { api } from '../api.js';
+import { stepper } from '../controls.js';
 import { seekInBuffer } from '../dual-player.js';
 import { state } from '../store.js';
 import { btn, openModal, toast } from '../ui.js';
@@ -162,18 +163,9 @@ export function registerDelay(S) {
   function renderDelayPanel() {
     const body = S.delayPanelBody;
     if (!body) return;
-    const value = (Number(S.session.delaySec) || 0).toFixed(1);
     body.innerHTML = `
       <div class="dual-block">
-        <div class="delay-stepper">
-          ${btn({ label: '-1', small: true, attrs: 'data-step="-1" title="减 1 秒"' })}
-          ${btn({ label: '-0.1', small: true, attrs: 'data-step="-0.1" title="减 0.1 秒"' })}
-          <input class="dual-input dual-offset-input" id="delay-value" type="number"
-            min="0" max="${S.DELAY_MAX}" step="0.1" value="${value}" />
-          <span class="dual-unit">秒</span>
-          ${btn({ label: '+0.1', small: true, attrs: 'data-step="0.1" title="加 0.1 秒"' })}
-          ${btn({ label: '+1', small: true, attrs: 'data-step="1" title="加 1 秒"' })}
-        </div>
+        <div id="delay-stepper-slot"></div>
         <p class="dual-tip">0 表示不延迟。设成 N 秒后，画面会比直播慢 N 秒，网络抖动先吃掉这 N 秒缓冲，不会立刻卡。</p>
       </div>
       <div class="dual-row">
@@ -181,32 +173,27 @@ export function registerDelay(S) {
         ${btn({ label: '关闭延迟', small: true, id: 'delay-off' })}
       </div>
       <p class="dual-note">延迟靠「先攒够再开播」实现，所以刚打开（或调大）时会先黑屏缓冲一会儿；调小会往前跳过一段画面——直播没有快进。只作用于本直播间，同屏房间不受影响。</p>`;
+    const field = stepper({
+      value: Number(S.session.delaySec) || 0,
+      min: 0,
+      max: S.DELAY_MAX,
+      steps: [-1, -0.1, 0.1, 1],
+      precision: 1,
+      unit: '秒',
+      label: '延迟秒数',
+      onSubmit: () => applyDelay(field.value()),
+    });
+    S.delayStepper = field;
+    body.querySelector('#delay-stepper-slot').replaceWith(field.el);
     bindDelayPanel();
   }
   function bindDelayPanel() {
     const body = S.delayPanelBody;
-    if (!body) return;
-    const input = body.querySelector('#delay-value');
-    const clamp = () => {
-      const next = Math.max(0, Math.min(S.DELAY_MAX, Math.round((Number(input.value) || 0) * 10) / 10));
-      input.value = next.toFixed(1);
-      return next;
-    };
-    for (const button of body.querySelectorAll('.delay-stepper button')) {
-      button.addEventListener('click', () => {
-        const next = (Number(input.value) || 0) + Number(button.dataset.step);
-        input.value = Math.max(0, Math.min(S.DELAY_MAX, Math.round(next * 10) / 10)).toFixed(1);
-      });
-    }
-    input?.addEventListener('blur', clamp);
-    input?.addEventListener('keydown', (event) => {
-      if (event.key !== 'Enter') return;
-      event.preventDefault();
-      applyDelay(clamp());
-    });
-    body.querySelector('#delay-apply')?.addEventListener('click', () => applyDelay(clamp()));
+    const field = S.delayStepper;
+    if (!body || !field) return;
+    body.querySelector('#delay-apply')?.addEventListener('click', () => applyDelay(field.value()));
     body.querySelector('#delay-off')?.addEventListener('click', () => {
-      input.value = '0.0';
+      field.set(0);
       applyDelay(0);
     });
   }
@@ -228,11 +215,13 @@ export function initDelay(S) {
   S.DUAL_OFFSET_MAX = 20;
 
   S.delayPanelBody = null;
+  S.delayStepper = null;
 
   // ------------------------------------------------------------ 同屏播放
   // 默认 B 铺满、A 为可拖动小窗，两路各有独立音量；小窗可关闭，只留 B 的画面与 A 的声音。
 
   S.dualPanelBody = null;
+  S.dualOffsetField = null;
   S.lastDualError = '';
 
 }

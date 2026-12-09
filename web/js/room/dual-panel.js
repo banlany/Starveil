@@ -1,6 +1,7 @@
 // 同屏双路：面板、小窗与布局。
 
 import { PLATFORM_META } from '../icons.js';
+import { stepper } from '../controls.js';
 import { state } from '../store.js';
 import { btn, escapeHtml, openModal, toast } from '../ui.js';
 
@@ -91,21 +92,26 @@ export function registerDualPanel(S) {
       </div>
       <div class="dual-block">
         <span class="dual-row-label">时间偏移</span>
-        <div class="delay-stepper">
-          ${btn({ label: '-1', small: true, attrs: 'data-offset-step="-1" title="减 1 秒"' })}
-          ${btn({ label: '-0.1', small: true, attrs: 'data-offset-step="-0.1" title="减 0.1 秒"' })}
-          <input class="dual-input dual-offset-input" id="dual-offset" type="number"
-            min="${-S.DUAL_OFFSET_MAX}" max="${S.DUAL_OFFSET_MAX}" step="0.1" value="${offset}" />
-          <span class="dual-unit">秒</span>
-          ${btn({ label: '+0.1', small: true, attrs: 'data-offset-step="0.1" title="加 0.1 秒"' })}
-          ${btn({ label: '+1', small: true, attrs: 'data-offset-step="1" title="加 1 秒"' })}
-        </div>
+        <div id="dual-offset-slot"></div>
         <div class="dual-row">
           ${btn({ label: '应用', small: true, id: 'dual-apply', disabled: !current.open })}
           <span class="dual-row-hint">正数让同屏变慢，负数让本房变慢；只能调到已缓冲的范围内，最多 ${S.DUAL_OFFSET_MAX} 秒</span>
         </div>
       </div>
       ${current.open ? btn({ label: '关闭同屏，恢复本房画面', className: 'dual-close', id: 'dual-close' }) : ''}`;
+    // 时间偏移与「延迟播放」共用步进输入。
+    const offsetField = stepper({
+      value: offset,
+      min: -S.DUAL_OFFSET_MAX,
+      max: S.DUAL_OFFSET_MAX,
+      steps: [-1, -0.1, 0.1, 1],
+      precision: 1,
+      unit: '秒',
+      label: '时间偏移秒数',
+      onSubmit: () => S.applyDualOffset(offsetField.value()),
+    });
+    S.dualOffsetField = offsetField;
+    body.querySelector('#dual-offset-slot').replaceWith(offsetField.el);
     bindDualPanel();
   }
   function bindDualPanel() {
@@ -148,33 +154,7 @@ export function registerDualPanel(S) {
       button.addEventListener('click', () => S.switchDanmakuSource(button.dataset.source));
     }
     // 时间偏移：步进按钮 + 输入框，和「延迟播放」同一套控件。
-    const offsetInput = body.querySelector('#dual-offset');
-    const clampOffset = () => {
-      const next = Math.max(
-        -S.DUAL_OFFSET_MAX,
-        Math.min(S.DUAL_OFFSET_MAX, Math.round((Number(offsetInput?.value) || 0) * 10) / 10)
-      );
-      if (offsetInput) offsetInput.value = next.toFixed(1);
-      return next;
-    };
-    for (const button of body.querySelectorAll('[data-offset-step]')) {
-      button.addEventListener('click', () => {
-        const next = (Number(offsetInput?.value) || 0) + Number(button.dataset.offsetStep);
-        if (offsetInput) {
-          offsetInput.value = Math.max(
-            -S.DUAL_OFFSET_MAX,
-            Math.min(S.DUAL_OFFSET_MAX, Math.round(next * 10) / 10)
-          ).toFixed(1);
-        }
-      });
-    }
-    offsetInput?.addEventListener('blur', clampOffset);
-    offsetInput?.addEventListener('keydown', (event) => {
-      if (event.key !== 'Enter') return;
-      event.preventDefault();
-      S.applyDualOffset(clampOffset());
-    });
-    body.querySelector('#dual-apply')?.addEventListener('click', () => S.applyDualOffset(clampOffset()));
+    body.querySelector('#dual-apply')?.addEventListener('click', () => S.applyDualOffset(S.dualOffsetField.value()));
     body.querySelector('#dual-close')?.addEventListener('click', closeDual);
   }
   async function loadDual() {
