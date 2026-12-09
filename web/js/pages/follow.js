@@ -118,17 +118,17 @@ export function renderFollow(ctx) {
   const searchInput = page.querySelector('#follow-search-input');
 
   function renderTags() {
-    // 标签被删除后，筛选条件回落到「全部」。
-    if (state.followFilter.tag !== 'all' && !tags.includes(state.followFilter.tag)) {
-      state.followFilter.tag = 'all';
-    }
+    // 标签被删除后，筛选条件里对应的项一并摘掉。
+    state.followFilter.tags = state.followFilter.tags.filter((tag) => tags.includes(tag));
     tagsBox.replaceChildren(
       segGroup({
         label: '关注标签',
-        active: state.followFilter.tag,
+        multi: true,
+        arrow: true,
+        active: state.followFilter.tags,
         items: [{ value: 'all', label: '全部' }, ...tags.map((tag) => ({ value: tag, label: tag }))],
-        onPick: (value) => {
-          state.followFilter.tag = value;
+        onPick: (list) => {
+          state.followFilter.tags = list;
           renderAll();
         },
       })
@@ -204,7 +204,8 @@ export function renderFollow(ctx) {
   function filtered() {
     const keyword = String(state.followFilter.keyword || '').trim().toLowerCase();
     return sortFollows(follows.filter((item) => {
-      if (state.followFilter.tag !== 'all' && !followTagsOf(item).includes(state.followFilter.tag)) return false;
+      const pickedTags = state.followFilter.tags;
+      if (pickedTags.length && !pickedTags.some((tag) => followTagsOf(item).includes(tag))) return false;
       if (state.followFilter.mode === 'status') {
         if (state.followFilter.status === 'live' && !item.live) return false;
         if (state.followFilter.status === 'offline' && item.live) return false;
@@ -231,6 +232,8 @@ export function renderFollow(ctx) {
       else if (filter.status === 'offline') label = '位未开播';
     } else if (filter.platform !== 'all') {
       label = `位 · ${PLATFORM_META[filter.platform]?.short || filter.platform}`;
+    } else if (filter.tags.length) {
+      label = `位 · ${filter.tags.length} 个标签`;
     }
     // 有搜索条件时额外说明这是搜出来的数量。
     const keyword = String(filter.keyword || '').trim();

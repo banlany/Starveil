@@ -128,6 +128,7 @@ html[data-skin="cinema"][data-theme="light"] {
   --radio-line: var(--line-strong);
   --radio-line-on: var(--accent);
   --radio-dot-fill: var(--accent);
+  --radio-check-display: none;
 
   /* -------------------------------------------------- 色板 / 色点 */
   --swatch-size: 32px;

@@ -15,46 +15,6 @@ export function registerMenus(S) {
   // 弹幕性能浮窗拖动后的位置，重开时沿用。
   let perfPos = null;
 
-  function sleepTimerItem() {
-    const info = S.ctx.sleepTimer?.() || { enabled: false, minutes: 0, remaining: 0 };
-    const minutes = Math.ceil(info.remaining / 60000);
-    return {
-      label: '定时关闭',
-      icon: 'timer',
-      value: info.enabled ? `${minutes} 分钟后退出` : '',
-      active: info.enabled,
-      onClick: () => showSleepTimerMenu(),
-    };
-  }
-  function showSleepTimerMenu() {
-    const anchor = S.$('room-more');
-    const info = S.ctx.sleepTimer?.() || { enabled: false, minutes: 60, remaining: 0 };
-    const remaining = Math.ceil(info.remaining / 60000);
-    const items = [15, 30, 60, 120].map((minutes) => {
-      const active = info.enabled && info.minutes === minutes;
-      return {
-        label: `${minutes} 分钟后关闭`,
-        active,
-        value: active ? `剩 ${remaining} 分钟` : '',
-        onClick: () => applySleepTimer(minutes),
-      };
-    });
-    if (info.enabled) {
-      items.push({ separator: true });
-      items.push({ label: '取消定时关闭', icon: 'close', onClick: () => applySleepTimer(0) });
-    }
-    items.push({ separator: true });
-    items.push({ label: '与「设置 → 播放与直播」同步', icon: 'info' });
-    openMenu(anchor, items, { align: 'end', placement: 'bottom' });
-  }
-  function applySleepTimer(minutes) {
-    S.ctx.setSleepTimer?.(minutes);
-    if (minutes > 0) {
-      toast(`将在 ${minutes} 分钟后关闭应用`, 'info', 4000);
-    } else {
-      toast('已取消定时关闭');
-    }
-  }
   function showMoreMenu() {
     const anchor = S.$('room-more');
     const items = [];
@@ -77,8 +37,6 @@ export function registerMenus(S) {
     }
     items.push({ separator: true });
     items.push(
-      sleepTimerItem(),
-      { separator: true },
       { label: '刷新直播流', icon: 'refresh', onClick: () => S.manualRefreshStream() },
       { label: '在浏览器打开', icon: 'link', onClick: () => S.openExternal(S.session.detail?.url || roomUrl(S.session.platform, S.session.roomId)) },
       { label: '复制直播流', icon: 'copy', onClick: S.copyStream },
@@ -383,7 +341,7 @@ export function registerMenus(S) {
     openMenu(S.$('ctrl-settings'), [
       {
         label: '弹幕与聊天区设置',
-        icon: 'danmaku',
+        icon: 'sliders',
         onClick: () => {
           // 铺满时聊天栏隐藏，两种全屏都改用弹窗展示设置。
           if (S.isPlayerFullscreen()) {
@@ -402,7 +360,7 @@ export function registerMenus(S) {
       },
       {
         label: '播放缓冲',
-        icon: 'signal',
+        icon: 'buffer',
         value: BUFFER_PRESETS[state.settings.player.buffer]?.label || '标准',
         onClick: showBufferMenu,
       },
@@ -479,5 +437,5 @@ export function registerMenus(S) {
       { align: 'end', placement: 'top' }
     );
   }
-  Object.assign(S, { sleepTimerItem, showSleepTimerMenu, applySleepTimer, showMoreMenu, showPlaybackStats, showRoomInfo, openDanmakuSettingsModal, openQuickSettings, shortDualTitle, applyScaleMode, showScaleMenu, showBufferMenu });
+  Object.assign(S, { showMoreMenu, showPlaybackStats, showRoomInfo, openDanmakuSettingsModal, openQuickSettings, shortDualTitle, applyScaleMode, showScaleMenu, showBufferMenu });
 }

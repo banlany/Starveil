@@ -1,7 +1,7 @@
 // 设置页分区共用：外部依赖重导出 + 共享常量与工具。
 
 export { api, formatCount, formatOnline, listFonts, roomUrl } from '../../api.js';
-export { aggregateStats, applySkin, applyTheme, currentAccentValue, currentSkin, clearHistory, clearLogin, clearStats, collectAccounts, HISTORY_LIMIT, STATS_RANGES, getSetting, loadFollow, loadLogin, loadSearchHistory, loadStats, resetSettings, saveLogin, setAccent, setOverride, setSetting, skinAccentValue, state } from '../../store.js';
+export { aggregateStats, statsDevices, applySkin, applyTheme, currentAccentValue, currentSkin, clearHistory, clearLogin, clearStats, collectAccounts, HISTORY_LIMIT, STATS_RANGES, getSetting, loadFollow, loadLogin, loadSearchHistory, loadStats, resetSettings, saveLogin, setAccent, setOverride, setSetting, skinAccentValue, state } from '../../store.js';
 export { icon, PLATFORM_META, platformAsset } from '../../icons.js';
 export { SKINS, accentForMode, skinAccents, skinAllowsAccent, skinAllowsFont, skinAllowsOverrides, skinModes, DEFAULT_SKIN_ID } from '../../theme/registry.js';
 export { OVERRIDE_GROUPS, formatOverride } from '../../theme/overrides.js';
@@ -20,7 +20,7 @@ import { escapeHtml } from '../../ui.js';
 import { icon, PLATFORM_META } from '../../icons.js';
 
 // 兜底版本号，与 tauri.conf.json 一致；运行时优先用 app.getVersion()。
-export const FALLBACK_VERSION = '0.11.1';
+export const FALLBACK_VERSION = '0.11.2';
 // 本项目自己的仓库（「设置 → 开源主页」与关于页的「项目主页」都指向这里）。
 export const PROJECT_REPO = 'https://github.com/banlany/Starveil';
 // 参考项目（原版 dart_simple_live 的 fork），保留在关于页作为致敬入口。
@@ -53,7 +53,7 @@ export const SETTINGS_GROUPS = [
     label: '直播',
     items: [
       { key: 'playback', icon: 'player', label: '播放与直播' },
-      { key: 'danmaku', icon: 'danmaku', label: '弹幕与聊天区设置' },
+      { key: 'danmaku', icon: 'sliders', label: '弹幕与聊天区设置' },
       { key: 'follow', icon: 'follow', label: '关注设置' },
       { key: 'link', icon: 'parse', label: '链接解析' },
     ],

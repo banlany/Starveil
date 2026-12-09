@@ -1,24 +1,47 @@
 // 统一控件：分段筛选组与导航下划线。
+import { icon } from './icons.js';
 import { escapeHtml, textSpanOf } from './ui.js';
 
-/// 分段胶囊组：容器淡底描边，选中段用淡主题色滑块。
+/// 分段组：容器淡底描边，选中段用淡主题色滑块。
 /// items 为 [{ value, label, count, icon }]；超出容器宽度时折叠为前若干段 + 「+N」，
 /// 点开展开并列，再点收起。
+/// 多选（`multi`）：`active` 传数组，点段切换选中，`value === 'all'` 清空其余。
+/// 箭头（`arrow`）：折叠入口只画一支箭头，展开时朝上，收起时朝下。
 // 展开状态放内存：同一组分段重绘后仍保持展开，不落盘。
 const expandedGroups = new Set();
 
-export function segGroup({ items, active, onPick, label = '', small = false, className = '' }) {
+/// 多选初始值：数组原样用，单值当一项，「全部」与空值都落成空集。
+function asList(value) {
+  if (Array.isArray(value)) return value.filter((item) => item !== 'all');
+  if (value === undefined || value === null || value === 'all') return [];
+  return [value];
+}
+
+export function segGroup({
+  items,
+  active,
+  onPick,
+  label = '',
+  small = false,
+  className = '',
+  multi = false,
+  arrow = false,
+}) {
   const bar = document.createElement('div');
   bar.className = `seg${small ? ' small' : ''}${className ? ` ${className}` : ''}`;
   bar.setAttribute('role', 'group');
   if (label) bar.setAttribute('aria-label', label);
 
   const groupKey = label || className || 'seg';
-  let current = active;
+  let current = multi ? new Set(asList(active)) : active;
   let expanded = expandedGroups.has(groupKey);
   let timer = 0;
   // 首次挂载时父容器可能还没有宽度（页面正在插入或切换），此时重试几次。
   let retries = 0;
+
+  function isOn(value) {
+    return multi ? (value === 'all' ? current.size === 0 : current.has(value)) : value === current;
+  }
 
   const buttons = items.map((item) => {
     const button = document.createElement('button');
@@ -28,10 +51,23 @@ export function segGroup({ items, active, onPick, label = '', small = false, cla
     const count = item.count === undefined || item.count === null ? '' : `<span class="seg-count">${item.count}</span>`;
     button.innerHTML = `${item.icon || ''}<span>${escapeHtml(item.label)}</span>${count}`;
     button.addEventListener('click', () => {
-      if (current === item.value) return;
-      current = item.value;
+      if (!multi) {
+        if (current === item.value) return;
+        current = item.value;
+        paint();
+        onPick?.(item.value);
+        return;
+      }
+      if (item.value === 'all') {
+        if (!current.size) return;
+        current = new Set();
+      } else if (current.has(item.value)) {
+        current = new Set([...current].filter((value) => value !== item.value));
+      } else {
+        current = new Set([...current, item.value]);
+      }
       paint();
-      onPick?.(item.value);
+      onPick?.([...current]);
     });
     return button;
   });
@@ -40,6 +76,7 @@ export function segGroup({ items, active, onPick, label = '', small = false, cla
   more.type = 'button';
   more.className = 'seg-more';
   more.hidden = true;
+  if (arrow) more.innerHTML = icon('chevronDown', 16);
   more.addEventListener('click', () => {
     expanded = !expanded;
     if (expanded) expandedGroups.add(groupKey);
@@ -51,7 +88,7 @@ export function segGroup({ items, active, onPick, label = '', small = false, cla
 
   function paint() {
     for (const button of buttons) {
-      const on = button.dataset.value === String(current);
+      const on = isOn(button.dataset.value);
       button.classList.toggle('active', on);
       button.setAttribute('aria-pressed', String(on));
     }
@@ -80,7 +117,7 @@ export function segGroup({ items, active, onPick, label = '', small = false, cla
       bar.classList.add('expanded');
       for (const button of buttons) button.hidden = false;
       more.hidden = false;
-      more.textContent = '收起';
+      if (!arrow) more.textContent = '收起';
       return;
     }
     bar.classList.remove('expanded');
@@ -97,8 +134,8 @@ export function segGroup({ items, active, onPick, label = '', small = false, cla
     }
     retries = 0;
     const gap = parseFloat(getComputedStyle(bar).columnGap) || 0;
-    // 给末尾的 +N 留出位置，再逐段累加。
-    const reserve = 40 + gap;
+    // 给末尾的折叠入口留出位置，再逐段累加。
+    const reserve = (arrow ? 34 : 40) + gap;
     let used = 0;
     let fit = buttons.length;
     for (let i = 0; i < buttons.length; i += 1) {
@@ -113,7 +150,7 @@ export function segGroup({ items, active, onPick, label = '', small = false, cla
     if (fit >= buttons.length) return;
     for (let i = fit; i < buttons.length; i += 1) buttons[i].hidden = true;
     more.hidden = false;
-    more.textContent = `+${buttons.length - fit}`;
+    if (!arrow) more.textContent = `+${buttons.length - fit}`;
   }
 
   const relayout = () => {
@@ -132,7 +169,7 @@ export function segGroup({ items, active, onPick, label = '', small = false, cla
   document.fonts?.ready.then(relayout).catch(() => {});
 
   bar.setActive = (value) => {
-    current = value;
+    current = multi ? new Set(asList(value)) : value;
     paint();
   };
   bar.destroy = () => {

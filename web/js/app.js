@@ -93,9 +93,6 @@ let currentKey = '';
 let slider = null;
 const scrollPositions = new Map();
 const SCROLL_POSITION_LIMIT = 64;
-let timerHandle = 0;
-// 定时关闭的到点时刻，供「更多」菜单显示剩余时间。
-let timerDeadline = 0;
 // 首页把「刷新推荐」的动作注册到这里，顶栏那个按钮只负责触发。
 let homeRefreshHandler = null;
 // 信息流页面注册的下拉刷新动作（首页 / 关注 / 分类列表各自提供）。
@@ -121,9 +118,6 @@ const ctx = {
   selectCategoryPlatform,
   openRoom,
   openCategoryRooms,
-  restartTimer,
-  sleepTimer: sleepTimerState,
-  setSleepTimer,
   setHomeRefresh(handler) {
     homeRefreshHandler = typeof handler === 'function' ? handler : null;
   },
@@ -836,45 +830,6 @@ function showDisclaimer() {
   });
 }
 
-function restartTimer() {
-  clearTimeout(timerHandle);
-  timerHandle = 0;
-  const minutes = Math.max(1, Number(state.settings.timer.minutes) || 60);
-  if (!state.settings.timer.enabled) {
-    timerDeadline = 0;
-    return;
-  }
-  timerDeadline = Date.now() + minutes * 60 * 1000;
-  timerHandle = setTimeout(() => {
-    const once = Boolean(state.settings.timer.once);
-    if (once) {
-      // 先落盘开关再退出，保证「只生效一次」。
-      state.settings.timer.enabled = false;
-      saveSettings();
-    }
-    timerDeadline = 0;
-    toast(once ? '定时关闭已生效，正在退出（下次启动不会再自动计时）' : '定时关闭时间到，正在退出…');
-    setTimeout(() => api.quitApp().catch(() => window.close()), 900);
-  }, minutes * 60 * 1000);
-}
-
-/// 定时关闭的实时状态，设置页与「更多」菜单共用。
-function sleepTimerState() {
-  const minutes = Math.max(1, Number(state.settings.timer.minutes) || 60);
-  const remaining = timerDeadline > 0 ? Math.max(0, timerDeadline - Date.now()) : 0;
-  return { enabled: Boolean(state.settings.timer.enabled) && remaining > 0, minutes, remaining };
-}
-
-/// 设置/取消定时关闭（分钟，0 取消）。
-function setSleepTimer(minutes) {
-  const value = Math.round(Number(minutes) || 0);
-  state.settings.timer.enabled = value > 0;
-  if (value > 0) state.settings.timer.minutes = Math.max(1, Math.min(720, value));
-  saveSettings();
-  restartTimer();
-  return sleepTimerState();
-}
-
 /// 安卓返回键：关浮层 → 退全屏 → 交给统一的 back() → 回首页 → 结束应用。
 function handleAndroidBack() {
   const menu = document.querySelector('.menu-overlay:not(.closing)');
@@ -1213,7 +1168,6 @@ function init() {
   render({ keepScroll: false });
   setupWindowState();
   showDisclaimer();
-  restartTimer();
   // 恢复各平台登录 Cookie。
   for (const platform of ACCOUNT_PLATFORMS) {
     const login = loadLogin(platform);

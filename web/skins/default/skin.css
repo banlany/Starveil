@@ -136,12 +136,13 @@ html[data-skin="default"] {
   --switch-ease: var(--ease);
 
   /* -------------------------------------------------- 单选
-     --radio-ring 外圈粗细，--radio-dot 选中实心点。 */
-  --radio-size: 20px;
-  --radio-ring: 1.8px;
+     默认皮肤不用圆点：标记是行末一枚对号，--radio-ring 与 --radio-dot 归零。 */
+  --radio-size: 18px;
+  --radio-ring: 0px;
   --radio-radius: 50%;
-  --radio-dot: 10px;
+  --radio-dot: 0px;
   --radio-dot-radius: 50%;
+  --radio-check-display: block;
   --radio-line: var(--line-strong);
   --radio-line-on: var(--accent);
   --radio-dot-fill: var(--accent);

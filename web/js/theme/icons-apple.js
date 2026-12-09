@@ -98,18 +98,21 @@ export const ICON_PATHS = {
   // 线路：一个源点分叉到两个终点。
   route:
     '<circle cx="4.9" cy="12" r="2" fill="currentColor" stroke="none"/><circle cx="19.1" cy="6.3" r="2" fill="currentColor" stroke="none"/><circle cx="19.1" cy="17.7" r="2" fill="currentColor" stroke="none"/><path d="M6.9 12h2.4c3.4 0 2.9-5.7 8-5.7"/><path d="M6.9 12h2.4c3.4 0 2.9 5.7 8 5.7"/>',
-  // 播放统计：柱 + 轴（SF chart.bar）。
+  // 播放统计：轴 + 折线（SF chart.line.uptrend.xyaxis）。
   stats:
-    '<path d="M4 20.2h16"/><path d="M7.7 20.2v-6.4M12 20.2V8.8M16.3 20.2v-3.6"/>',
+    '<path d="M4.4 3.8v16h15"/><path d="m7.6 14.6 3.2-4.4 3 3.2 3.8-5"/>',
+  // 播放缓冲：八段等长的环形短棒。
+  buffer:
+    '<path d="M12 4.8v3.8M17.09 6.91 14.4 9.6M19.2 12h-3.8M17.09 17.09 14.4 14.4M12 19.2v-3.8M6.91 17.09 9.6 14.4M4.8 12h3.8M6.91 6.91 9.6 9.6"/>',
   // 清晰度：屏幕 + 实心四角星。
   quality:
     '<rect x="3" y="4.8" width="18" height="13" rx="3.2"/><path fill="currentColor" stroke="none" d="M12 7.7c.38 2.1 1.92 3.64 4 4.02-2.08.38-3.62 1.92-4 4.02-.38-2.1-1.92-3.64-4-4.02 2.08-.38 3.62-1.92 4-4.02Z"/>',
-  // 其他设置：两条滑杆（SF slider.horizontal.2）。
-  other:
+  // 弹幕与聊天区设置：两条滑杆（SF slider.horizontal.2）。
+  sliders:
     '<path d="M3.2 8h4.4M12.4 8h8.4M3.2 16h8.6M16.2 16h4.6"/><circle cx="10.2" cy="8" r="2.6"/><circle cx="14.4" cy="16" r="2.6"/>',
-  // 链接解析：链环 + 放大镜。
+  // 链接解析：与「解析并进入」按钮同一枚斜链（SF link）。
   parse:
-    '<path d="M9.4 8.2a3.8 3.8 0 0 1 5.4 5.4l-1.7 1.7"/><path d="M12.6 14.8a3.8 3.8 0 0 1-5.4-5.4l1.7-1.7"/><circle cx="16.6" cy="16.6" r="3.4"/><path d="m19 19 1.9 1.9"/>',
+    '<path d="M10.2 13.8a4.3 4.3 0 0 0 6.1 0l2.3-2.3a4.3 4.3 0 0 0-6.1-6.1L11.3 6.6"/><path d="M13.8 10.2a4.3 4.3 0 0 0-6.1 0l-2.3 2.3a4.3 4.3 0 0 0 6.1 6.1l1.2-1.2"/>',
   // 网络：三弧 + 点（SF wifi）。
   wifi:
     '<path d="M3.2 9a13 13 0 0 1 17.6 0"/><path d="M6.4 12.6a8.2 8.2 0 0 1 11.2 0"/><path d="M9.6 16.2a4.2 4.2 0 0 1 4.8 0"/><circle cx="12" cy="19.2" r="1.2" fill="currentColor" stroke="none"/>',

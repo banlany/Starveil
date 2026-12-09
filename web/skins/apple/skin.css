@@ -125,6 +125,7 @@ html[data-skin="apple"][data-theme="light"] {
   --radio-line: rgba(0, 0, 0, 0.22);
   --radio-line-on: var(--accent);
   --radio-dot-fill: var(--accent);
+  --radio-check-display: none;
 
   /* -------------------------------------------------- 色板 / 色点
      色块做成圆形：这套风格里没有方角的小色块，圆是唯一不打断节奏的形状。 */

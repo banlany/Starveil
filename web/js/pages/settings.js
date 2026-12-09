@@ -397,8 +397,8 @@ function buildRow(config, repaint, ctx) {
       row.className = `setting-row${locked ? '' : ' clickable'}`;
       const checked = locked ? option.value === config.lockedValue : getSetting(config.key) === option.value;
       row.innerHTML = `
-        <span class="radio${checked ? ' checked' : ''}"></span>
-        <div class="setting-info"><div class="setting-title">${escapeHtml(option.label)}</div>${option.desc ? `<div class="setting-desc">${escapeHtml(option.desc)}</div>` : ''}</div>`;
+        <div class="setting-info"><div class="setting-title">${escapeHtml(option.label)}</div>${option.desc ? `<div class="setting-desc">${escapeHtml(option.desc)}</div>` : ''}</div>
+        <span class="radio${checked ? ' checked' : ''}">${icon('check', 15, 'radio-check')}</span>`;
       if (!locked) {
         row.addEventListener('click', () => {
           setSetting(config.key, option.value);
@@ -481,24 +481,6 @@ function buildRow(config, repaint, ctx) {
       if (config.repaint !== false) repaint();
     });
     control.appendChild(button);
-  } else if (config.type === 'number') {
-    const stepper = document.createElement('div');
-    stepper.className = 'stepper';
-    const value = Number(getSetting(config.key, config.min || 0));
-    stepper.innerHTML = `<button class="stepper-btn" title="减少">${icon('minus', 15)}</button><span class="stepper-value">${formatNumber(value, config)}</span><button class="stepper-btn" title="增加">${icon('plus', 15)}</button>`;
-    const label = stepper.querySelector('.stepper-value');
-    const [minus, plus] = stepper.querySelectorAll('button');
-    const apply = (delta) => {
-      let next = Number(getSetting(config.key, config.min || 0)) + delta * (config.step || 1);
-      next = Math.max(config.min ?? 0, Math.min(config.max ?? 9999, next));
-      if (config.float) next = Math.round(next * 10) / 10;
-      setSetting(config.key, next);
-      label.textContent = formatNumber(next, config);
-      config.onChange?.(next);
-    };
-    minus.addEventListener('click', () => apply(-1));
-    plus.addEventListener('click', () => apply(1));
-    control.appendChild(stepper);
   } else if (config.type === 'stepInput') {
     // 两侧各一组步进按钮，中间是可填值的输入框。
     const wrap = document.createElement('div');
@@ -685,11 +667,6 @@ function buildRow(config, repaint, ctx) {
   }
 
   return row;
-}
-
-function formatNumber(value, config) {
-  const number = config.float ? Math.round(Number(value) * 10) / 10 : Math.round(Number(value));
-  return `${number}${config.unit || ''}`;
 }
 
 // ---------------------------------------------------------------- 各详情页 schema
@@ -933,9 +910,6 @@ function detailSections(key, ctx, repaint) {
         { label: '排序', rows: [{ type: 'info', title: '推荐排序', desc: '按平台默认热度排序', value: '人气优先' }] },
       ];
     case 'playback': {
-      // 定时关闭的状态由应用层维护，这里只读。
-      const timerInfo = ctx.sleepTimer?.() || { enabled: false, minutes: getSetting('timer.minutes'), remaining: 0 };
-      const timerMinutes = timerInfo.enabled ? Math.max(1, Math.ceil(timerInfo.remaining / 60000)) : 0;
       return [
         {
           label: '播放器',
@@ -1023,22 +997,6 @@ function detailSections(key, ctx, repaint) {
                   },
                 ]),
             { type: 'switch', key: 'live.hideDanmakuOnMinimize', title: '最小化时隐藏弹幕' },
-          ],
-        },
-        {
-          label: '定时关闭',
-          rows: [
-            { type: 'switch', key: 'timer.enabled', title: '启用定时关闭', desc: '直播间「更多 → 定时关闭」也是同一个开关，两边同步', onChange: () => ctx.restartTimer?.() },
-            { type: 'number', key: 'timer.minutes', title: '自动关闭时间', desc: '从开启那一刻开始倒计时', min: 5, max: 720, step: 5, unit: ' 分钟', onChange: () => ctx.restartTimer?.() },
-            { type: 'switch', key: 'timer.once', title: '只生效一次', desc: '计时结束退出应用后自动关闭定时关闭；不打开则每次启动应用都会重新计时' },
-            {
-              type: 'info',
-              title: '当前状态',
-              desc: timerInfo.enabled
-                ? `约 ${timerMinutes} 分钟后自动退出应用${getSetting('timer.once') ? '，退出后自动关闭' : '，每次启动都会重新计时'}`
-                : '未开启，可以在直播间「更多」里直接开',
-              value: timerInfo.enabled ? '计时中' : '关闭',
-            },
           ],
         },
         {

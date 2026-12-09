@@ -579,6 +579,9 @@ textarea.input {
   padding: 0 10px;
   border-radius: max(var(--radius-2xs), calc(var(--seg-radius) - var(--seg-pad)));
   flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   font-size: var(--seg-font);
   color: var(--dim);
 }
@@ -587,8 +590,22 @@ textarea.input {
   color: var(--fg);
 }
 
+.seg-more[hidden] {
+  display: none;
+}
+
+/* 只画箭头的折叠入口：收起朝下，展开朝上。 */
+.seg-more .ico {
+  display: block;
+  transition: transform var(--dur-fast) var(--ease);
+}
+
 .seg.expanded {
   flex-wrap: wrap;
+}
+
+.seg.expanded .seg-more .ico {
+  transform: rotate(180deg);
 }
 
 .seg.small .seg-item,
