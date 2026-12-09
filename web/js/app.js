@@ -1,5 +1,6 @@
 // 应用入口：路由、左侧导航、平台切换、主题与首次启动免责声明。
 import { ALL_PLATFORMS, api, ENABLED_PLATFORMS, isPlatformEnabled, listFonts } from './api.js';
+import { debounce } from './debounce.js';
 import { icon, PLATFORM_META } from './icons.js';
 import {
   ACCOUNT_PLATFORMS,
@@ -988,7 +989,6 @@ function initOrientationLayout() {
 
 const WINDOW_STATE_KEY = 'starveil.window.v1';
 let windowRestoring = false;
-let windowSaveTimer = 0;
 
 // 窗口尺寸下限，须与 tauri.conf.json 的 minWidth / minHeight 一致。
 const MIN_WINDOW_WIDTH = 1080;
@@ -1078,10 +1078,8 @@ async function saveWindowState() {
   }
 }
 
-function debounceWindowSave() {
-  clearTimeout(windowSaveTimer);
-  windowSaveTimer = setTimeout(saveWindowState, 400);
-}
+/// 拖动与缩放会连续触发，停手 400ms 才落盘一次。
+const saveWindowStateDebounced = debounce(saveWindowState, 400);
 
 /// 应用屏幕方向（auto / portrait / landscape）；桌面端为空实现。
 function applyScreenOrientation() {
@@ -1097,8 +1095,8 @@ async function setupWindowState() {
   await restoreWindowState();
   try {
     const win = tauri.getCurrentWindow();
-    await win.onResized(debounceWindowSave);
-    await win.onMoved(debounceWindowSave);
+    await win.onResized(saveWindowStateDebounced);
+    await win.onMoved(saveWindowStateDebounced);
   } catch (error) {
     console.warn('注册窗口尺寸监听失败', error);
   }

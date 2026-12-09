@@ -1,4 +1,5 @@
 // 统一控件：分段筛选组与导航下划线。
+import { debounce } from './debounce.js';
 import { icon } from './icons.js';
 import { escapeHtml, textSpanOf } from './ui.js';
 
@@ -153,10 +154,7 @@ export function segGroup({
     if (!arrow) more.textContent = `+${buttons.length - fit}`;
   }
 
-  const relayout = () => {
-    clearTimeout(timer);
-    timer = setTimeout(layout, 60);
-  };
+  const relayout = debounce(layout, 60);
 
   paint();
   // 首帧之后才量得到宽度；字体加载完再算一次。
@@ -174,6 +172,7 @@ export function segGroup({
   };
   bar.destroy = () => {
     clearTimeout(timer);
+    relayout.cancel();
     observer?.disconnect();
   };
   return bar;
@@ -453,7 +452,6 @@ export function createNavUnderline(bar) {
   if (!underline) return null;
   let ready = false;
   let sliding = false;
-  let timer = 0;
 
   const boxOf = (tab) => {
     const base = bar.getBoundingClientRect();
@@ -513,10 +511,7 @@ export function createNavUnderline(bar) {
   }
 
   const onScroll = () => refresh();
-  const relayout = () => {
-    clearTimeout(timer);
-    timer = setTimeout(refresh, 80);
-  };
+  const relayout = debounce(refresh, 80);
   const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(relayout) : null;
   observer?.observe(bar);
   bar.addEventListener('scroll', onScroll, true);
@@ -529,7 +524,7 @@ export function createNavUnderline(bar) {
     stop,
     refresh,
     destroy() {
-      clearTimeout(timer);
+      relayout.cancel();
       observer?.disconnect();
       bar.removeEventListener('scroll', onScroll, true);
       window.removeEventListener('resize', relayout);
