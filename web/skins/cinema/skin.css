@@ -37,8 +37,8 @@ html[data-skin="cinema"][data-theme="light"] {
   --dim: #6f6c67;
 
   /* -------------------------------------------------- 状态 */
-  --success: #5cdb93;
-  --success-soft: rgba(92, 219, 147, 0.14);
+  --success: #30d158;
+  --success-soft: color-mix(in srgb, var(--success) 16%, transparent);
   --warning: #e8a13b;
   --warning-soft: rgba(232, 161, 59, 0.14);
   --danger: #ff6b61;
@@ -60,29 +60,38 @@ html[data-skin="cinema"][data-theme="light"] {
   /* 功能按钮（触发后台动作）的描边，与卡片边线同一透明度。 */
   --btn-line: 1px solid var(--line-strong);
 
-  /* -------------------------------------------------- 筛选切换 */
-  --chip-h: 28px;
-  --chip-pad-x: 13px;
-  --chip-radius: var(--radius-2xs);
-  --chip-font: 12.5px;
-  --chip-bg: transparent;
-  --chip-fg: var(--muted);
-  --chip-line: 1px solid var(--line-strong);
-  --chip-shadow: none;
-  --chip-hover-bg: var(--surface-2);
-  --chip-hover-fg: var(--fg);
-  --chip-on-bg: var(--accent-soft);
-  --chip-on-fg: var(--accent);
-  --chip-on-line: 1px solid var(--accent);
-  --chip-solid-bg: var(--surface-2);
+  /* -------------------------------------------------- 分段筛选 */
+  --seg-bg: var(--wash-1);
+  --seg-line: 1px solid var(--line);
+  --seg-pad: 3px;
+  --seg-gap: 2px;
+  --seg-radius: var(--radius-2xs);
+  --seg-h: 28px;
+  --seg-pad-x: 13px;
+  --seg-font: 12.5px;
+  --seg-small-h: 24px;
+  --seg-small-pad-x: 11px;
+  --seg-small-font: 12px;
+  --seg-hover-bg: var(--wash-2);
+  --seg-on-bg: color-mix(in srgb, var(--accent) 22%, var(--surface));
+  --seg-on-fg: var(--accent);
 
-  /* -------------------------------------------------- 平台标签 */
-  --tab-pad-x: 16px;
-  --tab-font: 14px;
-  --tab-gap: 10px;
-  --tab-underline-h: 2px;
-  --tab-underline-bg: var(--accent);
-  --tab-underline-radius: 0;
+  /* -------------------------------------------------- 静态角标 */
+  --tag-h: 18px;
+  --tag-pad-x: 6px;
+  --tag-radius: var(--radius-2xs);
+  --tag-font: 10px;
+  --tag-bg: var(--surface-2);
+  --tag-fg: var(--muted);
+
+  /* -------------------------------------------------- 导航 tab */
+  --nav-pad-x: 16px;
+  --nav-font: 14px;
+  --nav-gap: 10px;
+  --nav-underline-h: 2px;
+  --nav-underline-bg: var(--accent);
+  --nav-underline-radius: 0;
+  --nav-slide-dur: calc(var(--dur-base) * 1.3);
   --platform-logo-radius: 2px;
 
   /* -------------------------------------------------- SC（醒目留言） */

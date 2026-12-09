@@ -41,9 +41,9 @@ html[data-skin="apple"][data-theme="light"] {
   --dim: #a1a1a6;
 
   /* -------------------------------------------------- 状态
-     系统色本身：绿 #34c759、橙 #ff9500、红 #ff3b30。 */
-  --success: #34c759;
-  --success-soft: rgba(52, 199, 89, 0.14);
+     系统色本身：橙 #ff9500、红 #ff3b30；成功色取主题色的浅色档。 */
+  --success: #248a3d;
+  --success-soft: color-mix(in srgb, var(--success) 12%, transparent);
   --warning: #ff9500;
   --warning-soft: rgba(255, 149, 0, 0.14);
   --danger: #ff3b30;
@@ -65,30 +65,38 @@ html[data-skin="apple"][data-theme="light"] {
   /* 功能按钮（触发后台动作）的描边，与卡片边线同一透明度。 */
   --btn-line: 1px solid var(--line-strong);
 
-  /* 胶囊 chip：白底、10px 圆角、灰色文字；选中换成淡蓝底 + 系统蓝字 + 蓝色描边。
-     描边宽度两态一致，选中时不改变盒子尺寸。 */
-  --chip-h: 30px;
-  --chip-pad-x: 14px;
-  --chip-radius: var(--radius-sm);
-  --chip-font: 13px;
-  --chip-bg: #ffffff;
-  --chip-fg: #6e6e73;
-  --chip-line: 1.5px solid transparent;
-  --chip-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
-  --chip-hover-bg: #f2f2f7;
-  --chip-hover-fg: #1d1d1f;
-  --chip-on-bg: rgba(0, 113, 227, 0.12);
-  --chip-on-fg: #0071e3;
-  --chip-on-line: 1.5px solid var(--accent);
-  --chip-solid-bg: #f2f2f7;
+  /* 分段筛选：灰底胶囊容器，选中段用淡蓝滑块。 */
+  --seg-bg: var(--wash-2);
+  --seg-line: 1px solid transparent;
+  --seg-pad: 2px;
+  --seg-gap: 2px;
+  --seg-radius: var(--radius-pill);
+  --seg-h: 30px;
+  --seg-pad-x: 14px;
+  --seg-font: 13px;
+  --seg-small-h: 26px;
+  --seg-small-pad-x: 12px;
+  --seg-small-font: 12.5px;
+  --seg-hover-bg: var(--wash-3);
+  --seg-on-bg: color-mix(in srgb, var(--accent) 14%, var(--surface));
+  --seg-on-fg: var(--accent);
 
-  /* 顶部平台标签：字号按文档的 14px 档，指示条细而不圆。 */
-  --tab-pad-x: 15px;
-  --tab-font: 14px;
-  --tab-gap: 8px;
-  --tab-underline-h: 2px;
-  --tab-underline-bg: var(--accent);
-  --tab-underline-radius: var(--radius-pill);
+  /* 行尾静态角标 */
+  --tag-h: 19px;
+  --tag-pad-x: 7px;
+  --tag-radius: var(--radius-xs);
+  --tag-font: 10px;
+  --tag-bg: #f2f2f7;
+  --tag-fg: #6e6e73;
+
+  /* 顶部导航 tab 与下划线 */
+  --nav-pad-x: 15px;
+  --nav-font: 14px;
+  --nav-gap: 8px;
+  --nav-underline-h: 2px;
+  --nav-underline-bg: var(--accent);
+  --nav-underline-radius: var(--radius-pill);
+  --nav-slide-dur: calc(var(--dur-base) * 1.3);
   --platform-logo-radius: 50%;
 
   /* -------------------------------------------------- 开关：iOS 比例，开态系统蓝 */

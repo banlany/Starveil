@@ -50,13 +50,12 @@ export function registerDanmaku(S) {
     const keywords = String(config.blockKeywords || '').split('\n').map((item) => item.trim()).filter(Boolean);
     return keywords.some((keyword) => message.text.includes(keyword));
   }
-  /// 重复判定用的键：content 只看内容；user 看「同一人说的同一句话」；strict 看同一人。
-  /// 过滤与合并共用，改模式即时生效。
+  /// 重复过滤用的键：content 只看内容；user 只看昵称（昵称在本机唯一）。
+  /// 重复合并不走这里，固定按内容合并。
   function dedupeKeyOf(message) {
-    const mode = state.settings.danmaku.dedupeMode;
-    if (mode === 'content') return message.text;
-    if (mode === 'strict') return `user:${message.user || ''}`;
-    return `${message.user}|${message.text}`;
+    if (state.settings.danmaku.dedupeMode === 'content') return message.text;
+    // 没有昵称的消息退回内容，否则它们会全部并成同一条。
+    return message.user ? `user:${message.user}` : message.text;
   }
   function deduped(message) {
     const config = state.settings.danmaku;
@@ -88,7 +87,7 @@ export function registerDanmaku(S) {
     if (blocked(message)) return false;
     // 重复合并：同一条在窗口内只上一次屏，计数交给引擎；此时过滤步长不参与。
     if (state.settings.danmaku.merge) {
-      S.danmaku.send({ ...message, mergeKey: dedupeKeyOf(message) });
+      S.danmaku.send({ ...message, mergeKey: message.text });
       return true;
     }
     if (deduped(message)) return false;

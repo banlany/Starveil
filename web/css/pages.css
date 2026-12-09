@@ -325,6 +325,23 @@
   min-width: 28px;
 }
 
+/* 标签与筛选各占行内剩余宽度，分段组按这份宽度折叠。 */
+.follow-tag-filter,
+.follow-filters {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.follow-filters {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.follow-filters .seg {
+  flex: 0 1 auto;
+}
+
 .follow-count {
   margin-left: auto;
   color: var(--dim);
@@ -380,7 +397,7 @@
   background: var(--surface-2);
 }
 
-/* 搜索条件 chip 末尾的清除图标 */
+/* 搜索条件末尾的清除图标 */
 .follow-search-chip .ico {
   opacity: 0.55;
 }

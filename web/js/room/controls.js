@@ -148,7 +148,8 @@ export function initControls(S) {
   S.volumeRange.addEventListener('input', () => {
     S.video.volume = Number(S.volumeRange.value) / 100;
     S.video.muted = S.video.volume === 0;
-    S.session.lastVolume = S.video.volume || 0.8;
+    // 拖到 0 时保留上一次的非零音量，取消静音才有得恢复。
+    if (S.video.volume > 0) S.session.lastVolume = S.video.volume;
     S.updateVolumeIcon();
     S.wake();
   });
@@ -187,7 +188,7 @@ export function initControls(S) {
   S.$('chat-collapse').addEventListener('click', () => S.setChatCollapsed(true));
   S.$('chat-expand').addEventListener('click', () => S.setChatCollapsed(false));
   S.$('chat-tabs').addEventListener('click', (event) => {
-    const tab = event.target.closest('.chat-tab')?.dataset.tab;
+    const tab = event.target.closest('.nav-tab')?.dataset.tab;
     if (!tab) return;
     S.setChatTab(tab, { slide: true });
   });

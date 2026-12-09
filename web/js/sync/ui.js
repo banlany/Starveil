@@ -22,6 +22,7 @@ import {
   webdavUrl,
 } from '../pages/settings/shared.js';
 import { loadBlocked } from '../blocked.js';
+import { segGroup } from '../controls.js';
 
 const NOTE_TONE = {
   error: { cls: ' error', icon: 'info' },
@@ -237,10 +238,6 @@ export function paintSync(content, ctx, repaint) {
        数据只在两台设备之间传输。</p>
     <div class="lan-mode">
       <span>推送形式</span>
-      <div class="segmented" id="lan-mode" role="group" aria-label="推送形式">
-        <button type="button" data-mode="merge" class="active">合并</button>
-        <button type="button" data-mode="replace">覆盖</button>
-      </div>
     </div>
     <p class="lan-mode-hint" id="lan-mode-hint"></p>
     <div class="lan-self" id="lan-self"></div>
@@ -267,18 +264,20 @@ export function paintSync(content, ctx, repaint) {
   };
   let pushMode = 'merge';
   const modeHint = lan.querySelector('#lan-mode-hint');
-  const modeButtons = [...lan.querySelectorAll('#lan-mode button')];
-  const paintMode = () => {
-    for (const button of modeButtons) button.classList.toggle('active', button.dataset.mode === pushMode);
-    modeHint.textContent = MODE_HINTS[pushMode];
-  };
-  for (const button of modeButtons) {
-    button.addEventListener('click', () => {
-      pushMode = button.dataset.mode === 'replace' ? 'replace' : 'merge';
-      paintMode();
-    });
-  }
-  paintMode();
+  const modeGroup = segGroup({
+    label: '推送形式',
+    active: pushMode,
+    items: [
+      { value: 'merge', label: '合并' },
+      { value: 'replace', label: '覆盖' },
+    ],
+    onPick: (value) => {
+      pushMode = value;
+      modeHint.textContent = MODE_HINTS[pushMode];
+    },
+  });
+  lan.querySelector('.lan-mode').appendChild(modeGroup);
+  modeHint.textContent = MODE_HINTS[pushMode];
 
   /// 本机的同步协议版本，取自 lanSyncStatus；旧版本没有这个字段时按 1 处理。
   let localProtocol = 1;

@@ -154,13 +154,13 @@ input[type="range"].override-slider::-webkit-slider-thumb {
     font-size: 14px;
   }
 
-  .platform-tab {
+  .topbar .nav-tab {
     padding: 0 8px;
     font-size: 13.5px;
     gap: 6px;
   }
 
-  .platform-tab .platform-img {
+  .topbar .nav-tab .platform-img {
     width: 20px;
     height: 20px;
   }

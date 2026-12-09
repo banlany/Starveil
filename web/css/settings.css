@@ -295,6 +295,17 @@
   background: var(--row-hover);
 }
 
+/* 被互斥的另一项关掉的设置：整体置灰，控件不再响应。 */
+.setting-row.is-disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.setting-row.is-disabled .switch,
+.setting-row.is-disabled .select-btn {
+  pointer-events: none;
+}
+
 .setting-info {
   flex: 1;
   min-width: 0;
@@ -493,7 +504,7 @@
   background: var(--radio-dot-fill);
 }
 
-/* 计数器 */
+/* 步进控件：计数与可填值共用一套外壳。 */
 
 .stepper {
   display: inline-flex;
@@ -506,85 +517,75 @@
   gap: 2px;
 }
 
-.stepper button {
+.stepper-btn {
   width: 26px;
   height: 26px;
+  flex: none;
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
   color: var(--muted);
+  font-size: 12.5px;
+  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
 }
 
-.stepper button:hover {
+.stepper-btn:hover {
   color: var(--fg);
   background: var(--surface-3);
 }
 
-.stepper .stepper-value {
+.stepper-value {
   min-width: 40px;
   text-align: center;
   color: var(--fg);
   font-size: 12.5px;
 }
 
-/* 可填值的步进控件：两侧各一组加减，中间输入框带单位。 */
-.step-input {
-  display: flex;
-  align-items: center;
-  gap: 6px;
+/* 可填值：两侧是加减跨度按钮，中间输入框带单位。 */
+.stepper-input {
+  gap: 4px;
 }
 
-.step-input .step-btn {
-  height: 30px;
+.stepper-btn.wide {
+  width: auto;
   min-width: 34px;
   padding: 0 8px;
-  border-radius: var(--radius-md);
-  border: var(--btn-line, 1px solid var(--line-strong));
-  background: var(--surface-2);
-  color: var(--muted);
-  font-size: 12.5px;
-  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+  border-radius: var(--radius-sm);
 }
 
-.step-input .step-btn:hover {
-  background: var(--surface-3);
-  color: var(--fg);
-}
-
-.step-input .step-field {
+.stepper-field {
   display: flex;
   align-items: center;
-  height: 30px;
+  height: 24px;
   padding: 0 8px;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
   background: var(--bg-elev);
 }
 
-.step-input .step-field:focus-within {
-  border-color: var(--accent);
+.stepper-field:focus-within {
+  box-shadow: inset 0 0 0 1px var(--accent);
 }
 
-.step-input .step-value {
+.stepper-field-value {
   width: 32px;
   padding: 0;
   border: 0;
   background: transparent;
   color: var(--fg);
-  font-size: 13px;
+  font-size: 12.5px;
   text-align: center;
   outline: none;
   appearance: textfield;
 }
 
-.step-input .step-value::-webkit-outer-spin-button,
-.step-input .step-value::-webkit-inner-spin-button {
+.stepper-field-value::-webkit-outer-spin-button,
+.stepper-field-value::-webkit-inner-spin-button {
   appearance: none;
   margin: 0;
 }
 
-.step-input .step-unit {
+.stepper-unit {
   color: var(--muted);
   font-size: 12px;
 }

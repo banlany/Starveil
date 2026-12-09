@@ -285,7 +285,7 @@ html[data-skin="apple"][data-theme="light"] { /* 一套值 */ }
 | 变量 | 作用 | 类型 / 示例 | 必填 |
 | --- | --- | --- | --- |
 | `--accent` | 全局强调色；skin.css 里是首帧兜底，运行时由 JS 覆盖 | `<color>` `#5b8def` | 首帧 |
-| `--accent-soft` | 强调色淡底（选中态、淡色 chip） | `color-mix(in srgb, var(--accent) 16%, transparent)`；浅色 18% | 运行时 |
+| `--accent-soft` | 强调色淡底（选中态、淡色角标） | `color-mix(in srgb, var(--accent) 16%, transparent)`；浅色 18% | 运行时 |
 | `--accent-on` | 压在强调色上的文字 / 图标 | `<color>` `#ffffff` | ✓ |
 | `--accent-strong` | 强调色按下态 | `color-mix(in srgb, var(--accent) 82%, #000)` | 保留 |
 | `--accent-glow` | 强调色光晕（渐变里那一团） | `color-mix(in srgb, var(--accent) 35%, transparent)` | ✓ |
@@ -310,6 +310,9 @@ html[data-skin="apple"][data-theme="light"] { /* 一套值 */ }
 
 ### 7.3 文字与状态
 
+色彩方案的语义色固定为四组：`--accent`（用户可换）、`--warning`、`--danger`、`--success`。
+成功色取 `#30d158`，浅色档用 `#248a3d`（同一色相压深，白底上作正文可读）。
+
 | 变量 | 作用 | 类型 / 示例 | 必填 |
 | --- | --- | --- | --- |
 | `--fg` | 正文 / 主要文字 | `<color>` `#f2f2f4` | ✓ |
@@ -317,7 +320,7 @@ html[data-skin="apple"][data-theme="light"] { /* 一套值 */ }
 | `--fg-subtle` | 三级说明 | `<color>` `#878793` | ✓ |
 | `--muted` | 未选中标签、图标按钮 | `<color>` `#9d9da7` | ✓ |
 | `--dim` | 占位符、空状态 | `<color>` `#6e6e79` | ✓ |
-| `--success` `--success-soft` | 成功 / 直播中圆点 | `<color>` `#57d38c` / `rgba(...,.14)` | ✓ |
+| `--success` `--success-soft` | 成功 / 直播中圆点 | `<color>` `#30d158`（浅色档 `#248a3d`）/ `color-mix(...,16%)` | ✓ |
 | `--warning` `--warning-soft` | 警告 | `<color>` `#f0b232` / `rgba(...,.14)` | `--warning` ✓ |
 | `--danger` `--danger-soft` `--danger-line` | 危险 / 删除 | `<color>` `#ff6b6b` … | ✓ |
 | `--info` | 付费身份、大航海这类信息色 | `<color>` `#58a8ff` | ✓ |
@@ -337,7 +340,7 @@ html[data-skin="apple"][data-theme="light"] { /* 一套值 */ }
 | `--item-min-h` | 一级设置项行高，独立于分组内行 | `<len>` `57px` | ✓ |
 | `--tile-bg` `--tile-border` `--tile-radius` `--tile-shadow` | 首页 / 分类封面图卡，默认透明无框 | `transparent` / `none` / `var(--card-radius)` / `none` | ✓ |
 
-### 7.5 按钮、胶囊 chip、平台标签
+### 7.5 按钮、分段筛选、静态角标、导航标签
 
 | 变量 | 作用 | 类型 / 示例 | 必填 |
 | --- | --- | --- | --- |
@@ -346,13 +349,17 @@ html[data-skin="apple"][data-theme="light"] { /* 一套值 */ }
 | `--btn-weight` `--btn-on-weight` | 常规 / 主按钮字重 | `<num>` `400` / `600` | ✓ |
 | `--btn-small-h` `--btn-small-pad-x` `--btn-small-radius` `--btn-small-font` | 小按钮四件套 | `28px` / `11px` / `var(--radius-sm)` / `12.5px` | ✓ |
 | `--btn-line` | 功能按钮描边；导航按钮用 `.btn.nav` 去掉。下拉、开关、图标按钮不参与 | `<border>` `1px solid var(--line-strong)` | ✓ |
-| `--chip-h` `--chip-pad-x` `--chip-radius` `--chip-font` | 胶囊 chip 几何与字号（关注页筛选、观看记录 segmented、SC 页签共用） | `30px` / `13px` / `var(--radius-pill)` / `13px` | ✓ |
-| `--chip-bg` `--chip-fg` `--chip-line` `--chip-shadow` | chip 未选中态 | `transparent` / `var(--muted)` / `1.5px solid var(--line-strong)` / `none` | ✓ |
-| `--chip-hover-bg` `--chip-hover-fg` | chip hover 态 | `var(--surface)` / `var(--fg)` | ✓ |
-| `--chip-on-bg` `--chip-on-fg` `--chip-on-line` | chip 选中态；`--chip-line` 与 `--chip-on-line` 的描边宽度一致，尺寸才不跳 | `var(--accent-soft)` / `var(--accent)` / `1.5px solid var(--accent)` | ✓ |
-| `--chip-solid-bg` | 实心变体底 | `var(--surface-2)` | ✓ |
-| `--tab-pad-x` `--tab-font` `--tab-gap` | 顶部平台标签内距、字号、间距 | `14px` / `15px` / `8px` | ✓ |
-| `--tab-underline-h` `--tab-underline-bg` `--tab-underline-radius` | 标签下主题色指示条 | `2px` / `var(--accent)` / `var(--radius-pill)` | ✓ |
+| `--seg-bg` `--seg-line` | 分段容器的底与描边 | `<color>` `var(--wash-1)` / `<border>` `1px solid var(--line)` | ✓ |
+| `--seg-pad` `--seg-gap` `--seg-radius` | 容器内距、段间距、圆角 | `3px` / `2px` / `var(--radius-pill)` | ✓ |
+| `--seg-h` `--seg-pad-x` `--seg-font` | 段高、段内距、段字号 | `30px` / `14px` / `13px` | ✓ |
+| `--seg-small-h` `--seg-small-pad-x` `--seg-small-font` | 紧凑档（登录弹窗、SC 面板） | `26px` / `12px` / `12.5px` | ✓ |
+| `--seg-hover-bg` | 未选中段 hover 底 | `var(--wash-2)` | ✓ |
+| `--seg-on-bg` `--seg-on-fg` | 选中段滑块底与文字 | `color-mix(in srgb, var(--accent) 20%, var(--surface))` / `var(--accent)` | ✓ |
+| `--tag-h` `--tag-pad-x` `--tag-radius` `--tag-font` | 行尾静态角标几何与字号 | `19px` / `7px` / `var(--radius-xs)` / `10px` | ✓ |
+| `--tag-bg` `--tag-fg` | 角标底与文字 | `var(--surface-2)` / `var(--muted)` | ✓ |
+| `--nav-pad-x` `--nav-font` `--nav-gap` | 导航标签内距、字号、间距 | `14px` / `15px` / `8px` | ✓ |
+| `--nav-underline-h` `--nav-underline-bg` `--nav-underline-radius` | 标签下主题色指示条 | `2px` / `var(--accent)` / `var(--radius-pill)` | ✓ |
+| `--nav-slide-dur` | 下划线滑动时长 | `<time>` `calc(var(--dur-base) * 1.3)` | ✓ |
 | `--platform-logo-radius` | 平台图标圆角 | `50%` | ✓ |
 
 ### 7.6 开关、单选、色板、皮肤色点
@@ -481,7 +488,7 @@ html[data-skin="apple"][data-theme="light"] { /* 一套值 */ }
 `--big-emoji-lines`、`--chat-width`、`--card-delay`、
 `--rail-width` `--topbar-height` `--titlebar-height` `--safe-top` `--safe-bottom`
 `--safe-left` `--safe-right` `--sys-safe-top` `--sys-safe-bottom` `--sys-safe-left`
-`--sys-safe-right` `--ime-bottom` `--tab-underline-inset` `--mask-solid` `--stage-h`。
+`--sys-safe-right` `--ime-bottom` `--mask-solid` `--stage-h`。
 
 ### 7.15 成对联动的变量
 
@@ -493,7 +500,7 @@ html[data-skin="apple"][data-theme="light"] { /* 一套值 */ }
 | `--media-surface*` ↔ `--media-text-shadow` | 浅底上把文字阴影设 `none` |
 | `--media-*` ↔ `--media-accent` | 底色换了，画面高亮要换成能读的颜色；要跟随主题色就写 `var(--accent)` |
 | `--card-bg` ↔ `--card-border` ↔ `--card-radius` ↔ `--card-shadow` | 卡片四件套一起决定「卡片还是列表」 |
-| `--chip-line` ↔ `--chip-on-line` | 描边宽度一致，选中不跳尺寸 |
+| `--seg-small-*` ↔ `--seg-*` | 紧凑档三件套按同一比例收，两处并排才不跳高度 |
 | `--on-sc*` ↔ `--sc-shade` ↔ `--sc-chat-fg` | SC 底色是平台给的，文字与遮罩按明暗配套 |
 | `--bg` ↔ `--fg*` | 标题栏 meta、系统栏、canvas 弹幕字体都从这里取 |
 
@@ -548,8 +555,8 @@ appearance.accents[皮肤 id] ──> resolveAccentValue() ──> accentForMode
 - `allowAccent: false` 时 `resolveAccentValue()` 直接返回 `accents[0].color`，用户存着的选色不生效。
 - `accentForMode(skinId, color, mode)` 只在**当前皮肤自己**的 `accents` 里查 `light`；
   设置里存的始终是 `color` 原值。
-- 组件读 `var(--accent)`；`--tab-underline-bg`、`--switch-on`、`--radio-dot-fill`、
-  `--chip-on-*` 等都用引用接上主题色，不抄 hex。
+- 组件读 `var(--accent)`；`--nav-underline-bg`、`--seg-on-*`、`--switch-on`、`--radio-dot-fill`
+  等都用引用接上主题色，不抄 hex。
 - `--media-accent` 单独一档：写 `var(--accent)` 就跟随主题色；写死色值则画面高亮固定。
   OLED 影院用前者，蓝色主题下加载转圈与进度条一起变蓝。
 
@@ -769,7 +776,7 @@ node tools/check-skin.mjs --verbose  # 附带皮肤数、变量数、组件消�
 | 改了 `--radius` 没效果 | 用户在「高级外观」里拖过圆角，inline style 优先 | 点「恢复皮肤默认值」，或关掉高级外观总开关 |
 | 高级外观没有滑杆 | 皮肤写了 `allowOverrides: false`，两项都只给只读说明 | 需要调整就换开放的皮肤；设计上就固定则保留 |
 | `check-skin` 报 `var(--x) 没有定义` | 拼错变量名，或某块作用域漏了这一项 | 按 §7 补齐 213 项 |
-| 卡片选中时尺寸跳一下 | `--chip-line` 与 `--chip-on-line` 描边宽度不同 | 写成同一宽度 |
+| 分段选中时尺寸跳一下 | 段加了描边，选中与否盒子尺寸不同 | 段不描边，选中只换底色 |
 | 切皮肤后侧栏图标还是旧图形 | 图标没走 `data-icon` 就地重画 | 检查 `icon()` 输出与 `icons-<id>.js` |
 
 ---

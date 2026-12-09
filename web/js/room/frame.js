@@ -80,16 +80,16 @@ export function initFrame(S) {
             <div class="chat-head-stats" id="chat-stats"></div>
           </div>
           <div class="chat-head-actions">
-            <button class="icon-btn" id="chat-follow" title="关注">${icon('follow', 17)}</button>
-            <button class="icon-btn" id="chat-collapse" title="收起聊天区"><span class="dir-landscape">${icon('chevron', 17)}</span><span class="dir-portrait">${icon('chevronDown', 17)}</span></button>
+            <button class="icon-btn sm" id="chat-follow" title="关注">${icon('follow', 17)}</button>
+            <button class="icon-btn sm" id="chat-collapse" title="收起聊天区"><span class="dir-landscape">${icon('chevron', 17)}</span><span class="dir-portrait">${icon('chevronDown', 17)}</span></button>
           </div>
         </div>
         <div class="chat-tabs" id="chat-tabs">
-          <button class="chat-tab active" data-tab="chat">聊天</button>
-          <button class="chat-tab" data-tab="sc">SC<em id="sc-count">0</em></button>
-          <button class="chat-tab" data-tab="follow">关注</button>
-          <button class="chat-tab" data-tab="settings">设置</button>
-          <span class="tab-underline chat-tab-underline" aria-hidden="true"></span>
+          <button class="nav-tab active" data-tab="chat">聊天</button>
+          <button class="nav-tab" data-tab="sc">SC<em id="sc-count">0</em></button>
+          <button class="nav-tab" data-tab="follow">关注</button>
+          <button class="nav-tab" data-tab="settings">设置</button>
+          <span class="tab-underline" aria-hidden="true"></span>
         </div>
         <div class="chat-status" id="chat-status" hidden></div>
         <div class="chat-list" id="chat-list"><div class="chat-pane" id="chat-pane"></div></div>

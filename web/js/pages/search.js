@@ -93,7 +93,7 @@ export function renderSearch(ctx, params = {}) {
     }
   });
 
-  page.querySelectorAll('.search-tabs .platform-tab').forEach((tab) => {
+  page.querySelectorAll('.search-tabs .nav-tab').forEach((tab) => {
     tab.addEventListener('click', () => {
       const platform = tab.dataset.platform;
       // selectPlatform 会清空 state.search.keyword，先把关键词取出来。
@@ -107,7 +107,7 @@ export function renderSearch(ctx, params = {}) {
         state.search.platform = platform;
       }
       updateTypeUi();
-      page.querySelectorAll('.search-tabs .platform-tab').forEach((item) => {
+      page.querySelectorAll('.search-tabs .nav-tab').forEach((item) => {
         item.classList.toggle('active', item.dataset.platform === platform);
       });
       if (keyword) runSearch(keyword);
@@ -129,14 +129,14 @@ export function renderSearch(ctx, params = {}) {
       const list = document.createElement('div');
       list.className = 'recent-list';
       for (const keyword of state.search.recent) {
-        const chip = document.createElement('button');
-        chip.className = 'recent-chip';
-        chip.innerHTML = `${icon('history', 14)}${escapeHtml(keyword)}`;
-        chip.addEventListener('click', () => {
+        const item = document.createElement('button');
+        item.className = 'recent-item';
+        item.innerHTML = `${icon('history', 14)}${escapeHtml(keyword)}`;
+        item.addEventListener('click', () => {
           input.value = keyword;
           runSearch(keyword);
         });
-        list.appendChild(chip);
+        list.appendChild(item);
       }
       body.appendChild(list);
     }
@@ -441,5 +441,5 @@ function tabHtml(platform, current) {
   const meta = PLATFORM_META[platform];
   const label = platform === 'all' ? '全部' : meta?.tab || meta?.name || platform;
   // 标签只放文字，与顶栏一致。
-  return `<button class="platform-tab${active ? ' active' : ''}" data-platform="${platform}"><span>${escapeHtml(label)}</span></button>`;
+  return `<button class="nav-tab${active ? ' active' : ''}" data-platform="${platform}"><span>${escapeHtml(label)}</span></button>`;
 }

@@ -23,6 +23,7 @@ import {
   merge,
   mergeSearchHistory,
   mergeStats,
+  normalizeRepeat,
   saveFollow,
   saveHistory,
   saveLogin,
@@ -507,6 +508,8 @@ function importBundle(data, options = {}) {
       if (!Object.keys(patch.sync).length) delete patch.sync;
     }
     state.settings = merge(clone(state.settings), patch);
+    // 重复合并与重复过滤互斥，判定模式归到两档：导入包一并归一。
+    normalizeRepeat(state.settings.danmaku);
     saveSettings();
     applyTheme();
     settingsCount = Object.keys(patch).length;

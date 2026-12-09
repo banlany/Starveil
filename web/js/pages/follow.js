@@ -19,6 +19,7 @@ import { importData } from '../sync/bundle.js';
 import { refreshFollowStatus as pullFollowStatus } from '../follow-refresh.js';
 import { IS_MOBILE } from '../platform.js';
 import { avatarHtml, bindImageFallback, confirmDialog, emptyState, escapeHtml, loadMore, openMenu, openModal, promptDialog, saveJsonFile, toast } from '../ui.js';
+import { segGroup } from '../controls.js';
 
 /// 自动刷新防循环标记：仅本页触发的重建跳过自动刷新。
 let skipAutoRefreshOnce = false;
@@ -98,15 +99,13 @@ export function renderFollow(ctx) {
     <div class="follow-toolbar">
       <div class="follow-row">
         <span class="follow-label">标签</span>
-        <div class="follow-row" id="follow-tags" style="gap:8px"></div>
+        <div class="follow-tag-filter" id="follow-tags"></div>
         <span class="follow-count" id="follow-count">${follows.length} 位主播</span>
       </div>
       <div class="follow-row">
-        <div class="follow-mode" id="follow-mode">
-          <button data-mode="status" class="${state.followFilter.mode === 'status' ? 'active' : ''}">${icon('check', 13)}按状态</button>
-          <button data-mode="platform" class="${state.followFilter.mode === 'platform' ? 'active' : ''}">按平台</button>
-        </div>
-        <div class="follow-row" id="follow-filters" style="gap:8px"></div>
+        <span class="follow-label">筛选</span>
+        <button class="select-btn" id="follow-mode" aria-haspopup="menu"></button>
+        <div class="follow-filters" id="follow-filters"></div>
       </div>
     </div>
     </div>
@@ -114,16 +113,9 @@ export function renderFollow(ctx) {
 
   const tagsBox = page.querySelector('#follow-tags');
   const filtersBox = page.querySelector('#follow-filters');
+  const modeButton = page.querySelector('#follow-mode');
   const body = page.querySelector('#follow-body');
   const searchInput = page.querySelector('#follow-search-input');
-
-  function chip(label, active, onClick, count) {
-    const button = document.createElement('button');
-    button.className = `chip${active ? ' active' : ''}`;
-    button.innerHTML = `${escapeHtml(label)}${count !== undefined ? ` <span class="muted">${count}</span>` : ''}`;
-    button.addEventListener('click', onClick);
-    return button;
-  }
 
   function renderTags() {
     // 标签被删除后，筛选条件回落到「全部」。
@@ -131,63 +123,54 @@ export function renderFollow(ctx) {
       state.followFilter.tag = 'all';
     }
     tagsBox.replaceChildren(
-      chip('全部', state.followFilter.tag === 'all', () => {
-        state.followFilter.tag = 'all';
-        renderAll();
-      }),
-      ...tags.map((tag) =>
-        chip(tag, state.followFilter.tag === tag, () => {
-          state.followFilter.tag = tag;
+      segGroup({
+        label: '关注标签',
+        active: state.followFilter.tag,
+        items: [{ value: 'all', label: '全部' }, ...tags.map((tag) => ({ value: tag, label: tag }))],
+        onPick: (value) => {
+          state.followFilter.tag = value;
           renderAll();
-        })
-      )
+        },
+      })
     );
   }
 
   function renderFilters() {
-    // 「按状态 / 按平台」两个按钮要跟着 mode 变，否则点了看不出区别。
-    for (const button of page.querySelectorAll('#follow-mode button')) {
-      const active = button.dataset.mode === state.followFilter.mode;
-      const label = button.dataset.mode === 'status' ? '按状态' : '按平台';
-      button.classList.toggle('active', active);
-      button.innerHTML = `${active ? icon('check', 13) : ''}${label}`;
-    }
-    filtersBox.replaceChildren();
-    if (state.followFilter.mode === 'status') {
-      for (const [key, label] of [['all', '全部'], ['live', '直播中'], ['offline', '未开播']]) {
-        filtersBox.appendChild(
-          chip(label, state.followFilter.status === key, () => {
-            state.followFilter.status = key;
-            renderAll();
-          })
-        );
-      }
-    } else {
-      filtersBox.appendChild(
-        chip('全部', state.followFilter.platform === 'all', () => {
-          state.followFilter.platform = 'all';
+    const byStatus = state.followFilter.mode === 'status';
+    modeButton.innerHTML = `<span>${byStatus ? '按状态' : '按平台'}</span>${icon('chevronDown', 14)}`;
+    const items = byStatus
+      ? [
+          { value: 'all', label: '全部' },
+          { value: 'live', label: '直播中' },
+          { value: 'offline', label: '未开播' },
+        ]
+      : [
+          { value: 'all', label: '全部' },
+          ...platforms.map((platform) => ({ value: platform, label: PLATFORM_META[platform]?.short || platform })),
+        ];
+    filtersBox.replaceChildren(
+      segGroup({
+        label: '筛选条件',
+        active: byStatus ? state.followFilter.status : state.followFilter.platform,
+        items,
+        onPick: (value) => {
+          if (byStatus) state.followFilter.status = value;
+          else state.followFilter.platform = value;
           renderAll();
-        })
-      );
-      for (const platform of platforms) {
-        filtersBox.appendChild(
-          chip(PLATFORM_META[platform]?.short || platform, state.followFilter.platform === platform, () => {
-            state.followFilter.platform = platform;
-            renderAll();
-          })
-        );
-      }
-    }
-    // 搜索条件也显示在这一行，并带一个清除入口。
+        },
+      })
+    );
+    // 搜索条件作为独立的一项显示，并带一个清除入口。
     const keyword = String(state.followFilter.keyword || '').trim();
     if (keyword) {
-      const clear = chip(`搜索：${keyword}`, true, () => {
+      const clear = document.createElement('button');
+      clear.type = 'button';
+      clear.className = 'seg-item active follow-search-chip';
+      clear.innerHTML = `<span>搜索：${escapeHtml(keyword)}</span>${icon('close', 12)}`;
+      clear.addEventListener('click', () => {
         state.followFilter.keyword = '';
         renderAll();
       });
-      clear.classList.add('follow-search-chip');
-      // icon() 返回 HTML 字符串，需用 innerHTML 写入。
-      clear.insertAdjacentHTML('beforeend', icon('close', 12));
       filtersBox.appendChild(clear);
     }
   }
@@ -404,11 +387,15 @@ export function renderFollow(ctx) {
     renderCards();
   }
 
-  page.querySelectorAll('#follow-mode button').forEach((button) => {
-    button.addEventListener('click', () => {
-      state.followFilter.mode = button.dataset.mode;
+  modeButton.addEventListener('click', () => {
+    const pick = (mode) => () => {
+      state.followFilter.mode = mode;
       renderAll();
-    });
+    };
+    openMenu(modeButton, [
+      { label: '按状态', active: state.followFilter.mode === 'status', onClick: pick('status') },
+      { label: '按平台', active: state.followFilter.mode === 'platform', onClick: pick('platform') },
+    ]);
   });
 
   page.querySelector('#follow-view').addEventListener('click', () => {

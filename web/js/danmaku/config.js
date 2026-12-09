@@ -113,3 +113,9 @@ export const DANMAKU_PRESETS = {
   dedupeWindow: [1, 2, 3, 5, 8, 10, 15, 20, 30, 45, 60],
   dedupeStep: [1, 2, 3, 4, 5, 6, 8, 10],
 };
+
+/// 下拉行要的是 { 值: 文案 }，由选项表派生，设置页与直播间共用。
+export const PERF_MAP = Object.fromEntries(PERF_OPTIONS.map((option) => [option.value, option.label]));
+export const RENDERER_MAP = Object.fromEntries(RENDERER_OPTIONS.map((option) => [option.value, option.label]));
+export const FPS_MAP = Object.fromEntries(FPS_OPTIONS.map((option) => [option.value, option.label]));
+export const TEX_CACHE_MAP = Object.fromEntries(TEX_CACHE_OPTIONS.map((option) => [option.value, option.label]));

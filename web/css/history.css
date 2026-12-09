@@ -36,12 +36,8 @@
   animation: pane-in var(--dur-base) var(--ease) backwards;
 }
 
-/* 分段控件的外观在 styles.css（与关注页 chip、SC 页签共用）。
-   一组独占一行：观看记录页的「记录/统计」与时间范围分成两行，避免两组挤成一条。 */
-.segmented {
-  display: flex;
-  flex-wrap: wrap;
-  width: fit-content;
+/* 观看记录页的「记录/统计」与时间范围各占一行，与下方内容留出间距。 */
+.history-seg {
   margin-bottom: 12px;
 }
 

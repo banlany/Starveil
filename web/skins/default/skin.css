@@ -47,8 +47,8 @@ html[data-skin="default"] {
   --dim: #6e6e79;
 
   /* -------------------------------------------------- 状态 */
-  --success: #57d38c;
-  --success-soft: rgba(87, 211, 140, 0.14);
+  --success: #30d158;
+  --success-soft: color-mix(in srgb, var(--success) 16%, transparent);
   --warning: #f0b232;
   --warning-soft: rgba(240, 178, 50, 0.14);
   --danger: #ff6b6b;
@@ -71,32 +71,40 @@ html[data-skin="default"] {
   /* 功能按钮（触发后台动作）的描边，与卡片边线同一透明度。 */
   --btn-line: 1px solid var(--line-strong);
 
-  /* 筛选切换（关注页标签、设置页记录/统计、SC 页签）共用一套胶囊外观：
-     未选中是描边灰字，选中是主题色描边 + 主题色文字 + 淡主题色底。
-     描边宽度两态一致，选中时不改变盒子尺寸。 */
-  --chip-h: 30px;
-  --chip-pad-x: 13px;
-  --chip-radius: var(--radius-pill);
-  --chip-font: 13px;
-  --chip-bg: transparent;
-  --chip-fg: var(--muted);
-  --chip-line: 1.5px solid var(--line-strong);
-  --chip-shadow: none;
-  --chip-hover-bg: var(--surface);
-  --chip-hover-fg: var(--fg);
-  --chip-on-bg: var(--accent-soft);
-  --chip-on-fg: var(--accent);
-  --chip-on-line: 1.5px solid var(--accent);
-  --chip-solid-bg: var(--surface-2);
+  /* 分段筛选（关注页标签与取值、记录页视图、同步页推送形式、登录与 SC 页签）：
+     容器淡底描边，选中段用淡主题色滑块抬起，段本身不描边。 */
+  --seg-bg: var(--wash-1);
+  --seg-line: 1px solid var(--line);
+  --seg-pad: 3px;
+  --seg-gap: 2px;
+  --seg-radius: var(--radius-pill);
+  --seg-h: 30px;
+  --seg-pad-x: 14px;
+  --seg-font: 13px;
+  --seg-small-h: 26px;
+  --seg-small-pad-x: 12px;
+  --seg-small-font: 12.5px;
+  --seg-hover-bg: var(--wash-2);
+  --seg-on-bg: color-mix(in srgb, var(--accent) 20%, var(--surface));
+  --seg-on-fg: var(--accent);
 
-  /* 顶部的平台标签（B站 / 斗鱼 / …）与下方那条主题色指示条。
-     平台图标本身是各平台的品牌图，这里管的是标签内距、字号与指示条形状。 */
-  --tab-pad-x: 14px;
-  --tab-font: 15px;
-  --tab-gap: 8px;
-  --tab-underline-h: 2px;
-  --tab-underline-bg: var(--accent);
-  --tab-underline-radius: var(--radius-pill);
+  /* 行尾静态角标：不可点，只标状态。 */
+  --tag-h: 19px;
+  --tag-pad-x: 7px;
+  --tag-radius: var(--radius-xs);
+  --tag-font: 10px;
+  --tag-bg: var(--surface-2);
+  --tag-fg: var(--muted);
+
+  /* 导航 tab（顶栏平台标签与书签、直播间右栏页签）与下方那条主题色下划线。
+     字号与内距按上下文分档，下划线形状与滑动时长共用。 */
+  --nav-pad-x: 14px;
+  --nav-font: 15px;
+  --nav-gap: 8px;
+  --nav-underline-h: 2px;
+  --nav-underline-bg: var(--accent);
+  --nav-underline-radius: var(--radius-pill);
+  --nav-slide-dur: calc(var(--dur-base) * 1.3);
   --platform-logo-radius: 50%;
 
   /* -------------------------------------------------- SC（醒目留言）
@@ -361,8 +369,8 @@ html[data-skin="default"][data-theme="light"] {
   --muted: #66666f;
   --dim: #96969f;
 
-  --success: #1f9d5c;
-  --success-soft: rgba(31, 157, 92, 0.12);
+  --success: #248a3d;
+  --success-soft: color-mix(in srgb, var(--success) 12%, transparent);
   --warning: #b97b00;
   --warning-soft: rgba(185, 123, 0, 0.12);
   --danger: #d64545;

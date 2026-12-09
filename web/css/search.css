@@ -130,15 +130,15 @@
   display: none;
 }
 
-.search-tabs .platform-tab:first-child {
+.search-tabs .nav-tab:first-child {
   margin-left: auto;
 }
 
-.search-tabs .platform-tab:last-child {
+.search-tabs .nav-tab:last-child {
   margin-right: auto;
 }
 
-.search-tabs .platform-tab {
+.search-tabs .nav-tab {
   height: 48px;
 }
 
@@ -164,7 +164,7 @@
   margin-bottom: 26px;
 }
 
-.recent-chip {
+.recent-item {
   height: 32px;
   padding: 0 14px;
   border-radius: var(--radius-pill);
@@ -176,7 +176,7 @@
   gap: 8px;
 }
 
-.recent-chip:hover {
+.recent-item:hover {
   color: var(--fg);
   background: var(--surface-2);
 }

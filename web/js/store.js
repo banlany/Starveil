@@ -251,6 +251,15 @@ export function categorySlot(platform = state.platform) {
   return state.categories[platform];
 }
 
+/// 重复合并与重复过滤互斥，判定模式只留「按内容」「按用户」两档：
+/// 两个开关都开时留合并，判定模式有无法识别的值时落到「按内容」。
+export function normalizeRepeat(config) {
+  if (!config) return config;
+  if (config.merge) config.dedupe = false;
+  if (config.dedupeMode !== 'content' && config.dedupeMode !== 'user') config.dedupeMode = 'content';
+  return config;
+}
+
 /// 深合并：对象逐层递归，其它类型（含数组、null）直接覆盖。
 export function merge(base, patch) {
   if (!patch || typeof patch !== 'object' || Array.isArray(patch)) return base;
@@ -351,6 +360,8 @@ function loadSettings() {
   if (settings.player?.buffer !== 'low') settings.player.buffer = 'normal';
   // 日志开关没有接入实现，落盘旧值一并清掉。
   delete settings.other?.log;
+  // 重复合并与重复过滤互斥，判定模式归到两档：旧配置一并归一。
+  normalizeRepeat(settings.danmaku);
   return migrateSettings(settings);
 }
 

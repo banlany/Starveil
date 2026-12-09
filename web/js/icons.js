@@ -173,7 +173,7 @@ export function platformIcon(platform, size = 22) {
   return `<img class="platform-img" src="assets/${platformAsset(platform)}.png" width="${size}" height="${size}" alt="" draggable="false" />`;
 }
 
-// 平台元信息：name 正式名、short 极短名（关注页筛选 chip）、tab 顶栏标签文案。
+// 平台元信息：name 正式名、short 极短名（关注页筛选条件）、tab 顶栏标签文案。
 export const PLATFORM_META = {
   bilibili: { id: 'bilibili', name: '哔哩哔哩', short: 'B站', tab: '哔哩哔哩', color: '#fb7299' },
   douyu: { id: 'douyu', name: '斗鱼直播', short: '斗鱼', tab: '斗鱼', color: '#ff7a1a' },

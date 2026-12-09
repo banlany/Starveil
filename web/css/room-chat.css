@@ -144,8 +144,6 @@ body.is-resizing-chat .room-chat {
 }
 
 .chat-head-actions .icon-btn {
-  width: 30px;
-  height: 30px;
   color: var(--fg-subtle);
 }
 
@@ -177,9 +175,8 @@ body.is-resizing-chat .room-chat {
   top: 0;
   z-index: 2;
   flex: none;
-  display: flex;
   padding: 8px 10px 6px;
-  /* 和聊天面板同色，只看得到胶囊按钮。 */
+  /* 和聊天面板同色，只看得到分段控件。 */
   background: var(--room-panel);
 }
 
@@ -514,36 +511,33 @@ body.is-resizing-chat .room-chat {
   padding: 0 4px;
 }
 
-.chat-tab {
+/* 聊天栏用导航 tab 的紧凑档：等分、居中、无内距。 */
+.chat-tabs .nav-tab {
   flex: 1;
   min-width: 0;
-  position: relative;
-  color: var(--fg-subtle);
-  font-size: 12.5px;
-  display: flex;
-  align-items: center;
+  height: auto;
+  padding: 0;
   justify-content: center;
   gap: 3px;
-  white-space: nowrap;
+  font-size: 12.5px;
+  color: var(--fg-subtle);
 }
 
-.chat-tab:hover {
+.chat-tabs .nav-tab:hover {
   color: var(--fg);
 }
 
-.chat-tab.active {
+.chat-tabs .nav-tab.active {
   color: var(--accent);
   font-weight: 600;
 }
 
-.chat-tab.active em {
+.chat-tabs .nav-tab.active em {
   color: inherit;
   opacity: 0.72;
 }
 
-/* 主色条位置由 room.js 计算。 */
-
-.chat-tab em {
+.chat-tabs .nav-tab em {
   font-style: normal;
   color: var(--dim);
   font-size: 10px;

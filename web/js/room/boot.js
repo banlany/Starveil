@@ -254,6 +254,7 @@ export function initBoot(S) {
     window.removeEventListener('pagehide', S.flushWatchOnHide);
     document.removeEventListener('visibilitychange', S.onVisibilityChange);
     document.removeEventListener('visibilitychange', S.onVolumeHide);
+    window.removeEventListener('pagehide', S.onVolumePageHide);
     // 聊天标签色条的尺寸监听同样随房间撤掉。
     window.removeEventListener('resize', S.onChatUnderlineResize);
     window.removeEventListener('orientationchange', S.onChatUnderlineResize);

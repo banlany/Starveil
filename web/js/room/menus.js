@@ -201,7 +201,7 @@ export function registerMenus(S) {
     panel.innerHTML = `
       <div class="perf-float-head">
         <span>${icon('perf', 15)}弹幕性能</span>
-        <button class="icon-btn perf-float-close" aria-label="关闭">${icon('close', 16)}</button>
+        <button class="icon-btn xs perf-float-close" aria-label="关闭">${icon('close', 16)}</button>
       </div>
       <div class="info-table"></div>`;
     const table = panel.querySelector('.info-table');

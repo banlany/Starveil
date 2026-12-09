@@ -1,16 +1,18 @@
 // 聊天页签、设置面板与发送框。
 import { api } from '../api.js';
-import { FPS_OPTIONS, PERF_OPTIONS, DANMAKU_SPEED_OPTIONS } from '../danmaku/config.js';
+import { FPS_OPTIONS, PERF_OPTIONS, DANMAKU_SPEED_OPTIONS, RENDERER_MAP, TEX_CACHE_MAP } from '../danmaku/config.js';
 import { icon, PLATFORM_META } from '../icons.js';
 import { IS_MOBILE } from '../platform.js';
 import { openFontPicker, fontLabelOf } from '../font-picker.js';
 import { loadFollow, saveSettings, state, updateFollow } from '../store.js';
-import { avatarHtml, bindImageFallback, confirmDialog, escapeHtml, openMenu, textSpanOf, toast } from '../ui.js';
+import { avatarHtml, bindImageFallback, confirmDialog, escapeHtml, openMenu, toast } from '../ui.js';
+import { segGroup, createNavUnderline } from '../controls.js';
 import { currentMotion, motionDelay } from '../motion.js';
 import { presetChoices, fixedChoices } from './format.js';
 import { blockKeywordsOf, openBlockKeywordsDialog } from '../block-keywords.js';
+import { applyRepeatSwitch } from '../danmaku/repeat.js';
 import * as cfg from './config.js';
-const { SC_FLOAT_MAX_CHOICES, SC_FLOAT_MAX_DEFAULT, CS_PRESETS } = cfg;
+const { SC_FLOAT_MAX_CHOICES, SC_FLOAT_MAX_DEFAULT, CS_PRESETS, MESSAGE_LIMIT_OPTIONS } = cfg;
 
 export function registerChatTabs(S) {
   function placeholder(text, iconName = 'danmaku') {
@@ -116,15 +118,21 @@ export function registerChatTabs(S) {
       // 一次只渲染一个 SC 列表。
       const nav = document.createElement('div');
       nav.className = 'sc-view-nav';
-      nav.innerHTML = `
-        <button data-view="active" class="${S.session.scView === 'active' ? 'active' : ''}">正在显示 ${S.session.scMessages.length}</button>
-        <button data-view="history" class="${S.session.scView === 'history' ? 'active' : ''}">历史 ${S.session.scHistory.length}</button>`;
-      nav.querySelectorAll('button').forEach((button) => {
-        button.addEventListener('click', () => {
-          S.session.scView = button.dataset.view;
-          renderChatTab();
-        });
-      });
+      nav.appendChild(
+        segGroup({
+          small: true,
+          label: 'SC 视图',
+          active: S.session.scView,
+          items: [
+            { value: 'active', label: '正在显示', count: S.session.scMessages.length },
+            { value: 'history', label: '历史', count: S.session.scHistory.length },
+          ],
+          onPick: (view) => {
+            S.session.scView = view;
+            renderChatTab();
+          },
+        })
+      );
       target.appendChild(nav);
 
       if (S.session.scView === 'history') {
@@ -220,57 +228,90 @@ export function registerChatTabs(S) {
     const picker = (id, key, choices, numeric = true, scope = 'danmaku') => {
       pickers.push({ id, key, choices, numeric, scope });
       const current = choices.find((item) => item.selected) || choices[0];
-      return `<button type="button" class="select-btn chat-setting-select" id="${id}" data-value="${escapeHtml(String(current.value))}" aria-haspopup="menu"><span class="chat-setting-value">${escapeHtml(current.label)}</span>${icon('chevronDown', 13)}</button>`;
+      return `<button type="button" class="select-btn small chat-setting-select" id="${id}" data-value="${escapeHtml(String(current.value))}" aria-haspopup="menu"><span class="chat-setting-value">${escapeHtml(current.label)}</span>${icon('chevronDown', 13)}</button>`;
     };
 
-    wrap.innerHTML = `
-      <div class="chat-settings-group">
-        <h4>弹幕与聊天区</h4>
-        <div class="chat-setting-row"><span>弹幕开关</span><button class="switch" id="cs-enabled" aria-checked="${S.session.danmakuEnabled}"></button></div>
-        <div class="chat-setting-desc">修改立即保存并作用于当前弹幕；轨道按实际位置避让，不叠字。</div>
-        <div class="chat-setting-row"><span>本地弹幕</span><button class="switch" id="cs-local" aria-checked="${config.localSend === true}"></button></div>
-        <div class="chat-setting-desc">打开后所有平台的聊天栏底部都有输入框，发出的内容只在本机显示，不会发到平台。</div>
-        <div class="chat-setting-row"><span>弹幕表情</span><button class="switch" id="cs-emoji" aria-checked="${config.emoji !== false}"></button></div>
-        <div class="chat-setting-row"><span>大表情大小</span>${picker('cs-big-emoji', 'bigEmojiLines', presetChoices(CS_PRESETS.bigEmoji, config.bigEmojiLines, (value) => `${value} 行`))}</div>
-        <div class="chat-setting-row"><span>不透明度</span>${picker('cs-opacity', 'opacity', presetChoices(CS_PRESETS.opacity, config.opacity, (value) => `${value}%`))}</div>
-        <div class="chat-setting-row"><span>显示区域</span>${picker('cs-area', 'area', presetChoices(CS_PRESETS.area, config.area, (value) => `${value}%`))}</div>
-        <div class="chat-setting-row"><span>显示行数</span>${picker('cs-lines', 'lines', presetChoices(CS_PRESETS.lines, config.lines, (value) => `${value} 行`))}</div>
-        <div class="chat-setting-row"><span>字体大小</span>${picker('cs-font', 'font', presetChoices(CS_PRESETS.font, config.font, (value) => `${value} px`))}</div>
-        ${IS_MOBILE ? '' : `<div class="chat-setting-row"><span>字体</span><button type="button" class="select-btn chat-setting-select" id="cs-font-family" aria-haspopup="dialog"><span class="chat-setting-value"${config.fontFamily ? ` style="font-family:'${escapeHtml(config.fontFamily)}'"` : ''}>${escapeHtml(config.fontFamily || '跟随界面')}</span>${icon('chevronDown', 13)}</button></div>`}
-        <div class="chat-setting-row"><span>字体粗细</span>${picker('cs-weight', 'weight', fixedChoices([[300, '极细'], [400, '很细'], [500, '正常'], [600, '小粗'], [700, '偏粗'], [800, '很粗'], [900, '极粗']], config.weight))}</div>
-        <div class="chat-setting-row"><span>滚动速度</span>${picker('cs-speed', 'speed', fixedChoices(DANMAKU_SPEED_OPTIONS.map(({ value, label }) => [value, label]), config.speed), false)}</div>
-        <div class="chat-setting-row"><span>弹幕描边</span><button class="switch" id="cs-stroke" aria-checked="${config.stroke}"></button></div>
-        <div class="chat-setting-row"><span>描边宽度</span>${picker('cs-stroke-width', 'strokeWidth', presetChoices(CS_PRESETS.strokeWidth, config.strokeWidth, (value) => `${value} px`))}</div>
-        <div class="chat-setting-row"><span>顶部边距</span>${picker('cs-safe-top', 'safeTop', presetChoices(CS_PRESETS.safe, config.safeTop, (value) => `${value} px`))}</div>
-        <div class="chat-setting-row"><span>底部边距</span>${picker('cs-safe-bottom', 'safeBottom', presetChoices(CS_PRESETS.safe, config.safeBottom, (value) => `${value} px`))}</div>
-        <div class="chat-setting-row"><span>性能档位</span>${picker('cs-perf', 'perf', fixedChoices(PERF_OPTIONS.map((option) => [option.value, option.label]), config.perf), false)}</div>
-        <div class="chat-setting-row"><span>帧率上限</span>${picker('cs-fps', 'fps', fixedChoices(FPS_OPTIONS.map((option) => [option.value, option.label]), config.fps))}</div>
-      </div>
-      <div class="chat-settings-group">
-        <h4>屏蔽设置</h4>
-        <div class="chat-setting-row"><span>启用屏蔽</span><button class="switch" id="cs-block" aria-checked="${config.block}"></button></div>
-        <div class="chat-setting-row clickable" id="cs-block-keywords-row"><span>关键词屏蔽</span><button type="button" class="select-btn chat-setting-select" id="cs-block-keywords"><span class="chat-setting-value"></span>${icon('chevronDown', 13)}</button></div>
-        <div class="chat-setting-row"><span>重复过滤</span><button class="switch" id="cs-dedupe" aria-checked="${config.dedupe}"></button></div>
-        <div class="chat-setting-desc">按步长丢弃：窗口内重复到第 N 条起不再上屏。</div>
-        <div class="chat-setting-row"><span>重复合并</span><button class="switch" id="cs-merge" aria-checked="${config.merge}"></button></div>
-        <div class="chat-setting-desc">屏上只留一条，尾部标 ×N，计数按这条弹幕的在屏时长走，离开屏幕后从 ×1 重新开始；此时判定窗口与过滤步长都不生效。</div>
-        <div class="chat-setting-row"><span>判定模式</span>${picker('cs-dedupe-mode', 'dedupeMode', fixedChoices([['content', '按内容'], ['user', '按用户'], ['strict', '刷屏严格']], config.dedupeMode), false)}</div>
-        <div class="chat-setting-desc">重复过滤与重复合并共用的判定口径。</div>
-        <div class="chat-setting-row" id="cs-dedupe-window-row"><span>判定窗口</span>${picker('cs-dedupe-window', 'dedupeWindow', presetChoices(CS_PRESETS.dedupeWindow, config.dedupeWindow, (value) => `${value} 秒`))}</div>
-        <div class="chat-setting-row" id="cs-dedupe-step-row"><span>过滤步长</span>${picker('cs-dedupe-step', 'dedupeStep', presetChoices(CS_PRESETS.dedupeStep, config.dedupeStep, (value) => `${value} 条`))}</div>
-      </div>
-      <div class="chat-settings-group">
-        <h4>SC 设置</h4>
-        <div class="chat-setting-row"><span>到期自动消失</span><button class="switch" id="cs-sc-auto" aria-checked="${state.settings.player.superChatAutoRemove}"></button></div>
-        <div class="chat-setting-row"><span>左下角浮动显示</span><button class="switch" id="cs-sc-float" aria-checked="${state.settings.player.superChatOverlay}"></button></div>
-        <div class="chat-setting-desc">画面上的 × 只撤下那张卡；SC 页签里的 × 会同时撤下并归档。</div>
-        <div class="chat-setting-row"><span>浮动卡默认折叠</span><button class="switch" id="cs-sc-fold" aria-checked="${state.settings.player.superChatFold !== false}"></button></div>
-        <div class="chat-setting-desc">只决定新卡的初始状态，两种状态下都能点头部来回切。</div>
-        <div class="chat-setting-row"><span>浮动时长均衡</span><button class="switch" id="cs-sc-balance" aria-checked="${state.settings.player.superChatBalance !== false}"></button></div>
-        <div class="chat-setting-desc">开启时按金额独立计时（8 秒～上限，金额越高越久），SC 页签归档不影响它；关掉则跟随平台到期时间。</div>
-        <div class="chat-setting-row"><span>最长停留</span>${picker('cs-sc-max', 'superChatMax', fixedChoices(SC_FLOAT_MAX_CHOICES, state.settings.player.superChatMax || SC_FLOAT_MAX_DEFAULT), true, 'player')}</div>
-        <div class="chat-setting-desc">均衡开启时的计时上限，金额最高的卡也停到这里为止。</div>
+    /// 面板与设置页共用同一套行结构：标题与说明在左，控件靠右。
+    const row = ({ id = '', title, desc = '', control = '', clickable = false }) => `
+      <div class="setting-row${clickable ? ' clickable' : ''}"${id ? ` id="${id}"` : ''}>
+        <div class="setting-info">
+          <div class="setting-title">${title}</div>
+          ${desc ? `<div class="setting-desc">${desc}</div>` : ''}
+        </div>
+        <div class="setting-control">${control}</div>
       </div>`;
+    const group = (label, rows) =>
+      `<div class="settings-group-label">${label}</div><div class="settings-group">${rows.join('')}</div>`;
+
+    wrap.innerHTML = [
+      group('弹幕显示', [
+        row({ title: '弹幕开关', desc: '修改立即保存并作用于当前弹幕；轨道按实际位置避让，不叠字。', control: `<button class="switch" id="cs-enabled" aria-checked="${S.session.danmakuEnabled}"></button>` }),
+        row({ title: '显示区域', control: picker('cs-area', 'area', presetChoices(CS_PRESETS.area, config.area, (value) => `${value}%`)) }),
+        row({ title: '显示几行', control: picker('cs-lines', 'lines', presetChoices(CS_PRESETS.lines, config.lines, (value) => `${value} 行`)) }),
+        row({ title: '显示弹幕表情', desc: '关闭后按带中括号的表情代码显示；Unicode emoji 不受影响', control: `<button class="switch" id="cs-emoji" aria-checked="${config.emoji !== false}"></button>` }),
+        row({ title: '大表情大小', control: picker('cs-big-emoji', 'bigEmojiLines', presetChoices(CS_PRESETS.bigEmoji, config.bigEmojiLines, (value) => `${value} 行`)) }),
+        row({ title: '滚动速度', control: picker('cs-speed', 'speed', fixedChoices(DANMAKU_SPEED_OPTIONS.map(({ value, label }) => [value, label]), config.speed), false) }),
+        row({ title: '不透明度', control: picker('cs-opacity', 'opacity', presetChoices(CS_PRESETS.opacity, config.opacity, (value) => `${value}%`)) }),
+        row({ title: '字体大小', control: picker('cs-font', 'font', presetChoices(CS_PRESETS.font, config.font, (value) => `${value} px`)) }),
+        ...(IS_MOBILE ? [] : [row({ title: '字体', control: `<button type="button" class="select-btn small chat-setting-select" id="cs-font-family" aria-haspopup="dialog"><span class="chat-setting-value"${config.fontFamily ? ` style="font-family:'${escapeHtml(config.fontFamily)}'"` : ''}>${escapeHtml(config.fontFamily || '跟随界面')}</span>${icon('chevronDown', 13)}</button>` })]),
+        row({ title: '字体粗细', control: picker('cs-weight', 'weight', fixedChoices([[300, '极细'], [400, '很细'], [500, '正常'], [600, '小粗'], [700, '偏粗'], [800, '很粗'], [900, '极粗']], config.weight)) }),
+        row({ title: '弹幕描边', control: `<button class="switch" id="cs-stroke" aria-checked="${config.stroke}"></button>` }),
+        row({ title: '描边宽度', control: picker('cs-stroke-width', 'strokeWidth', presetChoices(CS_PRESETS.strokeWidth, config.strokeWidth, (value) => `${value} px`)) }),
+        row({ title: '帧率上限', control: picker('cs-fps', 'fps', fixedChoices(FPS_OPTIONS.map((option) => [option.value, option.label]), config.fps)) }),
+        row({ title: '顶部安全边距', control: picker('cs-safe-top', 'safeTop', presetChoices(CS_PRESETS.safe, config.safeTop, (value) => `${value} px`)) }),
+        row({ title: '底部安全边距', control: picker('cs-safe-bottom', 'safeBottom', presetChoices(CS_PRESETS.safe, config.safeBottom, (value) => `${value} px`)) }),
+      ]),
+      group('性能', [
+        row({ title: '性能档位', control: picker('cs-perf', 'perf', fixedChoices(PERF_OPTIONS.map((option) => [option.value, option.label]), config.perf), false) }),
+        row({ title: '排队等待上限', control: picker('cs-queue-wait', 'queueWait', presetChoices(CS_PRESETS.queueWait, config.queueWait, (value) => `${(value / 1000).toFixed(1)} 秒`)) }),
+        row({ title: '渲染后端', control: picker('cs-renderer', 'renderer', fixedChoices(Object.entries(RENDERER_MAP), config.renderer), false) }),
+        row({ title: '位图缓存', control: picker('cs-tex-cache', 'texCache', fixedChoices(Object.entries(TEX_CACHE_MAP), config.texCache)) }),
+      ]),
+      group('发送弹幕', [
+        row({ title: '本地弹幕', desc: '打开后所有平台的聊天栏底部都有输入框，发出的内容只在本机显示，不会发到平台。', control: `<button class="switch" id="cs-local" aria-checked="${config.localSend === true}"></button>` }),
+      ]),
+      group('弹幕屏蔽', [
+        row({ title: '启用弹幕屏蔽', desc: '关闭后，关键词屏蔽会暂时失效', control: `<button class="switch" id="cs-block" aria-checked="${config.block}"></button>` }),
+        row({
+          id: 'cs-block-keywords-row',
+          title: '关键词屏蔽',
+          desc: '弹幕内容包含其中任意一个词就不显示',
+          clickable: true,
+          control: `<span class="value-text" id="cs-block-keywords-value"></span><span class="chev">${icon('chevron', 17)}</span>`,
+        }),
+      ]),
+      group('重复弹幕', [
+        row({
+          id: 'cs-merge-row',
+          title: '重复弹幕合并',
+          desc: '同一条弹幕在屏上只留一条，尾部标 ×N 并随新消息增长；与重复过滤互斥，开启时判定模式、判定窗口与过滤步长都不生效',
+          control: `<button class="switch" id="cs-merge" aria-checked="${config.merge}"></button>`,
+        }),
+        row({
+          id: 'cs-dedupe-row',
+          title: '重复过滤',
+          desc: '窗口内重复到第 N 条起直接丢弃，不上屏；与重复弹幕合并互斥',
+          control: `<button class="switch" id="cs-dedupe" aria-checked="${config.dedupe}"></button>`,
+        }),
+        row({ id: 'cs-dedupe-mode-row', title: '判定模式', desc: '按内容只比正文，按用户只比昵称；重复弹幕合并固定按内容合并', control: picker('cs-dedupe-mode', 'dedupeMode', fixedChoices([['content', '按内容'], ['user', '按用户']], config.dedupeMode), false) }),
+        row({ id: 'cs-dedupe-window-row', title: '判定窗口', desc: '重复判定的时间范围，超出后重新计数', control: picker('cs-dedupe-window', 'dedupeWindow', presetChoices(CS_PRESETS.dedupeWindow, config.dedupeWindow, (value) => `${value} 秒`)) }),
+        row({ id: 'cs-dedupe-step-row', title: '过滤步长', desc: '窗口内重复到第几条开始丢，2 表示第二条就丢', control: picker('cs-dedupe-step', 'dedupeStep', presetChoices(CS_PRESETS.dedupeStep, config.dedupeStep, (value) => `${value} 条`)) }),
+      ]),
+      group('聊天区', [
+        row({
+          title: '聊天记录上限',
+          desc: '本次进房保留的消息条数，翻记录时用；超出后成批丢弃最早的',
+          control: picker('cs-max-messages', 'maxMessages', fixedChoices(MESSAGE_LIMIT_OPTIONS.map((value) => [value, value >= 10000 ? `${value / 10000} 万条` : `${value} 条`]), state.settings.chat?.maxMessages), true, 'chat'),
+        }),
+      ]),
+      group('SC 设置', [
+        row({ title: '到期自动消失', control: `<button class="switch" id="cs-sc-auto" aria-checked="${state.settings.player.superChatAutoRemove}"></button>` }),
+        row({ title: '左下角浮动显示', desc: '画面上的 × 只撤下那张卡；SC 页签里的 × 会同时撤下并归档。', control: `<button class="switch" id="cs-sc-float" aria-checked="${state.settings.player.superChatOverlay}"></button>` }),
+        row({ title: '浮动卡默认折叠', desc: '只决定新卡的初始状态，两种状态下都能点头部来回切。', control: `<button class="switch" id="cs-sc-fold" aria-checked="${state.settings.player.superChatFold !== false}"></button>` }),
+        row({ title: '浮动时长均衡', desc: '开启时按金额独立计时（8 秒～上限，金额越高越久），SC 页签归档不影响它；关掉则跟随平台到期时间。', control: `<button class="switch" id="cs-sc-balance" aria-checked="${state.settings.player.superChatBalance !== false}"></button>` }),
+        row({ title: '最长停留', desc: '均衡开启时的计时上限，金额最高的卡也停到这里为止。', control: picker('cs-sc-max', 'superChatMax', fixedChoices(SC_FLOAT_MAX_CHOICES, state.settings.player.superChatMax || SC_FLOAT_MAX_DEFAULT), true, 'player') }),
+      ]),
+    ].join('');
     target.appendChild(wrap);
 
     const bindSwitch = (id, key) => {
@@ -289,6 +330,7 @@ export function registerChatTabs(S) {
       const write = (raw) => {
         const value = numeric ? Number(raw) : raw;
         if (scope === 'player') setPlayerConfig(key, value);
+        else if (scope === 'chat') setChatConfig(key, value);
         else setConfig(key, value);
       };
       button.addEventListener('click', () => {
@@ -350,8 +392,8 @@ export function registerChatTabs(S) {
       localSwitch.setAttribute('aria-checked', String(next));
       setLocalSend(next);
     });
-    // 关键词屏蔽在弹窗里编辑：按钮只显示已添加的数量。
-    const keywordValue = wrap.querySelector('#cs-block-keywords .chat-setting-value');
+    // 关键词屏蔽在弹窗里编辑：右侧只显示已添加的数量。
+    const keywordValue = wrap.querySelector('#cs-block-keywords-value');
     const paintKeywordCount = (items = blockKeywordsOf()) => {
       keywordValue.textContent = items.length ? `${items.length} 个` : '未设置';
     };
@@ -359,19 +401,36 @@ export function registerChatTabs(S) {
     wrap.querySelector('#cs-block-keywords-row').addEventListener('click', () => {
       openBlockKeywordsDialog({ onChange: paintKeywordCount });
     });
-    bindSwitch('cs-dedupe', 'dedupe');
-    bindSwitch('cs-merge', 'merge');
-    // 合并开启时判定窗口与过滤步长都不生效：整行禁用，菜单不再弹出。
-    const syncDedupeRows = () => {
-      const off = Boolean(state.settings.danmaku.merge);
-      for (const id of ['#cs-dedupe-window-row', '#cs-dedupe-step-row']) {
-        const row = wrap.querySelector(id);
-        row.classList.toggle('is-disabled', off);
-        row.setAttribute('aria-disabled', String(off));
-      }
+    // 重复合并与重复过滤互斥：一个开启时另一个与它的窗口、步长都不可选。
+    const setRowDisabled = (selector, off) => {
+      const row = wrap.querySelector(selector);
+      if (!row) return;
+      row.classList.toggle('is-disabled', off);
+      row.setAttribute('aria-disabled', String(off));
+      for (const button of row.querySelectorAll('button')) button.disabled = off;
     };
-    wrap.querySelector('#cs-merge').addEventListener('click', syncDedupeRows);
-    syncDedupeRows();
+    const syncRepeatRows = () => {
+      const { merge, dedupe } = state.settings.danmaku;
+      setRowDisabled('#cs-merge-row', Boolean(dedupe));
+      setRowDisabled('#cs-dedupe-row', Boolean(merge));
+      setRowDisabled('#cs-dedupe-mode-row', Boolean(merge));
+      setRowDisabled('#cs-dedupe-window-row', Boolean(merge));
+      setRowDisabled('#cs-dedupe-step-row', Boolean(merge));
+    };
+    const bindRepeatSwitch = (id, key) => {
+      const button = wrap.querySelector(`#${id}`);
+      button.addEventListener('click', () => {
+        if (button.disabled) return;
+        applyRepeatSwitch(key, button.getAttribute('aria-checked') !== 'true');
+        wrap.querySelector('#cs-merge').setAttribute('aria-checked', String(state.settings.danmaku.merge));
+        wrap.querySelector('#cs-dedupe').setAttribute('aria-checked', String(state.settings.danmaku.dedupe));
+        syncRepeatRows();
+        S.danmaku?.update(state.settings.danmaku);
+      });
+    };
+    bindRepeatSwitch('cs-merge', 'merge');
+    bindRepeatSwitch('cs-dedupe', 'dedupe');
+    syncRepeatRows();
     const bindPlayerSwitch = (id, key) => {
       const button = wrap.querySelector(`#${id}`);
       button.addEventListener('click', () => {
@@ -400,6 +459,10 @@ export function registerChatTabs(S) {
       for (const entry of S.session.scFloats) S.scheduleScFloatHide(entry);
       S.renderScOverlay();
     }
+  }
+  function setChatConfig(key, value) {
+    state.settings.chat[key] = value;
+    saveSettings();
   }
   function setConfig(key, value) {
     state.settings.danmaku[key] = value;
@@ -486,24 +549,30 @@ export function registerChatTabs(S) {
     S.chatPane.style.willChange = 'transform';
     S.chatSlide = { peek, inner, tab, width, sign: direction === 'left' ? 1 : -1 };
     chatSlideApply(0, 0);
+    S.chatNav?.slide(0, chatTabElement(S.session.tab), chatTabElement(tab), 0);
     return true;
   }
   function chatSlideMove(dx) {
     if (!S.chatSlide) return;
-    const { width } = S.chatSlide;
+    const { width, tab } = S.chatSlide;
     const clamped = Math.abs(dx) <= width ? dx : Math.sign(dx) * (width + (Math.abs(dx) - width) * 0.35);
     S.chatSlide.peek.style.top = `${S.chatList.scrollTop}px`;
     chatSlideApply(clamped, 0);
+    // 下划线与顶栏一致，跟着手势走；夹在 0–1 之间。
+    S.chatNav?.slide(Math.min(1, Math.abs(dx) / width), chatTabElement(S.session.tab), chatTabElement(tab), 0);
   }
   function chatSlideSettle(commit) {
     if (!S.chatSlide) return;
     const { sign, width, inner, tab } = S.chatSlide;
     const ms = motionDelay(S.CHAT_SETTLE_MS);
     chatSlideApply(commit ? -sign * width : 0, ms);
+    S.chatNav?.slide(commit ? 1 : 0, chatTabElement(S.session.tab), chatTabElement(tab), ms);
+    S.chatNav?.stop();
     const done = () => {
       if (!S.chatSlide) return;
       if (!commit) {
         chatSlideRelease();
+        syncChatTabUnderline();
         return;
       }
       // 先把目标页签的内容画进主层，再撤预览层：否则主层先复位，
@@ -525,7 +594,7 @@ export function registerChatTabs(S) {
   /// options.slide：点标签时走一次滑动；横滑手势自己开层。
   function applyChatTab(tab) {
     S.session.tab = tab;
-    for (const button of S.page.querySelectorAll('.chat-tab')) {
+    for (const button of S.page.querySelectorAll('.chat-tabs .nav-tab')) {
       button.classList.toggle('active', button.dataset.tab === tab);
     }
     syncChatTabUnderline();
@@ -543,21 +612,11 @@ export function registerChatTabs(S) {
     renderChatTab(S.chatPane, tab);
   }
   function syncChatTabUnderline() {
-    const active = S.page.querySelector('.chat-tab.active');
-    if (!S.chatTabUnderline || !active) return;
-    // 色条与页签文字等长（含 SC 的计数），不额外缩进。
-    const span = textSpanOf(active);
-    const left = active.offsetLeft + (span ? span.left : 0);
-    const width = span ? span.width : active.offsetWidth;
-    if (!S.chatTabUnderlineReady) S.chatTabUnderline.style.transition = 'none';
-    S.chatTabUnderline.style.width = `${Math.max(0, width)}px`;
-    S.chatTabUnderline.style.transform = `translateX(${left}px)`;
-    if (!S.chatTabUnderlineReady) {
-      // 首次定位不加动画。
-      void S.chatTabUnderline.offsetWidth;
-      S.chatTabUnderline.style.transition = '';
-      S.chatTabUnderlineReady = true;
-    }
+    S.chatNav?.refresh();
+  }
+
+  function chatTabElement(tab) {
+    return S.page.querySelector(`.chat-tabs .nav-tab[data-tab="${tab}"]`);
   }
   function setLocalSend(value) {
     state.settings.danmaku.localSend = Boolean(value);
@@ -637,26 +696,8 @@ export function initChatTabs(S) {
   S.CHAT_SETTLE_MS = 220;
   S.chatSlide = null;
 
-  // 标签下方的主色条，切换标签或计数变化时重新量宽度。
-  S.chatTabUnderline = S.page.querySelector('.chat-tab-underline');
-  S.chatTabUnderlineReady = false;
-
-  // 容器尺寸变化时重新定位色条：ResizeObserver + resize/orientationchange，带 debounce。
-  S.chatTabsBox = S.page.querySelector('#chat-tabs');
-  S.chatUnderlineTimer = 0;
-  S.onChatUnderlineResize = () => {
-    clearTimeout(S.chatUnderlineTimer);
-    S.chatUnderlineTimer = setTimeout(() => {
-      if (S.chatTabsBox?.offsetWidth) S.syncChatTabUnderline();
-    }, 120);
-  };
-  window.addEventListener('resize', S.onChatUnderlineResize);
-  window.addEventListener('orientationchange', S.onChatUnderlineResize);
-  S.chatTabsObserver = null;
-  if (typeof ResizeObserver === 'function' && S.chatTabsBox) {
-    S.chatTabsObserver = new ResizeObserver(S.onChatUnderlineResize);
-    S.chatTabsObserver.observe(S.chatTabsBox);
-  }
+  // 标签下方的主色条：与顶栏共用一套测量，挂在聊天栏上。
+  S.chatNav = createNavUnderline(S.page.querySelector('#chat-tabs'));
 
   // 发送框仅在「聊天」标签、且平台发送或本地弹幕开启时显示。
 

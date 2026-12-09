@@ -6,10 +6,20 @@ const LEGACY_VOLUME_KEY = 'simple-live.room-volume.v1';
 /// 拖动滑条与手势调音一次会连发多个 volumechange，合并成一次写入。
 const SAVE_DELAY = 400;
 
-/// 读记住的音量；没有记录或记录非法时返回 null。
+/// 读记住的音量；没有记录、记录非法或为 0 时返回 null。
+/// 0 是旧版把静音当音量存下来的值，读到就删掉，否则之后每次都按 0 处理。
 function readVolume() {
-  const value = Number(localStorage.getItem(VOLUME_KEY));
-  return Number.isFinite(value) && value > 0 ? Math.min(1, value) : null;
+  const raw = localStorage.getItem(VOLUME_KEY);
+  const value = Number(raw);
+  if (Number.isFinite(value) && value > 0) return Math.min(1, value);
+  if (raw !== null) {
+    try {
+      localStorage.removeItem(VOLUME_KEY);
+    } catch {
+      // 存储被禁用时忽略。
+    }
+  }
+  return null;
 }
 
 /// 清掉按直播间记录音量的旧数据。
@@ -22,6 +32,8 @@ function dropLegacyVolume() {
 }
 
 function writeVolume(volume) {
+  // 0 是静音，不落盘：存 0 之后每次进房间都按 0 读，音量再也恢复不了。
+  if (!(volume > 0)) return;
   try {
     localStorage.setItem(VOLUME_KEY, String(volume));
   } catch {
@@ -37,11 +49,11 @@ export function initVolume(S) {
   S.session.volumeTimer = 0;
 
   S.onVolumeChange = () => {
-    // 静音不落盘：滑条拖到 0 与点静音都会静音，存 0 会让下次进来没有声音。
-    if (S.video.muted) return;
     clearTimeout(S.session.volumeTimer);
     S.session.volumeTimer = setTimeout(() => {
       S.session.volumeTimer = 0;
+      // 滑条拖到 0 时 volumechange 先于 muted 赋值触发，回调里要再确认一次。
+      if (S.video.muted) return;
       writeVolume(S.video.volume);
     }, SAVE_DELAY);
   };
@@ -51,12 +63,14 @@ export function initVolume(S) {
   S.flushVolume = () => {
     clearTimeout(S.session.volumeTimer);
     S.session.volumeTimer = 0;
-    if (!S.video.muted && S.video.volume > 0) writeVolume(S.video.volume);
+    if (!S.video.muted) writeVolume(S.video.volume);
   };
 
-  // 应用切到后台或被关闭时不一定走 result()，这里也补写一次。
+  // 应用切到后台、关闭窗口或离开页面时不一定走 result()，这里也补写一次。
   S.onVolumeHide = () => {
     if (document.visibilityState === 'hidden') S.flushVolume();
   };
+  S.onVolumePageHide = () => S.flushVolume();
   document.addEventListener('visibilitychange', S.onVolumeHide);
+  window.addEventListener('pagehide', S.onVolumePageHide);
 }

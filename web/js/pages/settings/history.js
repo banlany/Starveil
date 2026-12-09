@@ -15,9 +15,9 @@ import {
   escapeHtml,
   roomGrid,
   loadMore,
-  segmented,
   formatWatchTime,
 } from './shared.js';
+import { segGroup } from '../../controls.js';
 
 export function paintHistory(content, ctx) {
   // 观看记录页两个视图：原始记录与统计，共用同一份数据源。
@@ -31,17 +31,19 @@ export function paintHistory(content, ctx) {
     const toolbar = document.createElement('div');
     toolbar.className = 'history-toolbar';
     toolbar.appendChild(
-      segmented(
-        [
-          ['records', '观看记录'],
-          ['stats', '统计'],
+      segGroup({
+        label: '观看视图',
+        className: 'history-seg',
+        active: view,
+        items: [
+          { value: 'records', label: '观看记录' },
+          { value: 'stats', label: '统计' },
         ],
-        view,
-        (next) => {
+        onPick: (next) => {
           view = next;
           paint();
-        }
-      )
+        },
+      })
     );
     content.appendChild(toolbar);
     if (view === 'stats') paintStats(toolbar);
@@ -109,14 +111,16 @@ export function paintHistory(content, ctx) {
       toolbar.appendChild(actions);
     }
     content.appendChild(
-      segmented(
-        STATS_RANGES.map((item) => [item.value, item.label]),
-        range,
-        (next) => {
+      segGroup({
+        label: '统计范围',
+        className: 'history-seg',
+        active: range,
+        items: STATS_RANGES.map((item) => ({ value: item.value, label: item.label })),
+        onPick: (next) => {
           range = next;
           paint();
-        }
-      )
+        },
+      })
     );
 
     if (!data.rooms.length) {
@@ -171,5 +175,3 @@ export function paintHistory(content, ctx) {
   // 首次进来不额外淡入：页面本身已经有入场动画，叠两层反而显得慢。
   paint({ animate: false });
 }
-
-/// 分段控件：设置页里「记录/统计」「本周/本月…」都用它，样式见 pages.css 的 .segmented。

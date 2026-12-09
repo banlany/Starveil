@@ -12,6 +12,7 @@ import {
   openModal,
   toast,
 } from './shared.js';
+import { segGroup } from '../../controls.js';
 
 export function paintAccount(content, ctx) {
   const repaint = () => {
@@ -96,10 +97,7 @@ function openBiliLogin(onDone) {
   const body = document.createElement('div');
   body.className = 'login-body';
   body.innerHTML = `
-    <div class="login-tabs">
-      <button class="login-tab active" data-tab="qr">扫码登录</button>
-      <button class="login-tab" data-tab="cookie">Cookie 登录</button>
-    </div>
+    <div class="login-tabs" id="login-tabs"></div>
     <div class="login-panel" data-panel="qr">
       <div class="login-qr-box" id="bili-qr-box"><span class="spinner"></span></div>
       <div class="login-status" id="bili-qr-status">正在生成二维码…</div>
@@ -189,14 +187,22 @@ function openBiliLogin(onDone) {
   }
 
   refresh.addEventListener('click', loadQr);
-  body.querySelectorAll('.login-tab').forEach((tab) => {
-    tab.addEventListener('click', () => {
-      body.querySelectorAll('.login-tab').forEach((item) => item.classList.toggle('active', item === tab));
-      body.querySelectorAll('.login-panel').forEach((panel) => {
-        panel.classList.toggle('hidden', panel.dataset.panel !== tab.dataset.tab);
-      });
-    });
-  });
+  body.querySelector('#login-tabs').appendChild(
+    segGroup({
+      small: true,
+      label: '登录方式',
+      active: 'qr',
+      items: [
+        { value: 'qr', label: '扫码登录' },
+        { value: 'cookie', label: 'Cookie 登录' },
+      ],
+      onPick: (tab) => {
+        body.querySelectorAll('.login-panel').forEach((panel) => {
+          panel.classList.toggle('hidden', panel.dataset.panel !== tab);
+        });
+      },
+    })
+  );
   body.querySelector('#bili-cookie-save').addEventListener('click', async () => {
     const cookie = body.querySelector('#bili-cookie-input').value.trim();
     if (!cookie) {

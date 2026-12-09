@@ -11,40 +11,48 @@
 }
 
 .chat-settings {
-  padding: 10px 2px 20px;
+  padding: 8px 2px 18px;
   display: flex;
   flex-direction: column;
+  gap: 4px;
+}
+
+/* 面板沿用设置页的分组与行结构（.settings-group-label / .settings-group / .setting-row），
+   只把字号与行距收窄到面板宽度。 */
+.chat-settings .settings-group-label {
+  margin: 8px 2px 6px;
+  font-size: 12px;
+}
+
+.chat-settings .settings-group + .settings-group {
+  margin-top: 0;
+}
+
+.chat-settings .setting-row {
+  min-height: 34px;
+  padding: 6px 10px;
   gap: 10px;
 }
 
-.chat-settings-group {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 8px 9px 10px;
-  border-radius: var(--card-radius);
-  border: var(--card-border);
-  background: var(--card-bg);
-  box-shadow: var(--card-shadow);
-}
-
-.chat-settings-group h4 {
-  margin: 3px 4px 6px;
-  color: var(--fg);
+.chat-settings .setting-title {
   font-size: 12.5px;
-  font-weight: 600;
 }
 
-/* 与设置页的 .select-btn 同一形态，只把尺寸收窄到面板行内。 */
+.chat-settings .setting-desc {
+  margin-top: 2px;
+  font-size: 10.5px;
+  line-height: 1.55;
+}
+
+.chat-settings .setting-control {
+  gap: 6px;
+  max-width: 62%;
+}
+
+/* 设置页的 .select-btn.small，只把宽度收在面板行内。 */
 .chat-setting-select {
   flex: none;
   min-width: 0;
-  max-width: 62%;
-  margin-left: auto;
-  height: 26px;
-  padding: 0 4px 0 8px;
-  gap: 4px;
-  font-size: 12px;
   text-align: right;
 }
 
@@ -54,30 +62,6 @@
   white-space: nowrap;
 }
 
-.chat-setting-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 36px;
-  padding: 0 4px;
-  color: var(--fg-muted);
-  font-size: 12px;
-}
-
-/* 标签按内容取宽，不换行：控件占剩下的宽度。 */
-.chat-setting-row > span {
-  flex: none;
-  white-space: nowrap;
-}
-
-/* 每一行自己的说明，紧跟在该行下方。 */
-.chat-setting-desc {
-  margin: -2px 4px 6px;
-  color: var(--dim);
-  font-size: 10.5px;
-  line-height: 1.6;
-}
-
 /* 直播间设置面板全部使用下拉框（见 room.js 的 CS_PRESETS）。 */
 
 /* 开关开态色由 --switch-on 决定。 */
@@ -85,26 +69,6 @@
 .chat-setting-select:focus-visible {
   background: var(--row-hover);
   color: var(--fg);
-}
-
-.chat-setting-row .switch {
-  margin-left: auto;
-}
-
-/* 点开二级页的行 */
-.chat-setting-row.clickable {
-  border-radius: var(--radius-sm);
-  cursor: pointer;
-}
-
-.chat-setting-row.clickable:hover {
-  background: var(--row-hover);
-}
-
-/* 失效项：置灰且不再响应点击。 */
-.chat-setting-row.is-disabled {
-  opacity: 0.4;
-  pointer-events: none;
 }
 
 /* ------------------------------------------------------------ 底部动作栏 */
@@ -229,7 +193,7 @@
     width: var(--chat-width, 250px);
   }
 
-  .chat-tab {
+  .chat-tabs .nav-tab {
     font-size: 11.5px;
   }
 
@@ -624,8 +588,7 @@
 }
 
 .perf-float-head .icon-btn {
-  width: 24px;
-  height: 24px;
+  flex: none;
 }
 
 .perf-float .info-table {

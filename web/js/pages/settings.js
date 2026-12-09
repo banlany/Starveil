@@ -63,6 +63,7 @@ import { paintAccount } from './settings/account.js';
 import { paintSync, stopLanSync } from '../sync/ui.js';
 import { dropAllPages, pageCount, sweepPages, keepTime } from '../page-cache.js';
 import { applyCustomTitlebar } from '../titlebar.js';
+import { REPEAT_KEYS, applyRepeatSwitch } from '../danmaku/repeat.js';
 
 
 /// 宽屏（桌面、移动端横屏）用左导航 + 右内容两栏；移动端竖屏保留列表进二级页。
@@ -414,7 +415,7 @@ function buildRow(config, repaint, ctx) {
   row.className = 'setting-row';
   const info = document.createElement('div');
   info.className = 'setting-info';
-  info.innerHTML = `<div class="setting-title">${config.icon ? `<span class="row-icon">${icon(config.icon, 20)}</span>` : ''}${escapeHtml(config.title)}${config.tag ? `<span class="chip solid mini">${escapeHtml(config.tag)}</span>` : ''}</div>${config.desc ? `<div class="setting-desc">${escapeHtml(config.desc)}</div>` : ''}`;
+  info.innerHTML = `<div class="setting-title">${config.icon ? `<span class="row-icon">${icon(config.icon, 20)}</span>` : ''}${escapeHtml(config.title)}${config.tag ? `<span class="tag">${escapeHtml(config.tag)}</span>` : ''}</div>${config.desc ? `<div class="setting-desc">${escapeHtml(config.desc)}</div>` : ''}`;
   row.appendChild(info);
 
   const control = document.createElement('div');
@@ -460,6 +461,11 @@ function buildRow(config, repaint, ctx) {
     button.className = 'switch';
     button.setAttribute('role', 'switch');
     button.setAttribute('aria-checked', String(Boolean(getSetting(config.key))));
+    // 互斥的另一项开启时这一项不可选。
+    if (config.disabled) {
+      button.disabled = true;
+      row.classList.add('is-disabled');
+    }
     button.addEventListener('click', async () => {
       const next = !getSetting(config.key);
       // 打开前要交代后果的开关：取消就保持原状，也不落盘。
@@ -467,7 +473,9 @@ function buildRow(config, repaint, ctx) {
         const ok = await confirmDialog(config.confirm);
         if (!ok) return;
       }
-      setSetting(config.key, next);
+      // 重复合并与重复过滤要成对写入，直接 setSetting 会留下两个都开的状态。
+      if (REPEAT_KEYS.has(config.key)) applyRepeatSwitch(config.key, next);
+      else setSetting(config.key, next);
       button.setAttribute('aria-checked', String(next));
       config.onChange?.(next);
       if (config.repaint !== false) repaint();
@@ -477,7 +485,7 @@ function buildRow(config, repaint, ctx) {
     const stepper = document.createElement('div');
     stepper.className = 'stepper';
     const value = Number(getSetting(config.key, config.min || 0));
-    stepper.innerHTML = `<button title="减少">${icon('minus', 15)}</button><span class="stepper-value">${formatNumber(value, config)}</span><button title="增加">${icon('plus', 15)}</button>`;
+    stepper.innerHTML = `<button class="stepper-btn" title="减少">${icon('minus', 15)}</button><span class="stepper-value">${formatNumber(value, config)}</span><button class="stepper-btn" title="增加">${icon('plus', 15)}</button>`;
     const label = stepper.querySelector('.stepper-value');
     const [minus, plus] = stepper.querySelectorAll('button');
     const apply = (delta) => {
@@ -492,9 +500,9 @@ function buildRow(config, repaint, ctx) {
     plus.addEventListener('click', () => apply(1));
     control.appendChild(stepper);
   } else if (config.type === 'stepInput') {
-    // 两侧各一组步进按钮，中间是可填值的输入框；窄屏由样式隐藏大跨度按钮。
+    // 两侧各一组步进按钮，中间是可填值的输入框。
     const wrap = document.createElement('div');
-    wrap.className = 'step-input';
+    wrap.className = 'stepper stepper-input';
     const read = () => {
       const stored = Number(getSetting(config.key, config.min ?? 0));
       return Number.isFinite(stored) ? stored : config.min ?? 0;
@@ -506,10 +514,10 @@ function buildRow(config, repaint, ctx) {
       config.onChange?.(value);
     };
     const field = document.createElement('div');
-    field.className = 'step-field';
+    field.className = 'stepper-field';
     const input = document.createElement('input');
     input.type = 'number';
-    input.className = 'step-value';
+    input.className = 'stepper-field-value';
     input.min = String(config.min ?? 0);
     input.max = String(config.max ?? 100);
     input.step = '1';
@@ -528,14 +536,14 @@ function buildRow(config, repaint, ctx) {
     field.appendChild(input);
     if (config.unit) {
       const unit = document.createElement('span');
-      unit.className = 'step-unit';
+      unit.className = 'stepper-unit';
       unit.textContent = config.unit;
       field.appendChild(unit);
     }
     const makeStep = (step) => {
       const button = document.createElement('button');
       button.type = 'button';
-      button.className = 'step-btn';
+      button.className = 'stepper-btn wide';
       button.textContent = step > 0 ? `+${step}` : String(step);
       button.title = `${step > 0 ? '增加' : '减少'} ${Math.abs(step)}${config.unit || ''}`;
       button.addEventListener('click', () => commit(read() + step));
@@ -548,6 +556,10 @@ function buildRow(config, repaint, ctx) {
   } else if (config.type === 'select') {
     const button = document.createElement('button');
     button.className = 'select-btn';
+    if (config.disabled) {
+      button.disabled = true;
+      row.classList.add('is-disabled');
+    }
     const current = getSetting(config.key);
     button.innerHTML = `<span>${escapeHtml(config.valueMap[current] ?? String(current ?? ''))}</span>${icon('chevronDown', 14)}`;
     button.addEventListener('click', () => {
@@ -1139,16 +1151,26 @@ function detailSections(key, ctx, repaint) {
               type: 'switch',
               key: 'danmaku.merge',
               title: '重复弹幕合并',
-              desc: '同一条弹幕在屏上只留一条，尾部标 ×N 并随新消息增长，离开屏幕后从 ×1 重新计数；开启时不丢弃条目，判定窗口与过滤步长都不生效',
+              desc: '同一条弹幕在屏上只留一条，尾部标 ×N 并随新消息增长，离开屏幕后从 ×1 重新计数；与重复过滤互斥，开启时判定模式、判定窗口与过滤步长都不生效',
+              disabled: getSetting('danmaku.dedupe'),
             },
-            { type: 'switch', key: 'danmaku.dedupe', title: '重复过滤', desc: '窗口内重复到第 N 条起直接丢弃，不上屏' },
-            { type: 'select', key: 'danmaku.dedupeMode', title: '判定模式', valueMap: { content: '按内容', user: '按用户', strict: '刷屏严格' } },
-            getSetting('danmaku.merge')
-              ? { type: 'info', title: '判定窗口', desc: '重复合并按弹幕在屏时长计数，离开屏幕后从 ×1 重新开始；这一项只对重复过滤生效', value: '不影响合并' }
-              : presetRow('danmaku.dedupeWindow', '判定窗口', DANMAKU_PRESETS.dedupeWindow, (value) => `${value} 秒`, '重复判定的时间范围，超出后重新计数'),
-            getSetting('danmaku.merge')
-              ? { type: 'info', title: '过滤步长', desc: '重复合并开启时不再丢弃条目，这一项不生效', value: '已停用' }
-              : presetRow('danmaku.dedupeStep', '过滤步长', DANMAKU_PRESETS.dedupeStep, (value) => `${value}`, '窗口内重复到第几条开始丢，2 表示第二条就丢，后面的也一起丢'),
+            {
+              type: 'switch',
+              key: 'danmaku.dedupe',
+              title: '重复过滤',
+              desc: '窗口内重复到第 N 条起直接丢弃，不上屏；与重复弹幕合并互斥',
+              disabled: getSetting('danmaku.merge'),
+            },
+            {
+              type: 'select',
+              key: 'danmaku.dedupeMode',
+              title: '判定模式',
+              desc: '重复过滤的判定口径：按内容只比正文，按用户只比昵称；重复弹幕合并固定按内容合并',
+              valueMap: { content: '按内容', user: '按用户' },
+              disabled: getSetting('danmaku.merge'),
+            },
+            { ...presetRow('danmaku.dedupeWindow', '判定窗口', DANMAKU_PRESETS.dedupeWindow, (value) => `${value} 秒`, '重复判定的时间范围，超出后重新计数'), disabled: getSetting('danmaku.merge') },
+            { ...presetRow('danmaku.dedupeStep', '过滤步长', DANMAKU_PRESETS.dedupeStep, (value) => `${value}`, '窗口内重复到第几条开始丢，2 表示第二条就丢，后面的也一起丢'), disabled: getSetting('danmaku.merge') },
           ],
         },
         { label: '提示', rows: [{ type: 'info', title: '即时生效', desc: '修改会立即保存，并在当前/下一个直播间生效', value: '已保存到本机' }] },

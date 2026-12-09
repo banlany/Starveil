@@ -14,7 +14,8 @@ import {
   state,
   toggleTheme,
 } from './store.js';
-import { dismissOverlays, escapeHtml, openModal, textSpanOf, toast } from './ui.js';
+import { dismissOverlays, escapeHtml, openModal, toast } from './ui.js';
+import { createNavUnderline } from './controls.js';
 import { webdavUrl } from './pages/settings/shared.js';
 import { renderHome } from './pages/home.js';
 import { renderCategory } from './pages/category.js';
@@ -338,40 +339,12 @@ function applySlot(slot) {
   applyPlatform(slot);
 }
 
-/// 下划线与标签文字等长：取文字实际边界，没有文字时退回整个标签。
-function tabUnderlineBox(tab) {
-  const span = textSpanOf(tab);
-  return {
-    left: tab.offsetLeft + (span ? span.left : 0),
-    width: span ? span.width : tab.offsetWidth,
-  };
-}
-
 function platformTabElement(platform) {
-  return platformTabs.querySelector(`.platform-tab[data-platform="${platform}"]`);
+  return platformTabs.querySelector(`.nav-tab[data-platform="${platform}"]`);
 }
 
-/// 把平台标签下方的主色条移到当前标签下。
-let platformUnderlineReady = false;
-function placePlatformUnderline(active) {
-  const underline = platformTabs.querySelector('.tab-underline');
-  if (!underline) return;
-  // 停在书签时平台标签都不选中，色条收起。
-  if (!active) {
-    underline.style.width = '0px';
-    return;
-  }
-  const box = tabUnderlineBox(active);
-  if (!platformUnderlineReady) underline.style.transition = 'none';
-  underline.style.width = `${Math.max(0, box.width)}px`;
-  underline.style.transform = `translateX(${box.left}px)`;
-  if (!platformUnderlineReady) {
-    // 首帧直接定位，别让色条从最左边滑进第一个标签。
-    void underline.offsetWidth;
-    underline.style.transition = '';
-    platformUnderlineReady = true;
-  }
-}
+/// 顶栏下划线：书签固定在左侧，色条挂在顶栏上，两者之间可以滑动。
+const navUnderline = createNavUnderline(topbar);
 
 /// 标签条的滚动位置：让目标标签尽量居中，两端夹住。
 function tabScrollFor(tab) {
@@ -387,29 +360,18 @@ function slotElement(slot) {
 
 /// 滑动中让标签条跟上页面进度：色条在两标签之间插值，文字颜色按进度混合，
 /// 窄屏溢出时把目标标签一并滚进视野。ms 为 0 时跟手不补过渡，与页面位移同步。
-/// 书签与平台标签的下划线分属两个容器，跨到书签时只做文字渐变。
 let tabScrollFrom = 0;
 function syncTabProgress(progress, ms, slot) {
   const from = slotElement(activeSlot());
   const to = slotElement(slot);
   if (!from || !to) return;
-  const underline = platformTabs.querySelector('.tab-underline');
-  const acrossFavorites = from === favoritesButton || to === favoritesButton;
-  if (underline && !acrossFavorites) {
-    if (!ms && progress === 0) tabScrollFrom = platformTabs.scrollLeft;
-    const fromBox = tabUnderlineBox(from);
-    const toBox = tabUnderlineBox(to);
-    const width = fromBox.width + (toBox.width - fromBox.width) * progress;
-    const left = fromBox.left + (toBox.left - fromBox.left) * progress;
-    underline.style.transition = ms ? `transform ${ms}ms var(--ease), width ${ms}ms var(--ease)` : 'none';
-    underline.style.width = `${Math.max(0, width)}px`;
-    underline.style.transform = `translateX(${left}px)`;
-    if (progress === 0 && ms) {
-      // 没滑过去：标签条滚回起步位置。
-      platformTabs.scrollTo({ left: tabScrollFrom, behavior: scrollBehavior() });
-    } else {
-      platformTabs.scrollLeft = tabScrollFrom + (tabScrollFor(to) - tabScrollFrom) * progress;
-    }
+  if (!ms && progress === 0) tabScrollFrom = platformTabs.scrollLeft;
+  navUnderline.slide(progress, from, to, ms);
+  if (progress === 0 && ms) {
+    // 没滑过去：标签条滚回起步位置。
+    platformTabs.scrollTo({ left: tabScrollFrom, behavior: scrollBehavior() });
+  } else {
+    platformTabs.scrollLeft = tabScrollFrom + (tabScrollFor(to) - tabScrollFrom) * progress;
   }
   const leaving = Math.round((1 - progress) * 100);
   from.style.color = leaving === 100 ? '' : `color-mix(in srgb, var(--accent) ${leaving}%, var(--muted))`;
@@ -418,26 +380,9 @@ function syncTabProgress(progress, ms, slot) {
 
 /// 滑动层收起：交还过渡与文字颜色，位置留给 syncPlatformTabs 重设。
 function endTabSlide() {
-  const underline = platformTabs.querySelector('.tab-underline');
-  if (underline) underline.style.transition = '';
-  for (const tab of platformTabs.querySelectorAll('.platform-tab')) tab.style.color = '';
+  navUnderline.release();
+  for (const tab of platformTabs.querySelectorAll('.nav-tab')) tab.style.color = '';
   if (favoritesButton) favoritesButton.style.color = '';
-}
-
-/// 重新测量并移动色条：ResizeObserver 观察标签条，resize/orientationchange 兜底，debounce 120ms。
-function initUnderlineTracking() {
-  let timer = 0;
-  const sync = () => {
-    clearTimeout(timer);
-    timer = setTimeout(() => {
-      // 直播间里顶栏是 display:none，量出来全是 0，跳过这一轮。
-      if (!platformTabs.offsetWidth) return;
-      syncPlatformTabs();
-    }, 120);
-  };
-  window.addEventListener('resize', sync);
-  window.addEventListener('orientationchange', sync);
-  if (typeof ResizeObserver === 'function') new ResizeObserver(sync).observe(platformTabs);
 }
 
 /// 顶栏分隔线的位置：标签条在顶栏两侧的留白写进 `--tabs-inset`，两侧的线各自再让出 8px。
@@ -454,7 +399,7 @@ function syncPlatformTabs() {
   // 分类页停在书签时平台标签都不选中，色条落在书签下面。
   const favoritesMode = state.page === 'category' && state.categoryView === 'favorites';
   let active = null;
-  for (const tab of platformTabs.querySelectorAll('.platform-tab')) {
+  for (const tab of platformTabs.querySelectorAll('.nav-tab')) {
     const current = !favoritesMode && tab.dataset.platform === state.platform;
     tab.classList.toggle('active', current);
     tab.setAttribute('aria-selected', String(current));
@@ -462,8 +407,8 @@ function syncPlatformTabs() {
   }
   // 切页后把当前标签滚入视野（移动端标签条可横向滚动）。
   if (IS_MOBILE) active?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: scrollBehavior() });
-  placePlatformUnderline(active);
   syncFavoritesTab(favoritesMode);
+  navUnderline.place(active || (favoritesMode ? favoritesButton : null));
 }
 
 /// 分类页顶栏左侧固定的书签页，不参与平台标签的横向滚动。
@@ -475,11 +420,6 @@ function syncFavoritesTab(active) {
   if (!show) return;
   favoritesButton.classList.toggle('active', active);
   favoritesButton.setAttribute('aria-selected', String(active));
-  const underline = favoritesButton.querySelector('.tab-underline');
-  const span = textSpanOf(favoritesButton);
-  if (!underline || !span) return;
-  underline.style.width = `${span.width}px`;
-  underline.style.transform = `translateX(${span.left}px)`;
 }
 
 /// 切到分类页的书签列表；已在分类页时直接重画。
@@ -515,9 +455,9 @@ function renderPlatformTabs() {
     const meta = PLATFORM_META[platform];
     const label = meta.tab || meta.name;
     // 平台标签只放文字。
-    return `<button class="platform-tab${active ? ' active' : ''}${envEnabled ? '' : ' is-disabled'}" data-platform="${platform}" role="tab" aria-selected="${active}" title="${escapeHtml(meta.name)}${envEnabled ? '' : '（即将支持）'}"><span>${escapeHtml(label)}</span></button>`;
-  }).join('') + '<span class="tab-underline" aria-hidden="true"></span>';
-  for (const tab of platformTabs.querySelectorAll('.platform-tab')) {
+    return `<button class="nav-tab${active ? ' active' : ''}${envEnabled ? '' : ' is-disabled'}" data-platform="${platform}" role="tab" aria-selected="${active}" title="${escapeHtml(meta.name)}${envEnabled ? '' : '（即将支持）'}"><span>${escapeHtml(label)}</span></button>`;
+  }).join('');
+  for (const tab of platformTabs.querySelectorAll('.nav-tab')) {
     tab.addEventListener('click', () => selectCategoryPlatform(tab.dataset.platform));
   }
 }
@@ -1268,7 +1208,6 @@ function init() {
   initPullRefresh();
   initPageSlider();
   initOrientationLayout();
-  initUnderlineTracking();
   state.page = 'home';
   state.routeParams = {};
   render({ keepScroll: false });

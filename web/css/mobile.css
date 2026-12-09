@@ -169,11 +169,11 @@ html.is-mobile .rail-btn .ico {
   }
 
   /* 触屏无 hover，点按后保持未选中样式。 */
-  html.is-mobile .platform-tab:hover {
+  html.is-mobile .topbar .nav-tab:hover {
     color: var(--muted);
   }
 
-  html.is-mobile .platform-tab.active:hover {
+  html.is-mobile .topbar .nav-tab.active:hover {
     color: var(--accent);
   }
 }
@@ -215,7 +215,7 @@ html.is-mobile .platform-tabs::-webkit-scrollbar {
   display: none;
 }
 
-html.is-mobile .platform-tab {
+html.is-mobile .platform-tabs .nav-tab {
   padding: 0 9px;
   font-size: 14px;
   scroll-snap-align: center;

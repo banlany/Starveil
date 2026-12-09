@@ -8,7 +8,7 @@ export { OVERRIDE_GROUPS, formatOverride } from '../../theme/overrides.js';
 export { addEnterClass } from '../../motion.js';
 export { installSkinPack, removeSkinPack, templatePack } from '../../theme/pack.js';
 export { buildBundle, bundleScope, importData } from '../../sync/bundle.js';
-export { DANMAKU_PRESETS, FPS_OPTIONS, PERF_OPTIONS, RENDERER_OPTIONS, DANMAKU_SPEED_OPTIONS, TEX_CACHE_OPTIONS } from '../../danmaku/config.js';
+export { DANMAKU_PRESETS, FPS_OPTIONS, PERF_OPTIONS, RENDERER_OPTIONS, DANMAKU_SPEED_OPTIONS, TEX_CACHE_OPTIONS, PERF_MAP, RENDERER_MAP, FPS_MAP, TEX_CACHE_MAP } from '../../danmaku/config.js';
 export { BUFFER_PRESETS } from '../../player-buffer.js';
 export { IS_MOBILE } from '../../platform.js';
 export { openFontPicker, fontLabelOf } from '../../font-picker.js';
@@ -18,7 +18,6 @@ import { getSetting, loadLogin } from '../../store.js';
 import { bundleScope, importData } from '../../sync/bundle.js';
 import { escapeHtml } from '../../ui.js';
 import { icon, PLATFORM_META } from '../../icons.js';
-import { PERF_OPTIONS, RENDERER_OPTIONS, FPS_OPTIONS, TEX_CACHE_OPTIONS } from '../../danmaku/config.js';
 
 // 兜底版本号，与 tauri.conf.json 一致；运行时优先用 app.getVersion()。
 export const FALLBACK_VERSION = '0.11.1';
@@ -26,12 +25,6 @@ export const FALLBACK_VERSION = '0.11.1';
 export const PROJECT_REPO = 'https://github.com/banlany/Starveil';
 // 参考项目（原版 dart_simple_live 的 fork），保留在关于页作为致敬入口。
 export const REFERENCE_REPO = 'https://github.com/June6699/dart_simple_live';
-
-// select 行要的是 { 值: 文案 }，这里由共享选项表派生，避免手工维护两份。
-export const PERF_MAP = Object.fromEntries(PERF_OPTIONS.map((option) => [option.value, option.label]));
-export const RENDERER_MAP = Object.fromEntries(RENDERER_OPTIONS.map((option) => [option.value, option.label]));
-export const FPS_MAP = Object.fromEntries(FPS_OPTIONS.map((option) => [option.value, option.label]));
-export const TEX_CACHE_MAP = Object.fromEntries(TEX_CACHE_OPTIONS.map((option) => [option.value, option.label]));
 
 /// 档位数组转成 { 值: 文案 }；当前值不在档位里时补一项。
 export function presetMap(key, values, format) {
@@ -120,22 +113,6 @@ export const DETAIL_TITLES = {
   licenses: '许可与致谢',
   about: '关于 Starveil',
 };
-export function segmented(options, active, onPick) {
-  const bar = document.createElement('div');
-  bar.className = 'segmented';
-  for (const [value, label] of options) {
-    const button = document.createElement('button');
-    button.className = value === active ? 'active' : '';
-    button.textContent = label;
-    button.addEventListener('click', () => {
-      if (value === active) return;
-      onPick(value);
-    });
-    bar.appendChild(button);
-  }
-  return bar;
-}
-
 /// 字节数转可读大小，小于 1 KB 用「字节」。
 export function formatBytes(bytes) {
   const value = Number(bytes) || 0;

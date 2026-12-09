@@ -55,9 +55,9 @@
 | Main Column | 主列 | `.main` | 顶栏 + View |
 | Topbar | 顶栏 | `.topbar` / `#topbar` | 只有首页与分类页有 |
 | Refresh Button | 顶栏刷新 | `#topbar-refresh` | 触发首页重新拉推荐 |
-| Bookmarks Tab | 书签标签 | `#topbar-favorites` | 独立槽位，不参与平台标签的左右滑动 |
+| Bookmarks Tab | 书签标签 | `#topbar-favorites` | 固定在顶栏左侧，不参与平台标签的横滑；与平台标签共用一条下划线 |
 | Tab Strip | 平台标签条 | `.platform-tabs` / `#platform-tabs` | 哔哩哔哩 / 斗鱼 / 虎牙 / 抖音 / 快手 |
-| Platform Tab | 平台标签 | `.platform-tab` | 带下划线 `.tab-underline` |
+| Nav Tab | 导航标签 | `.nav-tab` | 平台标签、书签与直播间聊天页签共用；下划线 `.tab-underline` 由 `controls.js` 定位 |
 | Search Entry | 顶栏搜索入口 | `#topbar-search` | 进 Search Screen |
 | View | 页面容器 | `#view` | 整页切换与横滑都在这里 |
 | Overlay Root | 弹层根 | `#overlay-root` | Modal / Menu 的挂载点 |
@@ -127,7 +127,7 @@
 | --- | --- | --- |
 | Search Row | 搜索行 | `.search-top` / `.search-row` / `.search-bar` |
 | Type Switch | 搜索类型 | `.search-type`（直播间 / 主播） |
-| Search Tabs | 平台切换 | `.search-tabs` |
+| Search Tabs | 平台切换 | `.search-tabs` + `.nav-tab` | 48px 高的导航标签，与顶栏同源 |
 | Search Body | 结果区 | `.search-body` |
 | Anchor Row | 主播行 | `.anchor-*`（主播搜索结果） |
 
@@ -177,9 +177,10 @@
 | Avatar | 头像 | `avatarHtml()` | 无图时按名字生成 |
 | Platform Icon | 平台图标 | `platformIcon()` | |
 | Switch | 开关 | `.switch` | |
-| Radio Group | 单选组 | `radioGroup` / `.chip` | |
-| Stepper | 步进器 | `.stepper` + `.stepper-value` | |
-| Picker Row | 选项行 | `.chat-setting-select` | 点开是 Choice Menu |
+| Segmented Group | 分段筛选 | `segGroup()` / `.seg` / `.seg-item` | 关注页标签与取值、记录页视图、同步页推送形式、登录与 SC 页签；超出宽度折成 `+N` |
+| Radio Group | 单选组 | `.radio` | |
+| Stepper | 步进器 | `.stepper` + `.stepper-btn` + `.stepper-value` | 可填值变体为 `.stepper stepper-input` + `.stepper-field` |
+| Picker Row | 选项行 | `.select-btn.small.chat-setting-select` | 点开是 Choice Menu |
 
 ## 7. 弹层 Overlay
 
@@ -258,7 +259,7 @@
 | Chat Resizer | 拖宽手柄 | `.chat-resizer`（桌面） |
 | Chat Head | 聊天区头部 | `.chat-head`（头像、名称、统计、收起） |
 | Chat Stats | 房间统计 | `.chat-head-stats`（贵宾、钻粉） |
-| Chat Tabs | 聊天区标签 | `.chat-tabs`：聊天 / SC / 关注 / 设置 |
+| Chat Tabs | 聊天区标签 | `.chat-tabs` 内的 `.nav-tab`：聊天 / SC / 关注 / 设置 |
 | Chat Status Bar | 弹幕连接状态 | `.chat-status`（`is-connecting` / `is-connected` / `is-failed`） |
 | Chat List | 消息列表 | `.chat-list` |
 | Chat Pane | 消息内容层 | `.chat-pane`（翻页时只平移这一层） |
@@ -273,9 +274,9 @@
 | SC Pane | SC 面板 | `.sc-history-*`、`.sc-card-*`；有「进行中 / 历史」两视图 |
 | SC Card | SC 卡片 | `.sc-card-head` / `.sc-price` / `.sc-card-text` |
 | Follow Info Pane | 关注信息面板 | `chat-tabs.js` 的关注 tab |
-| Room Settings Pane | 房间设置面板 | `chat-tabs.js` 的设置 tab（弹幕 / 屏蔽 / 聊天区） |
-| Setting Row | 设置行 | `.chat-setting-row`：左侧标题不折行，右侧开关或下拉 |
-| Row Description | 行说明 | `.chat-setting-desc`：紧跟在该行下方的小字 |
+| Room Settings Pane | 房间设置面板 | `chat-tabs.js` 的设置 tab；分组与行结构同设置页 |
+| Setting Row | 设置行 | `.setting-row`：左侧标题与说明，右侧开关或下拉；面板内沿用同一套 |
+| Row Description | 行说明 | `.setting-desc`：标题下方的小字 |
 
 ### 8.5 房间弹层与浮层
 

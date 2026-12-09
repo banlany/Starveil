@@ -20,8 +20,8 @@
 | 悬停提示 | `.app-tip` | `--tip-bg` `--tip-fg` `--tip-border` `--tip-shadow` `--tip-radius` `--tip-pad-x` `--tip-pad-y` `--tip-font` `--tip-max-w` |
 | 侧栏 | `.rail` `.rail-btn` | `--bg-elev` `--wash-1` `--wash-2` `--fg-muted` `--accent`（选中态）；宽度 `--rail-width`（布局） |
 | 顶栏 | `.topbar` | `--bg` `--line`；高度 `--topbar-height`（布局） |
-| 平台标签 | `.platform-tab` | `--tab-pad-x` `--tab-font` `--tab-gap` `--muted`（未选中）`--fg`（选中） |
-| 标签下的色条 | `.tab-underline` | `--tab-underline-h` `--tab-underline-bg` `--tab-underline-radius`；内缩 `--tab-underline-inset`（布局） |
+| 导航标签 | `.nav-tab` | `--nav-pad-x` `--nav-font` `--nav-gap` `--muted`（未选中）`--fg`（选中）；直播间聊天栏用 `.chat-tabs .nav-tab` 覆盖为等分紧凑档 |
+| 标签下的色条 | `.tab-underline` | `--nav-underline-h` `--nav-underline-bg` `--nav-underline-radius` `--nav-slide-dur`；由 `controls.js` 的 `createNavUnderline()` 定位 |
 | 平台图标 | `.platform-img` | `--platform-logo-radius` `--img-placeholder` |
 | 滚动条 | `scrollbar-color`（`::-webkit-scrollbar` 不写，否则退回占位滚动条） | `--scrollbar-thumb` |
 
@@ -34,16 +34,16 @@
 | 主按钮 | `.btn.primary` | `--accent` `--accent-on` `--btn-on-weight` `--btn-line`（描边取 `accent-on` 24%） |
 | 次按钮 / 危险 | `.btn.ghost` `.btn.danger` | `--muted` `--surface-2` `--surface-3`（按下）；`--danger-soft` `--danger` `--danger-line` |
 | 小按钮 | `.btn.small` | `--btn-small-h` `--btn-small-pad-x` `--btn-small-font` `--btn-small-radius` |
-| 图标按钮 | `.icon-btn` | `--radius-md` `--muted` `--surface-2`；选中 `--accent` `--accent-soft`；导航用途，不描边 |
-| 胶囊按钮 | `.chip`（关注页筛选、设置页记录/统计、SC 页签共用） | `--chip-h` `--chip-pad-x` `--chip-radius` `--chip-font` `--chip-bg` `--chip-fg` `--chip-line` `--chip-shadow`；hover `--chip-hover-bg` `--chip-hover-fg`；选中 `--chip-on-bg` `--chip-on-fg` `--chip-on-line`；实心变体 `--chip-solid-bg` |
+| 图标按钮 | `.icon-btn`（`.sm` / `.xs` 两档） | `--radius-md` `--muted` `--surface-2`；选中 `--accent` `--accent-soft`；导航用途，不描边 |
+| **分段筛选** | `.seg` `.seg-item` `.seg-more` | `--seg-bg` `--seg-line` `--seg-pad` `--seg-gap` `--seg-radius` `--seg-h` `--seg-pad-x` `--seg-font`；hover `--seg-hover-bg`；选中 `--seg-on-bg` `--seg-on-fg`；紧凑档 `--seg-small-*` |
+| 静态角标 | `.tag` | `--tag-h` `--tag-pad-x` `--tag-radius` `--tag-font` `--tag-bg` `--tag-fg` |
 | 输入框 | `.input` `textarea` | `--bg-elev` `--line-strong` `--fg` `--radius-md`；聚焦 `--accent`；占位 `--dim` |
 | **开关** | `.switch` | `--switch-w` `--switch-h` `--switch-pad` `--switch-knob-size` `--switch-travel` `--switch-radius` `--switch-knob-radius` `--switch-off` `--switch-on` `--switch-knob` `--switch-knob-off` `--switch-knob-shadow` `--switch-dur` `--switch-ease` |
 | **单选点** | `.radio` | `--radio-size` `--radio-ring` `--radio-radius` `--radio-dot` `--radio-dot-radius` `--radio-line` `--radio-line-on` `--radio-dot-fill` |
 | **主题色色板** | `.swatch` | `--swatch-size` `--swatch-radius` `--swatch-ring` `--swatch-check-w` `--swatch-check-h` `--swatch-check-stroke` `--swatch-check-on` |
-| **筛选切换**（关注页标签与筛选项、观看记录「记录 / 统计」与周月年、SC「正在显示 / 历史」）| `.chip` `.segmented button` `.follow-mode button` `.sc-view-nav button` | 同「胶囊按钮」一行 |
-| 自绘下拉按钮 | `.select-btn` | `--radius-sm` `--muted` `--surface-2`；不描边 |
+| 自绘下拉按钮 | `.select-btn`（`.small` 为行内紧凑档） | `--radius-sm` `--btn-small-*` `--muted` `--surface-2`；不描边 |
 | 行内动作按钮 | `.row-action` | `--radius-sm` `--dim` `--surface-2` `--surface-3` `--btn-line`；仅 `external` / `run` 两种设置行 |
-| 步进器 | `.stepper` `.step-btn` | `--surface-2` `--surface-3` `--btn-line` |
+| 步进器 | `.stepper` `.stepper-btn` `.stepper-value`；可填值 `.stepper-input` `.stepper-field` | `--surface-2` `--surface-3` `--btn-line` `--radius-sm` |
 | 单项重置 | `.override-reset` | `--radius-pill` `--muted` `--wash-2` `--btn-line` |
 | 下拉菜单 | `.menu` `.menu-item` | `--surface-menu` `--line-strong` `--shadow-2` `--panel-blur` `--radius` `--radius-sm`；选中 `--accent` |
 | 弹窗 | `.modal` | `--surface-overlay` `--line-strong` `--radius-lg` `--shadow-3` `--panel-blur`；遮罩 `--scrim` `--blur-overlay` |
@@ -88,10 +88,10 @@
 | 顶栏（自动隐藏） | `.room-topbar` | `--media-chip` `--media-chip-hover` `--media-fg` `--media-fg-muted` `--media-text-shadow` `--media-blur` |
 | 播放控制条 | `.player-controls` | `--media-fade-bottom` `--media-surface` `--media-line` `--media-track` `--media-fg` `--media-fg-muted` |
 | 聊天栏 | `.room-chat` `.chat-tabs` | `--room-panel` `--room-line` `--fg` `--fg-muted`；宽度 `--chat-width`（运行时） |
-| 聊天标签 | `.chat-tab` | `--fg-muted` `--fg` `--accent` `--tab-underline-*` |
+| 聊天标签 | `.chat-tabs .nav-tab` | `--fg-muted` `--fg` `--accent` `--nav-underline-*` |
 | 聊天输入 | `.chat-input` | `--wash-2` `--wash-3` `--line-strong` `--fg` `--accent` |
-| 设置面板 | `.chat-settings` `.chat-settings-group` | `--card-*` `--room-line` `--radius-xs` `--accent` |
-| 自绘下拉 | `.select-btn.chat-setting-select` | 复用 `.select-btn`，只覆盖尺寸；`--muted` `--dim` `--fg` `--row-hover` `--radius-sm` |
+| 设置面板 | `.chat-settings` 内复用 `.settings-group-label` `.settings-group` `.setting-row` | `--card-*` `--room-line` `--radius-xs` `--accent` |
+| 自绘下拉 | `.select-btn.small.chat-setting-select` | 复用 `.select-btn.small`，只覆盖宽度；`--muted` `--dim` `--fg` `--row-hover` |
 | 底部动作栏 | `.room-actions` | `--room-bar` `--room-line` `--fg-muted` |
 | 音量浮层 | `.volume-pop` | `--media-surface` `--media-line` `--media-shadow` `--media-fg` |
 | 同屏 | `.dual-panel` | `--room-line` `--media-surface` `--media-line`；遮罩 `--mask-solid`（布局） |
@@ -104,7 +104,7 @@
 | --- | --- | --- |
 | 聊天里的 SC 条 | `.chat-line.sc` | `--sc-msg-radius` `--sc-msg-pad-y` `--sc-msg-pad-x` `--sc-border-w` `--sc-shade` `--sc-chat-fg` `--sc-line`；底色 `--sc-bg`（运行时，平台档位色） |
 | SC 大卡 | `.sc-card` | `--sc-radius` `--shadow-1` `--on-sc` `--on-sc-strong` `--on-sc-weak` `--on-sc-ring` `--on-sc-hover` `--on-sc-shadow` |
-| 正在显示 / 历史 | `.sc-view-nav button` | `--chip-*` |
+| 正在显示 / 历史 | `.sc-view-nav .seg`（`.seg.small`） | `--seg-*`（紧凑档） |
 | 历史条目 | `.sc-history-item` | `--card-*` `--fg-subtle` |
 
 `--sc-shade` 是压在平台档位色上的遮罩：深色主题给一层黑（不然浅金浅粉在暗聊天区里像戳了个白洞），
@@ -194,28 +194,24 @@ SC 浮卡的文字不走 `--media-*`：卡片底色是平台档位色，字色�
 
 分组自动变成「一条分隔线接一条」，`.tool-card` / `.stats-card` / `.info-table` 一起跟着变。
 
-### 2. 筛选胶囊做成两种流派
+### 2. 分段筛选做两种流派
 
 ```css
-/* iOS 式：白底、微投影，选中换淡蓝底 + 蓝描边 */
---chip-bg: #ffffff;
---chip-line: 1.5px solid transparent;
---chip-radius: 10px;
---chip-on-bg: rgba(0, 113, 227, 0.12);
---chip-on-fg: #0071e3;
---chip-on-line: 1.5px solid var(--accent);
+/* iOS 式：灰底胶囊容器，选中段是淡色滑块 */
+--seg-bg: var(--wash-2);
+--seg-line: 1px solid transparent;
+--seg-radius: var(--radius-pill);
+--seg-on-bg: color-mix(in srgb, var(--accent) 14%, var(--surface));
 
-/* 工具式：透明底 + 灰描边，选中换主题色文字与描边 */
---chip-bg: transparent;
---chip-line: 1.5px solid var(--line-strong);
---chip-radius: 999px;
---chip-on-bg: var(--accent-soft);
---chip-on-fg: var(--accent);
---chip-on-line: 1.5px solid var(--accent);
+/* 工具式：淡底 + 细描边，滑块用淡主题色 */
+--seg-bg: var(--wash-1);
+--seg-line: 1px solid var(--line);
+--seg-radius: var(--radius-2xs);
+--seg-on-bg: color-mix(in srgb, var(--accent) 20%, var(--surface));
 ```
 
-`--chip-line` 与 `--chip-on-line` 的描边宽度要一致，选中时盒子尺寸才不会跳。
-关注页标签、观看记录的「记录 / 统计」与周月年、SC 的「正在显示 / 历史」都吃这一套。
+段本身不描边，选中只靠底色抬起；容器已有底和描边，段再加描边会变回一排独立胶囊。
+关注页标签与取值、观看记录的「记录 / 统计」与周月年、同步页推送形式、登录与 SC 页签都吃这一套。
 
 ### 3. 首页/分类的图卡也做成带底框的卡片
 
@@ -237,7 +233,7 @@ SC 浮卡的文字不走 `--media-*`：卡片底色是平台档位色，字色�
 --btn-h: 30px;      --btn-radius: 2px;
 --switch-radius: 4px;  --switch-knob-radius: 2px;
 --radio-radius: 3px;   --radio-dot-radius: 1px;
---tab-underline-radius: 0;
+--nav-underline-radius: 0;
 --icon-cap: butt;   --icon-join: miter;   --icon-stroke: 1.6;
 ```
 
@@ -257,7 +253,7 @@ SC 浮卡的文字不走 `--media-*`：卡片底色是平台档位色，字色�
 --btn-h: 42px;  --btn-small-h: 36px;
 --row-min-h: 72px;
 --seg-h: 34px;  --seg-font: 13px;
---tab-font: 16px;
+--nav-font: 16px;
 ```
 
 ### 7. 白色不透明浮层（瑞士风那类）
