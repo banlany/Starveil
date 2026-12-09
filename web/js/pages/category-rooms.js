@@ -4,7 +4,7 @@ import { filterBlocked } from '../blocked.js';
 import { icon } from '../icons.js';
 import { state } from '../store.js';
 import { isCategoryFavorite, toggleCategoryFavorite } from '../category-favorites.js';
-import { btn, emptyState, loadMore, roomCard, skeletonGrid, spinner, toast } from '../ui.js';
+import { btn, cardDelay, emptyState, escapeHtml, loadMore, roomCard, skeletonGrid, spinner, toast } from '../ui.js';
 
 export function renderCategoryRooms(ctx, params) {
   const context = {
@@ -86,7 +86,7 @@ export function renderCategoryRooms(ctx, params) {
     const fragment = document.createDocumentFragment();
     visible.forEach((room, index) => {
       const card = roomCard(room, options);
-      card.style.setProperty('--card-delay', (2.5 * (1 - Math.pow(0.95, index))).toFixed(4));
+      card.style.setProperty('--card-delay', cardDelay(index));
       fragment.appendChild(card);
     });
     grid.appendChild(fragment);
@@ -102,7 +102,7 @@ export function renderCategoryRooms(ctx, params) {
     } else if (slot.error) {
       const error = document.createElement('div');
       error.className = 'page-error';
-      error.innerHTML = `<span>${escape(slot.error)}</span>${btn({ label: '重试', small: true })}`;
+      error.innerHTML = `<span>${escapeHtml(slot.error)}</span>${btn({ label: '重试', small: true })}`;
       error.querySelector('button').addEventListener('click', () => load(true));
       tail.appendChild(error);
     } else if (!slot.items.length) {
@@ -213,12 +213,4 @@ export function renderCategoryRooms(ctx, params) {
       view.removeEventListener('scroll', onScroll);
     },
   };
-}
-
-function escape(value) {
-  return String(value ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
 }

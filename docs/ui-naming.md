@@ -159,12 +159,13 @@
 | 英文名 | 中文叫法 | 代码定位 | 备注 |
 | --- | --- | --- | --- |
 | Room Card | 直播卡片 | `roomCard()` | 首页、分区直播共用 |
+| Room Grid | 卡片网格 | `roomGrid()` + `cardDelay()` | 一次成批渲染用 `roomGrid()`；分页追加用 `cardDelay(index)` 逐张写 `--card-delay` |
 | Cover | 封面 | `.cover` / `.cover-img` / `.cover-fallback` | 加载失败走 fallback 底色 + 标题 |
 | Cover Badge | 封面角标 | `.live-badge` | 平台图标，兼作开播状态 |
 | Block Button | 屏蔽按钮 | `.cover-block` | 圆圈斜杠；点击先弹 Confirm Dialog |
 | Room Title | 卡片标题 | `.room-title` | |
 | Room Meta | 卡片信息行 | `.room-meta`：头像 + 主播名 + 在线人数 | |
-| Card Enter | 入场动画 | `.card-enter` + `--card-delay` | 只播一次 |
+| Card Enter | 入场动画 | `.card-enter` + `--card-delay` | 只播一次；错峰延迟由 `cardDelay()` 算 |
 | Card Leave | 退场动画 | `.card-leave` | 屏蔽后原地淡出 |
 | Skeleton Grid | 骨架网格 | `skeletonGrid()` | |
 | Spinner | 转圈 | `spinner()` | |

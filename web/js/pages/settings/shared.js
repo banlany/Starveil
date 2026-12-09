@@ -27,7 +27,7 @@ export const PROJECT_REPO = 'https://github.com/banlany/Starveil';
 export const REFERENCE_REPO = 'https://github.com/June6699/dart_simple_live';
 
 /// 档位数组转成 { 值: 文案 }；当前值不在档位里时补一项。
-export function presetMap(key, values, format) {
+function presetMap(key, values, format) {
   const list = [...values];
   const current = Number(getSetting(key));
   if (Number.isFinite(current) && !list.includes(current)) {

@@ -166,13 +166,18 @@ export function roomCard(room, options = {}) {
   return card;
 }
 
+/// 卡片入场的错峰系数：间隔随序号收窄，总时延收敛到 var(--dur-base) * 2.5，
+/// 卡片再多也依次浮起。写进卡片的 `--card-delay`。
+export function cardDelay(index) {
+  return (2.5 * (1 - Math.pow(0.95, index))).toFixed(4);
+}
+
 export function roomGrid(rooms, options = {}) {
   const grid = document.createElement('div');
   grid.className = `room-grid ${options.className || ''}`.trim();
   for (const [index, room] of rooms.entries()) {
     const card = roomCard(room, options);
-    // 间隔随序号收窄，总时延收敛到 var(--dur-base) * 2.5；卡片再多也依次浮起。
-    card.style.setProperty('--card-delay', (2.5 * (1 - Math.pow(0.95, index))).toFixed(4));
+    card.style.setProperty('--card-delay', cardDelay(index));
     grid.appendChild(card);
   }
   return grid;

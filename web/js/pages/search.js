@@ -8,7 +8,7 @@ import {
   emptyState,
   escapeHtml,
   openMenu,
-  roomCard,
+  roomGrid,
   skeletonGrid,
   spinner,
   toast,
@@ -212,6 +212,25 @@ export function renderSearch(ctx, params = {}) {
   // 请求序号：仅采用最后一次请求的结果。
   let searchSeq = 0;
 
+  /// 结果是否还该落地：请求被后一次覆盖，或已经离开搜索页，都直接丢弃。
+  const alive = (seq) => seq === searchSeq && ctx.route() === 'search';
+
+  /// 结果区开头的一行计数提示，正文由调用方接着挂。
+  function paintHint(html) {
+    body.innerHTML = '';
+    const head = document.createElement('div');
+    head.className = 'search-hint';
+    head.innerHTML = html;
+    body.appendChild(head);
+  }
+
+  function paintFailure(title, error, retry) {
+    body.innerHTML = '';
+    body.appendChild(
+      emptyState({ iconName: 'info', title, text: String(error), actionLabel: '重试', onAction: retry, compact: true })
+    );
+  }
+
   async function runSearch(keyword) {
     const seq = ++searchSeq;
     state.search.keyword = keyword;
@@ -229,13 +248,11 @@ export function renderSearch(ctx, params = {}) {
     const platform = searchPlatform;
     try {
       const results = await api.search(platform, keyword);
-      if (seq !== searchSeq || ctx.route() !== 'search') return;
+      if (!alive(seq)) return;
       state.search.results = results;
-      body.innerHTML = '';
-      const hint = document.createElement('div');
-      hint.className = 'search-hint';
-      hint.innerHTML = `在 <strong>${escapeHtml(PLATFORM_META[platform]?.name || platform)}</strong> 搜索 <strong>${escapeHtml(keyword)}</strong> · 共 ${results.length} 个结果`;
-      body.appendChild(hint);
+      paintHint(
+        `在 <strong>${escapeHtml(PLATFORM_META[platform]?.name || platform)}</strong> 搜索 <strong>${escapeHtml(keyword)}</strong> · 共 ${results.length} 个结果`
+      );
       if (!results.length) {
         body.appendChild(
           emptyState({
@@ -247,27 +264,10 @@ export function renderSearch(ctx, params = {}) {
         );
         return;
       }
-      const grid = document.createElement('div');
-      grid.className = 'room-grid';
-      for (const room of results) {
-        grid.appendChild(
-          roomCard({ ...room, platform }, { onOpen: (item) => ctx.openRoom(item.platform || platform, item.room_id) })
-        );
-      }
-      body.appendChild(grid);
+      body.appendChild(roomGrid(results, { platform, onOpen: (item) => ctx.openRoom(item.platform || platform, item.room_id) }));
     } catch (error) {
-      if (seq !== searchSeq || ctx.route() !== 'search') return;
-      body.innerHTML = '';
-      body.appendChild(
-        emptyState({
-          iconName: 'info',
-          title: '搜索失败',
-          text: String(error),
-          actionLabel: '重试',
-          onAction: () => runSearch(keyword),
-          compact: true,
-        })
-      );
+      if (!alive(seq)) return;
+      paintFailure('搜索失败', error, () => runSearch(keyword));
     }
   }
 
@@ -325,16 +325,12 @@ export function renderSearch(ctx, params = {}) {
           };
         })
       );
-      if (seq !== searchSeq || ctx.route() !== 'search') return;
+      if (!alive(seq)) return;
       const anchors = parts.flatMap((part) => part.anchors);
       const rooms = parts.flatMap((part) => part.rooms);
       state.search.anchors = anchors;
       state.search.results = rooms;
-      body.innerHTML = '';
-      const hint = document.createElement('div');
-      hint.className = 'search-hint';
-      hint.innerHTML = `搜索全部平台 <strong>${escapeHtml(keyword)}</strong> · 主播 ${anchors.length} 位 / 直播间 ${rooms.length} 个`;
-      body.appendChild(hint);
+      paintHint(`搜索全部平台 <strong>${escapeHtml(keyword)}</strong> · 主播 ${anchors.length} 位 / 直播间 ${rooms.length} 个`);
       if (!anchors.length && !rooms.length) {
         body.appendChild(
           emptyState({
@@ -352,26 +348,11 @@ export function renderSearch(ctx, params = {}) {
       }
       if (rooms.length) {
         body.appendChild(groupTitle(`直播间 ${rooms.length}`));
-        const grid = document.createElement('div');
-        grid.className = 'room-grid';
-        for (const room of rooms) {
-          grid.appendChild(roomCard(room, { onOpen: (item) => ctx.openRoom(item.platform, item.room_id) }));
-        }
-        body.appendChild(grid);
+        body.appendChild(roomGrid(rooms, { onOpen: (item) => ctx.openRoom(item.platform, item.room_id) }));
       }
     } catch (error) {
-      if (seq !== searchSeq || ctx.route() !== 'search') return;
-      body.innerHTML = '';
-      body.appendChild(
-        emptyState({
-          iconName: 'info',
-          title: '搜索失败',
-          text: String(error),
-          actionLabel: '重试',
-          onAction: () => runSearch(keyword),
-          compact: true,
-        })
-      );
+      if (!alive(seq)) return;
+      paintFailure('搜索失败', error, () => runSearch(keyword));
     }
   }
 
@@ -382,14 +363,12 @@ export function renderSearch(ctx, params = {}) {
     body.replaceChildren(spinner('正在搜索主播…'));
     const platform = state.platform;
     try {
-      const anchors = await api.searchAnchors(platform, keyword);
-      if (seq !== searchSeq || ctx.route() !== 'search') return;
+      const anchors = (await api.searchAnchors(platform, keyword)) || [];
+      if (!alive(seq)) return;
       state.search.anchors = anchors;
-      body.innerHTML = '';
-      const hint = document.createElement('div');
-      hint.className = 'search-hint';
-      hint.innerHTML = `在 <strong>${escapeHtml(PLATFORM_META[platform]?.name || platform)}</strong> 搜索主播 <strong>${escapeHtml(keyword)}</strong> · 共 ${anchors.length} 位`;
-      body.appendChild(hint);
+      paintHint(
+        `在 <strong>${escapeHtml(PLATFORM_META[platform]?.name || platform)}</strong> 搜索主播 <strong>${escapeHtml(keyword)}</strong> · 共 ${anchors.length} 位`
+      );
       if (!anchors.length) {
         body.appendChild(
           emptyState({
@@ -403,18 +382,8 @@ export function renderSearch(ctx, params = {}) {
       }
       body.appendChild(anchorGrid(anchors, platform));
     } catch (error) {
-      if (seq !== searchSeq || ctx.route() !== 'search') return;
-      body.innerHTML = '';
-      body.appendChild(
-        emptyState({
-          iconName: 'info',
-          title: '主播搜索失败',
-          text: String(error),
-          actionLabel: '重试',
-          onAction: () => runAnchorSearch(keyword),
-          compact: true,
-        })
-      );
+      if (!alive(seq)) return;
+      paintFailure('主播搜索失败', error, () => runAnchorSearch(keyword));
     }
   }
 

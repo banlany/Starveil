@@ -521,6 +521,24 @@ function demoCover(index) {
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }
 
+function demoAvatar(index) {
+  const [a, b] = DEMO_GRADIENTS[index % DEMO_GRADIENTS.length];
+  const name = DEMO_USERS[index % DEMO_USERS.length];
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect width="200" height="200" fill="url(#g)"/><text x="100" y="132" text-anchor="middle" fill="rgba(255,255,255,.82)" font-size="84" font-family="Microsoft YaHei UI">${name.slice(0, 1)}</text></svg>`;
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+}
+
+function demoAnchors(platform = 'bilibili', count = 8) {
+  return Array.from({ length: count }, (_, index) => ({
+    platform,
+    room_id: String(2000 + index),
+    uid: String(480000 + index * 137),
+    user_name: DEMO_USERS[index % DEMO_USERS.length],
+    avatar: demoAvatar(index),
+    live: index % 3 !== 0,
+  }));
+}
+
 function demoRooms(platform = 'bilibili', count = 30) {
   return Array.from({ length: count }, (_, index) => ({
     platform,
@@ -574,6 +592,8 @@ async function demo(command, args) {
         ...room,
         title: `${args.keyword} · ${DEMO_TITLES[index % DEMO_TITLES.length]}`,
       }));
+    case 'search_anchors':
+      return demoAnchors(args.platform);
     case 'categories':
       return demoTrees(args.platform);
     case 'category_rooms':

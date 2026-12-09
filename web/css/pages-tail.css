@@ -9,11 +9,6 @@
   display: none;
 }
 
-.setting-control .value-text {
-  min-width: 48px;
-  max-width: 46vw;
-}
-
 .select-btn {
   height: 30px;
   padding: 0 8px;
