@@ -496,9 +496,14 @@
   border-color: var(--radio-line-on);
 }
 
-/* 标记图形由皮肤决定：默认皮肤是一枚对号，其余皮肤是实心圆点。 */
+/* 标记图形由皮肤决定：默认皮肤是选中行末尾的主题色对号，其余皮肤是实心圆点。 */
 .radio-check {
+  display: none;
+}
+
+.radio.checked .radio-check {
   display: var(--radio-check-display, none);
+  color: var(--radio-line-on);
 }
 
 .radio.checked::after {

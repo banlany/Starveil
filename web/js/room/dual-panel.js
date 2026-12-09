@@ -2,7 +2,7 @@
 
 import { PLATFORM_META } from '../icons.js';
 import { state } from '../store.js';
-import { escapeHtml, openModal, toast } from '../ui.js';
+import { btn, escapeHtml, openModal, toast } from '../ui.js';
 
 export function registerDualPanel(S) {
   function openDualPanel() {
@@ -47,7 +47,7 @@ export function registerDualPanel(S) {
         <div class="dual-input-row">
           <input class="dual-input" id="dual-input" placeholder="直播间链接、房间号或流地址"
             value="${escapeHtml(S.session.dualInput || '')}" />
-          <button class="btn primary small" id="dual-load"${current.loading ? ' disabled' : ''}>${current.open ? '切换' : '载入'}</button>
+          ${btn({ label: current.open ? '切换' : '载入', variant: 'primary', small: true, id: 'dual-load', disabled: current.loading })}
         </div>
         <p class="dual-tip${current.error ? ' is-error' : ''}">${escapeHtml(dualTip())}</p>
       </div>
@@ -92,20 +92,20 @@ export function registerDualPanel(S) {
       <div class="dual-block">
         <span class="dual-row-label">时间偏移</span>
         <div class="delay-stepper">
-          <button class="btn small" data-offset-step="-1" title="减 1 秒">-1</button>
-          <button class="btn small" data-offset-step="-0.1" title="减 0.1 秒">-0.1</button>
+          ${btn({ label: '-1', small: true, attrs: 'data-offset-step="-1" title="减 1 秒"' })}
+          ${btn({ label: '-0.1', small: true, attrs: 'data-offset-step="-0.1" title="减 0.1 秒"' })}
           <input class="dual-input dual-offset-input" id="dual-offset" type="number"
             min="${-S.DUAL_OFFSET_MAX}" max="${S.DUAL_OFFSET_MAX}" step="0.1" value="${offset}" />
           <span class="dual-unit">秒</span>
-          <button class="btn small" data-offset-step="0.1" title="加 0.1 秒">+0.1</button>
-          <button class="btn small" data-offset-step="1" title="加 1 秒">+1</button>
+          ${btn({ label: '+0.1', small: true, attrs: 'data-offset-step="0.1" title="加 0.1 秒"' })}
+          ${btn({ label: '+1', small: true, attrs: 'data-offset-step="1" title="加 1 秒"' })}
         </div>
         <div class="dual-row">
-          <button class="btn small" id="dual-apply"${current.open ? '' : ' disabled'}>应用</button>
+          ${btn({ label: '应用', small: true, id: 'dual-apply', disabled: !current.open })}
           <span class="dual-row-hint">正数让同屏变慢，负数让本房变慢；只能调到已缓冲的范围内，最多 ${S.DUAL_OFFSET_MAX} 秒</span>
         </div>
       </div>
-      ${current.open ? '<button class="btn dual-close" id="dual-close">关闭同屏，恢复本房画面</button>' : ''}`;
+      ${current.open ? btn({ label: '关闭同屏，恢复本房画面', className: 'dual-close', id: 'dual-close' }) : ''}`;
     bindDualPanel();
   }
   function bindDualPanel() {

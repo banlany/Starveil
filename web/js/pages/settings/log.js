@@ -1,4 +1,4 @@
-import { api, icon, IS_MOBILE, confirmDialog, openMenu, openModal, toast } from './shared.js';
+import { api, btn, icon, IS_MOBILE, confirmDialog, openMenu, openModal, toast } from './shared.js';
 
 export function openLogPanel() {
   const body = document.createElement('div');
@@ -9,9 +9,9 @@ export function openLogPanel() {
       <span class="log-path"></span>
       <div class="log-actions">
         <button class="select-btn small log-level" aria-haspopup="menu" aria-label="日志级别"><span class="log-level-value">信息</span>${icon('chevronDown', 14)}</button>
-        <button class="btn small ghost log-copy">复制</button>
-        <button class="btn small ghost log-export">${IS_MOBILE ? '分享' : '打开目录'}</button>
-        <button class="btn small ghost danger log-clear">清空</button>
+        ${btn({ label: '复制', variant: 'ghost', small: true, className: 'log-copy' })}
+        ${btn({ label: IS_MOBILE ? '分享' : '打开目录', variant: 'ghost', small: true, className: 'log-export' })}
+        ${btn({ label: '清空', variant: 'ghost', small: true, danger: true, className: 'log-clear' })}
       </div>
     </div>
     <pre class="log-view"></pre>`;

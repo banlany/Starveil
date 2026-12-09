@@ -5,7 +5,7 @@ import { icon, PLATFORM_META } from '../icons.js';
 import { IS_MOBILE } from '../platform.js';
 import { openFontPicker, fontLabelOf } from '../font-picker.js';
 import { loadFollow, saveSettings, state, updateFollow } from '../store.js';
-import { avatarHtml, bindImageFallback, confirmDialog, escapeHtml, openMenu, toast } from '../ui.js';
+import { avatarHtml, bindImageFallback, btn, confirmDialog, escapeHtml, openMenu, toast } from '../ui.js';
 import { segGroup, createNavUnderline } from '../controls.js';
 import { currentMotion, motionDelay } from '../motion.js';
 import { presetChoices, fixedChoices } from './format.js';
@@ -183,7 +183,7 @@ export function registerChatTabs(S) {
       const follows = all.filter((item) => item.live).slice(0, 40);
       const toolbar = document.createElement('div');
       toolbar.className = 'chat-follow-toolbar';
-      toolbar.innerHTML = `<span>${follows.length} 位正在直播</span><button class="btn small nav" id="chat-follow-refresh">${icon('refresh', 13)} 刷新状态</button>`;
+      toolbar.innerHTML = `<span>${follows.length} 位正在直播</span>${btn({ label: '刷新状态', small: true, nav: true, icon: 'refresh', iconSize: 13, id: 'chat-follow-refresh' })}`;
       toolbar.querySelector('#chat-follow-refresh').addEventListener('click', refreshRoomFollowStatus);
       target.appendChild(toolbar);
       if (!follows.length) {

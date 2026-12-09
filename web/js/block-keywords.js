@@ -2,7 +2,7 @@
 // 数据仍是 `state.settings.danmaku.blockKeywords`，一行一个关键词。
 import { icon } from './icons.js';
 import { state, saveSettings } from './store.js';
-import { confirmDialog, escapeHtml, openModal, toast } from './ui.js';
+import { btn, confirmDialog, escapeHtml, openModal, toast } from './ui.js';
 
 /// 当前屏蔽词：按行拆开，去掉空行与首尾空白。
 export function blockKeywordsOf() {
@@ -20,7 +20,7 @@ export function openBlockKeywordsDialog({ onChange } = {}) {
   body.innerHTML = `
     <div class="block-add">
       <input class="block-input" type="text" autocomplete="off" spellcheck="false" placeholder="输入要屏蔽的关键词" />
-      <button class="btn primary small block-add-btn">${icon('plus', 14)} 添加</button>
+      ${btn({ label: '添加', variant: 'primary', small: true, icon: 'plus', iconSize: 14, className: 'block-add-btn' })}
     </div>
     <p class="block-hint">弹幕内容包含其中任意一个词就不显示在画面上。</p>
     <div class="block-list"></div>

@@ -12,7 +12,7 @@ export { DANMAKU_PRESETS, FPS_OPTIONS, PERF_OPTIONS, RENDERER_OPTIONS, DANMAKU_S
 export { BUFFER_PRESETS } from '../../player-buffer.js';
 export { IS_MOBILE } from '../../platform.js';
 export { openFontPicker, fontLabelOf } from '../../font-picker.js';
-export { avatarHtml, bindImageFallback, confirmDialog, emptyState, escapeHtml, openMenu, openModal, promptDialog, roomGrid, saveJsonFile, toast, loadMore } from '../../ui.js';
+export { avatarHtml, bindImageFallback, btn, confirmDialog, emptyState, escapeHtml, openMenu, openModal, promptDialog, roomGrid, saveJsonFile, toast, loadMore } from '../../ui.js';
 import { api } from '../../api.js';
 import { getSetting, loadLogin } from '../../store.js';
 import { bundleScope, importData } from '../../sync/bundle.js';

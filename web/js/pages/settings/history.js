@@ -10,6 +10,7 @@ import {
   addEnterClass,
   avatarHtml,
   bindImageFallback,
+  btn,
   confirmDialog,
   emptyState,
   escapeHtml,
@@ -64,7 +65,7 @@ export function paintHistory(content, ctx) {
     toolbar.querySelector('.history-actions')?.remove();
     const actions = document.createElement('div');
     actions.className = 'history-actions';
-    actions.innerHTML = `<button class="btn small ghost danger">${icon('close', 15)} 清空观看记录</button>`;
+    actions.innerHTML = `${btn({ label: '清空观看记录', variant: 'ghost', small: true, danger: true, icon: 'close', iconSize: 15 })}`;
     actions.querySelector('button').addEventListener('click', async () => {
       if (!state.history.length) return;
       const ok = await confirmDialog({ title: '清空观看记录', text: '只会删除本机记录，不影响平台账号。', okLabel: '清空', danger: true });
@@ -107,7 +108,7 @@ export function paintHistory(content, ctx) {
     if (data.rooms.length) {
       const actions = document.createElement('div');
       actions.className = 'history-actions';
-      actions.innerHTML = `<button class="btn small ghost danger">${icon('close', 15)} 清空统计</button>`;
+      actions.innerHTML = `${btn({ label: '清空统计', variant: 'ghost', small: true, danger: true, icon: 'close', iconSize: 15 })}`;
       actions.querySelector('button').addEventListener('click', async () => {
         const ok = await confirmDialog({ title: '清空观看统计', text: '时长与次数会一起清掉，观看记录不受影响。', okLabel: '清空', danger: true });
         if (!ok) return;

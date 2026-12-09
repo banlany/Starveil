@@ -4,7 +4,7 @@ import { filterBlocked } from '../blocked.js';
 import { icon } from '../icons.js';
 import { state } from '../store.js';
 import { isCategoryFavorite, toggleCategoryFavorite } from '../category-favorites.js';
-import { emptyState, loadMore, roomCard, skeletonGrid, spinner, toast } from '../ui.js';
+import { btn, emptyState, loadMore, roomCard, skeletonGrid, spinner, toast } from '../ui.js';
 
 export function renderCategoryRooms(ctx, params) {
   const context = {
@@ -102,7 +102,7 @@ export function renderCategoryRooms(ctx, params) {
     } else if (slot.error) {
       const error = document.createElement('div');
       error.className = 'page-error';
-      error.innerHTML = `<span>${escape(slot.error)}</span><button class="btn small">重试</button>`;
+      error.innerHTML = `<span>${escape(slot.error)}</span>${btn({ label: '重试', small: true })}`;
       error.querySelector('button').addEventListener('click', () => load(true));
       tail.appendChild(error);
     } else if (!slot.items.length) {

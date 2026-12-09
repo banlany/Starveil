@@ -19,6 +19,7 @@ import {
   describeImport,
   describeBundleContents,
   applyImport,
+  btn,
   webdavUrl,
 } from '../pages/settings/shared.js';
 import { loadBlocked } from '../blocked.js';
@@ -184,7 +185,7 @@ export function paintSync(content, ctx, repaint) {
         <input class="input" id="device-name" maxlength="${DEVICE_NAME_LIMIT}" placeholder="例如：宿舍台式、客厅平板" value="${escapeHtml(typedName)}" /></label>
     </div>
     <div class="tool-actions">
-      <button class="btn ${typedName ? '' : 'primary'}" id="device-save">${icon('check', 16)} 保存设备名</button>
+      ${btn({ label: '保存设备名', variant: typedName ? '' : 'primary', icon: 'check', iconSize: 16, id: 'device-save' })}
     </div>
     <div id="device-state"></div>`;
   content.appendChild(deviceCard);
@@ -210,8 +211,8 @@ export function paintSync(content, ctx, repaint) {
     <p>导出设置、关注列表、分类书签、屏蔽主播、观看记录、搜索历史、观看统计和登录信息为一个 JSON 文件；
        换机器或重装时可以再导入回来。</p>
     <div class="tool-actions">
-      <button class="btn primary" id="sync-export">${icon('upload', 16)} 导出备份</button>
-      <button class="btn" id="sync-import">${icon('download', 16)} 导入备份</button>
+      ${btn({ label: '导出备份', variant: 'primary', icon: 'upload', iconSize: 16, id: 'sync-export' })}
+      ${btn({ label: '导入备份', icon: 'download', iconSize: 16, id: 'sync-import' })}
     </div>
     <div id="import-report"></div>`;
   const backupNote = document.createElement('div');
@@ -275,7 +276,7 @@ export function paintSync(content, ctx, repaint) {
     <div class="lan-peers" id="lan-peers"></div>
     <div class="lan-manual">
       <input class="input" id="lan-address" placeholder="没找到？手动填对方地址，如 192.168.1.20:23244" />
-      <button class="btn" id="lan-connect">${icon('link', 16)} 连接</button>
+      ${btn({ label: '连接', icon: 'link', iconSize: 16, id: 'lan-connect' })}
     </div>
     <div id="lan-state"></div>`;
   content.appendChild(lan);
@@ -351,7 +352,7 @@ export function paintSync(content, ctx, repaint) {
           }
         </div>
         <div class="lan-peer-actions">
-          <button class="btn small primary" data-act="push" ${compatible ? '' : 'disabled'}>推送配置</button>
+          ${btn({ label: '推送配置', variant: 'primary', small: true, attrs: 'data-act="push"', disabled: !compatible })}
         </div>`;
       const peerLabel = peer.name || `${peer.address}:${peer.port}`;
       row.querySelector('[data-act="push"]').addEventListener('click', async () => {
@@ -537,9 +538,9 @@ export function paintSync(content, ctx, repaint) {
       </div>
     </div>
     <div class="tool-actions">
-      <button class="btn" id="dav-test">${icon('link', 16)} 测试连接</button>
-      <button class="btn primary" id="dav-upload">${icon('upload', 16)} 上传覆盖云端</button>
-      <button class="btn" id="dav-download">${icon('download', 16)} 下载覆盖本机</button>
+      ${btn({ label: '测试连接', icon: 'link', iconSize: 16, id: 'dav-test' })}
+      ${btn({ label: '上传覆盖云端', variant: 'primary', icon: 'upload', iconSize: 16, id: 'dav-upload' })}
+      ${btn({ label: '下载覆盖本机', icon: 'download', iconSize: 16, id: 'dav-download' })}
     </div>
     <div id="dav-state"></div>`;
   content.appendChild(sync);

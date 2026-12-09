@@ -14,7 +14,7 @@ import {
   state,
   toggleTheme,
 } from './store.js';
-import { dismissOverlays, escapeHtml, openModal, toast } from './ui.js';
+import { btn, dismissOverlays, escapeHtml, openModal, toast } from './ui.js';
 import { createNavUnderline } from './controls.js';
 import { webdavUrl } from './pages/settings/shared.js';
 import { renderHome } from './pages/home.js';
@@ -682,7 +682,7 @@ function render({ keepScroll = false, dir = 'forward', animate = true, fresh = f
     } catch (error) {
       pageFailed = true;
       console.error(error);
-      view.innerHTML = `<div class="page-error" style="margin:40px"><span>页面渲染失败：${escapeHtml(error)}</span><button class="btn small" id="render-retry">回到首页</button></div>`;
+      view.innerHTML = `<div class="page-error" style="margin:40px"><span>页面渲染失败：${escapeHtml(error)}</span>${btn({ label: '回到首页', small: true, id: 'render-retry' })}</div>`;
       view.querySelector('#render-retry')?.addEventListener('click', () => {
         backStack.length = 0;
         go('home', {}, { replace: true });

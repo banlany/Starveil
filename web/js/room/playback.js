@@ -4,7 +4,7 @@ import { flvBufferOptions, hlsBufferOptions } from '../player-buffer.js';
 import { icon } from '../icons.js';
 import { IS_MOBILE } from '../platform.js';
 import { addWatchTime, state } from '../store.js';
-import { toast } from '../ui.js';
+import { btn, toast } from '../ui.js';
 import { currentMotion, motionDelay } from '../motion.js';
 import * as cfg from './config.js';
 const { REFRESH_INFO_INTERVAL } = cfg;
@@ -152,7 +152,7 @@ export function registerPlayback(S) {
     }
     S.setHint({
       text: `播放失败：${detail || '无法连接视频流'}`,
-      actions: '<button class="btn" id="hint-switch">换线</button><button class="btn primary" id="hint-retry">重试</button>',
+      actions: `${btn({ label: '换线', id: 'hint-switch' })}${btn({ label: '重试', variant: 'primary', id: 'hint-retry' })}`,
     });
     bindHintActions();
   }
@@ -201,7 +201,7 @@ export function registerPlayback(S) {
         resumePlayback(true);
         return;
       } catch (error) {
-        S.setHint({ text: `创建 HLS 播放器失败：${error}`, actions: '<button class="btn primary" id="hint-retry">重试</button>' });
+        S.setHint({ text: `创建 HLS 播放器失败：${error}`, actions: `${btn({ label: '重试', variant: 'primary', id: 'hint-retry' })}` });
         bindHintActions();
         return;
       }
@@ -215,7 +215,7 @@ export function registerPlayback(S) {
     }
     S.setHint({
       text: '当前 WebView 既没有 MSE 也不支持原生 HLS，无法播放这条线路',
-      actions: '<button class="btn" id="hint-switch">换线</button>',
+      actions: `${btn({ label: '换线', id: 'hint-switch' })}`,
     });
     bindHintActions();
   }
@@ -237,7 +237,7 @@ export function registerPlayback(S) {
   function playLine(index) {
     const line = S.session.lines[index];
     if (!line) {
-      S.setHint({ text: '没有可用的播放地址', actions: '<button class="btn" id="hint-retry">重试</button>' });
+      S.setHint({ text: '没有可用的播放地址', actions: `${btn({ label: '重试', id: 'hint-retry' })}` });
       bindHintActions();
       return;
     }
@@ -292,7 +292,7 @@ export function registerPlayback(S) {
         onLineError(detail);
       });
       player.on(mpegts.Events.LOADING_COMPLETE, () => {
-        if (!S.session.destroyed && S.video.paused) S.setHint({ text: '直播流已结束，可以尝试刷新', actions: '<button class="btn primary" id="hint-retry">刷新</button>' });
+        if (!S.session.destroyed && S.video.paused) S.setHint({ text: '直播流已结束，可以尝试刷新', actions: `${btn({ label: '刷新', variant: 'primary', id: 'hint-retry' })}` });
         bindHintActions();
       });
       player.load();
@@ -301,7 +301,7 @@ export function registerPlayback(S) {
       S.session.playerReady = true;
       resumePlayback();
     } catch (error) {
-      S.setHint({ text: `创建播放器失败：${error}`, actions: '<button class="btn primary" id="hint-retry">重试</button>' });
+      S.setHint({ text: `创建播放器失败：${error}`, actions: `${btn({ label: '重试', variant: 'primary', id: 'hint-retry' })}` });
       bindHintActions();
     }
   }
@@ -349,7 +349,7 @@ export function registerPlayback(S) {
       // 斗鱼地址按 expires_in 排续签，其它平台直接返回。
       startStreamRenew(payload.expires_in);
       if (!S.session.lines.length) {
-        S.setHint({ text: '这个房间暂时没有可用的播放地址（可能未开播或限制地区）', actions: '<button class="btn" id="hint-retry">重试</button>' });
+        S.setHint({ text: '这个房间暂时没有可用的播放地址（可能未开播或限制地区）', actions: `${btn({ label: '重试', id: 'hint-retry' })}` });
         bindHintActions();
         return;
       }
@@ -358,7 +358,7 @@ export function registerPlayback(S) {
       if (S.session.destroyed || request !== S.streamRequest) return;
       S.setHint({
         text: `获取播放地址失败：${error}`,
-        actions: '<button class="btn primary" id="hint-retry">重试</button>',
+        actions: `${btn({ label: '重试', variant: 'primary', id: 'hint-retry' })}`,
       });
       bindHintActions();
     }
@@ -637,7 +637,7 @@ export function initPlayback(S) {
     }
     S.setHint({
       text: '直播流已结束，可以刷新看看，或者换一条线路。',
-      actions: '<button class="btn primary" id="hint-retry">刷新</button>',
+      actions: `${btn({ label: '刷新', variant: 'primary', id: 'hint-retry' })}`,
     });
     S.bindHintActions();
   });
@@ -650,7 +650,7 @@ export function initPlayback(S) {
   S.video.addEventListener('error', () => {
     if (S.session.destroyed) return;
     S.stopWatchClock();
-    S.setHint({ text: '视频播放出错，请尝试刷新或换线', actions: '<button class="btn" id="hint-retry">刷新</button>' });
+    S.setHint({ text: '视频播放出错，请尝试刷新或换线', actions: `${btn({ label: '刷新', id: 'hint-retry' })}` });
     S.bindHintActions();
   });
   // 直播不提供暂停：单击唤出控制条，双击切全屏。双击挂在舞台上以覆盖所有画面元素。

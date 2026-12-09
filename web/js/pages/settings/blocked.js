@@ -3,6 +3,7 @@ import {
   PLATFORM_META,
   avatarHtml,
   bindImageFallback,
+  btn,
   confirmDialog,
   emptyState,
   escapeHtml,
@@ -57,7 +58,7 @@ export function paintBlocked(content, ctx) {
     row.innerHTML = `
       <span class="row-avatar">${avatarHtml(name, item.avatar || item.cover, 32)}</span>
       <div class="setting-info"><div class="setting-title">${escapeHtml(name)}</div><div class="setting-desc">${escapeHtml(platform)}${date ? ` · 屏蔽于 ${date}` : ''}</div></div>
-      <button class="btn small ghost">解除屏蔽</button>`;
+      ${btn({ label: '解除屏蔽', variant: 'ghost', small: true })}`;
     row.querySelector('button').addEventListener('click', () => {
       removeBlocked(item.key);
       toast(`已解除对「${name}」的屏蔽`, 'success');
@@ -74,7 +75,7 @@ export function paintBlocked(content, ctx) {
     <div class="setting-row">
       <span class="row-icon">${icon('ban', 20)}</span>
       <div class="setting-info"><div class="setting-title">解除全部屏蔽</div><div class="setting-desc">清空这份列表，被屏蔽的主播会重新出现在主页与分区直播。</div></div>
-      <button class="btn small ghost danger">全部解除</button>
+      ${btn({ label: '全部解除', variant: 'ghost', small: true, danger: true })}
     </div>`;
   footer.querySelector('button').addEventListener('click', async () => {
     const ok = await confirmDialog({

@@ -177,8 +177,9 @@
 | Avatar | 头像 | `avatarHtml()` | 无图时按名字生成 |
 | Platform Icon | 平台图标 | `platformIcon()` | |
 | Switch | 开关 | `.switch` | |
+| Button | 按钮 | `btn()` / `.btn` | 统一出口：`variant` 取 primary / ghost，`small` 小号，`danger` 危险动作，`nav` 去描边，其余属性走 `attrs` |
 | Segmented Group | 分段筛选 | `segGroup()` / `.seg` / `.seg-item` | 关注页标签与取值、记录页视图与设备、同步页推送形式、登录与 SC 页签；多选时点段切换选中，`arrow` 只画折叠箭头 |
-| Radio Group | 单选组 | `.radio` | |
+| Radio Group | 单选组 | `.radio` | 文字在左、标记在右；默认皮肤在选中行末出主题色对号，其余皮肤出圆点 |
 | Stepper | 步进器 | `.stepper` + `.stepper-btn` + `.stepper-value` | 可填值变体为 `.stepper stepper-input` + `.stepper-field` |
 | Picker Row | 选项行 | `.select-btn.small.chat-setting-select` | 点开是 Choice Menu |
 

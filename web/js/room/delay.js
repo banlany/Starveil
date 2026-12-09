@@ -2,7 +2,7 @@
 import { api } from '../api.js';
 import { seekInBuffer } from '../dual-player.js';
 import { state } from '../store.js';
-import { openModal, toast } from '../ui.js';
+import { btn, openModal, toast } from '../ui.js';
 
 export function registerDelay(S) {
   function syncToLiveEdge() {
@@ -166,19 +166,19 @@ export function registerDelay(S) {
     body.innerHTML = `
       <div class="dual-block">
         <div class="delay-stepper">
-          <button class="btn small" data-step="-1" title="减 1 秒">-1</button>
-          <button class="btn small" data-step="-0.1" title="减 0.1 秒">-0.1</button>
+          ${btn({ label: '-1', small: true, attrs: 'data-step="-1" title="减 1 秒"' })}
+          ${btn({ label: '-0.1', small: true, attrs: 'data-step="-0.1" title="减 0.1 秒"' })}
           <input class="dual-input dual-offset-input" id="delay-value" type="number"
             min="0" max="${S.DELAY_MAX}" step="0.1" value="${value}" />
           <span class="dual-unit">秒</span>
-          <button class="btn small" data-step="0.1" title="加 0.1 秒">+0.1</button>
-          <button class="btn small" data-step="1" title="加 1 秒">+1</button>
+          ${btn({ label: '+0.1', small: true, attrs: 'data-step="0.1" title="加 0.1 秒"' })}
+          ${btn({ label: '+1', small: true, attrs: 'data-step="1" title="加 1 秒"' })}
         </div>
         <p class="dual-tip">0 表示不延迟。设成 N 秒后，画面会比直播慢 N 秒，网络抖动先吃掉这 N 秒缓冲，不会立刻卡。</p>
       </div>
       <div class="dual-row">
-        <button class="btn primary small" id="delay-apply">应用</button>
-        <button class="btn small" id="delay-off">关闭延迟</button>
+        ${btn({ label: '应用', variant: 'primary', small: true, id: 'delay-apply' })}
+        ${btn({ label: '关闭延迟', small: true, id: 'delay-off' })}
       </div>
       <p class="dual-note">延迟靠「先攒够再开播」实现，所以刚打开（或调大）时会先黑屏缓冲一会儿；调小会往前跳过一段画面——直播没有快进。只作用于本直播间，同屏房间不受影响。</p>`;
     bindDelayPanel();
