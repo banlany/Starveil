@@ -148,7 +148,7 @@
 | Setting Info | 只读信息行 | `setting-info`（不可点，展示数值） |
 | Action Row | 操作行 | `.setting-row`，由 `config.kind` 决定右侧图标：`page` 右三角、`external` 方框加右上箭头、`run` 圆圈播放 |
 | Row Action | 行内动作按钮 | `.row-action`；`external` 与 `run` 只有这块响应点击 |
-| Section Label | 组名 | `.settings-group-label` / `appendSection()` | 每个分区的每块内容上方都有一行，说明这一块讲什么，同时撑开与上一块的间距 |
+| Section Label | 组名 | `.settings-group-label` / `appendSection()` | 每个分区的每块内容上方都有一行，说明这一块讲什么，同时撑开与上一块的间距。块可以是 `.settings-group`、`.tool-card`，也可以是网格或列表；条数写在组名里，如 `观看记录（14 条）` |
 | Radio Row | 单选行 | `radioRow()` / `.radio` | 标题（可带色点、描述与补充说明）在左、圆形标记在右；`locked` 只展示不可点。明暗档、皮肤选择共用 |
 
 ### 5.7 Room Screen

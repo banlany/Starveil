@@ -18,6 +18,7 @@ import {
   loadMore,
   formatWatchTime,
   statsDevices,
+  appendSection,
 } from './shared.js';
 import { filterPanel, segGroup } from '../../controls.js';
 
@@ -37,7 +38,6 @@ export function paintHistory(content, ctx) {
     toolbar.appendChild(
       segGroup({
         label: '观看视图',
-        className: 'history-seg',
         active: view,
         items: [
           { value: 'records', label: '观看记录' },
@@ -63,6 +63,14 @@ export function paintHistory(content, ctx) {
     // 重新渲染前清掉上一次画的内容，避免叠加。
     while (content.childElementCount > 1) content.lastElementChild.remove();
     toolbar.querySelector('.history-actions')?.remove();
+    if (!state.history.length) {
+      appendSection(
+        content,
+        '观看记录',
+        emptyState({ iconName: 'history', title: '还没有观看记录', text: '打开一个直播间后，这里会按时间倒序保留最近的记录。', actionLabel: '去首页看看', onAction: () => ctx.go('home') })
+      );
+      return;
+    }
     const actions = document.createElement('div');
     actions.className = 'history-actions';
     actions.innerHTML = `${btn({ label: '清空观看记录', variant: 'ghost', small: true, danger: true, icon: 'close', iconSize: 15 })}`;
@@ -73,31 +81,25 @@ export function paintHistory(content, ctx) {
       clearHistory();
       paint();
     });
-    if (!state.history.length) {
-      content.appendChild(
-        emptyState({ iconName: 'history', title: '还没有观看记录', text: '打开一个直播间后，这里会按时间倒序保留最近的记录。', actionLabel: '去首页看看', onAction: () => ctx.go('home') })
-      );
-      return;
-    }
     toolbar.appendChild(actions);
-    const hint = document.createElement('div');
-    hint.className = 'search-hint';
-    hint.innerHTML = `共 <strong>${state.history.length}</strong> 条记录，最多保留最近 ${HISTORY_LIMIT} 条`;
-    content.appendChild(hint);
     const pageItems = state.history.slice(0, shown);
     const grid = roomGrid(
       pageItems.map((item) => ({ ...item, live: true })),
       { onOpen: (room) => ctx.openRoom(room.platform, room.room_id), className: 'history-grid' }
     );
-    content.appendChild(grid);
+    appendSection(content, `观看记录（${state.history.length} 条）`, grid);
     if (shown < state.history.length) {
       const more = loadMore(`加载更多（还有 ${state.history.length - shown} 条）`);
       more.addEventListener('click', () => {
         shown += 120;
-        paintRecords();
+        paintRecords(toolbar);
       });
       content.appendChild(more);
     }
+    const note = document.createElement('div');
+    note.className = 'search-hint history-note';
+    note.innerHTML = `最多保留最近 <strong>${HISTORY_LIMIT}</strong> 条，超出后最早的一条退出`;
+    content.appendChild(note);
   }
 
   // 设备筛选面板只建一次：点选设备时重画统计内容，触发器不跟着重建。
@@ -132,10 +134,12 @@ export function paintHistory(content, ctx) {
       });
       toolbar.appendChild(actions);
     }
-    box.appendChild(
+    // 时间范围与设备筛选合成一组：两者一起决定下面统计的口径。
+    const filters = document.createElement('div');
+    filters.className = 'history-filters';
+    filters.appendChild(
       segGroup({
         label: '统计范围',
-        className: 'history-seg',
         active: range,
         items: STATS_RANGES.map((item) => ({ value: item.value, label: item.label })),
         onPick: (next) => {
@@ -156,7 +160,8 @@ export function paintHistory(content, ctx) {
         },
       });
     }
-    box.appendChild(deviceFilter);
+    filters.appendChild(deviceFilter);
+    appendSection(box, '统计范围', filters);
     deviceFilter.update([
       {
         key: 'device',
@@ -167,7 +172,9 @@ export function paintHistory(content, ctx) {
     ]);
 
     if (!data.rooms.length) {
-      box.appendChild(
+      appendSection(
+        box,
+        '统计总览',
         emptyState({
           iconName: 'timer',
           title: '这个时间段还没有观看数据',
@@ -186,11 +193,10 @@ export function paintHistory(content, ctx) {
       <div class="stats-card"><span>观看次数</span><strong>${formatCount(data.totalVisits)} 次</strong></div>
       <div class="stats-card"><span>主播数</span><strong>${data.rooms.length} 位</strong></div>
       <div class="stats-card"><span>日均</span><strong>${formatWatchTime(data.activeDays ? data.totalMs / data.activeDays : 0)}</strong></div>`;
-    box.appendChild(summary);
-
+    appendSection(box, '统计总览', summary);
     const note = document.createElement('div');
-    note.className = 'search-hint';
-    note.innerHTML = `按有观看的 <strong>${data.activeDays}</strong> 天计算日均；点任意主播可直接进入直播间`;
+    note.className = 'search-hint history-note';
+    note.innerHTML = `按有观看的 <strong>${data.activeDays}</strong> 天计算日均`;
     box.appendChild(note);
 
     const maxMs = data.rooms[0]?.ms || 1;
@@ -211,8 +217,12 @@ export function paintHistory(content, ctx) {
       row.addEventListener('click', () => ctx.openRoom(item.platform, item.room_id));
       list.appendChild(row);
     }
-    box.appendChild(list);
+    appendSection(box, `主播排行（${data.rooms.length} 位）`, list);
     bindImageFallback(list);
+    const tip = document.createElement('div');
+    tip.className = 'search-hint history-note';
+    tip.textContent = '点任意主播可直接进入直播间';
+    box.appendChild(tip);
   }
 
   // 首次进来不额外淡入：页面本身已经有入场动画，叠两层反而显得慢。

@@ -8,6 +8,12 @@
   gap: 12px;
 }
 
+/* 顶栏下的第一组：组名与顶栏之间留出分段组的高度，读起来才属于下面一组。 */
+.history-toolbar + .settings-group-label,
+.history-stats > .settings-group-label:first-child {
+  margin-top: 14px;
+}
+
 .history-grid .room-title {
   font-size: 14px;
 }
@@ -15,7 +21,11 @@
 .history-actions {
   display: flex;
   justify-content: flex-end;
-  margin-bottom: 12px;
+}
+
+/* 组下脚注：紧跟块，不再叠加块间距。 */
+.history-note {
+  padding: 10px 2px 0;
 }
 
 /* ------------------------------------------------------------ 观看统计 */
@@ -36,21 +46,18 @@
   animation: pane-in var(--dur-base) var(--ease) backwards;
 }
 
-/* 观看记录页的「记录/统计」与时间范围各占一行，与下方内容留出间距。 */
-.history-seg {
-  margin-bottom: 12px;
-}
-
-/* 设备筛选与下方统计卡片之间留出与分段组一致的间距。 */
-.history-stats > .filter-bar {
-  margin-bottom: 12px;
+/* 时间范围与设备筛选合成一组控件，放不下时换行。 */
+.history-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
 }
 
 .stats-summary {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   gap: 10px;
-  margin-bottom: 14px;
 }
 
 .stats-card {
