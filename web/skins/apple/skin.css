@@ -284,7 +284,6 @@ html[data-skin="apple"][data-theme="light"] {
   --row-pad-x: 20px;
   --row-pad-y: 14px;
   --row-min-h: 64px;
-  --item-min-h: 57px;
   --row-hover: rgba(0, 0, 0, 0.028);
 
   /* 网格内容卡（首页/分类/关注/搜索）：只留封面和文字，不给底框。

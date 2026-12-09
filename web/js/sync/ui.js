@@ -22,6 +22,7 @@ import {
   btn,
   webdavUrl,
   switchRow,
+  appendSection,
 } from '../pages/settings/shared.js';
 import { loadBlocked } from '../blocked.js';
 import { DEVICE_NAME_LIMIT, localDeviceName, setLocalDeviceName } from '../device.js';
@@ -85,7 +86,6 @@ function paintSyncScope(content, repaint) {
   const card = document.createElement('div');
   card.className = 'tool-card';
   card.innerHTML = `
-    <h3>同步内容</h3>
     <p>决定「局域网同步」和「WebDAV 同步」打包时带哪些数据。本机备份是导出到自己磁盘上的文件，
        始终包含全部内容，不受这里影响。</p>
     <div class="sync-form">
@@ -93,7 +93,7 @@ function paintSyncScope(content, repaint) {
     </div>
     <div id="sync-inc-note"></div>
     <div id="sync-inc-warn"></div>`;
-  content.appendChild(card);
+  appendSection(content, '同步内容', card);
 
   const toggles = card.querySelector('.sync-toggles');
   for (const item of SCOPE_TOGGLES) {
@@ -169,7 +169,6 @@ export function paintSync(content, ctx, repaint) {
   deviceCard.className = 'tool-card';
   const typedName = localDeviceName();
   deviceCard.innerHTML = `
-    <h3>本机设备</h3>
     <p>给这台设备起个名字。观看记录与统计按设备分开算，同一局域网里的其他设备也会看到这个名字。</p>
     <div class="sync-form">
       <label class="sync-field"><span>设备名</span>
@@ -179,7 +178,7 @@ export function paintSync(content, ctx, repaint) {
       ${btn({ label: '保存设备名', variant: typedName ? '' : 'primary', icon: 'check', iconSize: 16, id: 'device-save' })}
     </div>
     <div id="device-state"></div>`;
-  content.appendChild(deviceCard);
+  appendSection(content, '本机设备', deviceCard);
   const deviceState = deviceCard.querySelector('#device-state');
   deviceCard.querySelector('#device-save').addEventListener('click', async () => {
     const input = deviceCard.querySelector('#device-name');
@@ -198,7 +197,6 @@ export function paintSync(content, ctx, repaint) {
   const backup = document.createElement('div');
   backup.className = 'tool-card';
   backup.innerHTML = `
-    <h3>本机数据备份</h3>
     <p>导出设置、关注列表、分类书签、屏蔽主播、观看记录、搜索历史、观看统计和登录信息为一个 JSON 文件；
        换机器或重装时可以再导入回来。</p>
     <div class="tool-actions">
@@ -212,7 +210,7 @@ export function paintSync(content, ctx, repaint) {
   backupNote.innerHTML = `${icon('info', 16)}<div>备份文件存在你自己的磁盘上，所以<b>含登录 Cookie 与 WebDAV 口令</b>（同步包不含这两项）。
       数据平时只在本机 localStorage 里，不上传服务器；导入会覆盖同名类别的数据。</div>`;
   backup.appendChild(backupNote);
-  content.appendChild(backup);
+  appendSection(content, '本机数据备份', backup);
 
   backup.querySelector('#sync-export').addEventListener('click', async () => {
     const payload = {
@@ -256,7 +254,6 @@ export function paintSync(content, ctx, repaint) {
   const lan = document.createElement('div');
   lan.className = 'tool-card';
   lan.innerHTML = `
-    <h3>局域网同步</h3>
     <p>同一 Wi-Fi 下打开了本页的设备会自动互相发现。只能把本机的配置推送给对方，
        数据只在两台设备之间传输。</p>
     <div class="lan-mode">
@@ -270,7 +267,7 @@ export function paintSync(content, ctx, repaint) {
       ${btn({ label: '连接', icon: 'link', iconSize: 16, id: 'lan-connect' })}
     </div>
     <div id="lan-state"></div>`;
-  content.appendChild(lan);
+  appendSection(content, '局域网同步', lan);
   const lanScope = document.createElement('div');
   lanScope.style.marginTop = '14px';
   lanScope.innerHTML = bundleScopeNote();
@@ -511,7 +508,6 @@ export function paintSync(content, ctx, repaint) {
   const sync = document.createElement('div');
   sync.className = 'tool-card';
   sync.innerHTML = `
-    <h3>WebDAV 同步</h3>
     <p>把整份同步包（内容见本节末尾的清单）传到自己的 WebDAV（群晖、坚果云、Nextcloud 等），
        多台机器共用同一份数据；跨网络也能用。</p>
     <div class="sync-form">
@@ -531,7 +527,7 @@ export function paintSync(content, ctx, repaint) {
       ${btn({ label: '下载覆盖本机', icon: 'download', iconSize: 16, id: 'dav-download' })}
     </div>
     <div id="dav-state"></div>`;
-  content.appendChild(sync);
+  appendSection(content, 'WebDAV 同步', sync);
 
   const davState = sync.querySelector('#dav-state');
   const readForm = () => {

@@ -337,7 +337,6 @@ html[data-skin="apple"][data-theme="light"] { /* 一套值 */ }
 | `--row-pad-x` `--row-pad-y` | 行内距 | `<len>` `18px` / `11px` | ✓ |
 | `--row-min-h` | 分组内行最小高 | `<len>` `60px` | ✓ |
 | `--row-hover` | 列表行 hover 底 | `<color>` `var(--surface-2)` | ✓ |
-| `--item-min-h` | 一级设置项行高，独立于分组内行 | `<len>` `57px` | ✓ |
 | `--tile-bg` `--tile-border` `--tile-radius` `--tile-shadow` | 首页 / 分类封面图卡，默认透明无框 | `transparent` / `none` / `var(--card-radius)` / `none` | ✓ |
 
 ### 7.5 按钮、分段筛选、静态角标、导航标签
@@ -659,7 +658,7 @@ Windows 没有系统标题栏（`decorations: false`），顶部那条自己画�
 | 间距 | `--group-gap` `--row-pad-y` `--row-min-h` | 8–40 / 4–24 / 40–88 px |
 | 动效 | `--dur-base` `--icon-stroke` | 0–0.8 s / 1–2.6 |
 
-密度三档写 `--row-min-h` `--row-pad-y` `--item-min-h` 的预设值，与用户覆盖共用同一组变量。
+密度三档写 `--row-min-h` `--row-pad-y` 的预设值，与用户覆盖共用同一组变量。
 密度是独立设置项，不受总开关影响；但 `allowOverrides: false` 的皮肤连密度预设也不应用，
 设置页那一行改成只读说明。成对变量（`--media-*` 的底色与字色、`--on-sc*`）不列入白名单。
 `sanitizeOverrides()` 只接受表内变量与「数值 + 本项单位」，备份与同步包导入时也过这一层。

@@ -275,7 +275,6 @@ html[data-skin="cinema"][data-theme="light"] {
   --row-pad-x: 16px;
   --row-pad-y: 10px;
   --row-min-h: 56px;
-  --item-min-h: 54px;
   --row-hover: var(--surface-2);
   --tile-bg: transparent;
   --tile-border: none;

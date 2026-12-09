@@ -12,6 +12,7 @@ import {
   escapeHtml,
   openModal,
   toast,
+  appendSection,
 } from './shared.js';
 import { segGroup } from '../../controls.js';
 
@@ -23,11 +24,10 @@ export function paintAccount(content, ctx) {
   const intro = document.createElement('div');
   intro.className = 'tool-card';
   intro.innerHTML = `
-    <h3>账号登录</h3>
     <p>登录后可以使用账号 Cookie 获取更高画质，并让取流带上登录态。Cookie 只保存在本机 WebView 存储中，不会上传。</p>
     <div class="pill-note">${icon('info', 16)}<div>哔哩哔哩支持扫码登录和 Cookie 登录；抖音、快手、斗鱼使用独立登录窗口，
       在窗口里登录完点「读取登录状态」即可，不用手动复制 Cookie。</div></div>`;
-  content.appendChild(intro);
+  appendSection(content, '登录说明', intro);
 
   const rows = [
     { platform: 'bilibili', login: loadLogin('bilibili'), canLogin: true },
@@ -88,7 +88,7 @@ export function paintAccount(content, ctx) {
     }
     group.appendChild(row);
   }
-  content.appendChild(group);
+  appendSection(content, '平台登录', group);
 }
 
 function openBiliLogin(onDone) {

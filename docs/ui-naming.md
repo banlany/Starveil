@@ -139,7 +139,7 @@
 | --- | --- | --- |
 | Settings Shell | 设置外壳 | `.settings-shell` |
 | Profile Row | 头像行 | `.profile-row`（logo、昵称、箭头） |
-| Group List | 分组列表 | `.settings-list` + `SETTINGS_GROUPS` |
+| Group List | 分组列表 | `.settings-list` + `SETTINGS_GROUPS` | 窄屏的「我的」一级页：每组一行 `Section Label` 加一张 `.settings-group`，组内是 `Action Row` |
 | Settings Frame | 两栏框架 | `.settings-frame`（宽屏） |
 | Side Nav | 分区侧栏 | `.side-nav` `.side-item` |
 | Pane Head | 内容区标题栏 | `.pane-head`：返回 + 标题 |
@@ -148,7 +148,8 @@
 | Setting Info | 只读信息行 | `setting-info`（不可点，展示数值） |
 | Action Row | 操作行 | `.setting-row`，由 `config.kind` 决定右侧图标：`page` 右三角、`external` 方框加右上箭头、`run` 圆圈播放 |
 | Row Action | 行内动作按钮 | `.row-action`；`external` 与 `run` 只有这块响应点击 |
-| Pill Note | 说明胶囊 | `.pill-note`（图标 + 一段说明） |
+| Section Label | 组名 | `.settings-group-label` / `appendSection()` | 每个分区的每块内容上方都有一行，说明这一块讲什么，同时撑开与上一块的间距 |
+| Radio Row | 单选行 | `radioRow()` / `.radio` | 标题（可带色点、描述与补充说明）在左、圆形标记在右；`locked` 只展示不可点。明暗档、皮肤选择共用 |
 
 ### 5.7 Room Screen
 
@@ -184,7 +185,7 @@
 | Segmented Group | 分段筛选 | `segGroup()` / `.seg` / `.seg-item` | 关注页直播状态、记录页视图与时间范围、账号页平台、同步页推送形式、登录与 SC 页签；多选时点段切换选中，`arrow` 只画折叠箭头 |
 | Filter Trigger | 筛选触发器 | `.filter-trigger` | 宽度随已选项，一行放不下的收成 `+N`；点开是 Filter Panel |
 | Filter Panel | 筛选面板 | `filterPanel()`，`.filter-panel` | 分组多选，组内取并集、组间取交集；条目横排、排满换行；底部「已选 N 项 / 清空 / 完成」 |
-| Radio Group | 单选组 | `.radio` | 文字在左、标记在右；默认皮肤在选中行末出主题色对号，其余皮肤出圆点 |
+| Radio Group | 单选组 | `radioRow()` / `.radio` | 一组 `Radio Row`；默认皮肤在选中行末出主题色对号，其余皮肤出圆点 |
 | Stepper | 步进器 | `stepper()` / `.stepper stepper-input` | 唯一出口：负步进按钮 + 带单位的可填值输入框 + 正步进按钮；`precision` 定小数位与输入步长，值与按钮都夹在 min..max；设置页「滚轮调音量步进」、直播间「延迟播放」与「同屏播放」的时间偏移共用 |
 | Picker Row | 选项行 | `.select-btn.small.chat-setting-select` | 点开是 Choice Menu |
 
@@ -373,6 +374,7 @@
 | 卡片、弹窗、提示、空态、菜单 | `web/js/ui.js` |
 | 屏蔽名单读写 | `web/js/blocked.js` |
 | 设置页骨架与分组 | `web/js/pages/settings.js`、`web/js/pages/settings/shared.js` |
+| 开关行 / 单选行 / 动作行 | `web/js/pages/settings/shared.js`（`switchRow()` / `radioRow()` / `actionRow()`） |
 | 同步包与同步页 | `web/js/sync/bundle.js`、`web/js/sync/ui.js` |
 | 直播间骨架 | `web/js/room/frame.js` |
 | 直播间各面板 | `web/js/room/*.js` |

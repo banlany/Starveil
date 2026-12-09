@@ -44,6 +44,7 @@ import {
   openSection,
   setWideSectionSelector,
   fontLabelOf,
+  actionRow,
   bindActionRow,
   confirmDialog,
   escapeHtml,
@@ -52,6 +53,7 @@ import {
   promptDialog,
   saveJsonFile,
   switchRow,
+  radioRow,
   toast,
 } from './settings/shared.js';
 import { SCALE_MODES, objectFitFor } from '../room/config.js';
@@ -122,16 +124,15 @@ function renderSettingsList(ctx) {
     label.className = 'settings-group-label';
     label.textContent = group.label;
     list.appendChild(label);
+    // 与二级页同一套行结构：一组一张卡，行与行之间用分隔线，整行可点。
+    const box = document.createElement('div');
+    box.className = 'settings-group';
     for (const item of group.items) {
-      const row = document.createElement('button');
-      row.className = 'settings-item';
-      row.innerHTML = `
-      <span class="item-icon">${icon(item.icon, 22)}</span>
-      <span class="item-label">${escapeHtml(item.label)}</span>
-      <span class="chev">${icon('chevron', 17)}</span>`;
-      row.addEventListener('click', () => openSection(item.key, ctx));
-      list.appendChild(row);
+      box.appendChild(
+        actionRow({ icon: item.icon, title: item.label, onClick: () => openSection(item.key, ctx) }, ctx, () => {})
+      );
     }
+    list.appendChild(box);
   }
   page.querySelector('#profile-row').addEventListener('click', () => openSection('about', ctx));
   document.getElementById('view').appendChild(page);
@@ -352,42 +353,36 @@ function computedOverrideValue(item) {
 function buildRow(config, repaint, ctx) {
   if (config.type === 'skin') {
     // 皮肤清单来自 js/theme/registry.js，这里不维护第二份。
-    const wrap = document.createElement('div');
-    wrap.className = 'skin-picker';
-    const grid = document.createElement('div');
-    grid.className = 'skin-grid';
+    const fragment = document.createDocumentFragment();
     const active = currentSkin().id;
     for (const skin of SKINS) {
-      const card = document.createElement('button');
-      card.type = 'button';
-      card.className = `skin-card${skin.id === active ? ' is-active' : ''}`;
-      card.setAttribute('aria-pressed', String(skin.id === active));
       // 色点：每套皮肤显示它自己记着的主题色，没选过就是这套皮肤的默认色。
       const modes = skinModes(skin.id);
       const dot = accentForMode(skin.id, skinAccentValue(skin.id), currentMode());
-      card.innerHTML = `
-        <span class="skin-dot" style="background:${escapeHtml(dot)}" aria-hidden="true"></span>
-        <span class="skin-text">
-          <b>${escapeHtml(skin.name)}</b>
-          <small>${escapeHtml(skin.desc || '')}</small>
-          <em>${skin.base ? `皮肤包 · 基底 ${escapeHtml(skin.base)} · ` : ''}${modes.length > 1 ? '深色 / 浅色' : modes[0] === 'light' ? '仅浅色' : '仅深色'}</em>
-        </span>
-        ${skin.id === active ? `<span class="skin-check">${icon('check', 15)}</span>` : ''}`;
-      card.addEventListener('click', async () => {
-        if (currentSkin().id === skin.id) return;
-        await applySkin(skin.id);
-        repaint();
-      });
-      grid.appendChild(card);
+      const scope = skin.base ? `皮肤包 · 基底 ${skin.base} · ` : '';
+      const mode = modes.length > 1 ? '深色 / 浅色' : modes[0] === 'light' ? '仅浅色' : '仅深色';
+      fragment.appendChild(
+        radioRow({
+          title: skin.name,
+          desc: skin.desc || '',
+          meta: `${scope}${mode}`,
+          dot: `<span class="skin-dot" style="background:${escapeHtml(dot)}" aria-hidden="true"></span>`,
+          checked: skin.id === active,
+          onPick: async () => {
+            if (currentSkin().id === skin.id) return;
+            await applySkin(skin.id);
+            repaint();
+          },
+        })
+      );
     }
-    wrap.appendChild(grid);
     if (SKINS.length < 2) {
       const note = document.createElement('p');
       note.className = 'skin-picker-note';
       note.textContent = '更多皮肤还在做。做好之后会直接出现在这里，不用更新这一版。';
-      wrap.appendChild(note);
+      fragment.appendChild(note);
     }
-    return wrap;
+    return fragment;
   }
 
   if (config.type === 'switch') {
@@ -412,23 +407,23 @@ function buildRow(config, repaint, ctx) {
 
   if (config.type === 'radioGroup') {
     const fragment = document.createDocumentFragment();
+    // 皮肤只支持一档时，这一组只做展示：点击会覆盖用户存着的明暗偏好。
+    const locked = Boolean(config.lockedValue);
     for (const option of config.options) {
-      const row = document.createElement('div');
-      // 皮肤只支持一档时，这一行只做展示：点击会覆盖用户存着的明暗偏好。
-      const locked = Boolean(config.lockedValue);
-      row.className = `setting-row${locked ? '' : ' clickable'}`;
       const checked = locked ? option.value === config.lockedValue : getSetting(config.key) === option.value;
-      row.innerHTML = `
-        <div class="setting-info"><div class="setting-title">${escapeHtml(option.label)}</div>${option.desc ? `<div class="setting-desc">${escapeHtml(option.desc)}</div>` : ''}</div>
-        <span class="radio${checked ? ' checked' : ''}">${icon('check', 15, 'radio-check')}</span>`;
-      if (!locked) {
-        row.addEventListener('click', () => {
-          setSetting(config.key, option.value);
-          if (config.onChange) config.onChange(option.value);
-          repaint();
-        });
-      }
-      fragment.appendChild(row);
+      fragment.appendChild(
+        radioRow({
+          title: option.label,
+          desc: option.desc,
+          checked,
+          locked,
+          onPick: () => {
+            setSetting(config.key, option.value);
+            config.onChange?.(option.value);
+            repaint();
+          },
+        })
+      );
     }
     return fragment;
   }
@@ -545,13 +540,14 @@ function buildRow(config, repaint, ctx) {
       });
     });
     control.appendChild(button);
-    // 读不到系统字体清单的平台（非 Windows、安卓）整块不出现，连分组标签一起摘掉。
+    // 读不到系统字体清单的平台（非 Windows、安卓）整行不出现；组里没有别的行时连组名一起摘掉。
     listFonts().then((fonts) => {
       if (fonts.length) return;
       const group = row.closest('.settings-group');
-      const label = group?.previousElementSibling;
       row.remove();
-      if (group && !group.children.length) group.remove();
+      if (!group || group.children.length) return;
+      const label = group.previousElementSibling;
+      group.remove();
       if (label?.classList.contains('settings-group-label')) label.remove();
     });
   } else if (config.type === 'action') {

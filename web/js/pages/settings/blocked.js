@@ -9,6 +9,7 @@ import {
   escapeHtml,
   icon,
   toast,
+  appendSection,
 } from './shared.js';
 import { clearBlocked, loadBlocked, removeBlocked } from '../../blocked.js';
 import { dayKey } from '../../store.js';
@@ -23,28 +24,20 @@ export function paintBlocked(content, ctx) {
   const intro = document.createElement('div');
   intro.className = 'tool-card';
   intro.innerHTML = `
-    <h3>屏蔽主播</h3>
     <p>被屏蔽的主播不会出现在主页与分区直播；搜索仍能找到他们，关注页与观看记录也不受影响。</p>
     <div class="pill-note">${icon('info', 16)}<div>在主页或分区直播的卡片右上角点屏蔽图标即可加入。这份列表只存本机，随备份与同步包一起走。</div></div>`;
-  content.appendChild(intro);
+  appendSection(content, '屏蔽规则', intro);
 
   if (!list.length) {
-    content.appendChild(
-      emptyState({
-        iconName: 'ban',
-        title: '还没有屏蔽的主播',
-        text: '在主页或分区直播的卡片右上角点一下屏蔽图标，不想再看到的主播就不会出现在这些列表里。',
-        actionLabel: '去首页看看',
-        onAction: () => ctx.go('home'),
-      })
-    );
+    appendSection(content, '已屏蔽的主播', emptyState({
+      iconName: 'ban',
+      title: '还没有屏蔽的主播',
+      text: '在主页或分区直播的卡片右上角点一下屏蔽图标，不想再看到的主播就不会出现在这些列表里。',
+      actionLabel: '去首页看看',
+      onAction: () => ctx.go('home'),
+    }));
     return;
   }
-
-  const hint = document.createElement('div');
-  hint.className = 'search-hint';
-  hint.innerHTML = `共 <strong>${list.length}</strong> 位主播被屏蔽`;
-  content.appendChild(hint);
 
   const group = document.createElement('div');
   group.className = 'settings-group';
@@ -66,7 +59,7 @@ export function paintBlocked(content, ctx) {
     });
     group.appendChild(row);
   }
-  content.appendChild(group);
+  appendSection(content, `已屏蔽的主播（${list.length} 位）`, group);
   bindImageFallback(content);
 
   const footer = document.createElement('div');
@@ -89,5 +82,5 @@ export function paintBlocked(content, ctx) {
     repaint();
     toast('已解除全部屏蔽', 'success');
   });
-  content.appendChild(footer);
+  appendSection(content, '批量操作', footer);
 }

@@ -60,12 +60,11 @@
 | 分组容器 | `.settings-group` | `--card-bg` `--card-border` `--card-radius` `--card-shadow` |
 | 设置两栏 | `.settings-side` `.settings-pane` | `--card-*`（左右各一张卡片，各自滚动） |
 | 分组里的行 | `.setting-row` | `--row-divider` `--row-pad-x` `--row-pad-y` `--row-min-h` `--row-hover` |
-| 一级设置项 | `.settings-item` | `--card-*` `--row-hover`；行高 `--item-min-h` |
 | 工具卡 / 统计卡 | `.tool-card` `.stats-card` | `--card-*` `--card-gap` |
 | 信息表 | `.info-table` `.info-table > div` | `--card-*` `--row-divider` |
 | 列表行 | `.stats-row` `.anchor-card` `.follow-card` `.chat-follow-card` `.lan-peer` `.sc-history-item` | `--card-*` `--row-hover` |
 | **图卡**（首页/分类） | `.room-card` `.category-item` `.category-icon` | `--tile-bg` `--tile-border` `--tile-radius` `--tile-shadow` |
-| 皮肤卡片 | `.skin-card` | `--card-bg` `--card-radius` `--card-shadow` `--row-hover`；选中 `--accent` `--accent-soft` |
+| 皮肤色点 | `.skin-dot` | `--skin-dot-size` `--skin-dot-radius` `--skin-dot-ring`；颜色是运行时写入的主题色 |
 | 空状态 | `.empty-icon` | `--surface` `--dim` `--radius-xl` |
 | 分组间距 | `.settings-group-label` `.settings-group + .settings-group` | `--group-gap`（组与组）/ `--group-label-bottom`（标题与卡片）|
 

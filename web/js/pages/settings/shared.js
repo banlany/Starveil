@@ -195,6 +195,49 @@ export function switchRow({ id = '', title, desc = '', icon: iconName = '', tag 
   return row;
 }
 
+/// 单选行：标题（可带色点、描述与补充说明）在左、圆形标记在右。
+/// `locked` 为真时只做展示，不响应点击；`dot` 是标题前的标记 HTML（如皮肤的色点）。
+export function radioRow({ title, desc = '', meta = '', dot = '', checked = false, locked = false, onPick }) {
+  const row = document.createElement('div');
+  row.className = `setting-row${locked ? '' : ' clickable'}`;
+  row.setAttribute('role', 'radio');
+  row.setAttribute('aria-checked', String(Boolean(checked)));
+  row.innerHTML = `<div class="setting-info">
+    <div class="setting-title">${dot}${escapeHtml(title)}</div>
+    ${desc ? `<div class="setting-desc">${escapeHtml(desc)}</div>` : ''}
+    ${meta ? `<div class="setting-meta">${escapeHtml(meta)}</div>` : ''}
+  </div>`;
+  const control = document.createElement('div');
+  control.className = 'setting-control';
+  const mark = document.createElement('span');
+  mark.className = `radio${checked ? ' checked' : ''}`;
+  mark.innerHTML = icon('check', 15, 'radio-check');
+  control.appendChild(mark);
+  row.appendChild(control);
+  if (!locked) {
+    row.tabIndex = 0;
+    const pick = () => onPick?.();
+    row.addEventListener('click', pick);
+    row.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      pick();
+    });
+  }
+  return row;
+}
+
+/// 一组内容前面加一行组名：既说明这一组讲什么，也撑开与上一组的距离。
+/// 所有分区都用「组名 + 块 + 行」，块是 `.settings-group` 或 `.tool-card`。
+export function appendSection(content, label, node) {
+  const heading = document.createElement('div');
+  heading.className = 'settings-group-label';
+  heading.textContent = label;
+  content.appendChild(heading);
+  content.appendChild(node);
+  return node;
+}
+
 /// 规整为 `#rrggbb`，接受 `#RGB` / `#RRGGBB` / 无 `#`，无法识别时返回 null。
 export function normalizeHex(input) {
   const raw = String(input || '').trim().replace(/^#/, '');

@@ -53,59 +53,10 @@
   color: var(--dim);
 }
 
+/* 一级列表：分区标题 + 分组卡片，与二级页同一套组与行。 */
 .settings-list {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-}
-
-/* 一级设置项为独立圆角卡片。 */
-.settings-item {
-  min-height: var(--item-min-h);
-  display: flex;
-  align-items: center;
-  gap: 18px;
-  padding: 0 16px 0 14px;
-  color: var(--fg);
-  background: var(--card-bg);
-  border: var(--card-border);
-  border-radius: var(--card-radius);
-  box-shadow: var(--card-shadow);
-  font-size: 16px;
-  text-align: left;
-  transition: background var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease);
-}
-
-.settings-item:hover {
-  background: var(--row-hover);
-  border-color: var(--line-strong);
-}
-
-.settings-item .item-icon {
-  width: 28px;
-  display: flex;
-  justify-content: center;
-  color: var(--muted);
-}
-
-.settings-item .item-label {
-  flex: 1;
-  min-width: 0;
-}
-
-.settings-item .item-value {
-  color: var(--dim);
-  font-size: 12px;
-  margin-right: 4px;
-}
-
-.settings-item .chev {
-  color: var(--dim);
-  margin-right: 2px;
-}
-
-.settings-item.danger .item-label {
-  color: var(--danger);
 }
 
 /* ------------------------------------------------------------ 设置两栏 */
@@ -328,6 +279,14 @@
   max-width: 760px;
 }
 
+/* 单选行的补充说明：比描述再淡一档，放「皮肤包 · 基底 · 明暗支持」这类信息。 */
+.setting-meta {
+  margin-top: 2px;
+  color: var(--dim);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
 .setting-control {
   flex: none;
   display: flex;
@@ -396,80 +355,14 @@
   flex: none;
 }
 
-/* 皮肤选择：色点为皮肤标识色（来自 skins/registry.js）。 */
-
-.skin-picker {
-  padding: 14px 16px 16px;
-}
-
-.skin-grid {
-  display: grid;
-  /* 上限 380px：只有一套皮肤时也别拉成一整条横幅，卡片就该是卡片的样子。 */
-  grid-template-columns: repeat(auto-fill, minmax(250px, 380px));
-  gap: 10px;
-}
-
-.skin-card {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  padding: 14px 16px;
-  text-align: left;
-  color: var(--fg);
-  background: var(--card-bg);
-  border: 1px solid transparent;
-  border-radius: var(--card-radius);
-  box-shadow: var(--card-shadow);
-  transition: background var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease);
-}
-
-.skin-card:hover {
-  background: var(--row-hover);
-}
-
-.skin-card.is-active {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-}
+/* 皮肤选择：单选行标题前的色点，颜色来自 skins/registry.js。 */
 
 .skin-dot {
   width: var(--skin-dot-size);
   height: var(--skin-dot-size);
-  margin-top: 3px;
   border-radius: var(--skin-dot-radius);
   flex: none;
   box-shadow: var(--skin-dot-ring);
-}
-
-.skin-text {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.skin-text b {
-  font-size: 14.5px;
-  font-weight: 600;
-}
-
-.skin-text small {
-  color: var(--muted);
-  font-size: 12px;
-  line-height: 1.55;
-}
-
-.skin-text em {
-  font-style: normal;
-  color: var(--dim);
-  font-size: 11px;
-}
-
-.skin-check {
-  flex: none;
-  margin-top: 2px;
-  color: var(--accent);
 }
 
 .skin-picker-note {

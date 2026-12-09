@@ -24,6 +24,11 @@
   line-height: 1.7;
 }
 
+/* 只有一段话的卡片不留段后距，上下内边距才对称。 */
+.tool-card p:last-child {
+  margin-bottom: 0;
+}
+
 .tool-actions {
   display: flex;
   gap: 8px;

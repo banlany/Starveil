@@ -1,17 +1,16 @@
-import { api, btn, state, icon, PLATFORM_META, escapeHtml } from './shared.js';
+import { api, btn, state, icon, PLATFORM_META, escapeHtml, appendSection } from './shared.js';
 
 export function paintLink(content, ctx) {
   const card = document.createElement('div');
   card.className = 'tool-card';
   card.innerHTML = `
-    <h3>直播间链接解析</h3>
     <p>粘贴哔哩哔哩、斗鱼、虎牙的直播间链接，或直接输入房间号，解析后进入直播间。</p>
     <input class="input" id="link-input" placeholder="粘贴直播间链接或输入房间号" />
     <div class="tool-actions">
       ${btn({ label: '解析并进入', variant: 'primary', icon: 'link', iconSize: 16, id: 'link-go' })}
     </div>
     <div id="link-result" style="margin-top:14px"></div>`;
-  content.appendChild(card);
+  appendSection(content, '直播间链接', card);
   const input = card.querySelector('#link-input');
   const result = card.querySelector('#link-result');
   const go = async () => {

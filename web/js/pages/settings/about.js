@@ -17,6 +17,7 @@ import {
   LICENSE_LIBS,
   openSection,
   actionRow,
+  appendSection,
 } from './shared.js';
 import { openLogPanel } from './log.js';
 import { applyCustomTitlebar } from '../../titlebar.js';
@@ -29,14 +30,8 @@ export function paintAbout(content, ctx) {
     <h2>Starveil</h2>
     <p class="about-vision">把喜欢的直播，放在同一幕</p>
     <p>聚合直播客户端 · Tauri 2 + ${IS_MOBILE ? 'WebView' : 'WebView2'}</p>
-    <span class="about-version" id="about-version">${FALLBACK_VERSION}</span>
-    <div class="settings-group" style="margin-top:22px;text-align:left">
-      <div class="setting-row"><div class="setting-info"><div class="setting-title">协议层</div><div class="setting-desc">哔哩哔哩 / 斗鱼 / 虎牙（Rust live_core）</div></div></div>
-      <div class="setting-row"><div class="setting-info"><div class="setting-title">播放</div><div class="setting-desc">mpegts.js · FLV over MSE</div></div></div>
-      <div class="setting-row"><div class="setting-info"><div class="setting-title">界面</div><div class="setting-desc">HTML / CSS / ES Modules，无前端框架</div></div></div>
-      <div class="setting-row"><div class="setting-info"><div class="setting-title">致敬</div><div class="setting-desc">界面与交互参考 dart_simple_live（xiaoyaocz）</div></div></div>
-    </div>`;
-  content.appendChild(card);
+    <span class="about-version" id="about-version">${FALLBACK_VERSION}</span>`;
+  appendSection(content, '应用信息', card);
   // 连点版本号 7 次解锁实验开关。
   const versionLabel = card.querySelector('#about-version');
   let taps = 0;
@@ -80,6 +75,21 @@ export function paintAbout(content, ctx) {
       /* 保持兜底版本 */
     }
   })();
+  const stack = document.createElement('div');
+  stack.className = 'settings-group';
+  for (const [title, desc] of [
+    ['协议层', '哔哩哔哩 / 斗鱼 / 虎牙（Rust live_core）'],
+    ['播放', 'mpegts.js · FLV over MSE'],
+    ['界面', 'HTML / CSS / ES Modules，无前端框架'],
+    ['致敬', '界面与交互参考 dart_simple_live（xiaoyaocz）'],
+  ]) {
+    const row = document.createElement('div');
+    row.className = 'setting-row';
+    row.innerHTML = `<div class="setting-info"><div class="setting-title">${title}</div><div class="setting-desc">${desc}</div></div>`;
+    stack.appendChild(row);
+  }
+  appendSection(content, '技术栈', stack);
+
   const links = document.createElement('div');
   links.className = 'settings-group';
   for (const config of [
@@ -90,7 +100,7 @@ export function paintAbout(content, ctx) {
   ]) {
     links.appendChild(actionRow(config, ctx));
   }
-  content.appendChild(links);
+  appendSection(content, '源码与文档', links);
 
   // 免责声明、运行日志、重置设置都属于「应用」层面的杂项，收在这里。
   const maintenance = document.createElement('div');
@@ -116,7 +126,7 @@ export function paintAbout(content, ctx) {
   ]) {
     maintenance.appendChild(actionRow(config, ctx));
   }
-  content.appendChild(maintenance);
+  appendSection(content, '维护', maintenance);
 }
 
 /// 运行日志面板：查看最近 300 行、开关记录、切级别、复制 / 分享 / 打开目录、清空。
@@ -124,32 +134,27 @@ export function paintLicenses(content, ctx) {
   const intro = document.createElement('div');
   intro.className = 'tool-card';
   intro.innerHTML = `
-    <h3>授权说明</h3>
     <p>Starveil 本身以 GPL-3.0 发布。下面列出的是本项目依赖或移植的上游项目，
        各自的授权不因本项目而改变。</p>
     <div class="pill-note">${icon('info', 16)}<div>直播平台的取流与弹幕均为各站私有接口，
-      本项目没有从零逆向，协议实现移植自上表所列的开源项目。</div></div>`;
-  content.appendChild(intro);
+      本项目没有从零逆向，协议实现移植自下面所列的开源项目。</div></div>`;
+  appendSection(content, '授权说明', intro);
 
   const readmeGroup = document.createElement('div');
   readmeGroup.className = 'settings-group';
   readmeGroup.appendChild(actionRow({
     icon: 'github',
-    title: '完整声明',
-    desc: '仓库根目录的 THANKS.md（含素材与免责说明）',
+    title: 'THANKS.md',
+    desc: '仓库根目录的完整声明，含素材与免责说明',
     kind: 'external',
     onClick: () => api.openUrl(`${PROJECT_REPO}/blob/main/THANKS.md`),
   }, ctx));
-  content.appendChild(readmeGroup);
+  appendSection(content, '完整声明', readmeGroup);
 
   for (const [title, rows] of [
     ['协议层来源', LICENSE_UPSTREAM],
     ['开源库', LICENSE_LIBS],
   ]) {
-    const label = document.createElement('div');
-    label.className = 'settings-group-label';
-    label.textContent = title;
-    content.appendChild(label);
     const group = document.createElement('div');
     group.className = 'settings-group';
     for (const [name, license, purpose] of rows) {
@@ -163,32 +168,39 @@ export function paintLicenses(content, ctx) {
         <span class="item-value">${escapeHtml(license)}</span>`;
       group.appendChild(row);
     }
-    content.appendChild(group);
+    appendSection(content, title, group);
   }
 
   const assets = document.createElement('div');
   assets.className = 'tool-card';
   assets.innerHTML = `
-    <h3>素材、商标与签名脚本</h3>
     <p>「哔哩哔哩」「斗鱼」「虎牙」「抖音」「快手」等名称与图标是各公司的商标，
        本项目仅用于指示所对接的平台，与各公司无隶属或合作关系。</p>
     <p>抖音游戏分类的封面素材来自 dart_simple_live 的 DouyinGameArtwork，
        原始来源含 App Store / Steam / FLATICON 等，<b>仅限非商业使用</b>，不并入 GPL-3.0 授权。</p>
     <p>抖音取流所需的 a_bogus 签名脚本沿用 dart 版内置内容，
        原作者声明为「仅供学习交流，禁止商业与违法用途」，著作权归原作者所有。</p>`;
-  content.appendChild(assets);
+  appendSection(content, '素材、商标与签名脚本', assets);
 }
 
 export function paintDisclaimer(content, ctx, repaint) {
-  const card = document.createElement('div');
-  card.className = 'tool-card';
-  card.innerHTML = `
-    <h3>免责声明</h3>
-    <p>本应用仅用于学习与技术研究，所有直播内容、弹幕与商标均归各平台及主播所有。应用不提供任何直播源，也不对内容的合法性、准确性作任何保证。</p>
-    <p>请遵守所在地区的法律法规以及各直播平台的服务条款。因使用本应用产生的任何纠纷或损失，开发者不承担责任。</p>
+  const scope = document.createElement('div');
+  scope.className = 'tool-card';
+  scope.innerHTML = `<p>本应用仅用于学习与技术研究，所有直播内容、弹幕与商标均归各平台及主播所有。应用不提供任何直播源，也不对内容的合法性、准确性作任何保证。</p>`;
+  appendSection(content, '内容归属', scope);
+
+  const duty = document.createElement('div');
+  duty.className = 'tool-card';
+  duty.innerHTML = `<p>请遵守所在地区的法律法规以及各直播平台的服务条款。因使用本应用产生的任何纠纷或损失，开发者不承担责任。</p>`;
+  appendSection(content, '使用与责任', duty);
+
+  const takedown = document.createElement('div');
+  takedown.className = 'tool-card';
+  takedown.innerHTML = `
     <p>如果你不希望自己的直播间被展示，请通过平台渠道联系下架；本应用不存储、不转播任何视频内容。</p>
     <div class="pill-note">${icon('shield', 16)}<div>继续使用即表示你已阅读并同意上述说明。</div></div>`;
-  content.appendChild(card);
+  appendSection(content, '下架与联系', takedown);
+
   const group = document.createElement('div');
   group.className = 'settings-group';
   group.appendChild(actionRow({
@@ -204,5 +216,5 @@ export function paintDisclaimer(content, ctx, repaint) {
       repaint();
     },
   }, ctx, repaint));
-  content.appendChild(group);
+  appendSection(content, '确认状态', group);
 }

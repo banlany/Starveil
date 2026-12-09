@@ -35,9 +35,9 @@ export const OVERRIDE_KEYS = new Set(ITEMS.keys());
 
 /// 界面密度三档写入的预设值；未列出的档位用皮肤自带值。
 export const DENSITY_PRESETS = {
-  compact: { '--row-min-h': '52px', '--row-pad-y': '8px', '--item-min-h': '49px' },
+  compact: { '--row-min-h': '52px', '--row-pad-y': '8px' },
   comfortable: {},
-  relaxed: { '--row-min-h': '68px', '--item-min-h': '64px' },
+  relaxed: { '--row-min-h': '68px' },
 };
 
 /// 数值 + 单位。
