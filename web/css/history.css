@@ -41,6 +41,11 @@
   margin-bottom: 12px;
 }
 
+/* 设备筛选与下方统计卡片之间留出与分段组一致的间距。 */
+.history-stats > .filter-bar {
+  margin-bottom: 12px;
+}
+
 .stats-summary {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));

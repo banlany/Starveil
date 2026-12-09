@@ -701,6 +701,13 @@ textarea.input {
   border-radius: var(--radius-lg);
   background: var(--surface-menu);
   box-shadow: var(--card-shadow);
+  animation: menu-in var(--dur-fast) var(--ease);
+}
+
+/* 收起时与浮层菜单同一条退场动画，走完由 JS 摘掉节点。 */
+.filter-panel.closing {
+  pointer-events: none;
+  animation: menu-out var(--dur-fast) var(--ease) forwards;
 }
 
 .filter-group-title {

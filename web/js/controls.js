@@ -201,6 +201,9 @@ export function filterPanel({ groups = [], onChange, placeholder = '全部', lab
 
   let data = normalize(groups);
   let panel = null;
+  // 正在播退场动画的节点：这段时间里重开要先把旧的摘掉。
+  let closingNode = null;
+  let closeTimer = 0;
 
   function normalize(list) {
     return list.map((group) => ({
@@ -362,6 +365,11 @@ export function filterPanel({ groups = [], onChange, placeholder = '全部', lab
 
   function place() {
     if (!panel) return;
+    // 触发器已经离开文档（换页或重画整块内容），面板跟着收起。
+    if (!trigger.isConnected) {
+      close();
+      return;
+    }
     const rect = trigger.getBoundingClientRect();
     const vw = document.documentElement.clientWidth;
     const vh = document.documentElement.clientHeight;
@@ -390,6 +398,11 @@ export function filterPanel({ groups = [], onChange, placeholder = '全部', lab
 
   function open() {
     if (panel) return;
+    if (closingNode) {
+      clearTimeout(closeTimer);
+      closingNode.remove();
+      closingNode = null;
+    }
     panel = buildPanel();
     document.body.appendChild(panel);
     refreshPanel();
@@ -404,7 +417,7 @@ export function filterPanel({ groups = [], onChange, placeholder = '全部', lab
 
   function close() {
     if (!panel) return;
-    panel.remove();
+    const node = panel;
     panel = null;
     trigger.setAttribute('aria-expanded', 'false');
     bar.classList.remove('open');
@@ -412,6 +425,15 @@ export function filterPanel({ groups = [], onChange, placeholder = '全部', lab
     document.removeEventListener('keydown', onKey, true);
     window.removeEventListener('resize', place);
     window.removeEventListener('scroll', onScroll, true);
+    // 退场与浮层菜单同一条动画，动画走完再摘掉节点。
+    node.classList.add('closing');
+    closingNode = node;
+    const wait = (parseFloat(getComputedStyle(node).animationDuration) || 0) * 1000 + 20;
+    clearTimeout(closeTimer);
+    closeTimer = setTimeout(() => {
+      node.remove();
+      if (closingNode === node) closingNode = null;
+    }, wait);
   }
 
   trigger.addEventListener('click', () => (panel ? close() : open()));
@@ -420,7 +442,17 @@ export function filterPanel({ groups = [], onChange, placeholder = '全部', lab
   requestAnimationFrame(() => {
     fit();
   });
-  const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(() => fit()) : null;
+  const observer =
+    typeof ResizeObserver === 'function'
+      ? new ResizeObserver(() => {
+          // 触发器被摘掉（换页、整块重画），面板不能留在屏幕上。
+          if (!trigger.isConnected) {
+            close();
+            return;
+          }
+          fit();
+        })
+      : null;
   observer?.observe(trigger);
   document.fonts?.ready.then(fit).catch(() => {});
 

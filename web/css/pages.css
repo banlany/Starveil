@@ -316,7 +316,8 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  flex-wrap: wrap;
+  /* 单行：筛选框按剩余宽度收缩，右侧计数始终留在同一行。 */
+  flex-wrap: nowrap;
 }
 
 .follow-label {
@@ -329,7 +330,6 @@
 .follow-tag-filter {
   flex: 0 1 auto;
   min-width: 0;
-  max-width: 100%;
 }
 
 .follow-filters {
@@ -349,8 +349,10 @@
 
 .follow-count {
   margin-left: auto;
+  flex: none;
   color: var(--dim);
   font-size: 12px;
+  white-space: nowrap;
 }
 
 /* 关注页顶部的常驻搜索框 */

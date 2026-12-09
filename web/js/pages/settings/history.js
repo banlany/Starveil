@@ -102,11 +102,14 @@ export function paintHistory(content, ctx) {
 
   // 设备筛选面板只建一次：点选设备时重画统计内容，触发器不跟着重建。
   let deviceFilter = null;
+  // 当前这次渲染的容器：换时间范围会整块重画，回调必须画到新容器里。
+  let statsHost = null;
 
   function paintStats(toolbar) {
     const box = document.createElement('div');
     box.className = 'history-stats';
     content.appendChild(box);
+    statsHost = { toolbar, box };
     drawStats(toolbar, box);
   }
 
@@ -149,7 +152,7 @@ export function paintHistory(content, ctx) {
         groups: [],
         onChange: (value) => {
           deviceIds = value.device || [];
-          drawStats(toolbar, box);
+          if (statsHost) drawStats(statsHost.toolbar, statsHost.box);
         },
       });
     }
