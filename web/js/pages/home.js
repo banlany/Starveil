@@ -1,9 +1,9 @@
 // 首页：平台热门推荐，分页加载；追加时只插入新卡片，不重建网格。
 import { api } from '../api.js';
-import { filterBlocked } from '../blocked.js';
 import { icon, PLATFORM_META } from '../icons.js';
+import { createRoomFeed } from '../room-feed.js';
 import { homeSlot, state } from '../store.js';
-import { emptyState, loadMore, roomCard, skeletonGrid, spinner } from '../ui.js';
+import { skeletonGrid } from '../ui.js';
 
 // 后端错误常带完整 URL 与多层前缀，状态行只留前两段，够定位又不撑破版面；
 // 完整原文留给 title 与日志。
@@ -48,132 +48,57 @@ export function renderHome(ctx) {
       : `${PLATFORM_META[slot.platform]?.name || ''} 热门直播`;
     retry.hidden = !failed;
   };
-  retry.addEventListener('click', () => load(slot.items.length === 0));
   paintStatus();
-
-  let grid = null;
-  let skeleton = null;
-
-  const openRoom = (room) => ctx.openRoom(room.platform || slot.platform, room.room_id);
-
-  function makeGrid() {
-    if (!grid) {
-      grid = document.createElement('div');
-      grid.className = 'room-grid';
-      body.insertBefore(grid, tail);
-    }
-    return grid;
-  }
-
-  function appendRooms(rooms) {
-    // 屏蔽只影响列表展示：数据槽里仍留着原条目，解除屏蔽后重新进页面就能回来。
-    const visible = filterBlocked(rooms, slot.platform);
-    // 网格先建出来：整页都被屏蔽时也不会只剩一片空白，尾部提示才有地方可挂。
-    const target = makeGrid();
-    if (!visible.length) return;
-    const fragment = document.createDocumentFragment();
-    for (const room of visible) {
-      fragment.appendChild(roomCard(room, { onOpen: openRoom, block: true }));
-    }
-    target.appendChild(fragment);
-  }
-
-  if (!slot.items.length && !slot.loading) {
-    slot.page = 0;
-    slot.done = false;
-  }
 
   const tail = document.createElement('div');
   tail.className = 'home-tail';
-  body.appendChild(tail);
 
-  if (slot.items.length) {
-    appendRooms(slot.items);
-  } else {
-    skeleton = skeletonGrid(14);
-    body.insertBefore(skeleton, tail);
-  }
-
-  /// 网格里还剩几张卡：用来区分「加载到底」和「这一批全被屏蔽」。
-  const shownCount = () => grid?.children.length || 0;
-
-  function renderTail() {
-    tail.innerHTML = '';
-    paintStatus();
-    if (slot.loading) {
-      tail.appendChild(spinner(slot.page > 0 ? '正在加载更多…' : '正在加载热门直播…'));
-    } else if (slot.error) {
-      // 失败信息在顶部状态行，这里不再重复；占位卡片保留，版面不塌。
-    } else if (slot.items.length && !shownCount()) {
-      // 这一批全被屏蔽：光留一个「加载更多」容易被当成列表坏了，给条出口。
-      tail.appendChild(
-        emptyState({
-          iconName: 'ban',
-          title: '这一批主播都被屏蔽了',
-          text: '继续加载其它直播间，或到屏蔽设置里解除。',
-          actionLabel: '屏蔽设置',
-          onAction: () => ctx.go('settings', { section: 'blocked' }),
-          compact: true,
-        })
-      );
-    } else if (slot.done || state.settings.home.showMore === false) {
-      const end = document.createElement('div');
-      end.className = 'list-end';
-      end.textContent = slot.items.length
-        ? state.settings.home.showMore === false
-          ? '已关闭自动加载更多 · 点上方刷新重新拉取'
-          : '已经到底了 · 下拉刷新看看新的直播'
-        : '';
-      tail.appendChild(end);
-    } else if (slot.items.length) {
-      const more = loadMore('加载更多');
-      more.addEventListener('click', () => load(false));
-      tail.appendChild(more);
-    }
-  }
-
-  async function load(reset) {
-    if (slot.loading) return;
-    // 每次请求都先清掉上一次的失败状态，成功后才不会留着红灯。
-    slot.error = '';
-    if (reset) {
-      slot.page = 0;
-      slot.done = false;
-      slot.items = [];
+  const feed = createRoomFeed({
+    body,
+    tail,
+    slot,
+    platform: () => slot.platform,
+    fetchPage: (nextPage) => api.recommend(slot.platform, nextPage),
+    onOpen: (room) => ctx.openRoom(room.platform || slot.platform, room.room_id),
+    skeleton: () => skeletonGrid(14),
+    // 本页没有新条目才算到底（抖音每页只有十几条）。
+    doneWhen: ({ fresh, nextPage }) =>
+      state.settings.home.showMore === false || fresh.length === 0 || nextPage >= 12,
+    // 关掉「加载更多」后即使数据槽还是旧的，也不再给按钮。
+    isDone: () => slot.done || state.settings.home.showMore === false,
+    isStale: () => disposed,
+    onPaint: paintStatus,
+    onReset: () => {
       slot.loadedAt = 0;
-      grid = null;
-      skeleton = skeletonGrid(14);
-      body.replaceChildren(skeleton, tail);
-    }
-    slot.loading = true;
-    renderTail();
-    const platform = slot.platform;
-    const nextPage = slot.page + 1;
-    try {
-      const items = await api.recommend(platform, nextPage);
-      if (disposed) return;
-      const seen = new Set(slot.items.map((room) => room.room_id));
-      const fresh = items
-        .filter((room) => !seen.has(room.room_id))
-        .map((room) => ({ ...room, platform }));
-      if (skeleton) {
-        skeleton.remove();
-        skeleton = null;
-      }
-      appendRooms(fresh);
-      slot.items.push(...fresh);
-      slot.page = nextPage;
+    },
+    onLoaded: () => {
       slot.loadedAt = Date.now();
-      // 本页没有新条目才算到底（抖音每页只有十几条）。
-      slot.done =
-        state.settings.home.showMore === false || fresh.length === 0 || nextPage >= 12;
-    } catch (error) {
-      slot.error = `加载失败：${String(error)}`;
-    } finally {
-      slot.loading = false;
-      renderTail();
-    }
-  }
+    },
+    // 失败信息只在顶栏状态行出现，不在页脚重复。
+    errorInTail: false,
+    formatError: (error) => `加载失败：${String(error)}`,
+    texts: {
+      loadingFirst: '正在加载热门直播…',
+      loadingMore: '正在加载更多…',
+      empty: null,
+      blocked: {
+        iconName: 'ban',
+        title: '这一批主播都被屏蔽了',
+        text: '继续加载其它直播间，或到屏蔽设置里解除。',
+        actionLabel: '屏蔽设置',
+        onAction: () => ctx.go('settings', { section: 'blocked' }),
+        compact: true,
+      },
+      done: () =>
+        state.settings.home.showMore === false
+          ? '已关闭自动加载更多 · 点上方刷新重新拉取'
+          : '已经到底了 · 下拉刷新看看新的直播',
+      more: '加载更多',
+    },
+  });
+
+  const load = (reset) => feed.load(reset);
+  retry.addEventListener('click', () => load(slot.items.length === 0));
 
   /// 数据放久了换一批：首次渲染与切回这个页面时都检查一次。
   const refreshIfStale = () => {
@@ -185,7 +110,6 @@ export function renderHome(ctx) {
   if (!slot.items.length) {
     load(false);
   } else {
-    renderTail();
     refreshIfStale();
   }
 
