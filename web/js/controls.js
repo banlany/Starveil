@@ -243,7 +243,7 @@ export function filterPanel({ groups = [], onChange, placeholder = '全部', lab
     for (const { item } of list) {
       const token = document.createElement('span');
       token.className = 'filter-token';
-      token.textContent = item.label;
+      token.innerHTML = `<span class="filter-token-text">${escapeHtml(item.label)}</span>`;
       tokensBox.appendChild(token);
     }
     tokensBox.appendChild(more);
@@ -366,10 +366,9 @@ export function filterPanel({ groups = [], onChange, placeholder = '全部', lab
     const rect = trigger.getBoundingClientRect();
     const vw = document.documentElement.clientWidth;
     const vh = document.documentElement.clientHeight;
-    const narrow = vw < 560;
-    const width = narrow ? vw - 24 : Math.min(360, Math.max(rect.width, 280));
-    panel.style.width = `${width}px`;
-    panel.style.left = `${narrow ? 12 : Math.max(12, Math.min(rect.left, vw - width - 12))}px`;
+    // 宽度由内容决定，只保证不超出视口。
+    const width = panel.getBoundingClientRect().width;
+    panel.style.left = `${Math.max(12, Math.min(rect.left, vw - width - 12))}px`;
     panel.style.top = `${rect.bottom + 6}px`;
     panel.style.maxHeight = `${Math.max(200, vh - rect.bottom - 24)}px`;
   }

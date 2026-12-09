@@ -611,14 +611,17 @@ textarea.input {
 /* 多选筛选：触发器一行显示已选标记，放不下的折算成 +N；面板按组复选。 */
 
 .filter-bar {
-  flex: 1 1 0;
+  flex: 0 1 auto;
+  width: fit-content;
+  max-width: min(100%, 240px);
   min-width: 0;
   display: flex;
 }
 
 .filter-trigger {
-  flex: 1;
+  flex: 0 1 auto;
   min-width: 0;
+  max-width: 100%;
   height: 34px;
   padding: 0 8px 0 10px;
   border-radius: var(--btn-radius);
@@ -651,6 +654,7 @@ textarea.input {
 
 .filter-token {
   flex: none;
+  max-width: 100%;
   height: 22px;
   padding: 0 8px;
   border-radius: var(--radius-xs);
@@ -659,6 +663,14 @@ textarea.input {
   font-size: 12px;
   display: inline-flex;
   align-items: center;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.filter-token-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
@@ -681,6 +693,8 @@ textarea.input {
   position: fixed;
   z-index: 3100;
   box-sizing: border-box;
+  width: max-content;
+  max-width: min(240px, calc(100vw - 24px));
   padding: 8px;
   overflow: auto;
   border: 1px solid var(--line-strong);
@@ -690,27 +704,31 @@ textarea.input {
 }
 
 .filter-group-title {
-  padding: 2px 8px 6px;
+  padding: 2px 4px 6px;
   font-size: 11px;
   color: var(--dim);
 }
 
+/* 横排优先：条目按宽度依次向右排，排满换行；条目过长时省略号收尾。 */
 .filter-group-items {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 2px;
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 10px;
+  row-gap: 2px;
 }
 
 .filter-item {
   display: flex;
+  flex: 0 1 auto;
   align-items: center;
-  gap: 7px;
+  gap: 4px;
   height: 30px;
-  padding: 0 8px;
+  padding: 0 4px;
   border-radius: var(--radius-2xs);
   font-size: 12px;
   color: var(--muted);
   text-align: left;
+  min-width: 0;
 }
 
 .filter-item:hover {
@@ -723,8 +741,8 @@ textarea.input {
 }
 
 .filter-check {
-  width: 15px;
-  height: 15px;
+  width: 14px;
+  height: 14px;
   flex: none;
   display: inline-flex;
   align-items: center;

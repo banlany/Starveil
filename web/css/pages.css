@@ -325,8 +325,13 @@
   min-width: 28px;
 }
 
-/* 标签与筛选各占行内剩余宽度，分段组按这份宽度折叠。 */
-.follow-tag-filter,
+/* 筛选按内容宽度，状态分段组占行内剩余宽度、按这份宽度折叠。 */
+.follow-tag-filter {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+}
+
 .follow-filters {
   flex: 1 1 0;
   min-width: 0;
