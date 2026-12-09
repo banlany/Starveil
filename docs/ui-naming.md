@@ -178,7 +178,9 @@
 | Platform Icon | 平台图标 | `platformIcon()` | |
 | Switch | 开关 | `.switch` | |
 | Button | 按钮 | `btn()` / `.btn` | 统一出口：`variant` 取 primary / ghost，`small` 小号，`danger` 危险动作，`nav` 去描边，其余属性走 `attrs` |
-| Segmented Group | 分段筛选 | `segGroup()` / `.seg` / `.seg-item` | 关注页标签与取值、记录页视图与设备、同步页推送形式、登录与 SC 页签；多选时点段切换选中，`arrow` 只画折叠箭头 |
+| Segmented Group | 分段筛选 | `segGroup()` / `.seg` / `.seg-item` | 关注页直播状态、记录页视图与时间范围、账号页平台、同步页推送形式、登录与 SC 页签；多选时点段切换选中，`arrow` 只画折叠箭头 |
+| Filter Trigger | 筛选触发器 | `.filter-trigger` | 一行显示已选项，放不下的收成 `+N`；点开是 Filter Panel |
+| Filter Panel | 筛选面板 | `filterPanel()`，`.filter-panel` | 分组多选，组内取并集、组间取交集；底部「已选 N 项 / 清空 / 完成」 |
 | Radio Group | 单选组 | `.radio` | 文字在左、标记在右；默认皮肤在选中行末出主题色对号，其余皮肤出圆点 |
 | Stepper | 步进器 | `.stepper` + `.stepper-btn` + `.stepper-value` | 可填值变体为 `.stepper stepper-input` + `.stepper-field` |
 | Picker Row | 选项行 | `.select-btn.small.chat-setting-select` | 点开是 Choice Menu |

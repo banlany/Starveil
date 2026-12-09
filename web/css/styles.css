@@ -608,6 +608,181 @@ textarea.input {
   transform: rotate(180deg);
 }
 
+/* 多选筛选：触发器一行显示已选标记，放不下的折算成 +N；面板按组复选。 */
+
+.filter-bar {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+}
+
+.filter-trigger {
+  flex: 1;
+  min-width: 0;
+  height: 34px;
+  padding: 0 8px 0 10px;
+  border-radius: var(--btn-radius);
+  border: var(--btn-line, 1px solid var(--line-strong));
+  background: var(--surface-2);
+  color: var(--dim);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  text-align: left;
+}
+
+.filter-trigger:hover {
+  color: var(--muted);
+}
+
+.filter-bar.open .filter-trigger {
+  border-color: var(--accent);
+}
+
+.filter-tokens {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow: hidden;
+}
+
+.filter-token {
+  flex: none;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: var(--radius-xs);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 12px;
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+}
+
+.filter-token-more {
+  padding: 0 6px;
+  background: var(--surface-3);
+  color: var(--muted);
+}
+
+.filter-token-more[hidden] {
+  display: none;
+}
+
+.filter-placeholder {
+  font-size: 12px;
+  color: var(--dim);
+}
+
+.filter-panel {
+  position: fixed;
+  z-index: 3100;
+  box-sizing: border-box;
+  padding: 8px;
+  overflow: auto;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface-menu);
+  box-shadow: var(--card-shadow);
+}
+
+.filter-group-title {
+  padding: 2px 8px 6px;
+  font-size: 11px;
+  color: var(--dim);
+}
+
+.filter-group-items {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px;
+}
+
+.filter-item {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: var(--radius-2xs);
+  font-size: 12px;
+  color: var(--muted);
+  text-align: left;
+}
+
+.filter-item:hover {
+  background: var(--surface-2);
+  color: var(--fg);
+}
+
+.filter-item.on {
+  color: var(--fg);
+}
+
+.filter-check {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px solid var(--line-strong);
+  border-radius: var(--radius-2xs);
+  color: transparent;
+}
+
+.filter-item.on .filter-check {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-on);
+}
+
+.filter-item-label {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.filter-sep {
+  height: 1px;
+  margin: 8px 0;
+  background: var(--line);
+}
+
+.filter-foot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 4px 2px;
+}
+
+.filter-count {
+  font-size: 12px;
+  color: var(--dim);
+}
+
+.filter-link {
+  padding: 0 4px;
+  font-size: 12px;
+  color: var(--dim);
+}
+
+.filter-link:hover {
+  color: var(--fg);
+}
+
+.filter-done {
+  height: 26px;
+  padding: 0 12px;
+  border-radius: var(--btn-small-radius);
+  background: var(--accent);
+  color: var(--accent-on);
+  font-size: 12px;
+}
+
 .seg.small .seg-item,
 .seg.small .seg-more {
   height: var(--seg-small-h);

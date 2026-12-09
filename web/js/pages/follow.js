@@ -19,7 +19,7 @@ import { importData } from '../sync/bundle.js';
 import { refreshFollowStatus as pullFollowStatus } from '../follow-refresh.js';
 import { IS_MOBILE } from '../platform.js';
 import { avatarHtml, bindImageFallback, confirmDialog, emptyState, escapeHtml, loadMore, openMenu, openModal, promptDialog, saveJsonFile, toast } from '../ui.js';
-import { segGroup } from '../controls.js';
+import { filterPanel, segGroup } from '../controls.js';
 
 /// 自动刷新防循环标记：仅本页触发的重建跳过自动刷新。
 let skipAutoRefreshOnce = false;
@@ -98,13 +98,12 @@ export function renderFollow(ctx) {
     </header>
     <div class="follow-toolbar">
       <div class="follow-row">
-        <span class="follow-label">标签</span>
+        <span class="follow-label">筛选</span>
         <div class="follow-tag-filter" id="follow-tags"></div>
         <span class="follow-count" id="follow-count">${follows.length} 位主播</span>
       </div>
       <div class="follow-row">
-        <span class="follow-label">筛选</span>
-        <button class="select-btn" id="follow-mode" aria-haspopup="menu"></button>
+        <span class="follow-label">状态</span>
         <div class="follow-filters" id="follow-filters"></div>
       </div>
     </div>
@@ -113,50 +112,55 @@ export function renderFollow(ctx) {
 
   const tagsBox = page.querySelector('#follow-tags');
   const filtersBox = page.querySelector('#follow-filters');
-  const modeButton = page.querySelector('#follow-mode');
   const body = page.querySelector('#follow-body');
   const searchInput = page.querySelector('#follow-search-input');
 
-  function renderTags() {
-    // 标签被删除后，筛选条件里对应的项一并摘掉。
+  // 筛选面板只建一次：面板开着时点选要重画列表，触发器不能跟着重建。
+  const tagFilter = filterPanel({
+    label: '筛选平台与标签',
+    placeholder: '全部',
+    groups: [],
+    onChange: (value) => {
+      state.followFilter.platforms = value.platform || [];
+      state.followFilter.tags = value.tag || [];
+      renderCards();
+    },
+  });
+  tagsBox.replaceChildren(tagFilter);
+
+  /// 平台与标签两组：平台只列关注里出现过的，标签来自标签表。
+  function syncFilter() {
     state.followFilter.tags = state.followFilter.tags.filter((tag) => tags.includes(tag));
-    tagsBox.replaceChildren(
-      segGroup({
-        label: '关注标签',
-        multi: true,
-        arrow: true,
-        active: state.followFilter.tags,
-        items: [{ value: 'all', label: '全部' }, ...tags.map((tag) => ({ value: tag, label: tag }))],
-        onPick: (list) => {
-          state.followFilter.tags = list;
-          renderAll();
-        },
-      })
-    );
+    state.followFilter.platforms = state.followFilter.platforms.filter((platform) => platforms.includes(platform));
+    tagFilter.update([
+      {
+        key: 'platform',
+        label: '平台',
+        items: platforms.map((platform) => ({ value: platform, label: PLATFORM_META[platform]?.short || platform })),
+        selected: state.followFilter.platforms,
+      },
+      {
+        key: 'tag',
+        label: '标签',
+        items: tags.map((tag) => ({ value: tag, label: tag })),
+        selected: state.followFilter.tags,
+      },
+    ]);
   }
 
   function renderFilters() {
-    const byStatus = state.followFilter.mode === 'status';
-    modeButton.innerHTML = `<span>${byStatus ? '按状态' : '按平台'}</span>${icon('chevronDown', 14)}`;
-    const items = byStatus
-      ? [
+    filtersBox.replaceChildren(
+      segGroup({
+        label: '直播状态',
+        active: state.followFilter.status,
+        items: [
           { value: 'all', label: '全部' },
           { value: 'live', label: '直播中' },
           { value: 'offline', label: '未开播' },
-        ]
-      : [
-          { value: 'all', label: '全部' },
-          ...platforms.map((platform) => ({ value: platform, label: PLATFORM_META[platform]?.short || platform })),
-        ];
-    filtersBox.replaceChildren(
-      segGroup({
-        label: '筛选条件',
-        active: byStatus ? state.followFilter.status : state.followFilter.platform,
-        items,
+        ],
         onPick: (value) => {
-          if (byStatus) state.followFilter.status = value;
-          else state.followFilter.platform = value;
-          renderAll();
+          state.followFilter.status = value;
+          renderCards();
         },
       })
     );
@@ -206,12 +210,10 @@ export function renderFollow(ctx) {
     return sortFollows(follows.filter((item) => {
       const pickedTags = state.followFilter.tags;
       if (pickedTags.length && !pickedTags.some((tag) => followTagsOf(item).includes(tag))) return false;
-      if (state.followFilter.mode === 'status') {
-        if (state.followFilter.status === 'live' && !item.live) return false;
-        if (state.followFilter.status === 'offline' && item.live) return false;
-      } else if (state.followFilter.platform !== 'all' && item.platform !== state.followFilter.platform) {
-        return false;
-      }
+      const pickedPlatforms = state.followFilter.platforms;
+      if (pickedPlatforms.length && !pickedPlatforms.includes(item.platform)) return false;
+      if (state.followFilter.status === 'live' && !item.live) return false;
+      if (state.followFilter.status === 'offline' && item.live) return false;
       // 搜索走同一条筛选链，计数与最终结果一致。
       if (keyword) {
         const haystack = `${item.user_name || ''} ${item.title || ''} ${item.room_id || ''}`.toLowerCase();
@@ -227,14 +229,9 @@ export function renderFollow(ctx) {
     if (!box) return;
     const filter = state.followFilter;
     let label = '位主播';
-    if (filter.mode === 'status') {
-      if (filter.status === 'live') label = '位直播中';
-      else if (filter.status === 'offline') label = '位未开播';
-    } else if (filter.platform !== 'all') {
-      label = `位 · ${PLATFORM_META[filter.platform]?.short || filter.platform}`;
-    } else if (filter.tags.length) {
-      label = `位 · ${filter.tags.length} 个标签`;
-    }
+    if (filter.status === 'live') label = '位直播中';
+    else if (filter.status === 'offline') label = '位未开播';
+    else if (filter.platforms.length || filter.tags.length) label = '位 · 已筛选';
     // 有搜索条件时额外说明这是搜出来的数量。
     const keyword = String(filter.keyword || '').trim();
     box.textContent = keyword ? `${list.length} 位 · 搜索「${keyword}」` : `${list.length} ${label}`;
@@ -385,21 +382,10 @@ export function renderFollow(ctx) {
   }
 
   function renderAll() {
-    renderTags();
+    syncFilter();
     renderFilters();
     renderCards();
   }
-
-  modeButton.addEventListener('click', () => {
-    const pick = (mode) => () => {
-      state.followFilter.mode = mode;
-      renderAll();
-    };
-    openMenu(modeButton, [
-      { label: '按状态', active: state.followFilter.mode === 'status', onClick: pick('status') },
-      { label: '按平台', active: state.followFilter.mode === 'platform', onClick: pick('platform') },
-    ]);
-  });
 
   page.querySelector('#follow-view').addEventListener('click', () => {
     state.followView = state.followView === 'grid' ? 'list' : 'grid';

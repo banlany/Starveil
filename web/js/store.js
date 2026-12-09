@@ -227,7 +227,7 @@ export const state = {
   search: { keyword: '', mode: 'room', platform: 'all', results: [], anchors: [], loading: false, error: '', recent: loadSearch() },
   room: null,
   // 关注页筛选条件：标签 + 状态/平台 + 关键词。
-  followFilter: { mode: 'status', status: 'all', platform: 'all', tags: [], keyword: '' },
+  followFilter: { status: 'all', platforms: [], tags: [], keyword: '' },
   followView: 'grid',
   // 分类页视图：favorites 书签 / platform 平台分类树。
   categoryView: 'favorites',

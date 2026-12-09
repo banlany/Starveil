@@ -19,7 +19,7 @@ import {
   formatWatchTime,
   statsDevices,
 } from './shared.js';
-import { segGroup } from '../../controls.js';
+import { filterPanel, segGroup } from '../../controls.js';
 
 export function paintHistory(content, ctx) {
   // 观看记录页两个视图：原始记录与统计，共用同一份数据源。
@@ -100,7 +100,19 @@ export function paintHistory(content, ctx) {
     }
   }
 
+  // 设备筛选面板只建一次：点选设备时重画统计内容，触发器不跟着重建。
+  let deviceFilter = null;
+
   function paintStats(toolbar) {
+    const box = document.createElement('div');
+    box.className = 'history-stats';
+    content.appendChild(box);
+    drawStats(toolbar, box);
+  }
+
+  function drawStats(toolbar, box) {
+    toolbar.querySelector('.history-actions')?.remove();
+    box.replaceChildren();
     const devices = statsDevices(range);
     // 统计被清空后，筛选项里已经不存在的设备要收回来。
     deviceIds = deviceIds.filter((id) => devices.some((item) => item.id === id));
@@ -117,7 +129,7 @@ export function paintHistory(content, ctx) {
       });
       toolbar.appendChild(actions);
     }
-    content.appendChild(
+    box.appendChild(
       segGroup({
         label: '统计范围',
         className: 'history-seg',
@@ -129,27 +141,30 @@ export function paintHistory(content, ctx) {
         },
       })
     );
-    // 设备筛选：与关注页标签栏同一套多选，可同时看几台设备。
-    content.appendChild(
-      segGroup({
-        label: '统计设备',
-        className: 'history-seg',
-        multi: true,
-        arrow: true,
-        active: deviceIds,
-        items: [
-          { value: 'all', label: '全部设备' },
-          ...devices.map((item) => ({ value: item.id, label: item.name })),
-        ],
-        onPick: (list) => {
-          deviceIds = list;
-          paint();
+    // 设备筛选：与关注页同一套多选面板，可同时看几台设备的合计。
+    if (!deviceFilter) {
+      deviceFilter = filterPanel({
+        label: '筛选设备',
+        placeholder: '全部设备',
+        groups: [],
+        onChange: (value) => {
+          deviceIds = value.device || [];
+          drawStats(toolbar, box);
         },
-      })
-    );
+      });
+    }
+    box.appendChild(deviceFilter);
+    deviceFilter.update([
+      {
+        key: 'device',
+        label: '设备',
+        items: devices.map((item) => ({ value: item.id, label: item.name })),
+        selected: deviceIds,
+      },
+    ]);
 
     if (!data.rooms.length) {
-      content.appendChild(
+      box.appendChild(
         emptyState({
           iconName: 'timer',
           title: '这个时间段还没有观看数据',
@@ -168,12 +183,12 @@ export function paintHistory(content, ctx) {
       <div class="stats-card"><span>观看次数</span><strong>${formatCount(data.totalVisits)} 次</strong></div>
       <div class="stats-card"><span>主播数</span><strong>${data.rooms.length} 位</strong></div>
       <div class="stats-card"><span>日均</span><strong>${formatWatchTime(data.activeDays ? data.totalMs / data.activeDays : 0)}</strong></div>`;
-    content.appendChild(summary);
+    box.appendChild(summary);
 
     const note = document.createElement('div');
     note.className = 'search-hint';
     note.innerHTML = `按有观看的 <strong>${data.activeDays}</strong> 天计算日均；点任意主播可直接进入直播间`;
-    content.appendChild(note);
+    box.appendChild(note);
 
     const maxMs = data.rooms[0]?.ms || 1;
     const list = document.createElement('div');
@@ -193,7 +208,7 @@ export function paintHistory(content, ctx) {
       row.addEventListener('click', () => ctx.openRoom(item.platform, item.room_id));
       list.appendChild(row);
     }
-    content.appendChild(list);
+    box.appendChild(list);
     bindImageFallback(list);
   }
 

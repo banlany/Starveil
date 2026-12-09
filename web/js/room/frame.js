@@ -61,7 +61,7 @@ export function initFrame(S) {
             <button class="ctrl-text" id="ctrl-quality"><span class="ctrl-label" id="ctrl-quality-label">原画</span> ${icon('chevronUp', 13)}</button>
             <button class="ctrl-text" id="ctrl-line"><span class="ctrl-label" id="ctrl-line-label">线路 1</span> ${icon('chevronUp', 13)}</button>
             <button class="ctrl" id="ctrl-danmaku" title="弹幕开关">${icon('danmaku', 21)}</button>
-            <button class="ctrl" id="ctrl-settings" title="弹幕与播放设置">${icon('sliders', 20)}</button>
+            <button class="ctrl" id="ctrl-settings" title="设置">${icon('settings', 20)}</button>
             <button class="ctrl" id="ctrl-pip" title="画中画">${icon('screen', 20)}</button>
           </div>
           <div class="pc-side pc-right">
