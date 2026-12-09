@@ -21,6 +21,7 @@ import {
   applyImport,
   btn,
   webdavUrl,
+  switchRow,
 } from '../pages/settings/shared.js';
 import { loadBlocked } from '../blocked.js';
 import { DEVICE_NAME_LIMIT, localDeviceName, setLocalDeviceName } from '../device.js';
@@ -32,6 +33,17 @@ const NOTE_TONE = {
   success: { cls: ' success', icon: 'check' },
   pending: { cls: ' pending', icon: 'refresh' },
 };
+
+// 「同步内容」的开关：默认随包同步的项 defaultOff 为 false。
+const SCOPE_TOGGLES = [
+  { key: 'includeFollows', label: '同步关注与书签' },
+  { key: 'includeHistory', label: '同步观看记录与统计' },
+  { key: 'includeDanmaku', label: '同步弹幕显示设置' },
+  { key: 'includeShield', label: '同步弹幕屏蔽词' },
+  { key: 'includeBlocked', label: '同步屏蔽主播' },
+  { key: 'includeAppearance', label: '同步皮肤与高级外观' },
+  { key: 'includeAccounts', label: '同步登录信息（Cookie）', defaultOff: true },
+];
 
 /// 页内结果提示：失败红、警告黄、成功绿、进行中转圈，说明类用默认底色。
 function paintNote(container, text, tone = 'info') {
@@ -69,13 +81,6 @@ function failureReason(error) {
 
 function paintSyncScope(content, repaint) {
   const scope = getSetting('sync', {}) || {};
-  const followsOn = scope.includeFollows !== false;
-  const historyOn = scope.includeHistory !== false;
-  const appearanceOn = scope.includeAppearance !== false;
-  const danmakuOn = scope.includeDanmaku !== false;
-  const shieldOn = scope.includeShield !== false;
-  const blockedOn = scope.includeBlocked !== false;
-  const accountsOn = scope.includeAccounts === true;
 
   const card = document.createElement('div');
   card.className = 'tool-card';
@@ -84,40 +89,44 @@ function paintSyncScope(content, repaint) {
     <p>决定「局域网同步」和「WebDAV 同步」打包时带哪些数据。本机备份是导出到自己磁盘上的文件，
        始终包含全部内容，不受这里影响。</p>
     <div class="sync-form">
-      <div class="sync-toggles">
-        <div class="sync-toggle"><span>同步关注与书签</span>
-          <button class="switch" id="sync-inc-follows" aria-checked="${followsOn}"></button></div>
-        <div class="sync-toggle"><span>同步观看记录与统计</span>
-          <button class="switch" id="sync-inc-history" aria-checked="${historyOn}"></button></div>
-        <div class="sync-toggle"><span>同步弹幕显示设置</span>
-          <button class="switch" id="sync-inc-danmaku" aria-checked="${danmakuOn}"></button></div>
-        <div class="sync-toggle"><span>同步弹幕屏蔽词</span>
-          <button class="switch" id="sync-inc-shield" aria-checked="${shieldOn}"></button></div>
-        <div class="sync-toggle"><span>同步屏蔽主播</span>
-          <button class="switch" id="sync-inc-blocked" aria-checked="${blockedOn}"></button></div>
-        <div class="sync-toggle"><span>同步皮肤与高级外观</span>
-          <button class="switch" id="sync-inc-appearance" aria-checked="${appearanceOn}"></button></div>
-        <div class="sync-toggle"><span>同步登录信息（Cookie）</span>
-          <button class="switch" id="sync-inc-accounts" aria-checked="${accountsOn}"></button></div>
-      </div>
+      <div class="sync-toggles"></div>
     </div>
     <div id="sync-inc-note"></div>
     <div id="sync-inc-warn"></div>`;
   content.appendChild(card);
 
+  const toggles = card.querySelector('.sync-toggles');
+  for (const item of SCOPE_TOGGLES) {
+    // 登录信息默认不随包走：泄露代价最高，要用户主动打开。
+    const checked = scope[item.key] === undefined ? !item.defaultOff : Boolean(scope[item.key]);
+    toggles.appendChild(
+      switchRow({
+        id: `sync-inc-${item.key.replace(/^include/, '').toLowerCase()}`,
+        title: item.label,
+        checked,
+        onToggle: (next) => {
+          setSetting(`sync.${item.key}`, next);
+          repaint();
+        },
+      })
+    );
+  }
+
   const note = card.querySelector('#sync-inc-note');
-  const paintNote = (follows, appearance, danmaku, shield, blocked) => {
+  const stateOf = (key, defaultOff = false) =>
+    scope[key] === undefined ? !defaultOff : Boolean(scope[key]);
+  const paintNote = () => {
     const lines = [];
-    if (!follows) lines.push('关注与书签不随包同步：对端保持自己的关注列表与分类书签。');
-    if (!danmaku) lines.push('弹幕显示设置不随包同步：对端保持自己的字号、速度与渲染档位。');
-    if (!shield) lines.push('屏蔽词不随包同步：对端保持自己的屏蔽开关与词表。');
-    if (!blocked) lines.push('屏蔽主播不随包同步：对端保持自己的屏蔽名单。');
-    if (!appearance) lines.push('外观不随包同步：对端保持自己的皮肤、明暗、主题色与高级外观。');
+    if (!stateOf('includeFollows')) lines.push('关注与书签不随包同步：对端保持自己的关注列表与分类书签。');
+    if (!stateOf('includeDanmaku')) lines.push('弹幕显示设置不随包同步：对端保持自己的字号、速度与渲染档位。');
+    if (!stateOf('includeShield')) lines.push('屏蔽词不随包同步：对端保持自己的屏蔽开关与词表。');
+    if (!stateOf('includeBlocked')) lines.push('屏蔽主播不随包同步：对端保持自己的屏蔽名单。');
+    if (!stateOf('includeAppearance')) lines.push('外观不随包同步：对端保持自己的皮肤、明暗、主题色与高级外观。');
     note.innerHTML = lines
       .map((text) => `<div class="pill-note">${icon('info', 16)}<div>${escapeHtml(text)}</div></div>`)
       .join('');
   };
-  paintNote(followsOn, appearanceOn, danmakuOn, shieldOn, blockedOn);
+  paintNote();
 
   const warn = card.querySelector('#sync-inc-warn');
   const paintWarn = (on) => {
@@ -130,25 +139,7 @@ function paintSyncScope(content, repaint) {
       同一 Wi-Fi 下任何知道你地址的人也能从局域网同步端口<b>整包拉走</b>。
       只在完全信任的网络与网盘上用。</div></div>`;
   };
-  paintWarn(accountsOn);
-
-  for (const [id, key] of [
-    ['sync-inc-follows', 'includeFollows'],
-    ['sync-inc-history', 'includeHistory'],
-    ['sync-inc-danmaku', 'includeDanmaku'],
-    ['sync-inc-shield', 'includeShield'],
-    ['sync-inc-blocked', 'includeBlocked'],
-    ['sync-inc-appearance', 'includeAppearance'],
-    ['sync-inc-accounts', 'includeAccounts'],
-  ]) {
-    card.querySelector(`#${id}`).addEventListener('click', (event) => {
-      const button = event.currentTarget;
-      const next = button.getAttribute('aria-checked') !== 'true';
-      button.setAttribute('aria-checked', String(next));
-      setSetting(`sync.${key}`, next);
-      repaint();
-    });
-  }
+  paintWarn(stateOf('includeAccounts', true));
 }
 
 // 「数据同步」页的局域网轮询定时器。页面级单例：进页启动、离页停掉。
@@ -532,10 +523,7 @@ export function paintSync(content, ctx, repaint) {
         <input class="input" id="dav-user" value="${escapeHtml(config.username)}" autocomplete="off" /></label>
       <label class="sync-field"><span>密码</span>
         <input class="input" id="dav-pass" type="password" value="${escapeHtml(config.password)}" autocomplete="off" /></label>
-      <div class="sync-toggles">
-        <div class="sync-toggle"><span>允许自签证书</span><button class="switch" id="dav-insecure" aria-checked="${config.insecureTls}"></button></div>
-        <div class="sync-toggle"><span>启动时自动拉取远端</span><button class="switch" id="dav-autopull" aria-checked="${config.autoPull}"></button></div>
-      </div>
+      <div class="sync-toggles" id="dav-toggles"></div>
     </div>
     <div class="tool-actions">
       ${btn({ label: '测试连接', icon: 'link', iconSize: 16, id: 'dav-test' })}
@@ -560,12 +548,15 @@ export function paintSync(content, ctx, repaint) {
   };
   const target = () => webdavUrl(readForm());
 
-  sync.querySelectorAll('.switch').forEach((button) => {
-    button.addEventListener('click', () => {
-      button.setAttribute('aria-checked', String(button.getAttribute('aria-checked') !== 'true'));
-      readForm();
-    });
-  });
+  const davToggles = sync.querySelector('#dav-toggles');
+  for (const [id, label, key] of [
+    ['dav-insecure', '允许自签证书', 'insecureTls'],
+    ['dav-autopull', '启动时自动拉取远端', 'autoPull'],
+  ]) {
+    davToggles.appendChild(
+      switchRow({ id, title: label, checked: Boolean(config[key]), onToggle: () => readForm() })
+    );
+  }
   for (const id of ['#dav-url', '#dav-path', '#dav-user', '#dav-pass']) {
     sync.querySelector(id).addEventListener('change', readForm);
   }

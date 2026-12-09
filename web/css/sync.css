@@ -51,20 +51,33 @@
   width: 100%;
 }
 
-/* 两个同步开关单独占一行，不要挤进上面的字段网格里 */
+/* 开关行单独占一行，两列排布；行内不留白，避免把字段网格撑高 */
 .sync-toggles {
   grid-column: 1 / -1;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 28px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 24px;
   padding-top: 2px;
 }
 
-.sync-form .sync-toggle {
-  min-height: 40px;
-  display: flex;
-  align-items: center;
+@media (max-width: 640px) {
+  .sync-toggles {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.sync-toggles .setting-row {
+  min-height: 38px;
+  padding: 0;
   gap: 10px;
+}
+
+/* 同一容器里的行不画分隔线。 */
+.sync-toggles .setting-row + .setting-row {
+  border-top: none;
+}
+
+.sync-toggles .setting-title {
   font-size: 12.5px;
   color: var(--muted);
 }

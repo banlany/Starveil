@@ -159,7 +159,8 @@
 | 英文名 | 中文叫法 | 代码定位 | 备注 |
 | --- | --- | --- | --- |
 | Room Card | 直播卡片 | `roomCard()` | 首页、分区直播共用 |
-| Room Grid | 卡片网格 | `roomGrid()` + `cardDelay()` | 一次成批渲染用 `roomGrid()`；分页追加用 `cardDelay(index)` 逐张写 `--card-delay` |
+| Room Grid | 卡片网格 | `roomGrid()` + `cardDelay()` | 一次成批渲染用 `roomGrid()`；分页追加走 Room Feed |
+| Room Feed | 分页直播列表 | `createRoomFeed()`，`web/js/room-feed.js` | 首页与分区直播共用：屏蔽过滤、按 `room_id` 去重、推进页码、画页脚；数据槽由页面持有 |
 | Cover | 封面 | `.cover` / `.cover-img` / `.cover-fallback` | 加载失败走 fallback 底色 + 标题 |
 | Cover Badge | 封面角标 | `.live-badge` | 平台图标，兼作开播状态 |
 | Block Button | 屏蔽按钮 | `.cover-block` | 圆圈斜杠；点击先弹 Confirm Dialog |
@@ -177,7 +178,8 @@
 | Search Hint | 计数提示 | `.search-hint` | 「共 N 位主播被屏蔽」这类 |
 | Avatar | 头像 | `avatarHtml()` | 无图时按名字生成 |
 | Platform Icon | 平台图标 | `platformIcon()` | |
-| Switch | 开关 | `.switch` | |
+| Switch | 开关 | `switchButton()` / `.switch` | 唯一出口：`role="switch"` + `aria-checked`；点击先翻转再交给 `onToggle`，返回 false 时回滚（取消确认） |
+| Switch Row | 开关行 | `switchRow()` / `.setting-row` | 标题（可带描述）在左、开关在右；设置页与数据同步页共用 |
 | Button | 按钮 | `btn()` / `.btn` | 统一出口：`variant` 取 primary / ghost，`small` 小号，`danger` 危险动作，`nav` 去描边，其余属性走 `attrs` |
 | Segmented Group | 分段筛选 | `segGroup()` / `.seg` / `.seg-item` | 关注页直播状态、记录页视图与时间范围、账号页平台、同步页推送形式、登录与 SC 页签；多选时点段切换选中，`arrow` 只画折叠箭头 |
 | Filter Trigger | 筛选触发器 | `.filter-trigger` | 宽度随已选项，一行放不下的收成 `+N`；点开是 Filter Panel |
@@ -324,7 +326,7 @@
 | 英文名 | 中文叫法 | 代码定位 |
 | --- | --- | --- |
 | Sync Form | 同步表单 | `.sync-form` |
-| Content Toggle List | 内容开关列表 | `.sync-toggles` / `.sync-toggle` |
+| Content Toggle List | 内容开关列表 | `.sync-toggles`：内嵌 Switch Row，宽屏两列、窄屏一列 |
 | Scope Note | 范围提示 | `.pill-note` / `.warn`：这次会带走什么、跳过什么 |
 | WebDAV Field | WebDAV 配置 | `.sync-field`（地址 / 账号 / 口令 / 测试） |
 | Backup Actions | 备份动作 | 导出整包、导入整包 |
@@ -366,6 +368,8 @@
 | 外壳结构与顶栏 | `web/index.html`、`web/js/app.js`、`web/css/styles.css` |
 | 页面路由与切换 | `web/js/app.js`（`PAGES`） |
 | 页面释放与缓存 | `web/js/page-cache.js` |
+| 分页直播列表（首页 / 分区） | `web/js/room-feed.js`（`createRoomFeed()`） |
+| 防抖 | `web/js/debounce.js`（`debounce()`，带 `cancel()` / `flush()`） |
 | 卡片、弹窗、提示、空态、菜单 | `web/js/ui.js` |
 | 屏蔽名单读写 | `web/js/blocked.js` |
 | 设置页骨架与分组 | `web/js/pages/settings.js`、`web/js/pages/settings/shared.js` |

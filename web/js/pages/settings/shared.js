@@ -162,6 +162,39 @@ export function actionRow(config, ctx, repaint) {
   return row;
 }
 
+/// 开关按钮：全应用唯一的开关 DOM（role=switch + aria-checked）。
+/// 点击先翻转状态再交给 `onToggle`；它返回 false 表示作废（取消确认），状态回滚。
+export function switchButton({ id = '', checked = false, disabled = false, onToggle }) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'switch';
+  if (id) button.id = id;
+  button.setAttribute('role', 'switch');
+  button.setAttribute('aria-checked', String(Boolean(checked)));
+  if (disabled) button.disabled = true;
+  button.addEventListener('click', async () => {
+    const next = button.getAttribute('aria-checked') !== 'true';
+    button.setAttribute('aria-checked', String(next));
+    if ((await onToggle?.(next)) === false) button.setAttribute('aria-checked', String(!next));
+  });
+  return button;
+}
+
+/// 开关行：标题（可带描述）在左、开关在右。设置页与数据同步页共用同一份 DOM。
+export function switchRow({ id = '', title, desc = '', icon: iconName = '', tag = '', checked = false, disabled = false, onToggle }) {
+  const row = document.createElement('div');
+  row.className = `setting-row${disabled ? ' is-disabled' : ''}`;
+  row.innerHTML = `<div class="setting-info">
+    <div class="setting-title">${iconName ? `<span class="row-icon">${icon(iconName, 20)}</span>` : ''}${escapeHtml(title)}${tag ? `<span class="tag">${escapeHtml(tag)}</span>` : ''}</div>
+    ${desc ? `<div class="setting-desc">${escapeHtml(desc)}</div>` : ''}
+  </div>`;
+  const control = document.createElement('div');
+  control.className = 'setting-control';
+  control.appendChild(switchButton({ id, checked, disabled, onToggle }));
+  row.appendChild(control);
+  return row;
+}
+
 /// 规整为 `#rrggbb`，接受 `#RGB` / `#RRGGBB` / 无 `#`，无法识别时返回 null。
 export function normalizeHex(input) {
   const raw = String(input || '').trim().replace(/^#/, '');

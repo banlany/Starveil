@@ -51,6 +51,7 @@ import {
   openMenu,
   promptDialog,
   saveJsonFile,
+  switchRow,
   toast,
 } from './settings/shared.js';
 import { SCALE_MODES, objectFitFor } from '../room/config.js';
@@ -388,6 +389,26 @@ function buildRow(config, repaint, ctx) {
     return wrap;
   }
 
+  if (config.type === 'switch') {
+    return switchRow({
+      title: config.title,
+      desc: config.desc,
+      icon: config.icon,
+      tag: config.tag,
+      checked: Boolean(getSetting(config.key)),
+      disabled: Boolean(config.disabled),
+      onToggle: async (next) => {
+        // 打开前要交代后果的开关：取消就保持原状，也不落盘。
+        if (next && config.confirm && !(await confirmDialog(config.confirm))) return false;
+        // 重复合并与重复过滤要成对写入，直接 setSetting 会留下两个都开的状态。
+        if (REPEAT_KEYS.has(config.key)) applyRepeatSwitch(config.key, next);
+        else setSetting(config.key, next);
+        config.onChange?.(next);
+        if (config.repaint !== false) repaint();
+      },
+    });
+  }
+
   if (config.type === 'radioGroup') {
     const fragment = document.createDocumentFragment();
     for (const option of config.options) {
@@ -456,31 +477,6 @@ function buildRow(config, repaint, ctx) {
     reset.addEventListener('click', () => setOverride(item.key, null));
     wrap.append(slider, value, reset);
     control.appendChild(wrap);
-  } else if (config.type === 'switch') {
-    const button = document.createElement('button');
-    button.className = 'switch';
-    button.setAttribute('role', 'switch');
-    button.setAttribute('aria-checked', String(Boolean(getSetting(config.key))));
-    // 互斥的另一项开启时这一项不可选。
-    if (config.disabled) {
-      button.disabled = true;
-      row.classList.add('is-disabled');
-    }
-    button.addEventListener('click', async () => {
-      const next = !getSetting(config.key);
-      // 打开前要交代后果的开关：取消就保持原状，也不落盘。
-      if (next && config.confirm) {
-        const ok = await confirmDialog(config.confirm);
-        if (!ok) return;
-      }
-      // 重复合并与重复过滤要成对写入，直接 setSetting 会留下两个都开的状态。
-      if (REPEAT_KEYS.has(config.key)) applyRepeatSwitch(config.key, next);
-      else setSetting(config.key, next);
-      button.setAttribute('aria-checked', String(next));
-      config.onChange?.(next);
-      if (config.repaint !== false) repaint();
-    });
-    control.appendChild(button);
   } else if (config.type === 'stepInput') {
     // 两侧各一组步进按钮，中间是可填值的输入框。
     const wrap = document.createElement('div');
