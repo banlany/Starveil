@@ -265,6 +265,9 @@ export const api = {
   lanSyncStop() {
     return call('lan_sync_stop');
   },
+  lanSyncSetName(name) {
+    return call('lan_sync_set_device_name', { name });
+  },
   lanSyncStatus() {
     return call('lan_sync_status');
   },

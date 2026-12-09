@@ -4,6 +4,7 @@
 import { canonicalImage, ENABLED_PLATFORMS, normalizePlatform, roomUrl } from '../api.js';
 import { loadCategoryFavorites, mergeCategoryFavorites } from '../category-favorites.js';
 import { loadBlocked, mergeBlocked } from '../blocked.js';
+import { loadDeviceNames, mergeDeviceNames } from '../device.js';
 import { hasSkin } from '../theme/registry.js';
 import { sanitizeOverrides } from '../theme/overrides.js';
 import { sanitizeMotion } from '../motion.js';
@@ -12,6 +13,7 @@ import {
   applyTheme,
   clone,
   DEFAULT_SETTINGS,
+  dropDeprecated,
   collectAccounts,
   followKey,
   followTagsOf,
@@ -239,6 +241,8 @@ export function buildBundle() {
       title: item.title || '',
       face: item.cover || '',
       area: item.area || '',
+      // 记录是哪台设备看的：统计按设备分开，对端也能标出设备名。
+      device: item.device || '',
       updatedAt: Number(item.watched_at) || 0,
     }));
   }
@@ -246,6 +250,9 @@ export function buildBundle() {
     const accounts = collectAccounts();
     if (Object.keys(accounts).length) bundle.accounts = accounts;
   }
+  // 设备表：只有 id 与名字，给统计页显示「哪台设备看过」。
+  const devices = loadDeviceNames();
+  if (Object.keys(devices).length) bundle.devices = devices;
   return bundle;
 }
 
@@ -406,6 +413,7 @@ function importBundle(data, options = {}) {
         cover: canonicalImage(item.face || item.cover || base.cover || ''),
         online: Number(item.online) || Number(base.online) || 0,
         area: item.area || base.area || '',
+        device: item.device || base.device || '',
         watched_at: Number(item.updatedAt) || Number(item.watched_at) || Number(base.watched_at) || 0,
       });
       historyCount += 1;
@@ -421,7 +429,7 @@ function importBundle(data, options = {}) {
   if (data.settings && typeof data.settings === 'object' && !Array.isArray(data.settings)) {
     // 合并前剔除类型不对的整段，避免后续读字段抛错。
     const patch = clone(data.settings);
-    for (const key of ['home', 'appearance', 'player', 'live', 'danmaku', 'follow', 'timer', 'sync', 'other']) {
+    for (const key of ['home', 'appearance', 'player', 'live', 'danmaku', 'follow', 'sync', 'other']) {
       const value = patch[key];
       if (value !== undefined && (value === null || typeof value !== 'object' || Array.isArray(value))) {
         delete patch[key];
@@ -464,9 +472,9 @@ function importBundle(data, options = {}) {
       if (Object.keys(accents).length) patch.appearance.accents = accents;
       else delete patch.appearance.accents;
     }
-    // 剔除已废弃的 danmaku.blockUsers；30 帧上限已移除。
+    // 已废弃字段统一丢掉，与加载时的保底同一份表。
+    dropDeprecated(patch);
     if (patch.danmaku && typeof patch.danmaku === 'object') {
-      delete patch.danmaku.blockUsers;
       // 发送相关开关与解锁状态只属于本机，包里的值不采用。
       delete patch.danmaku.sendUnlocked;
       delete patch.danmaku.sendEnabled;
@@ -480,16 +488,13 @@ function importBundle(data, options = {}) {
         );
       }
     }
-    // 剔除已由 player.gpu 取代的两项；缓冲档位只剩低延迟与标准。
+    // 缓冲档位只剩低延迟与标准。
     if (patch.player && typeof patch.player === 'object') {
-      delete patch.player.hardwareDecode;
-      delete patch.player.highPerformanceGpu;
       if (patch.player.buffer !== undefined) {
         patch.player.buffer = patch.player.buffer === 'low' ? 'low' : 'normal';
       }
     }
     if (patch.other && typeof patch.other === 'object') {
-      delete patch.other.log;
       // 内存管理等级按设备定，包里的值不采用。
       delete patch.other.memoryLevel;
     }
@@ -524,6 +529,8 @@ function importBundle(data, options = {}) {
   if (data.stats && typeof data.stats === 'object') {
     statsCount = mergeStats(data.stats, { replace });
   }
+  // 设备表：只补缺的名字，同名以本机为准。
+  if (data.devices) mergeDeviceNames(data.devices);
   // 分类书签：按平台 + 分区合并，缺的补进来，已有的只补图标与上级分区名。
   let favoritesCount = 0;
   if (Array.isArray(data.categoryFavorites)) {

@@ -177,7 +177,7 @@
 | Avatar | 头像 | `avatarHtml()` | 无图时按名字生成 |
 | Platform Icon | 平台图标 | `platformIcon()` | |
 | Switch | 开关 | `.switch` | |
-| Segmented Group | 分段筛选 | `segGroup()` / `.seg` / `.seg-item` | 关注页标签与取值、记录页视图、同步页推送形式、登录与 SC 页签；超出宽度折成 `+N` |
+| Segmented Group | 分段筛选 | `segGroup()` / `.seg` / `.seg-item` | 关注页标签与取值、记录页视图与设备、同步页推送形式、登录与 SC 页签；多选时点段切换选中，`arrow` 只画折叠箭头 |
 | Radio Group | 单选组 | `.radio` | |
 | Stepper | 步进器 | `.stepper` + `.stepper-btn` + `.stepper-value` | 可填值变体为 `.stepper stepper-input` + `.stepper-field` |
 | Picker Row | 选项行 | `.select-btn.small.chat-setting-select` | 点开是 Choice Menu |
@@ -284,7 +284,6 @@
 | --- | --- | --- |
 | Room More Menu | 房间「更多」菜单 | `menus.js` 的 `openMenu` |
 | Room Settings Menu | 房间设置入口菜单 | `#ctrl-settings` 弹出的菜单 |
-| Timer Menu | 定时关闭菜单 | 「定时关闭」子项 |
 | Room Info Dialog | 房间信息 | `showRoomInfo` |
 | Playback Stats Dialog | 播放统计 | `showPlaybackStats` |
 | Danmaku Perf Float | 弹幕性能浮层 | `showDanmakuStats`，可拖动 |

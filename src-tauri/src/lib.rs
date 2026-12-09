@@ -2150,6 +2150,7 @@ pub fn run() {
             webdav_upload,
             webdav_download,
             lan_sync_start,
+            lan_sync_set_device_name,
             lan_sync_stop,
             lan_sync_status,
             lan_sync_peers,

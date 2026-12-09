@@ -612,15 +612,15 @@ appearance.accents[皮肤 id] ──> resolveAccentValue() ──> accentForMode
 想连图形一起换：内置皮肤在 `js/theme/icons-<id>.js` 导出 `ICON_PATHS`（只写要覆盖的名字）
 并在注册表标 `icons: true`；皮肤包在 `icons` 里写同名对象。切皮肤时会就地重画已渲染的图标。
 
-可覆盖的名字（以 `web/js/icons.js` 的 `PATHS` 为全集，当前 72 个）：
+可覆盖的名字（以 `web/js/icons.js` 的 `PATHS` 为全集）：
 
-`account` `accountFilled` `anchor` `back` `category` `categoryFilled` `check` `chevron`
+`account` `accountFilled` `anchor` `back` `buffer` `category` `categoryFilled` `check` `chevron`
 `chevronDown` `chevronUp` `close` `contrast` `copy` `danmaku` `danmakuOff` `delay`
 `download` `dual` `external` `filter` `flame` `follow` `followFilled` `fullscreen` `fullscreenExit`
 `github` `gridView` `history` `home` `homeFilled` `info` `link` `list`
-`live` `minus` `moon` `more` `mute` `other` `parse` `pause`
+`live` `minus` `moon` `more` `mute` `parse` `pause`
 `play` `player` `plus` `quality` `refresh` `route` `run` `screen` `search`
-`send` `settings` `share` `shield` `signal` `spark` `star` `stats`
+`send` `settings` `share` `shield` `signal` `sliders` `spark` `star` `stats`
 `sun` `sync` `tag` `text` `timer` `upload` `userMinus` `users`
 `volume` `wifi`
 

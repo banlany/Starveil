@@ -7,6 +7,7 @@ import { DEFAULT_SKIN_ID, SKINS, accentForMode, getSkin, skinAccent, skinAllowsA
 import { resolvedOverrides, sanitizeOverrides } from './theme/overrides.js';
 import { defaultMotion, sanitizeMotion } from './motion.js';
 import { loadSkinPacks, packCss } from './theme/pack.js';
+import { deviceLabel, localDeviceId } from './device.js';
 
 // 注册本机皮肤包，loadSettings() 里校验 appearance.skin 时才能认出它们。
 loadSkinPacks();
@@ -20,6 +21,16 @@ const HISTORY_KEY = 'simple-live.history.v2';
 const SEARCH_KEY = 'simple-live.search.v2';
 const STATS_KEY = 'simple-live.stats.v2';
 const LOGIN_PREFIX = 'simple-live.login.v1.';
+
+/// 已废弃的字段：段名 → 键名，空段名表示顶层。加载时统一清掉。
+const DROPPED_KEYS = {
+  '': ['dynamicColor'],
+  appearance: ['accent', 'accentSource', 'dynamicColor'],
+  live: ['autoFullscreen'],
+  danmaku: ['blockUsers'],
+  player: ['hardwareDecode', 'highPerformanceGpu', 'showStats'],
+  other: ['log'],
+};
 
 /// 观看记录上限；导入 dart profile 时历史可能超过一千条。
 export const HISTORY_LIMIT = 2000;
@@ -174,12 +185,6 @@ export const DEFAULT_SETTINGS = {
     // 关注页排序窗口（天）。7 = 近 7 天进房次数，0 = 用累计次数。
     sortWindow: 7,
   },
-  timer: {
-    enabled: false,
-    minutes: 60,
-    // 定时关闭到点后是否自动关闭该功能。
-    once: false,
-  },
   sync: {
     // 同步包是否包含关注/书签、观看记录、弹幕显示设置、屏蔽词、屏蔽主播、外观与登录信息（Cookie）。
     includeFollows: true,
@@ -222,7 +227,7 @@ export const state = {
   search: { keyword: '', mode: 'room', platform: 'all', results: [], anchors: [], loading: false, error: '', recent: loadSearch() },
   room: null,
   // 关注页筛选条件：标签 + 状态/平台 + 关键词。
-  followFilter: { mode: 'status', status: 'all', platform: 'all', tag: 'all', keyword: '' },
+  followFilter: { mode: 'status', status: 'all', platform: 'all', tags: [], keyword: '' },
   followView: 'grid',
   // 分类页视图：favorites 书签 / platform 平台分类树。
   categoryView: 'favorites',
@@ -298,6 +303,16 @@ function migrateSettings(settings) {
   if (changed) localStorage.setItem(MIGRATIONS_KEY, JSON.stringify(done));
   return settings;
 }
+/// 丢掉已废弃的字段：加载与导入共用，旧键不会随备份再传出去。
+export function dropDeprecated(settings) {
+  for (const [section, keys] of Object.entries(DROPPED_KEYS)) {
+    const target = section ? settings?.[section] : settings;
+    if (!target || typeof target !== 'object') continue;
+    for (const key of keys) delete target[key];
+  }
+  return settings;
+}
+
 function loadSettings() {
   let stored = {};
   try {
@@ -307,26 +322,28 @@ function loadSettings() {
   }
   const settings = merge(clone(DEFAULT_SETTINGS), stored);
   // 脏数据（整段被写成标量）会让后面读字段抛错、界面直接白屏，逐段回落到默认值。
-  for (const key of ['home', 'appearance', 'player', 'live', 'danmaku', 'chat', 'follow', 'timer', 'sync', 'other']) {
+  for (const key of ['home', 'appearance', 'player', 'live', 'danmaku', 'chat', 'follow', 'sync', 'other']) {
     const value = settings[key];
     if (value === null || typeof value !== 'object' || Array.isArray(value)) {
       settings[key] = clone(DEFAULT_SETTINGS[key] ?? {});
     }
   }
-  // 兼容顶层的 theme，仅在 appearance 缺该项时回退。
+  // 认不出的整段丢掉：已经删掉的功能不会再留在设置里，也不会跟着备份传出去。
+  for (const key of Object.keys(settings)) {
+    if (!(key in DEFAULT_SETTINGS)) delete settings[key];
+  }
+  // 保底一：字段还在、值对不上的，回落到默认值。
+  // 顶层 theme 只在 appearance 缺这一项时回退。
   if (stored.theme && !stored.appearance?.theme) {
     settings.appearance.theme = stored.theme;
   }
-  // 旧版弹幕速度是秒数数值，直接抛弃并回落到默认档位。
   settings.danmaku.speed = normalizeSpeed(settings.danmaku.speed);
-  // 旧数据落到默认皮肤。
-  if (!stored.appearance?.skin) {
-    settings.appearance.skin = DEFAULT_SKIN_ID;
-  }
+  // 皮肤 id 认不出来就回到默认皮肤。
+  if (!stored.appearance?.skin) settings.appearance.skin = DEFAULT_SKIN_ID;
   settings.appearance.skin = getSkin(settings.appearance.skin).id;
   settings.appearance.overrides = sanitizeOverrides(settings.appearance.overrides);
   settings.appearance.motion = sanitizeMotion(settings.appearance.motion, defaultMotion());
-  // 主题色按皮肤各存一份。旧版只有一个全局自选色，落到当时生效的皮肤下。
+  // 主题色按皮肤各存一份；旧版的全局自选色落到当前皮肤下。
   const appearance = settings.appearance;
   if (!appearance.accents || typeof appearance.accents !== 'object' || Array.isArray(appearance.accents)) {
     appearance.accents = {};
@@ -337,31 +354,17 @@ function loadSettings() {
     ? legacy.accentSource !== 'user'
     : !legacyAccent || legacyAccent.toLowerCase() === skinAccent(appearance.skin).toLowerCase();
   if (legacyAccent && !legacyFollow) appearance.accents[appearance.skin] ||= legacyAccent;
-  delete appearance.accent;
-  delete appearance.accentSource;
-  // 清掉已删除的设置项，避免随备份导出。
-  delete settings.dynamicColor;
-  delete settings.appearance?.dynamicColor;
-  // 兼容 live.autoFullscreen，迁移到 player 段。
+  // 30 帧上限已移除，落到 60 帧；缓冲档位只留低延迟与标准。
+  if (settings.danmaku?.fps === 30) settings.danmaku.fps = 60;
+  if (settings.player?.buffer !== 'low') settings.player.buffer = 'normal';
+  // 自动全屏从 live 段搬到 player 段。
   if (stored.live?.autoFullscreen === true && stored.player?.autoFullscreen === undefined) {
     settings.player.autoFullscreen = true;
   }
-  delete settings.live?.autoFullscreen;
-  // 清理已移除的 danmaku.blockUsers。
-  delete settings.danmaku?.blockUsers;
-  // 清理已由 player.gpu 取代的两项。
-  delete settings.player?.hardwareDecode;
-  delete settings.player?.highPerformanceGpu;
-  // 播放统计默认从控制条进入，没有独立开关。
-  delete settings.player?.showStats;
-  // 30 帧上限已移除，落到 60 帧。
-  if (settings.danmaku?.fps === 30) settings.danmaku.fps = 60;
-  // 缓冲档位只留低延迟与标准，「流畅优先」落到标准。
-  if (settings.player?.buffer !== 'low') settings.player.buffer = 'normal';
-  // 日志开关没有接入实现，落盘旧值一并清掉。
-  delete settings.other?.log;
-  // 重复合并与重复过滤互斥，判定模式归到两档：旧配置一并归一。
+  // 重复合并与重复过滤互斥，判定模式归到两档。
   normalizeRepeat(settings.danmaku);
+  // 保底二：认不出的字段名逐个丢掉，避免旧键随备份再扩散。
+  dropDeprecated(settings);
   return migrateSettings(settings);
 }
 
@@ -836,6 +839,8 @@ export function recordHistory(room) {
     cover: canonicalImage(room.cover || ''),
     online: Number(room.online) || 0,
     area: room.area || '',
+    // 设备 id 跟着记录走：同步到对端后，统计里能分开两台设备的数据。
+    device: localDeviceId(),
     watched_at: Date.now(),
   });
   state.history = filtered.slice(0, HISTORY_LIMIT);
@@ -876,7 +881,53 @@ export function dayKey(timestamp = Date.now()) {
 }
 
 function emptyStats() {
-  return { v: 1, rooms: {} };
+  return { v: 2, rooms: {} };
+}
+
+/// 单日桶：合计之外再按设备分一格，`dev[设备 id] = { ms, visits }`。
+function emptyDay() {
+  return { ms: 0, visits: 0, dev: {} };
+}
+
+/// 把一次观看记到本机设备那一格；合计由 `syncDayTotals` 从各设备重算。
+function addToDevice(bucket, delta) {
+  if (!bucket.dev || typeof bucket.dev !== 'object') bucket.dev = {};
+  const id = localDeviceId();
+  const cell = bucket.dev[id] || { ms: 0, visits: 0 };
+  cell.ms = (Number(cell.ms) || 0) + (Number(delta.ms) || 0);
+  cell.visits = (Number(cell.visits) || 0) + (Number(delta.visits) || 0);
+  bucket.dev[id] = cell;
+}
+
+/// 由各设备格子重算当天合计，保证 `ms` / `visits` 永远等于分设备之和。
+function syncDayTotals(bucket) {
+  let ms = 0;
+  let visits = 0;
+  for (const cell of Object.values(bucket.dev || {})) {
+    ms += Number(cell?.ms) || 0;
+    visits += Number(cell?.visits) || 0;
+  }
+  bucket.ms = ms;
+  bucket.visits = visits;
+  return bucket;
+}
+
+/// 单日桶的合计：没指定设备时用全部，指定了就只累加选中的设备。
+/// 旧数据没有 `dev` 段，按本机设备处理。
+function dayTotals(bucket, picked) {
+  const dev = bucket?.dev;
+  if (!dev || typeof dev !== 'object') {
+    if (picked.size && !picked.has(localDeviceId())) return { ms: 0, visits: 0 };
+    return { ms: Number(bucket?.ms) || 0, visits: Number(bucket?.visits) || 0 };
+  }
+  let ms = 0;
+  let visits = 0;
+  for (const [id, cell] of Object.entries(dev)) {
+    if (picked.size && !picked.has(id)) continue;
+    ms += Number(cell?.ms) || 0;
+    visits += Number(cell?.visits) || 0;
+  }
+  return { ms, visits };
 }
 
 export function loadStats() {
@@ -958,8 +1009,9 @@ function bumpStatsVisit(room) {
   entry.visits = (Number(entry.visits) || 0) + 1;
   entry.last_at = now;
   const day = dayKey(now);
-  if (!entry.daily[day]) entry.daily[day] = { ms: 0, visits: 0 };
-  entry.daily[day].visits += 1;
+  if (!entry.daily[day]) entry.daily[day] = emptyDay();
+  addToDevice(entry.daily[day], { visits: 1 });
+  syncDayTotals(entry.daily[day]);
   saveStats(stats);
 }
 
@@ -975,8 +1027,9 @@ export function addWatchTime(platform, roomId, ms) {
   entry.total_ms = (Number(entry.total_ms) || 0) + value;
   entry.last_at = now;
   const day = dayKey(now);
-  if (!entry.daily[day]) entry.daily[day] = { ms: 0, visits: 0 };
-  entry.daily[day].ms = (Number(entry.daily[day].ms) || 0) + value;
+  if (!entry.daily[day]) entry.daily[day] = emptyDay();
+  addToDevice(entry.daily[day], { ms: value });
+  syncDayTotals(entry.daily[day]);
   saveStats(stats);
 }
 
@@ -1007,11 +1060,13 @@ function statsRangeStart(range, now = Date.now()) {
 
 /**
  * 聚合出某个时间范围下的统计。
+ * `deviceIds` 为空表示全部设备，否则只算选中的那几台。
  * @returns {{range:string,start:number,totalMs:number,totalVisits:number,activeDays:number,rooms:Array}}
  */
-export function aggregateStats(range = 'all', now = Date.now()) {
+export function aggregateStats(range = 'all', now = Date.now(), deviceIds = []) {
   const stats = loadStats();
   const start = statsRangeStart(range, now);
+  const picked = new Set(Array.isArray(deviceIds) ? deviceIds : []);
   const activeDays = new Set();
   const rooms = [];
   let totalMs = 0;
@@ -1022,8 +1077,7 @@ export function aggregateStats(range = 'all', now = Date.now()) {
     for (const [day, bucket] of Object.entries(entry.daily || {})) {
       const timestamp = Date.parse(`${day}T00:00:00`);
       if (Number.isNaN(timestamp) || timestamp < start) continue;
-      const dayMs = Number(bucket?.ms) || 0;
-      const dayVisits = Number(bucket?.visits) || 0;
+      const { ms: dayMs, visits: dayVisits } = dayTotals(bucket, picked);
       if (!dayMs && !dayVisits) continue;
       ms += dayMs;
       visits += dayVisits;
@@ -1045,6 +1099,40 @@ export function aggregateStats(range = 'all', now = Date.now()) {
   }
   rooms.sort((a, b) => b.ms - a.ms || b.visits - a.visits);
   return { range, start, totalMs, totalVisits, activeDays: activeDays.size, rooms };
+}
+
+/// 某个时间范围里出现过的设备，按时长倒序；本机设备即使没数据也会出现在列表里。
+/// @returns {Array<{id:string,name:string,ms:number,visits:number}>}
+export function statsDevices(range = 'all', now = Date.now()) {
+  const stats = loadStats();
+  const start = statsRangeStart(range, now);
+  const found = new Map();
+  const bump = (id, ms, visits) => {
+    const cell = found.get(id) || { ms: 0, visits: 0 };
+    cell.ms += ms;
+    cell.visits += visits;
+    found.set(id, cell);
+  };
+  for (const entry of Object.values(stats.rooms)) {
+    for (const [day, bucket] of Object.entries(entry.daily || {})) {
+      const timestamp = Date.parse(`${day}T00:00:00`);
+      if (Number.isNaN(timestamp) || timestamp < start) continue;
+      const dev = bucket?.dev;
+      if (!dev || typeof dev !== 'object') {
+        bump(localDeviceId(), Number(bucket?.ms) || 0, Number(bucket?.visits) || 0);
+        continue;
+      }
+      for (const [id, cell] of Object.entries(dev)) {
+        if (!id) continue;
+        bump(id, Number(cell?.ms) || 0, Number(cell?.visits) || 0);
+      }
+    }
+  }
+  const local = localDeviceId();
+  if (!found.has(local)) found.set(local, { ms: 0, visits: 0 });
+  return [...found.entries()]
+    .map(([id, value]) => ({ id, name: deviceLabel(id), ...value }))
+    .sort((a, b) => b.ms - a.ms || (a.id === local ? -1 : b.id === local ? 1 : 0));
 }
 
 /// 最近 `days` 天每个房间的进房次数，返回 `Map<platform:roomId, 次数>`。
@@ -1147,11 +1235,23 @@ export function mergeStats(stats, options = {}) {
     target.last_at = Math.max(Number(target.last_at) || 0, Number(entry.last_at) || 0);
     for (const [day, value] of Object.entries(entry.daily || {})) {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !value || typeof value !== 'object') continue;
-      const current = target.daily[day] || { ms: 0, visits: 0 };
-      target.daily[day] = {
-        ms: Math.max(Number(current.ms) || 0, Math.max(0, Number(value.ms) || 0)),
-        visits: Math.max(Number(current.visits) || 0, Math.max(0, Number(value.visits) || 0)),
-      };
+      const current = target.daily[day] || emptyDay();
+      if (!current.dev || typeof current.dev !== 'object') current.dev = {};
+      // 带分设备格子就逐台取大值；旧包只有合计，按本机设备那一格记。
+      const incomingDev =
+        value.dev && typeof value.dev === 'object'
+          ? value.dev
+          : { [localDeviceId()]: { ms: value.ms, visits: value.visits } };
+      for (const [id, cell] of Object.entries(incomingDev)) {
+        const cellKey = String(id || '');
+        if (!cellKey) continue;
+        const base = current.dev[cellKey] || { ms: 0, visits: 0 };
+        current.dev[cellKey] = {
+          ms: Math.max(Number(base.ms) || 0, Math.max(0, Number(cell?.ms) || 0)),
+          visits: Math.max(Number(base.visits) || 0, Math.max(0, Number(cell?.visits) || 0)),
+        };
+      }
+      target.daily[day] = syncDayTotals(current);
     }
     merged.rooms[key] = target;
     touched += 1;

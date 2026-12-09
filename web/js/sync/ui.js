@@ -22,6 +22,7 @@ import {
   webdavUrl,
 } from '../pages/settings/shared.js';
 import { loadBlocked } from '../blocked.js';
+import { DEVICE_NAME_LIMIT, localDeviceName, setLocalDeviceName } from '../device.js';
 import { segGroup } from '../controls.js';
 
 const NOTE_TONE = {
@@ -171,6 +172,36 @@ export function paintSync(content, ctx, repaint) {
   stopSyncTimers();
   const generation = ++syncGeneration;
   const alive = () => generation === syncGeneration;
+  // ⓪ 本机设备：名字同时用于观看记录、统计与局域网广播。
+  const deviceCard = document.createElement('div');
+  deviceCard.className = 'tool-card';
+  const typedName = localDeviceName();
+  deviceCard.innerHTML = `
+    <h3>本机设备</h3>
+    <p>给这台设备起个名字。观看记录与统计按设备分开算，同一局域网里的其他设备也会看到这个名字。</p>
+    <div class="sync-form">
+      <label class="sync-field"><span>设备名</span>
+        <input class="input" id="device-name" maxlength="${DEVICE_NAME_LIMIT}" placeholder="例如：宿舍台式、客厅平板" value="${escapeHtml(typedName)}" /></label>
+    </div>
+    <div class="tool-actions">
+      <button class="btn ${typedName ? '' : 'primary'}" id="device-save">${icon('check', 16)} 保存设备名</button>
+    </div>
+    <div id="device-state"></div>`;
+  content.appendChild(deviceCard);
+  const deviceState = deviceCard.querySelector('#device-state');
+  deviceCard.querySelector('#device-save').addEventListener('click', async () => {
+    const input = deviceCard.querySelector('#device-name');
+    const name = setLocalDeviceName(input.value);
+    if (!name) {
+      paintNote(deviceState, '设备名不能为空', 'error');
+      return;
+    }
+    input.value = name;
+    // 局域网广播也用这个名字；服务没起来时忽略，下次进本页会再同步。
+    await api.lanSyncSetName(name).catch(() => {});
+    paintNote(deviceState, `这台设备叫「${name}」`, 'success');
+  });
+
   // ① 本机备份：仍是原来的导出一份 JSON / 导入回来。
   const backup = document.createElement('div');
   backup.className = 'tool-card';
@@ -259,8 +290,10 @@ export function paintSync(content, ctx, repaint) {
 
   // 推送形式：合并取并集，覆盖整份替换对方那份。选择只在本次会话里记着。
   const MODE_HINTS = {
-    merge: '合并：对方的关注、分类书签、屏蔽名单、观看记录、搜索历史、观看统计与屏蔽词与本机取并集，两边独有的都保留。',
-    replace: '覆盖：对方的上述列表被本机的整份替换，对方独有的条目会消失，无法撤销。',
+    merge:
+      '合并：关注、分类书签、屏蔽主播、屏蔽词、观看记录、搜索历史与观看统计取并集，两边独有的都保留；设置、外观与登录信息按本机覆盖。',
+    replace:
+      '覆盖：对方的关注、分类书签、屏蔽主播、屏蔽词、观看记录与统计被本机整份替换，对方独有的条目会消失，无法撤销。',
   };
   let pushMode = 'merge';
   const modeHint = lan.querySelector('#lan-mode-hint');
@@ -328,9 +361,9 @@ export function paintSync(content, ctx, repaint) {
           title: replace ? '覆盖对方的数据' : '合并到对方',
           text: `本机的${describeBundleContents(outgoing)}会推送给「${peerLabel}」。${
             replace
-              ? '对方的关注、分类书签、屏蔽名单、观看记录、搜索历史、观看统计与屏蔽词会被整份替换，对方独有的条目会消失，无法撤销。'
-              : '对方的这些列表与本机取并集，两边独有的条目都保留。'
-          }设置按本机覆盖。`,
+              ? '对方的关注、分类书签、屏蔽主播、屏蔽词、观看记录与统计会被整份替换，对方独有的条目会消失，无法撤销。'
+              : '对方的关注、书签、屏蔽名单、关键词、观看记录与统计与本机取并集，两边独有的条目都保留。'
+          }设置、外观与登录信息按本机覆盖。`,
           okLabel: replace ? '覆盖推送' : '合并推送',
           danger: replace,
         });
@@ -414,7 +447,7 @@ export function paintSync(content, ctx, repaint) {
           mode === 'replace'
             ? '对方选择的是覆盖：本机的同类列表会被整份替换。'
             : '对方选择的是合并：同类列表取并集。'
-        }设置按对方覆盖。`,
+        }设置、外观与登录信息按对方覆盖。`,
         okLabel: '应用',
         danger: true,
       });
@@ -469,6 +502,8 @@ export function paintSync(content, ctx, repaint) {
 
   // 启动服务（已在跑就只返回状态），然后开始轮询。离页即停服务与定时器。
   (async () => {
+    // 已命名的设备先告诉后端，广播与「本机」那一行才会用这个名字。
+    if (typedName) await api.lanSyncSetName(typedName).catch(() => {});
     await api.lanSyncStart().catch((error) => {
       if (alive()) paintNote(lanState, `局域网服务启动失败：${failureReason(error)}`, 'error');
     });

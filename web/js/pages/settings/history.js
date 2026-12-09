@@ -16,6 +16,7 @@ import {
   roomGrid,
   loadMore,
   formatWatchTime,
+  statsDevices,
 } from './shared.js';
 import { segGroup } from '../../controls.js';
 
@@ -24,6 +25,8 @@ export function paintHistory(content, ctx) {
   let view = 'records';
   let range = 'week';
   let shown = 120;
+  // 统计视图的设备筛选；空数组表示全部设备。
+  let deviceIds = [];
 
   const paint = ({ animate = true } = {}) => {
     content.innerHTML = '';
@@ -97,7 +100,10 @@ export function paintHistory(content, ctx) {
   }
 
   function paintStats(toolbar) {
-    const data = aggregateStats(range);
+    const devices = statsDevices(range);
+    // 统计被清空后，筛选项里已经不存在的设备要收回来。
+    deviceIds = deviceIds.filter((id) => devices.some((item) => item.id === id));
+    const data = aggregateStats(range, Date.now(), deviceIds);
     if (data.rooms.length) {
       const actions = document.createElement('div');
       actions.className = 'history-actions';
@@ -118,6 +124,24 @@ export function paintHistory(content, ctx) {
         items: STATS_RANGES.map((item) => ({ value: item.value, label: item.label })),
         onPick: (next) => {
           range = next;
+          paint();
+        },
+      })
+    );
+    // 设备筛选：与关注页标签栏同一套多选，可同时看几台设备。
+    content.appendChild(
+      segGroup({
+        label: '统计设备',
+        className: 'history-seg',
+        multi: true,
+        arrow: true,
+        active: deviceIds,
+        items: [
+          { value: 'all', label: '全部设备' },
+          ...devices.map((item) => ({ value: item.id, label: item.name })),
+        ],
+        onPick: (list) => {
+          deviceIds = list;
           paint();
         },
       })

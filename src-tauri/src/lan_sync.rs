@@ -118,6 +118,8 @@ struct Inner {
 
 pub struct LanSync {
     device: DeviceInfo,
+    /// 显示给对端的设备名：默认取 `device.name`，用户改名后以这里为准。
+    name: Mutex<String>,
     inner: Mutex<Inner>,
     running: AtomicBool,
     active: AtomicUsize,
@@ -158,6 +160,7 @@ impl LanSync {
             .unwrap_or(0);
         let id = format!("{:x}{:x}", nanos, std::process::id());
         Self {
+            name: Mutex::new(name.clone()),
             device: DeviceInfo {
                 id,
                 name,
@@ -174,6 +177,33 @@ impl LanSync {
             error: Mutex::new(None),
             threads: Mutex::new(Vec::new()),
         }
+    }
+
+    /// 当前对外展示的设备名字：用户改过就用改过的。
+    fn display_name(&self) -> String {
+        match self.name.lock() {
+            Ok(value) => value.clone(),
+            Err(_) => self.device.name.clone(),
+        }
+    }
+
+    /// 对外展示的完整设备信息：名字换成用户设置的那份。
+    fn snapshot(&self) -> DeviceInfo {
+        let mut device = self.device.clone();
+        device.name = self.display_name();
+        device
+    }
+
+    /// 改名：只影响广播、`/info` 与状态，配对令牌与端口不变。
+    pub fn set_name(&self, name: String) -> Result<(), String> {
+        let text = name.trim().to_string();
+        if text.is_empty() {
+            return Err("设备名不能为空".to_string());
+        }
+        if let Ok(mut value) = self.name.lock() {
+            *value = text.chars().take(24).collect();
+        }
+        Ok(())
     }
 
     pub fn is_running(&self) -> bool {
@@ -223,7 +253,7 @@ impl LanSync {
     pub fn status(&self) -> Status {
         Status {
             running: self.is_running(),
-            device: self.device.clone(),
+            device: self.snapshot(),
             http_port: HTTP_PORT,
             udp_port: UDP_PORT,
             addresses: local_addresses(),
@@ -324,7 +354,7 @@ impl LanSync {
                 &mut stream,
                 200,
                 "OK",
-                &device_json(&self.device),
+                &device_json(&self.snapshot()),
                 origin,
             ),
             ("GET", "/sync/bundle") => {
@@ -452,7 +482,7 @@ impl LanSync {
         let payload = json!({
             "id": self.device.id,
             "type": "hello",
-            "name": self.device.name,
+            "name": self.display_name(),
             "platform": self.device.platform,
             "version": self.device.version,
             "protocol": SYNC_PROTOCOL,
@@ -476,7 +506,7 @@ impl LanSync {
         let kind = value["type"].as_str().unwrap_or("");
         if kind == "hello" {
             // 有人在找伴，把自己的信息回给它（单播回去，不用再广播一次）。
-            let reply = device_json(&self.device);
+            let reply = device_json(&self.snapshot());
             let _ = socket.send_to(reply.as_bytes(), from);
             return;
         }
@@ -854,6 +884,17 @@ pub fn probe(address: &str, port: u16) -> Result<Peer, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// 改名：状态与 `/info` 都换成新名字，空名拒绝。
+    #[test]
+    fn set_name_changes_device_name() {
+        let sync = Arc::new(LanSync::new("旧名".to_string(), "windows".to_string()));
+        assert_eq!(sync.status().device.name, "旧名");
+        sync.set_name("新名".to_string()).expect("改名应成功");
+        assert_eq!(sync.status().device.name, "新名");
+        assert!(sync.set_name("   ".to_string()).is_err());
+        assert_eq!(sync.status().device.name, "新名");
+    }
 
     /// 起一个只服务一次请求的临时监听器，用真实 socket 走完「解析请求 → 路由 → 回包」。
     fn serve_once(sync: &Arc<LanSync>) -> u16 {

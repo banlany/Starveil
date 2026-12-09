@@ -72,6 +72,12 @@ pub(crate) fn lan_sync_stop(state: State<'_, AppState>) -> lan_sync::Status {
     state.lan.status()
 }
 
+/// 改本机在局域网里显示的名字，与观看记录、统计用的是同一个名字。
+#[tauri::command]
+pub(crate) fn lan_sync_set_device_name(state: State<'_, AppState>, name: String) -> Result<(), String> {
+    state.lan.set_name(name)
+}
+
 #[tauri::command]
 pub(crate) fn lan_sync_status(state: State<'_, AppState>) -> lan_sync::Status {
     state.lan.status()
