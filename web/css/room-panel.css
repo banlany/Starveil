@@ -374,7 +374,7 @@
 .dual-choice {
   height: 30px;
   padding: 0 13px;
-  border-radius: var(--radius-pill);
+  border-radius: var(--btn-small-radius);
   border: 1px solid var(--line-strong);
   background: transparent;
   color: var(--muted);

@@ -362,7 +362,8 @@
   width: 100%;
   height: 34px;
   padding: 0 36px 0 14px;
-  border-radius: var(--radius-pill);
+  /* 与 .input、按钮同档，不做胶囊。 */
+  border-radius: var(--radius-md);
   border: 1px solid var(--line-strong);
   background: var(--surface);
   color: var(--fg);
@@ -827,7 +828,7 @@
   align-self: flex-start;
   height: 26px;
   padding: 0 10px;
-  border-radius: var(--radius-pill);
+  border-radius: var(--btn-small-radius);
   border: 1px solid var(--line-strong);
   color: var(--muted);
   font-size: 11.5px;

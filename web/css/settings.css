@@ -510,7 +510,7 @@
   display: inline-flex;
   align-items: center;
   height: 32px;
-  border-radius: var(--radius-pill);
+  border-radius: var(--btn-small-radius);
   border: var(--btn-line, 1px solid var(--line-strong));
   background: var(--surface-2);
   padding: 0 4px;
@@ -698,7 +698,7 @@
   display: inline-flex;
   margin-top: 14px;
   padding: 5px 12px;
-  border-radius: var(--radius-pill);
+  border-radius: var(--tag-radius);
   background: var(--surface-2);
   color: var(--muted);
   font-size: 12px;

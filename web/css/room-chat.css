@@ -623,7 +623,7 @@ body.is-resizing-chat .room-chat {
   color: inherit;
   font-size: 11.5px;
   padding: 3px 9px;
-  border-radius: var(--radius-pill);
+  border-radius: var(--tag-radius);
   cursor: pointer;
 }
 
@@ -701,7 +701,7 @@ body.is-resizing-chat .room-chat {
   min-width: 0;
   height: 32px;
   padding: 0 12px;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-md);
   border: 1px solid var(--line-strong);
   background: var(--wash-2);
   color: var(--fg);

@@ -534,7 +534,8 @@ textarea.input {
 .seg-item {
   height: var(--seg-h);
   padding: 0 var(--seg-pad-x);
-  border-radius: var(--seg-radius);
+  /* 与外框同心：半径收掉一层内距，胶囊皮肤下仍等于胶囊。 */
+  border-radius: max(var(--radius-2xs), calc(var(--seg-radius) - var(--seg-pad)));
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -576,7 +577,7 @@ textarea.input {
 .seg-more {
   height: var(--seg-h);
   padding: 0 10px;
-  border-radius: var(--seg-radius);
+  border-radius: max(var(--radius-2xs), calc(var(--seg-radius) - var(--seg-pad)));
   flex: none;
   font-size: var(--seg-font);
   color: var(--dim);
@@ -1021,7 +1022,7 @@ textarea.input {
   height: 38px;
   margin: 20px auto 6px;
   padding: 0 22px;
-  border-radius: var(--radius-pill);
+  border-radius: var(--btn-radius);
   color: var(--muted);
   background: var(--surface);
   display: flex;

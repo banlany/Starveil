@@ -72,12 +72,13 @@ html[data-skin="default"] {
   --btn-line: 1px solid var(--line-strong);
 
   /* 分段筛选（关注页标签与取值、记录页视图、同步页推送形式、登录与 SC 页签）：
-     容器淡底描边，选中段用淡主题色滑块抬起，段本身不描边。 */
+     容器淡底描边，选中段用淡主题色滑块抬起，段本身不描边。
+     圆角与按钮同档，不做胶囊；胶囊留给苹果皮肤。 */
   --seg-bg: var(--wash-1);
   --seg-line: 1px solid var(--line);
   --seg-pad: 3px;
   --seg-gap: 2px;
-  --seg-radius: var(--radius-pill);
+  --seg-radius: var(--radius-md);
   --seg-h: 30px;
   --seg-pad-x: 14px;
   --seg-font: 13px;

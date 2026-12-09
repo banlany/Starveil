@@ -350,7 +350,7 @@ html[data-skin="apple"][data-theme="light"] { /* 一套值 */ }
 | `--btn-small-h` `--btn-small-pad-x` `--btn-small-radius` `--btn-small-font` | 小按钮四件套 | `28px` / `11px` / `var(--radius-sm)` / `12.5px` | ✓ |
 | `--btn-line` | 功能按钮描边；导航按钮用 `.btn.nav` 去掉。下拉、开关、图标按钮不参与 | `<border>` `1px solid var(--line-strong)` | ✓ |
 | `--seg-bg` `--seg-line` | 分段容器的底与描边 | `<color>` `var(--wash-1)` / `<border>` `1px solid var(--line)` | ✓ |
-| `--seg-pad` `--seg-gap` `--seg-radius` | 容器内距、段间距、圆角 | `3px` / `2px` / `var(--radius-pill)` | ✓ |
+| `--seg-pad` `--seg-gap` `--seg-radius` | 容器内距、段间距、圆角 | `3px` / `2px` / `var(--radius-md)` | ✓ |
 | `--seg-h` `--seg-pad-x` `--seg-font` | 段高、段内距、段字号 | `30px` / `14px` / `13px` | ✓ |
 | `--seg-small-h` `--seg-small-pad-x` `--seg-small-font` | 紧凑档（登录弹窗、SC 面板） | `26px` / `12px` / `12.5px` | ✓ |
 | `--seg-hover-bg` | 未选中段 hover 底 | `var(--wash-2)` | ✓ |
