@@ -12,7 +12,6 @@ export function initFrame(S) {
   S.page.innerHTML = `
     <div class="room-main">
       <div class="stage" id="stage">
-        <div class="stage-bg" id="stage-bg"></div>
         <video id="player" playsinline preload="none"></video>
         <!-- 同屏播放的第二路。默认隐藏，开启后盖在 #player 上面：
              这时候 #player 只贡献声音（代理层已过滤掉视频），B 的画面在台前。

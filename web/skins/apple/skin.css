@@ -191,7 +191,6 @@ html[data-skin="apple"][data-theme="light"] {
   --media-accent: var(--accent);
   --media-on-accent: #ffffff;
   --media-surface-hover: color-mix(in srgb, var(--media-bg) 82%, transparent);
-  --stage-backdrop: blur(30px) brightness(0.42) saturate(1.1);
   --media-fade-bottom: linear-gradient(0deg, rgba(0, 0, 0, 0.78), rgba(0, 0, 0, 0.2) 72%, transparent);
   --media-fade-top: linear-gradient(180deg, rgba(0, 0, 0, 0.72) 0%, rgba(0, 0, 0, 0.42) 54%, transparent 100%);
   --media-fade-side: linear-gradient(90deg, transparent, rgba(0, 0, 0, 0.4));

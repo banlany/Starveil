@@ -42,21 +42,6 @@
   color: inherit;
 }
 
-.stage-bg {
-  position: absolute;
-  inset: -30px;
-  background-position: center;
-  background-size: cover;
-  filter: var(--stage-backdrop);
-  transform: scale(1.06);
-  z-index: 0;
-  transition: opacity calc(var(--dur-base) * 2) var(--ease);
-}
-
-.stage-bg.hidden {
-  opacity: 0;
-}
-
 #player {
   position: absolute;
   inset: 0;

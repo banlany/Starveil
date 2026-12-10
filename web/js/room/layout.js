@@ -50,7 +50,11 @@ export function registerLayout(S) {
     // 折叠/展开算一次操作，重排空闲定时器。
     S.wake();
     // 收起/展开聊天栏会改画面宽度（横屏与平板）或高度（竖屏），重新量一次。
-    requestAnimationFrame(relayoutPlayer);
+    requestAnimationFrame(() => {
+      relayoutPlayer();
+      // 折叠后舞台占满一屏，弹幕的安全边距要重新算（避开顶栏与控制条）。
+      S.applyDanmakuStyle();
+    });
   }
   /// 窗口变窄时聊天栏不能把视频挤没，留至少 360px 给画面。
   function maxChatWidth() {

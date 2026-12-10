@@ -414,7 +414,6 @@ html[data-skin="apple"][data-theme="light"] { /* 一套值 */ }
 | `--media-accent` `--media-on-accent` | 画面上高亮 / 实心按钮上的字色 | `var(--accent)` / `#ffffff` | ✓ |
 | `--media-shadow` `--media-halo` `--media-text-shadow` | 投影、光晕、文字描影 | `<shadow>` / `<color>` / `<shadow>` | ✓ |
 | `--media-blur` | 胶囊与卡片的毛玻璃，硬边设 `none` | `<filter>` `blur(10px)` | ✓ |
-| `--stage-backdrop` | 竖屏画面填不满时垫在背后的放大虚化背景 | `<filter>` `blur(26px) brightness(.38) saturate(1.15)` | ✓ |
 
 ### 7.9 直播间表面
 
@@ -585,7 +584,7 @@ appearance.accents[皮肤 id] ──> resolveAccentValue() ──> accentForMode
 | 描边 | `--media-line` `--media-line-strong` `--media-bar-line` |
 | 条状背景 | `--media-topbar-bg` `--media-fade-top` `--media-fade-bottom` `--media-fade-side` |
 | 主题色 | `--media-accent` `--media-on-accent` |
-| 质感 | `--media-blur` `--media-text-shadow` `--media-halo` `--media-track` `--media-shadow` `--stage-backdrop` |
+| 质感 | `--media-blur` `--media-text-shadow` `--media-halo` `--media-track` `--media-shadow` |
 
 三条约定：翻底色就翻字色；浅底上把 `--media-text-shadow` 设 `none`；
 `--media-accent` 跟着底一起换，为深色配的浅色主题色压在白底上读不出来。

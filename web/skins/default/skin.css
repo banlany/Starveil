@@ -216,8 +216,6 @@ html[data-skin="default"] {
   --media-on-accent: #ffffff;
   /* 画面上的卡片悬停时的底色（小窗关闭按钮） */
   --media-surface-hover: color-mix(in srgb, var(--media-bg) 82%, transparent);
-  /* 竖屏时画面填不满，垫在后面的那层放大虚化背景 */
-  --stage-backdrop: blur(26px) brightness(0.38) saturate(1.15);
   /* 控制条与顶栏的渐变：从下往上、从上往下各一条 */
   --media-fade-bottom: linear-gradient(0deg, rgba(0, 0, 0, 0.82), rgba(0, 0, 0, 0.24) 72%, transparent);
   --media-fade-top: linear-gradient(180deg, rgba(0, 0, 0, 0.82) 0%, rgba(0, 0, 0, 0.52) 54%, transparent 100%);

@@ -2,6 +2,7 @@
 
 import { createDanmakuLayer } from '../danmaku/index.js';
 import { icon } from '../icons.js';
+import { IS_MOBILE } from '../platform.js';
 import { saveSettings, state } from '../store.js';
 
 export function registerDanmaku(S) {
@@ -14,8 +15,15 @@ export function registerDanmaku(S) {
   function applyDanmakuStyle() {
     const config = state.settings.danmaku;
     // 安全边距由容器留白，库只在剩余区域内排轨道。
-    S.layer.style.top = `${Math.max(0, Number(config.safeTop) || 0)}px`;
-    S.layer.style.bottom = `${Math.max(0, Number(config.safeBottom) || 0)}px`;
+    let top = Math.max(0, Number(config.safeTop) || 0);
+    let bottom = Math.max(0, Number(config.safeBottom) || 0);
+    // 竖屏折叠聊天后舞台撑满一屏，顶栏与控制条压在画面上，弹幕让开这两条。
+    if (IS_MOBILE && S.session.chatCollapsed && S.portraitQuery.matches) {
+      top += S.$('room-topbar')?.offsetHeight || 0;
+      bottom += S.$('player-controls')?.offsetHeight || 0;
+    }
+    S.layer.style.top = `${top}px`;
+    S.layer.style.bottom = `${bottom}px`;
     applyBigEmojiSize(config.bigEmojiLines);
     // 聊天列表正文跟随弹幕字体；空值时清掉变量，落回界面字体。
     const family = String(config.fontFamily || '').trim();

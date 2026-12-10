@@ -19,7 +19,6 @@ export function registerRoomInfo(S) {
     if (!detail) return;
     S.$('room-title').textContent = detail.title || '(无标题)';
     const avatar = canonicalImage(detail.avatar || detail.cover);
-    const cover = canonicalImage(detail.cover || detail.avatar);
     // 顶栏这一格：B 站给的是人气值，用火焰；抖音 / 快手的数字是在看人数，用人群。
     const onlineIcon = S.AUDIENCE_LABEL[S.session.platform] ? 'users' : 'flame';
     S.$('room-sub').innerHTML = `
@@ -33,9 +32,6 @@ export function registerRoomInfo(S) {
     S.$('chat-name').textContent = detail.user_name || '聊天';
     renderChatMeta();
     document.title = `${detail.title || '直播间'} · Starveil`;
-    if (cover) {
-      S.$('stage-bg').style.backgroundImage = `url("${cover}")`;
-    }
   }
   function renderChatMeta() {
     const detail = S.session.detail;

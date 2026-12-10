@@ -302,8 +302,8 @@ html.is-mobile .fav-icon {
 
 /* 关注卡片一行两张，头像缩小、留白收紧。 */
 html.is-mobile .follow-card {
-  min-height: 126px;
-  padding: 14px 8px 8px;
+  min-height: 112px;
+  padding: 14px 8px 10px;
   border-radius: var(--radius-md);
 }
 
@@ -317,13 +317,19 @@ html.is-mobile .follow-name {
 
 html.is-mobile .follow-meta {
   margin-top: 4px;
-  gap: 4px;
   font-size: calc(10.5px * var(--font-scale, 1));
 }
 
-html.is-mobile .follow-actions {
-  padding-top: 6px;
-  gap: 16px;
+/* 卡片模式的操作按钮在右上角，触屏上没有悬停，常显并收小一档。 */
+html.is-mobile .follow-grid .follow-actions {
+  right: 4px;
+  top: 3px;
+  opacity: 1;
+  pointer-events: auto;
+}
+
+html.is-mobile .follow-grid .follow-actions button {
+  padding: 3px;
 }
 
 /* 列表模式：头像、名字/状态竖排、操作按钮各占一列，窄屏也读得出层次。 */
@@ -432,6 +438,22 @@ html.is-mobile .chat-resizer {
   /* 聊天区向下收走后画面独自占一屏，垂直居中比贴顶顺眼（下面会空出一条底色）。 */
   html.is-mobile .room-page.chat-folded .room-main {
     justify-content: center;
+  }
+
+  /* 折叠聊天后舞台接管整块空间：视频仍按 contain 居中，弹幕层跟着撑满上下空出的高度，
+     控制条落回屏幕底部。展开时舞台只按画面比例占高，弹幕不出画面。 */
+  html.is-mobile .room-page.chat-folded .stage {
+    flex: 1 1 auto;
+    height: auto;
+    max-height: none;
+    aspect-ratio: auto;
+  }
+
+  /* 弹幕让开顶栏与控制条的安全边距由 S.applyDanmakuStyle() 加上，这里只管折叠后的控制条位置。 */
+
+  /* 控制条已沉到底部，展开把手让到它上面，不再压住画质与线路。 */
+  html.is-mobile .room-page.chat-folded .chat-expand {
+    bottom: calc(46px + 62px + 8px);
   }
 
   /* 竖屏直播本身就快占满一屏，折叠后贴顶——居中会在额头上多留一条黑。 */

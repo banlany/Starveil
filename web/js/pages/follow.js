@@ -247,8 +247,8 @@ export function renderFollow(ctx) {
   function tagsText(item) {
     const list = followTagsOf(item);
     if (!list.length) return '';
-    const shown = list.slice(0, 2).join(' · ');
-    return list.length > 2 ? `${shown} +${list.length - 2}` : shown;
+    const shown = list.slice(0, 3).join(' · ');
+    return list.length > 3 ? `${shown} +${list.length - 3}` : shown;
   }
 
   function renderCards(reset = true) {
@@ -293,7 +293,8 @@ export function renderFollow(ctx) {
       return;
     }
     const grid = document.createElement('div');
-    grid.className = state.followView === 'grid' ? 'follow-grid' : 'follow-list-view';
+    const gridMode = state.followView === 'grid';
+    grid.className = gridMode ? 'follow-grid' : 'follow-list-view';
     // 手机竖屏一行两张卡，62px 头像会把卡片撑得很高，小一号才匀称。
     const gridAvatar = IS_MOBILE ? 46 : 62;
     for (const item of list.slice(0, shownCount)) {
@@ -301,16 +302,20 @@ export function renderFollow(ctx) {
       card.className = 'follow-card';
       card.tabIndex = 0;
       const tagLabel = tagsText(item);
+      const statusText = item.live ? '直播中' : '未开播';
+      const statusCls = `follow-status${item.live ? ' live' : ''}`;
+      // 卡片模式的状态点放在名字前，列表模式仍带文字留在名字下面一行。
       card.innerHTML = `
         <span class="card-platform">${platformIcon(item.platform, 17)}</span>
-        ${avatarHtml(item.user_name, item.avatar || item.cover, state.followView === 'grid' ? gridAvatar : 44)}
+        ${avatarHtml(item.user_name, item.avatar || item.cover, gridMode ? gridAvatar : 44)}
         <div class="follow-text">
-          <div class="follow-name">${escapeHtml(item.user_name || '未知主播')}</div>
+          <div class="follow-name">${
+            gridMode ? `<span class="${statusCls}" title="${statusText}" aria-label="${statusText}"></span>` : ''
+          }${escapeHtml(item.user_name || '未知主播')}</div>
           <div class="follow-meta">
-            <span class="follow-status${item.live ? ' live' : ''}">${item.live ? '直播中' : '未开播'}</span>
-            <span>·</span>
-            <span>${escapeHtml(PLATFORM_META[item.platform]?.short || item.platform)}</span>
-            ${tagLabel ? `<span>·</span><span class="follow-tags">${escapeHtml(tagLabel)}</span>` : ''}
+            ${gridMode ? '' : `<span class="${statusCls}">${statusText}</span>`}
+            <span class="follow-plat">${escapeHtml(PLATFORM_META[item.platform]?.short || item.platform)}</span>
+            ${tagLabel ? `<span class="follow-tags">${escapeHtml(tagLabel)}</span>` : ''}
           </div>
         </div>
         <div class="follow-actions">

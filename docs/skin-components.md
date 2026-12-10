@@ -84,7 +84,7 @@
 
 | 组件 | 选择器 | 变量 |
 | --- | --- | --- |
-| 房间外壳 | `.room-page` | `--room-bg` `--stage-backdrop` |
+| 房间外壳 | `.room-page` | `--room-bg` |
 | 顶栏（自动隐藏） | `.room-topbar` | `--media-chip` `--media-chip-hover` `--media-fg` `--media-fg-muted` `--media-text-shadow` `--media-blur` |
 | 播放控制条 | `.player-controls` | `--media-fade-bottom` `--media-surface` `--media-line` `--media-track` `--media-fg` `--media-fg-muted` |
 | 聊天栏 | `.room-chat` `.chat-tabs` | `--room-panel` `--room-line` `--fg` `--fg-muted`；宽度 `--chat-width`（运行时） |
