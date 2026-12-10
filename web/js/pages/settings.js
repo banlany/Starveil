@@ -53,7 +53,7 @@ import {
   promptDialog,
   saveJsonFile,
   switchRow,
-  radioRow,
+  radioGroup,
   toast,
 } from './settings/shared.js';
 import { SCALE_MODES, objectFitFor } from '../room/config.js';
@@ -343,29 +343,27 @@ function computedOverrideValue(item) {
 function buildRow(config, repaint, ctx) {
   if (config.type === 'skin') {
     // 皮肤清单来自 js/theme/registry.js，这里不维护第二份。
-    const fragment = document.createDocumentFragment();
     const active = currentSkin().id;
-    for (const skin of SKINS) {
+    const options = SKINS.map((skin) => {
       // 色点：每套皮肤显示它自己记着的主题色，没选过就是这套皮肤的默认色。
       const modes = skinModes(skin.id);
       const dot = accentForMode(skin.id, skinAccentValue(skin.id), currentMode());
       const scope = skin.base ? `皮肤包 · 基底 ${skin.base} · ` : '';
       const mode = modes.length > 1 ? '深色 / 浅色' : modes[0] === 'light' ? '仅浅色' : '仅深色';
-      fragment.appendChild(
-        radioRow({
-          title: skin.name,
-          desc: skin.desc || '',
-          meta: `${scope}${mode}`,
-          dot: `<span class="skin-dot" style="background:${escapeHtml(dot)}" aria-hidden="true"></span>`,
-          checked: skin.id === active,
-          onPick: async () => {
-            if (currentSkin().id === skin.id) return;
-            await applySkin(skin.id);
-            repaint();
-          },
-        })
-      );
-    }
+      return {
+        label: skin.name,
+        desc: skin.desc || '',
+        meta: `${scope}${mode}`,
+        dot: `<span class="skin-dot" style="background:${escapeHtml(dot)}" aria-hidden="true"></span>`,
+        checked: skin.id === active,
+        onPick: async () => {
+          if (currentSkin().id === skin.id) return;
+          await applySkin(skin.id);
+          repaint();
+        },
+      };
+    });
+    const fragment = radioGroup({ title: '当前皮肤', value: currentSkin().name, options });
     if (SKINS.length < 2) {
       const note = document.createElement('p');
       note.className = 'skin-picker-note';
@@ -396,26 +394,24 @@ function buildRow(config, repaint, ctx) {
   }
 
   if (config.type === 'radioGroup') {
-    const fragment = document.createDocumentFragment();
     // 皮肤只支持一档时，这一组只做展示：点击会覆盖用户存着的明暗偏好。
     const locked = Boolean(config.lockedValue);
-    for (const option of config.options) {
-      const checked = locked ? option.value === config.lockedValue : getSetting(config.key) === option.value;
-      fragment.appendChild(
-        radioRow({
-          title: option.label,
-          desc: option.desc,
-          checked,
-          locked,
-          onPick: () => {
-            setSetting(config.key, option.value);
-            config.onChange?.(option.value);
-            repaint();
-          },
-        })
-      );
-    }
-    return fragment;
+    const current = locked ? config.lockedValue : getSetting(config.key);
+    return radioGroup({
+      title: config.title || '当前取值',
+      value: config.options.find((option) => option.value === current)?.label || '',
+      locked,
+      options: config.options.map((option) => ({
+        label: option.label,
+        desc: option.desc,
+        checked: option.value === current,
+        onPick: () => {
+          setSetting(config.key, option.value);
+          config.onChange?.(option.value);
+          repaint();
+        },
+      })),
+    });
   }
 
   const row = document.createElement('div');
@@ -712,6 +708,7 @@ function detailSections(key, ctx, repaint) {
             {
               type: 'radioGroup',
               key: 'appearance.theme',
+              title: '当前主题',
               // 只列出皮肤支持的明暗档；单档皮肤这一行不可点，存的偏好留着不动。
               lockedValue: locked ? modes[0] : '',
               options: [
@@ -747,16 +744,38 @@ function detailSections(key, ctx, repaint) {
           }]
           : []),
         {
-          label: '界面密度',
-          rows: overrideLocked
-            ? [{ type: 'info', title: '卡片与列表间距', desc: '这套皮肤固定间距，不提供密度调整', value: '跟随皮肤' }]
-            : [{ type: 'select', key: 'appearance.density', title: '卡片与列表间距', valueMap: { comfortable: '标准', compact: '紧凑', relaxed: '宽松' } }],
+          label: '卡片大小',
+          rows: [{
+            type: 'radioGroup',
+            key: 'appearance.cardSize',
+            title: '当前尺寸',
+            options: [
+              { label: '小', value: 'small', desc: '一屏放更多卡片，缩略图与标题更小' },
+              { label: '标准', value: 'medium', desc: '默认尺寸，卡片宽度随窗口自适应' },
+              { label: '大', value: 'large', desc: '卡片更宽，缩略图与标题更大' },
+            ],
+          }],
+        },
+        {
+          label: '界面字号',
+          rows: [{
+            type: 'radioGroup',
+            key: 'appearance.fontSize',
+            title: '当前字号',
+            options: [
+              { label: '小', value: 'small', desc: '约为标准的 92%' },
+              { label: '标准', value: 'normal', desc: '默认字号' },
+              { label: '大', value: 'large', desc: '约为标准的 108%' },
+              { label: '特大', value: 'xlarge', desc: '约为标准的 116%，适合高分屏或远距离观看' },
+            ],
+          }],
         },
         {
           label: '动效',
           rows: [{
             type: 'radioGroup',
             key: 'appearance.motion',
+            title: '当前动效',
             options: [
               { label: '完整', value: 'full', desc: '保留全部过渡、入场与加载动画' },
               { label: '精简', value: 'reduced', desc: '过渡减半，去掉入场位移与循环动画' },
@@ -801,6 +820,7 @@ function detailSections(key, ctx, repaint) {
               {
                 type: 'radioGroup',
                 key: 'appearance.orientation',
+                title: '当前方向',
                 options: [
                   { label: '自动', value: 'auto', desc: '跟随设备重力方向旋转' },
                   { label: '固定竖屏', value: 'portrait', desc: '手机转成横向时也保持竖屏' },
@@ -810,6 +830,11 @@ function detailSections(key, ctx, repaint) {
                   api.setScreenOrientation(value).catch((error) => console.warn('设置屏幕方向失败', error));
                 },
               },
+            ],
+          },
+          {
+            label: '重力感应',
+            rows: [
               {
                 type: 'switch',
                 key: 'appearance.gravityRotation',
@@ -846,7 +871,6 @@ function detailSections(key, ctx, repaint) {
               valueMap: Object.fromEntries(Object.entries(PLATFORM_META).map(([id, meta]) => [id, meta.name])),
               onChange: (value) => ctx.selectPlatform(value, { silent: true }),
             },
-            { type: 'select', key: 'home.cardSize', title: '卡片尺寸', valueMap: { small: '小', medium: '标准', large: '大' }, onChange: (value) => applyCardSize(value) },
             { type: 'switch', key: 'home.autoRefresh', title: '回到首页时自动刷新', desc: '关闭后保留上次的推荐列表，点刷新才重新请求' },
             { type: 'switch', key: 'home.showMore', title: '显示「加载更多」', desc: '关闭后只显示首屏推荐，不再自动追加下一页' },
           ],
@@ -1140,6 +1164,7 @@ function detailSections(key, ctx, repaint) {
             {
               type: 'radioGroup',
               key: 'other.memoryLevel',
+              title: '当前模式',
               options: [
                 { label: '默认', value: 'normal', desc: `进入子页面时母页面留着，回到该页直接用缓存；离开超过 ${ttl} 分钟整页释放` },
                 { label: '低内存', value: 'low', desc: '离开即释放，回来重新加载；长时间开着更省内存' },
@@ -1147,6 +1172,11 @@ function detailSections(key, ctx, repaint) {
               // 切到低内存档时，已经留在缓存里的页面也用不上了，一起释放。
               onChange: () => (getSetting('other.memoryLevel') === 'low' ? dropAllPages() : sweepPages()),
             },
+          ],
+        },
+        {
+          label: '页面缓存',
+          rows: [
             {
               type: 'info',
               title: '当前路径',
@@ -1179,10 +1209,6 @@ function detailSections(key, ctx, repaint) {
     default:
       return [{ label: '设置', rows: [{ type: 'info', title: '这个页面还在整理中', value: '' }] }];
   }
-}
-
-function applyCardSize(size) {
-  document.body.dataset.cardSize = size;
 }
 
 function applyScaleMode(mode) {

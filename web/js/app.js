@@ -1220,7 +1220,6 @@ function init() {
   }
   // 写一行运行日志，便于确认页面真的执行了（出问题时看 starveil.log）。
   api.frontendLog('info', 'web', `页面已初始化，rail=${document.querySelectorAll('.rail-btn').length}`);
-  document.body.dataset.cardSize = state.settings.home?.cardSize || 'medium';
   state.platform = state.settings.home?.platform && isPlatformEnabled(state.settings.home.platform) ? state.settings.home.platform : 'bilibili';
   initRail();
   window.addEventListener('simple-live:theme', refreshThemeButton);

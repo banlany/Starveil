@@ -17,7 +17,7 @@
   align-items: center;
   gap: 6px;
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--font-scale, 1));
   cursor: pointer;
 }
 
@@ -54,7 +54,7 @@
   gap: 16px;
   padding: 10px 14px;
   background: var(--card-bg);
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--font-scale, 1));
 }
 
 .info-table > div + div {
@@ -74,7 +74,7 @@
 
 /* ------------------------------------------------------------ 卡片尺寸 */
 
-/* 卡片尺寸只管列宽；间距跟着「界面密度」走，两处都写会让密度失效。 */
+/* 卡片尺寸只管列宽，间距由皮肤给出。 */
 body[data-card-size="small"] .room-grid {
   --tile-min: 168px;
 }
@@ -108,7 +108,7 @@ input[type="range"].override-slider::-webkit-slider-thumb {
 .override-value {
   min-width: 46px;
   text-align: right;
-  font-size: 13px;
+  font-size: calc(13px * var(--font-scale, 1));
   color: var(--fg-muted);
   font-variant-numeric: tabular-nums;
 }
@@ -143,12 +143,12 @@ input[type="range"].override-slider::-webkit-slider-thumb {
 
 @media (max-width: 1080px) {
   .room-title {
-    font-size: 14px;
+    font-size: calc(14px * var(--font-scale, 1));
   }
 
   .topbar .nav-tab {
     padding: 0 8px;
-    font-size: 13.5px;
+    font-size: calc(13.5px * var(--font-scale, 1));
     gap: 6px;
   }
 

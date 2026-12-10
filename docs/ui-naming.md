@@ -152,7 +152,8 @@
 | Action Row | 操作行 | `.setting-row`，由 `config.kind` 决定右侧图标：`page` 右三角、`external` 方框加右上箭头、`run` 圆圈播放 |
 | Row Action | 行内动作按钮 | `.row-action`；`external` 与 `run` 只有这块响应点击 |
 | Section Label | 组名 | `.settings-group-label` / `appendSection()` | 每个分区的每块内容上方都有一行，说明这一块讲什么，同时撑开与上一块的间距。块可以是 `.settings-group`、`.tool-card`，也可以是网格或列表；条数写在组名里，如 `观看记录（14 条）` |
-| Radio Row | 单选行 | `radioRow()` / `.radio` | 标题（可带色点、描述与补充说明）在左、圆形标记在右；`locked` 只展示不可点。明暗档、皮肤选择共用 |
+| Radio Row | 单选选项行 | `radioRow()` / `.setting-row.is-option` / `.radio` | 父行下面的子行：标题（可带色点、描述与补充说明）在左、标记在右，行更矮、左侧缩进、彼此不画分隔线。由 `Radio Group` 产出，不单独用 |
+| Radio Group | 单选组 | `radioGroup()`，`web/js/pages/settings/shared.js` | 父行（`.setting-row.is-radio-parent`：标题、当前取值、展开箭头）加全部展开的选项行；一组合计相当于一个设置行。皮肤、显示主题、动效、卡片大小、界面字号、内存管理、屏幕方向共用；默认皮肤在选中行末出主题色对号，其余皮肤出圆点 |
 
 ### 5.7 Room Screen
 
@@ -188,7 +189,7 @@
 | Segmented Group | 分段筛选 | `segGroup()` / `.seg` / `.seg-item` | 关注页直播状态、记录页视图与时间范围、账号页平台、同步页推送形式、登录与 SC 页签；多选时点段切换选中，`arrow` 只画折叠箭头 |
 | Filter Trigger | 筛选触发器 | `.filter-trigger` | 宽度随已选项，一行放不下的收成 `+N`；点开是 Filter Panel |
 | Filter Panel | 筛选面板 | `filterPanel()`，`.filter-panel` | 分组多选，组内取并集、组间取交集；条目横排、排满换行；底部「已选 N 项 / 清空 / 完成」 |
-| Radio Group | 单选组 | `radioRow()` / `.radio` | 一组 `Radio Row`；默认皮肤在选中行末出主题色对号，其余皮肤出圆点 |
+| Radio Group | 单选组 | `radioGroup()` / `.setting-row.is-radio-parent` | 父行加全部选项；默认皮肤在选中行末出主题色对号，其余皮肤出圆点。`Radio Row` 是它的子行。详见 §5 |
 | Stepper | 步进器 | `stepper()` / `.stepper stepper-input` | 唯一出口：负步进按钮 + 带单位的可填值输入框 + 正步进按钮；`precision` 定小数位与输入步长，值与按钮都夹在 min..max；设置页「滚轮调音量步进」、直播间「延迟播放」与「同屏播放」的时间偏移共用 |
 | Picker Row | 选项行 | `.select-btn.small.chat-setting-select` | 点开是 Choice Menu |
 
@@ -377,7 +378,7 @@
 | 卡片、弹窗、提示、空态、菜单 | `web/js/ui.js` |
 | 屏蔽名单读写 | `web/js/blocked.js` |
 | 设置页骨架与分组 | `web/js/pages/settings.js`、`web/js/pages/settings/shared.js` |
-| 开关行 / 单选行 / 动作行 | `web/js/pages/settings/shared.js`（`switchRow()` / `radioRow()` / `actionRow()`） |
+| 开关行 / 单选组 / 动作行 | `web/js/pages/settings/shared.js`（`switchRow()` / `radioGroup()` / `radioRow()` / `actionRow()`） |
 | 同步包与同步页 | `web/js/sync/bundle.js`、`web/js/sync/ui.js` |
 | 直播间骨架 | `web/js/room/frame.js` |
 | 直播间各面板 | `web/js/room/*.js` |

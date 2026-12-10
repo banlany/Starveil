@@ -55,13 +55,13 @@ html[data-skin="apple"][data-theme="light"] {
   --btn-h: 36px;
   --btn-pad-x: 20px;
   --btn-radius: var(--radius-pill);
-  --btn-font: 14px;
+  --btn-font: calc(14px * var(--font-scale, 1));
   --btn-weight: 500;
   --btn-on-weight: 600;
   --btn-small-h: 30px;
   --btn-small-pad-x: 15px;
   --btn-small-radius: var(--radius-pill);
-  --btn-small-font: 13px;
+  --btn-small-font: calc(13px * var(--font-scale, 1));
   /* 功能按钮（触发后台动作）的描边，与卡片边线同一透明度。 */
   --btn-line: 1px solid var(--line-strong);
 
@@ -73,10 +73,10 @@ html[data-skin="apple"][data-theme="light"] {
   --seg-radius: var(--radius-pill);
   --seg-h: 30px;
   --seg-pad-x: 14px;
-  --seg-font: 13px;
+  --seg-font: calc(13px * var(--font-scale, 1));
   --seg-small-h: 26px;
   --seg-small-pad-x: 12px;
-  --seg-small-font: 12.5px;
+  --seg-small-font: calc(12.5px * var(--font-scale, 1));
   --seg-hover-bg: var(--wash-3);
   --seg-on-bg: color-mix(in srgb, var(--accent) 14%, var(--surface));
   --seg-on-fg: var(--accent);
@@ -85,13 +85,13 @@ html[data-skin="apple"][data-theme="light"] {
   --tag-h: 19px;
   --tag-pad-x: 7px;
   --tag-radius: var(--radius-xs);
-  --tag-font: 10px;
+  --tag-font: calc(10px * var(--font-scale, 1));
   --tag-bg: #f2f2f7;
   --tag-fg: #6e6e73;
 
   /* 顶部导航 tab 与下划线 */
   --nav-pad-x: 15px;
-  --nav-font: 14px;
+  --nav-font: calc(14px * var(--font-scale, 1));
   --nav-gap: 8px;
   --nav-underline-h: 2px;
   --nav-underline-bg: var(--accent);
@@ -155,7 +155,7 @@ html[data-skin="apple"][data-theme="light"] {
   --tip-radius: var(--radius-xs);
   --tip-pad-x: 10px;
   --tip-pad-y: 6px;
-  --tip-font: 12px;
+  --tip-font: calc(12px * var(--font-scale, 1));
   --tip-max-w: 280px;
 
   /* -------------------------------------------------- 阴影 / 遮罩：淡系数、扩散大一点 */

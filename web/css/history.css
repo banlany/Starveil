@@ -15,7 +15,7 @@
 }
 
 .history-grid .room-title {
-  font-size: 14px;
+  font-size: calc(14px * var(--font-scale, 1));
 }
 
 .history-actions {
@@ -73,11 +73,11 @@
 
 .stats-card span {
   color: var(--muted);
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale, 1));
 }
 
 .stats-card strong {
-  font-size: 18px;
+  font-size: calc(18px * var(--font-scale, 1));
   font-weight: 600;
   color: var(--fg);
 }
@@ -110,7 +110,7 @@
   width: 20px;
   flex: none;
   color: var(--dim);
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale, 1));
   font-variant-numeric: tabular-nums;
   text-align: center;
 }
@@ -124,7 +124,7 @@
 }
 
 .stats-main b {
-  font-size: 13.5px;
+  font-size: calc(13.5px * var(--font-scale, 1));
   font-weight: 500;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -154,12 +154,12 @@
 }
 
 .stats-value b {
-  font-size: 13px;
+  font-size: calc(13px * var(--font-scale, 1));
   font-weight: 500;
   color: var(--fg);
 }
 
 .stats-value small {
   color: var(--dim);
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--font-scale, 1));
 }

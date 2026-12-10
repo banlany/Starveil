@@ -38,14 +38,14 @@
 
 .profile-text h2 {
   margin: 0;
-  font-size: 20px;
+  font-size: calc(20px * var(--font-scale, 1));
   font-weight: 600;
 }
 
 .profile-text p {
   margin: 5px 0 0;
   color: var(--muted);
-  font-size: 13px;
+  font-size: calc(13px * var(--font-scale, 1));
 }
 
 .profile-row .chev {
@@ -100,7 +100,7 @@
 .side-group {
   margin: 14px 10px 5px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale, 1));
   font-weight: 500;
   letter-spacing: 0.3px;
 }
@@ -118,7 +118,7 @@
   padding: 0 12px;
   border-radius: var(--radius-md);
   color: var(--muted);
-  font-size: 15px;
+  font-size: calc(15px * var(--font-scale, 1));
   text-align: left;
   transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
 }
@@ -179,7 +179,7 @@
 
 .pane-head h1 {
   margin: 0;
-  font-size: 21px;
+  font-size: calc(21px * var(--font-scale, 1));
   font-weight: 600;
 }
 
@@ -190,7 +190,7 @@
 }
 
 .detail-page .subpage-header h1 {
-  font-size: 16px;
+  font-size: calc(16px * var(--font-scale, 1));
 }
 
 .settings-content {
@@ -203,7 +203,7 @@
 .settings-group-label {
   margin: var(--group-gap) 2px var(--group-label-bottom);
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--font-scale, 1));
   font-weight: 500;
   letter-spacing: 0.2px;
 }
@@ -238,8 +238,18 @@
   border-top: var(--row-divider);
 }
 
-/* 单选选项：一组选项合计相当于一个设置行，所以行更矮、文字左缩进，
-   选项彼此之间不画分隔线（与上一行的那条保留，把一组和上面隔开）。 */
+/* 单选组的父行：显示当前取值，全部选项在它下面展开。
+   父行按普通设置行的高度排版，选项是它的子行。 */
+.setting-row.is-radio-parent {
+  padding-bottom: 6px;
+}
+
+.setting-row.is-radio-parent .setting-title {
+  font-weight: 500;
+}
+
+/* 单选选项：父行下面的子行，所以行更矮、文字左缩进，
+   选项彼此之间不画分隔线（与父行的那条保留，把取值和选项隔开）。 */
 .setting-row.is-option {
   min-height: 44px;
   padding-top: 6px;
@@ -251,8 +261,13 @@
   border-top: 0;
 }
 
+/* 选项收尾：给卡片底部留出与行内上下间距相当的空隙。 */
+.setting-row.is-option:last-child {
+  padding-bottom: var(--row-pad-y);
+}
+
 .setting-row.is-option .setting-title {
-  font-size: 13.5px;
+  font-size: calc(13.5px * var(--font-scale, 1));
 }
 
 .setting-row.is-option .setting-desc {
@@ -287,7 +302,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 14.5px;
+  font-size: calc(14.5px * var(--font-scale, 1));
   color: var(--fg);
   line-height: 1.4;
 }
@@ -295,7 +310,7 @@
 .setting-desc {
   margin-top: 4px;
   color: var(--muted);
-  font-size: 11.8px;
+  font-size: calc(11.8px * var(--font-scale, 1));
   line-height: 1.55;
   max-width: 760px;
 }
@@ -304,7 +319,7 @@
 .setting-meta {
   margin-top: 2px;
   color: var(--dim);
-  font-size: 11px;
+  font-size: calc(11px * var(--font-scale, 1));
   line-height: 1.5;
 }
 
@@ -314,7 +329,7 @@
   align-items: center;
   gap: 10px;
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--font-scale, 1));
 }
 
 .setting-control .value-text {
@@ -389,7 +404,7 @@
 .skin-picker-note {
   margin: 10px 2px 0;
   color: var(--dim);
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--font-scale, 1));
   line-height: 1.6;
 }
 
@@ -450,7 +465,7 @@
   align-items: center;
   justify-content: center;
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--font-scale, 1));
   transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
 }
 
@@ -490,7 +505,7 @@
   border: 0;
   background: transparent;
   color: var(--fg);
-  font-size: 12.5px;
+  font-size: calc(12.5px * var(--font-scale, 1));
   text-align: center;
   outline: none;
   appearance: textfield;
@@ -504,7 +519,7 @@
 
 .stepper-unit {
   color: var(--muted);
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale, 1));
 }
 
 /* 颜色 */
@@ -569,7 +584,7 @@
 .settings-note {
   margin: 14px 2px 0;
   color: var(--dim);
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--font-scale, 1));
   line-height: 1.7;
 }
 
@@ -596,18 +611,18 @@
 
 .about-card h2 {
   margin: 0;
-  font-size: 22px;
+  font-size: calc(22px * var(--font-scale, 1));
 }
 
 .about-card p {
   margin: 7px 0 0;
   color: var(--muted);
-  font-size: 13px;
+  font-size: calc(13px * var(--font-scale, 1));
 }
 
 .about-card p.about-vision {
   color: var(--fg-muted);
-  font-size: 14px;
+  font-size: calc(14px * var(--font-scale, 1));
   letter-spacing: 0.04em;
 }
 
@@ -618,5 +633,5 @@
   border-radius: var(--tag-radius);
   background: var(--surface-2);
   color: var(--muted);
-  font-size: 12px;
+  font-size: calc(12px * var(--font-scale, 1));
 }

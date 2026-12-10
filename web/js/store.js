@@ -4,7 +4,7 @@ import { setIconOverrides } from './icons.js';
 import { IS_MOBILE } from './platform.js';
 import { normalizeSpeed } from './danmaku/config.js';
 import { DEFAULT_SKIN_ID, SKINS, accentForMode, getSkin, skinAccent, skinAllowsAccent, skinAllowsFont, skinAllowsOverrides, skinBase, skinHref, skinModes } from './theme/registry.js';
-import { resolvedOverrides, sanitizeOverrides } from './theme/overrides.js';
+import { FONT_SCALES, fontScaleOf, resolvedOverrides, sanitizeOverrides } from './theme/overrides.js';
 import { defaultMotion, sanitizeMotion } from './motion.js';
 import { loadSkinPacks, packCss } from './theme/pack.js';
 import { deviceLabel, localDeviceId } from './device.js';
@@ -21,11 +21,14 @@ const HISTORY_KEY = 'simple-live.history.v2';
 const SEARCH_KEY = 'simple-live.search.v2';
 const STATS_KEY = 'simple-live.stats.v2';
 const LOGIN_PREFIX = 'simple-live.login.v1.';
+// 卡片尺寸档位，与 pages-tail.css 里 body[data-card-size] 的三档对应。
+const CARD_SIZES = ['small', 'medium', 'large'];
 
 /// 已废弃的字段：段名 → 键名，空段名表示顶层。加载时统一清掉。
 const DROPPED_KEYS = {
   '': ['dynamicColor'],
-  appearance: ['accent', 'accentSource', 'dynamicColor'],
+  appearance: ['accent', 'accentSource', 'dynamicColor', 'density'],
+  home: ['cardSize'],
   live: ['autoFullscreen'],
   danmaku: ['blockUsers'],
   player: ['hardwareDecode', 'highPerformanceGpu', 'showStats'],
@@ -72,7 +75,6 @@ export const DEFAULT_SETTINGS = {
   firstRun: true,
   home: {
     platform: 'bilibili',
-    cardSize: 'medium',
     // 回到首页时是否自动换一批推荐，默认关闭：列表只在用户点刷新时重新请求。
     autoRefresh: false,
     showMore: true,
@@ -83,7 +85,10 @@ export const DEFAULT_SETTINGS = {
     theme: 'dark',
     // 主题色按皮肤各记一份，键为皮肤 id；缺省表示跟随该皮肤的默认色。
     accents: {},
-    density: 'comfortable',
+    // 卡片尺寸：small / medium / large，写进 body[data-card-size]，管网格卡片宽度。
+    cardSize: 'medium',
+    // 界面字号：small / normal / large / xlarge，写进 --font-scale，只缩放文字。
+    fontSize: 'normal',
     // 界面动效档位：full / reduced / off，首次启动跟随系统偏好。
     motion: defaultMotion(),
     // 用户覆盖的皮肤变量，键为变量名，只存改过的项。
@@ -363,6 +368,12 @@ function loadSettings() {
   }
   // 重复合并与重复过滤互斥，判定模式归到两档。
   normalizeRepeat(settings.danmaku);
+  // 卡片尺寸从 home 段搬到 appearance 段；旧值照搬，之后只留一处。
+  if (stored.home?.cardSize && !stored.appearance?.cardSize) {
+    settings.appearance.cardSize = stored.home.cardSize;
+  }
+  if (!CARD_SIZES.includes(settings.appearance.cardSize)) settings.appearance.cardSize = 'medium';
+  if (!(settings.appearance.fontSize in FONT_SCALES)) settings.appearance.fontSize = 'normal';
   // 保底二：认不出的字段名逐个丢掉，避免旧键随备份再扩散。
   dropDeprecated(settings);
   return migrateSettings(settings);
@@ -591,9 +602,18 @@ export function applyTheme() {
   // 压在强调色上的文字颜色，每次 applyTheme 重算。
   root.style.setProperty('--accent-on', isLightColor(accent) ? '#15151b' : '#ffffff');
 
-  // 变量覆盖层：密度预设打底，用户覆盖值优先，inline style 高于 skin.css。
+  // 变量覆盖层：用户覆盖值优先，inline style 高于 skin.css。
   const overrides = resolvedOverrides(appearance, !skinAllowsOverrides(skin.id));
   applyOverrideVars(overrides);
+
+  // 字号档位独立于皮肤：皮肤锁死形状与间距时，字号仍可调。
+  const fontScale = String(fontScaleOf(appearance.fontSize));
+  root.style.setProperty('--font-scale', fontScale);
+
+  // 卡片尺寸写进 body，网格按 data-card-size 换列宽。
+  if (document.body) {
+    document.body.dataset.cardSize = CARD_SIZES.includes(appearance.cardSize) ? appearance.cardSize : 'medium';
+  }
 
   // 皮肤锁定字体时清掉覆盖，切回开放的皮肤再恢复原值。
   const userFont = skinAllowsFont(skin.id) ? String(appearance.font || '').trim() : '';
@@ -605,7 +625,7 @@ export function applyTheme() {
   const meta = document.querySelector('meta[name="theme-color"]');
   if (bg && meta) meta.setAttribute('content', bg);
   if (bg) syncSystemBar(effective, bg);
-  rememberBootPaint(effective, skin, overrides, root.dataset.motion);
+  rememberBootPaint(effective, skin, { ...overrides, '--font-scale': fontScale }, root.dataset.motion);
   window.dispatchEvent(new CustomEvent('simple-live:theme'));
 }
 

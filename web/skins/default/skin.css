@@ -61,13 +61,13 @@ html[data-skin="default"] {
   --btn-h: 34px;
   --btn-pad-x: 15px;
   --btn-radius: var(--radius-md);
-  --btn-font: 13.5px;
+  --btn-font: calc(13.5px * var(--font-scale, 1));
   --btn-weight: 400;
   --btn-on-weight: 600;
   --btn-small-h: 28px;
   --btn-small-pad-x: 11px;
   --btn-small-radius: var(--radius-sm);
-  --btn-small-font: 12.5px;
+  --btn-small-font: calc(12.5px * var(--font-scale, 1));
   /* 功能按钮（触发后台动作）的描边，与卡片边线同一透明度。 */
   --btn-line: 1px solid var(--line-strong);
 
@@ -81,10 +81,10 @@ html[data-skin="default"] {
   --seg-radius: var(--radius-md);
   --seg-h: 30px;
   --seg-pad-x: 14px;
-  --seg-font: 13px;
+  --seg-font: calc(13px * var(--font-scale, 1));
   --seg-small-h: 26px;
   --seg-small-pad-x: 12px;
-  --seg-small-font: 12.5px;
+  --seg-small-font: calc(12.5px * var(--font-scale, 1));
   --seg-hover-bg: var(--wash-2);
   --seg-on-bg: color-mix(in srgb, var(--accent) 20%, var(--surface));
   --seg-on-fg: var(--accent);
@@ -93,14 +93,14 @@ html[data-skin="default"] {
   --tag-h: 19px;
   --tag-pad-x: 7px;
   --tag-radius: var(--radius-xs);
-  --tag-font: 10px;
+  --tag-font: calc(10px * var(--font-scale, 1));
   --tag-bg: var(--surface-2);
   --tag-fg: var(--muted);
 
   /* 导航 tab（顶栏平台标签与书签、直播间右栏页签）与下方那条主题色下划线。
      字号与内距按上下文分档，下划线形状与滑动时长共用。 */
   --nav-pad-x: 14px;
-  --nav-font: 15px;
+  --nav-font: calc(15px * var(--font-scale, 1));
   --nav-gap: 8px;
   --nav-underline-h: 2px;
   --nav-underline-bg: var(--accent);
@@ -173,7 +173,7 @@ html[data-skin="default"] {
   --tip-radius: var(--radius-sm);
   --tip-pad-x: 9px;
   --tip-pad-y: 5px;
-  --tip-font: 12px;
+  --tip-font: calc(12px * var(--font-scale, 1));
   --tip-max-w: 260px;
 
   /* -------------------------------------------------- 阴影 / 遮罩 */

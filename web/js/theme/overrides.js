@@ -33,13 +33,14 @@ const ITEMS = new Map(OVERRIDE_GROUPS.flatMap((group) => group.items).map((item)
 
 export const OVERRIDE_KEYS = new Set(ITEMS.keys());
 
-/// 界面密度三档写入的预设值；未列出的档位用皮肤自带值。
-/// 列表行高与卡片网格间距一起调，卡片尺寸由「卡片尺寸」单独控制。
-export const DENSITY_PRESETS = {
-  compact: { '--row-min-h': '52px', '--row-pad-y': '8px', '--tile-gap': '12px', '--tile-gap-y': '15px' },
-  comfortable: {},
-  relaxed: { '--row-min-h': '68px', '--row-pad-y': '14px', '--tile-gap': '22px', '--tile-gap-y': '28px' },
-};
+/// 界面字号四档：只缩放文字，卡片、图标与间距不动。
+/// 写入 `<html>` 的 `--font-scale`，样式里的字号都乘它（缺省 1）。
+export const FONT_SCALES = { small: 0.92, normal: 1, large: 1.08, xlarge: 1.16 };
+
+/// 档位名换成缩放比例；认不出的档位按标准。
+export function fontScaleOf(value) {
+  return FONT_SCALES[value] ?? 1;
+}
 
 /// 数值 + 单位。
 export function formatOverride(item, value) {
@@ -72,13 +73,10 @@ export function sanitizeOverrides(input) {
   return output;
 }
 
-/// 密度预设打底，用户覆盖值优先。
-/// 皮肤锁死时形状、间距、动效全部固定，密度预设也不参与；
-/// 总开关关闭只停用用户覆盖项，密度预设照旧。
+/// 皮肤覆盖层：用户覆盖值优先。皮肤锁死时形状、间距、动效全部固定，不参与。
+/// 总开关关闭只停用用户覆盖项。
 export function resolvedOverrides(appearance, skinLocked = false) {
   if (skinLocked) return {};
-  const density = appearance?.density || 'comfortable';
-  const base = DENSITY_PRESETS[density] || {};
-  if (appearance?.overridesEnabled === false) return { ...base };
-  return { ...base, ...sanitizeOverrides(appearance?.overrides) };
+  if (appearance?.overridesEnabled === false) return {};
+  return sanitizeOverrides(appearance?.overrides);
 }

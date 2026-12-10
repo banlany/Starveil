@@ -198,7 +198,7 @@ export function switchRow({ id = '', title, desc = '', icon: iconName = '', tag 
 
 /// 单选行：标题（可带色点、描述与补充说明）在左、圆形标记在右。
 /// `locked` 为真时只做展示，不响应点击；`dot` 是标题前的标记 HTML（如皮肤的色点）。
-/// 一组选项合计相当于一个设置行：选项行更矮、左侧缩进、选项之间不画分隔线。
+/// 选项行由 `radioGroup()` 产出，一般不单独使用：选项更矮、左侧缩进、彼此不画分隔线。
 export function radioRow({ title, desc = '', meta = '', dot = '', checked = false, locked = false, onPick }) {
   const row = document.createElement('div');
   row.className = `setting-row is-option${locked ? '' : ' clickable'}`;
@@ -238,6 +238,37 @@ export function appendSection(content, label, node) {
   content.appendChild(heading);
   content.appendChild(node);
   return node;
+}
+
+/// 单选组：父行显示当前取值，全部选项在父行下面展开。
+/// 父行相当于一个设置行，选项是它的子行；组名仍由分区在卡片外给出。
+/// `options` 每项为 `{ label, desc?, meta?, dot?, checked?, onPick? }`，`locked` 为真时整组只做展示。
+export function radioGroup({ title, value = '', locked = false, options = [] }) {
+  const fragment = document.createDocumentFragment();
+  const parent = document.createElement('div');
+  parent.className = 'setting-row is-radio-parent';
+  parent.innerHTML = `<div class="setting-info">
+    <div class="setting-title">${escapeHtml(title)}</div>
+  </div>`;
+  const control = document.createElement('div');
+  control.className = 'setting-control';
+  control.innerHTML = `<span class="value-text">${escapeHtml(value)}</span><span class="chev">${icon('chevronDown', 17)}</span>`;
+  parent.appendChild(control);
+  fragment.appendChild(parent);
+  for (const option of options) {
+    fragment.appendChild(
+      radioRow({
+        title: option.label,
+        desc: option.desc || '',
+        meta: option.meta || '',
+        dot: option.dot || '',
+        checked: Boolean(option.checked),
+        locked,
+        onPick: option.onPick,
+      })
+    );
+  }
+  return fragment;
 }
 
 /// 规整为 `#rrggbb`，接受 `#RGB` / `#RRGGBB` / 无 `#`，无法识别时返回 null。
