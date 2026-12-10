@@ -1,6 +1,6 @@
 // 关注页：本地关注列表、标签与平台筛选、特别关注。
 import { api } from '../api.js';
-import { icon, PLATFORM_META, platformIcon } from '../icons.js';
+import { icon, PLATFORM_META } from '../icons.js';
 import {
   allFollowTags,
   applyTheme,
@@ -306,7 +306,6 @@ export function renderFollow(ctx) {
       const statusCls = `follow-status${item.live ? ' live' : ''}`;
       // 卡片模式的状态点放在名字前，列表模式仍带文字留在名字下面一行。
       card.innerHTML = `
-        <span class="card-platform">${platformIcon(item.platform, 17)}</span>
         ${avatarHtml(item.user_name, item.avatar || item.cover, gridMode ? gridAvatar : 44)}
         <div class="follow-text">
           <div class="follow-name">${

@@ -540,12 +540,6 @@
   color: var(--danger);
 }
 
-.follow-card .card-platform {
-  position: absolute;
-  right: 11px;
-  top: 11px;
-}
-
 /* 卡片模式：直播状态是名字前的一个点（文字已在模板里去掉）。
    ::before 也是点，这里直接用元素本身，把它藏掉。 */
 .follow-grid .follow-status {
@@ -568,42 +562,29 @@
   background: var(--success);
 }
 
-/* 平台图标在左上角，星标与取消关注在右上角（左星标、右取关）。
-   触屏没有悬停，按钮常显。 */
-.follow-grid .card-platform {
-  right: auto;
-  left: 10px;
-  top: 11px;
-}
-
+/* 卡片模式：特别关注在左上角，取消关注在右上角，常态显示。
+   容器铺满卡片但不吃点击，只有两个按钮本身可点。 */
 .follow-grid .follow-actions {
   position: absolute;
-  right: 6px;
-  top: 4px;
+  inset: 0;
+  display: block;
   margin: 0;
   padding: 0;
-  gap: 2px;
-  opacity: 0;
   pointer-events: none;
-  transition: opacity var(--dur-fast) var(--ease);
 }
 
-.follow-grid .follow-card:hover .follow-actions,
-.follow-grid .follow-card:focus-within .follow-actions {
-  opacity: 1;
+.follow-grid .follow-actions button {
+  position: absolute;
+  top: 4px;
   pointer-events: auto;
 }
 
-@media (hover: none) {
-  .follow-grid .follow-actions {
-    opacity: 1;
-    pointer-events: auto;
-  }
+.follow-grid .follow-actions .star-btn {
+  left: 4px;
 }
 
-.follow-card .card-platform .platform-img {
-  width: 17px;
-  height: 17px;
+.follow-grid .follow-actions .remove-btn {
+  right: 4px;
 }
 
 .follow-list-view {
@@ -637,11 +618,6 @@
 .follow-list-view .follow-meta {
   margin-top: 4px;
   justify-content: flex-start;
-}
-
-/* 列表模式隐藏平台角标（名称里已含平台），卡片模式保留。 */
-.follow-list-view .follow-card .card-platform {
-  display: none;
 }
 
 .follow-list-view .follow-actions {

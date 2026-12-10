@@ -119,7 +119,7 @@
 | --- | --- | --- |
 | Follow Sticky Header | 吸顶头部 | `.follow-sticky` + `.follow-sticky-sentinel` |
 | Follow Toolbar | 标签工具行 | `.follow-toolbar`：标签、计数、模式 |
-| Follow Card | 关注卡片 | `.follow-card`；卡片模式下 `.follow-status` 是主播名前的直播状态圆点（绿色在播、灰色未开播），左上角 `.card-platform` 是平台图标，右上角 `.follow-actions`（左星标、右取关）悬停出现 |
+| Follow Card | 关注卡片 | `.follow-card`；卡片模式下 `.follow-status` 是主播名前的直播状态圆点（绿色在播、灰色未开播），左上角 `.star-btn`、右上角 `.remove-btn` 常态显示 |
 | Tag Picker | 标签选择 | `.tag-picker-*` |
 | Tag Manager Dialog | 标签管理弹窗 | `openModal({ title: '标签管理' })` |
 | Remove Button | 取关按钮 | `.remove-btn`，先弹 Confirm Dialog |

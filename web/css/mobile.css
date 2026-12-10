@@ -320,16 +320,18 @@ html.is-mobile .follow-meta {
   font-size: calc(10.5px * var(--font-scale, 1));
 }
 
-/* 卡片模式的操作按钮在右上角，触屏上没有悬停，常显并收小一档。 */
-html.is-mobile .follow-grid .follow-actions {
-  right: 4px;
+/* 卡片模式的两个按钮贴着左右上角，触屏上收小一档、离边近一点。 */
+html.is-mobile .follow-grid .follow-actions button {
   top: 3px;
-  opacity: 1;
-  pointer-events: auto;
+  padding: 3px;
 }
 
-html.is-mobile .follow-grid .follow-actions button {
-  padding: 3px;
+html.is-mobile .follow-grid .follow-actions .star-btn {
+  left: 3px;
+}
+
+html.is-mobile .follow-grid .follow-actions .remove-btn {
+  right: 3px;
 }
 
 /* 列表模式：头像、名字/状态竖排、操作按钮各占一列，窄屏也读得出层次。 */
