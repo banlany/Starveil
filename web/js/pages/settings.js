@@ -174,9 +174,13 @@ function renderSettingsWide(ctx, initialKey) {
     }
   }
 
+  // 各分区各自的滚动位置：从子分区退回父分区时放回去。
+  const paneScroll = new Map();
+
   function select(key, syncParams = true) {
     // 换分区回到顶部；同一分区重绘（改选项）由 paintDetail 保持原位。
-    const switching = content.dataset.key !== key;
+    const previous = content.dataset.key;
+    const switching = previous !== key;
     wideKey = key;
     const navKey = parentSection(key);
     for (const button of nav.querySelectorAll('.side-item')) {
@@ -191,8 +195,21 @@ function renderSettingsWide(ctx, initialKey) {
     if (syncParams && ctx.params().section !== key) ctx.patchParams({ section: key });
     title.textContent = DETAIL_TITLES[key] || '设置';
     content.dataset.key = key;
-    if (switching) pane.scrollTop = 0;
+    if (switching) {
+      if (previous) paneScroll.set(previous, pane.scrollTop);
+      // 从导航切进来的分区从顶部看起，起点就是 0；退回父分区时不覆盖父分区的位置。
+      if (previous && parentSection(previous) !== key) paneScroll.set(key, 0);
+      pane.scrollTop = 0;
+    }
     paintDetail(key, content, ctx, pane);
+    // 进入子分区再退回时，父分区回到离开时的位置；其余切换留在顶部。
+    // 位置要等内容生成后设，子分区比父分区矮时提前设会被夹到可用高度。
+    if (switching && previous && parentSection(previous) === key) {
+      const target = paneScroll.get(key) || 0;
+      requestAnimationFrame(() => {
+        if (content.dataset.key === key) pane.scrollTop = target;
+      });
+    }
   }
 
   wideSelect = select;
