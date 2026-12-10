@@ -63,7 +63,8 @@
 | 工具卡 / 统计卡 | `.tool-card` `.stats-card` | `--card-*` `--card-gap` |
 | 信息表 | `.info-table` `.info-table > div` | `--card-*` `--row-divider` |
 | 列表行 | `.stats-row` `.anchor-card` `.follow-card` `.chat-follow-card` `.lan-peer` `.sc-history-item` | `--card-*` `--row-hover` |
-| **图卡**（首页/分类） | `.room-card` `.category-item` `.category-icon` | `--tile-bg` `--tile-border` `--tile-radius` `--tile-shadow` |
+| **图卡**（首页/分类/搜索） | `.room-card` | `--card-*`（与列表卡同一形态） |
+| 分类图标 | `.category-item` `.category-icon` | `--tile-radius` |
 | 皮肤色点 | `.skin-dot` | `--skin-dot-size` `--skin-dot-radius` `--skin-dot-ring`；颜色是运行时写入的主题色 |
 | 空状态 | `.empty-icon` | `--surface` `--dim` `--radius-xl` |
 | 分组间距 | `.settings-group-label` `.settings-group + .settings-group` | `--group-gap`（组与组）/ `--group-label-bottom`（标题与卡片）|
@@ -214,16 +215,11 @@ SC 浮卡的文字不走 `--media-*`：卡片底色是平台档位色，字色�
 OLED 影院与按钮一起取 `var(--radius-2xs)`。滑块半径由 CSS 收掉一层 `--seg-pad` 与外框同心。
 关注页标签与取值、观看记录的「记录 / 统计」与周月年、同步页推送形式、登录与 SC 页签都吃这一套。
 
-### 3. 首页/分类的图卡也做成带底框的卡片
+### 3. 图卡跟着卡片走
 
-```css
---tile-bg: var(--card-bg);
---tile-border: var(--card-border);
---tile-shadow: var(--card-shadow);
---tile-radius: var(--card-radius);
-```
-
-反过来 `--tile-radius: 0` 就是方角图卡。
+首页、分类、搜索的直播卡直接吃 `--card-*`，与关注、书签、我的页的卡片同一形态：
+换皮肤改卡片，图卡一起改。分类页的小图标另由 `--tile-radius` 控制，
+`--tile-radius: 0` 就是方角图标。
 
 ### 4. 方正、密集的「工具软件」形态
 

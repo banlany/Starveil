@@ -329,7 +329,7 @@ html[data-skin="apple"][data-theme="light"] { /* 一套值 */ }
 
 | 变量 | 作用 | 类型 / 示例 | 必填 |
 | --- | --- | --- | --- |
-| `--card-bg` `--card-border` `--card-radius` `--card-shadow` | 卡片四件套：设置分组、工具卡、统计卡、信息表、列表行 | `var(--surface)` / `1px solid var(--line)` / `var(--radius)` / `none` | ✓ |
+| `--card-bg` `--card-border` `--card-radius` `--card-shadow` | 卡片四件套：设置分组、工具卡、统计卡、信息表、列表行、首页/分类/搜索的直播卡 | `var(--surface)` / `1px solid var(--line)` / `var(--radius)` / `none` | ✓ |
 | `--card-gap` | 卡片之间的间距 | `<len>` `14px` | ✓ |
 | `--group-gap` | 设置页组与组的距离 | `<len>` `20px` | ✓ |
 | `--group-label-bottom` | 组标题与卡片之间 | `<len>` `9px` | ✓ |
@@ -337,7 +337,7 @@ html[data-skin="apple"][data-theme="light"] { /* 一套值 */ }
 | `--row-pad-x` `--row-pad-y` | 行内距 | `<len>` `18px` / `11px` | ✓ |
 | `--row-min-h` | 分组内行最小高 | `<len>` `60px` | ✓ |
 | `--row-hover` | 列表行 hover 底 | `<color>` `var(--surface-2)` | ✓ |
-| `--tile-bg` `--tile-border` `--tile-radius` `--tile-shadow` | 首页 / 分类封面图卡，默认透明无框 | `transparent` / `none` / `var(--card-radius)` / `none` | ✓ |
+| `--tile-radius` | 分类页图标与占位的圆角 | `<len>` `var(--radius-lg)` | ✓ |
 
 ### 7.5 按钮、分段筛选、静态角标、导航标签
 

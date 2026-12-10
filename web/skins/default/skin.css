@@ -314,11 +314,8 @@ html[data-skin="default"] {
   /* 一级设置项的行高，独立于分组内的列表行 */
   --row-hover: var(--surface-2);
 
-  /* 网格内容卡：默认无底框；可接回 --card-* 改为带框卡片。 */
-  --tile-bg: var(--surface);
-  --tile-border: none;
+  /* 网格项圆角：分类页的图标与占位。卡片本体一律走 --card-*。 */
   --tile-radius: var(--card-radius);
-  --tile-shadow: 0 0 0 1px var(--line);
 
   /* -------------------------------------------------- 圆角阶梯
      由 skins/base.css 的 --radius-scale 派生，组件一律从这八档里取。 */

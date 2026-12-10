@@ -275,10 +275,8 @@ html[data-skin="cinema"][data-theme="light"] {
   --row-pad-y: 10px;
   --row-min-h: 56px;
   --row-hover: var(--surface-2);
-  --tile-bg: var(--surface);
-  --tile-border: none;
+  /* 网格项圆角：分类页的图标与占位。卡片本体一律走 --card-*。 */
   --tile-radius: var(--radius-sm);
-  --tile-shadow: 0 0 0 1px var(--line);
 
   /* -------------------------------------------------- 阶梯系数 */
   --radius-scale: 0.35;

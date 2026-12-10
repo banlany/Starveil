@@ -954,10 +954,10 @@ textarea.input {
   min-width: 0;
   cursor: pointer;
   outline: none;
-  border-radius: var(--tile-radius);
-  background: var(--tile-bg);
-  border: var(--tile-border);
-  box-shadow: var(--tile-shadow);
+  border-radius: var(--card-radius);
+  background: var(--card-bg);
+  border: var(--card-border);
+  box-shadow: var(--card-shadow);
   /* 封面顶到卡片边缘，裁掉圆角外的四个角，避免露出底色。 */
   overflow: hidden;
   transition: transform var(--dur-fast) var(--ease);
@@ -976,7 +976,9 @@ textarea.input {
 
 /* 封面贴着卡片顶部：上圆角跟着卡片走，下面两角留直，避免露出卡片底色。 */
 .room-card > .cover {
-  border-radius: var(--tile-radius) var(--tile-radius) 0 0;
+  border-radius: inherit;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
 }
 
 /* 文字区让出圆角的弧线：左右与底部各留 12px，头像不会被圆角裁到。 */
@@ -1193,9 +1195,9 @@ textarea.input {
   aspect-ratio: 16 / 9;
 }
 
-/* 骨架块比卡片底色高一档：卡片本身已用 --surface 打底，同色会看不见。 */
+/* 骨架块比卡片底色高一档：卡片本身已用 --card-bg 打底，同色会看不见。 */
 .skeleton-card .skeleton {
-  background: color-mix(in srgb, var(--fg) 8%, var(--surface));
+  background: color-mix(in srgb, var(--fg) 8%, var(--card-bg));
 }
 
 .skeleton-card .skeleton-line:last-child {

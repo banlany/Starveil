@@ -152,14 +152,14 @@
   min-width: 0;
 }
 
-/* 分区标题固定在滚动容器顶端，与竖屏的二级页头部一致：
-   不透明底色，内容从下方穿过时完全不透出来。 */
+/* 分区标题固定在滚动容器顶端：底色与卡片一致，内容从下面穿过时完全不透出来。
+   竖屏单栏没有外层卡片，二级页头部仍用页面底色（见 .subpage-header）。 */
 .pane-head {
   position: sticky;
   top: 0;
   z-index: 12;
   width: 100%;
-  background: var(--bg);
+  background: var(--card-bg);
 }
 
 .pane-head-inner {

@@ -284,12 +284,8 @@ html[data-skin="apple"][data-theme="light"] {
   --row-min-h: 64px;
   --row-hover: rgba(0, 0, 0, 0.028);
 
-  /* 网格内容卡（首页/分类/关注/搜索）：只留封面和文字，不给底框。
-     封面自己带 18px 圆角，卡片上再加一层白底会把封面挤出「豆腐块」。 */
-  --tile-bg: var(--surface);
-  --tile-border: none;
+  /* 网格项圆角：分类页的图标与占位。卡片本体一律走 --card-*。 */
   --tile-radius: var(--radius-lg);
-  --tile-shadow: 0 0 0 1px var(--line);
 
   /* -------------------------------------------------- 圆角阶梯：整体放大，中圆角保持 12px */
   --radius-scale: 1.25;
