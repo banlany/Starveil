@@ -1,6 +1,6 @@
 [package]
 name = "starveil"
-version = "0.11.2"
+version = "0.12.0"
 description = "Starveil · Tauri 直播客户端"
 edition = "2024"
 rust-version = "1.95"
