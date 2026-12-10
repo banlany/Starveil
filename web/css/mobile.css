@@ -361,8 +361,8 @@ html.is-mobile .setting-row.clickable:active {
     width: 19px;
   }
 
-  html.is-mobile .settings-page.is-pane .pane-head {
-    padding: 14px 14px 0;
+  html.is-mobile .settings-page.is-pane .pane-head-inner {
+    padding: 14px 14px 8px;
   }
 
   html.is-mobile .pane-head h1 {

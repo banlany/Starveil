@@ -152,11 +152,22 @@
   min-width: 0;
 }
 
+/* 分区标题固定在滚动容器顶端，与竖屏的二级页头部一致：
+   半透明底色加模糊，内容从下方穿过时不与标题叠在一起。 */
 .pane-head {
+  position: sticky;
+  top: 0;
+  z-index: 12;
+  width: 100%;
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  backdrop-filter: var(--panel-blur);
+}
+
+.pane-head-inner {
   width: 100%;
   max-width: 1100px;
   margin: 0 auto;
-  padding: 24px 30px 0;
+  padding: 24px 30px 10px;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -238,10 +249,11 @@
   border-top: var(--row-divider);
 }
 
-/* 单选组的父行：显示当前取值，全部选项在它下面展开。
-   父行按普通设置行的高度排版，选项是它的子行。 */
+/* 单选组的父行：显示这一组当前的取值，选项全部展开在它下面。
+   不用箭头（那是下拉框的语义），靠淡底色与加粗标题当作组内的表头。 */
 .setting-row.is-radio-parent {
-  padding-bottom: 6px;
+  padding-bottom: 8px;
+  background: color-mix(in srgb, var(--fg) 7%, transparent);
 }
 
 .setting-row.is-radio-parent .setting-title {

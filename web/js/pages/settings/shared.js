@@ -143,7 +143,8 @@ export function bindActionRow(row, control, config, ctx, repaint, value) {
   button.title = config.title;
   button.setAttribute('aria-label', config.title);
   if (value) button.appendChild(value);
-  button.insertAdjacentHTML('beforeend', icon(kind === 'external' ? 'external' : 'run', 20));
+  // actionIcon 覆盖右侧图标：导入导出这类动作用上下箭头，比外链的方框更贴合语义。
+  button.insertAdjacentHTML('beforeend', icon(config.actionIcon || (kind === 'external' ? 'external' : 'run'), 20));
   button.addEventListener('click', () => config.onClick?.(ctx, repaint, value));
   control.appendChild(button);
 }
@@ -252,7 +253,8 @@ export function radioGroup({ title, value = '', locked = false, options = [] }) 
   </div>`;
   const control = document.createElement('div');
   control.className = 'setting-control';
-  control.innerHTML = `<span class="value-text">${escapeHtml(value)}</span><span class="chev">${icon('chevronDown', 17)}</span>`;
+  // 选项已经全部展开，父行不需要箭头：那是下拉框的语义，会让人以为还能收起。
+  control.innerHTML = `<span class="value-text">${escapeHtml(value)}</span>`;
   parent.appendChild(control);
   fragment.appendChild(parent);
   for (const option of options) {

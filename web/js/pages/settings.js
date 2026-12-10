@@ -142,8 +142,10 @@ function renderSettingsWide(ctx, initialKey) {
       </aside>
       <div class="settings-pane" id="settings-pane">
         <header class="pane-head">
-          <button class="icon-btn back-btn is-hidden" id="pane-back" title="返回">${icon('back', 18)}</button>
-          <h1 id="pane-title"></h1>
+          <div class="pane-head-inner">
+            <button class="icon-btn back-btn is-hidden" id="pane-back" title="返回">${icon('back', 18)}</button>
+            <h1 id="pane-title"></h1>
+          </div>
         </header>
         <div class="settings-content" id="pane-content"></div>
       </div>
@@ -666,7 +668,8 @@ function detailSections(key, ctx, repaint) {
           rows: [
             {
               type: 'action',
-              kind: 'external',
+              kind: 'run',
+              actionIcon: 'download',
               title: '安装皮肤包',
               desc: '从 JSON 文件安装；同 id 覆盖，安装后立即切换',
               onClick: (ctx, repaint) => pickJsonFile(async (file) => {
@@ -686,7 +689,8 @@ function detailSections(key, ctx, repaint) {
             },
             {
               type: 'action',
-              kind: 'external',
+              kind: 'run',
+              actionIcon: 'upload',
               title: '导出当前皮肤',
               desc: '内置皮肤导出空白模板，皮肤包导出原文；改完 vars 再装回来',
               onClick: async () => {
