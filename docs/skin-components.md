@@ -35,7 +35,7 @@
 | 次按钮 / 危险 | `.btn.ghost` `.btn.danger` | `--muted` `--surface-2` `--surface-3`（按下）；`--danger-soft` `--danger` `--danger-line` |
 | 小按钮 | `.btn.small` | `--btn-small-h` `--btn-small-pad-x` `--btn-small-font` `--btn-small-radius` |
 | 图标按钮 | `.icon-btn`（`.sm` / `.xs` 两档） | `--radius-md` `--muted` `--surface-2`；选中 `--accent` `--accent-soft`；导航用途，不描边 |
-| **分段筛选** | `.seg` `.seg-item` `.seg-more` | `--seg-bg` `--seg-line` `--seg-pad` `--seg-gap` `--seg-radius` `--seg-h` `--seg-pad-x` `--seg-font`；hover `--seg-hover-bg`；选中 `--seg-on-bg` `--seg-on-fg`；紧凑档 `--seg-small-*` |
+| **分段筛选** | `.seg` `.seg-item`，与 `.filter-trigger` 同族 | `--seg-bg` `--seg-line` `--seg-pad` `--seg-gap` `--seg-radius` `--seg-h` `--seg-pad-x` `--seg-font`；hover `--seg-hover-bg`；选中 `--seg-on-bg` `--seg-on-fg`；紧凑档 `--seg-small-*` |
 | 静态角标 | `.tag` | `--tag-h` `--tag-pad-x` `--tag-radius` `--tag-font` `--tag-bg` `--tag-fg` |
 | 输入框 | `.input` `textarea` | `--bg-elev` `--line-strong` `--fg` `--radius-md`；聚焦 `--accent`；占位 `--dim` |
 | **开关** | `.switch` | `--switch-w` `--switch-h` `--switch-pad` `--switch-knob-size` `--switch-travel` `--switch-radius` `--switch-knob-radius` `--switch-off` `--switch-on` `--switch-knob` `--switch-knob-off` `--switch-knob-shadow` `--switch-dur` `--switch-ease` |

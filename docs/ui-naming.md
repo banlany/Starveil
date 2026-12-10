@@ -187,8 +187,8 @@
 | Switch | 开关 | `switchButton()` / `.switch` | 唯一出口：`role="switch"` + `aria-checked`；点击先翻转再交给 `onToggle`，返回 false 时回滚（取消确认） |
 | Switch Row | 开关行 | `switchRow()` / `.setting-row` | 标题（可带描述）在左、开关在右；设置页与数据同步页共用 |
 | Button | 按钮 | `btn()` / `.btn` | 统一出口：`variant` 取 primary / ghost，`small` 小号，`danger` 危险动作，`nav` 去描边，其余属性走 `attrs` |
-| Segmented Group | 分段筛选 | `segGroup()` / `.seg` / `.seg-item` | 关注页直播状态、记录页视图与时间范围、账号页平台、同步页推送形式、登录与 SC 页签；多选时点段切换选中，`arrow` 只画折叠箭头 |
-| Filter Trigger | 筛选触发器 | `.filter-trigger` | 宽度随已选项，一行放不下的收成 `+N`；点开是 Filter Panel |
+| Segmented Group | 分段筛选 | `segGroup()` / `.seg` / `.seg-item` | 关注页直播状态、记录页视图与时间范围、账号页平台、同步页推送形式、登录与 SC 页签；项数固定，全部显示、不折叠，容器不够宽时整条折行；多选时点段切换选中 |
+| Filter Trigger | 筛选触发器 | `.filter-trigger` | 与分段组同底、同线、同高、同圆角；里面排已选项，放不下的收成 `+N`；展开时描边转主题色、箭头翻转。点开是 Filter Panel |
 | Filter Panel | 筛选面板 | `filterPanel()`，`.filter-panel` | 分组多选，组内取并集、组间取交集；条目横排、排满换行；底部「已选 N 项 / 清空 / 完成」 |
 | Radio Group | 单选组 | `radioGroup()` / `.setting-row.is-radio-parent` | 父行是不带箭头的浅色底表头，下挂全部选项；默认皮肤在选中行末出主题色对号，其余皮肤出圆点。`Radio Row` 是它的子行。详见 §5 |
 | Stepper | 步进器 | `stepper()` / `.stepper stepper-input` | 唯一出口：负步进按钮 + 带单位的可填值输入框 + 正步进按钮；`precision` 定小数位与输入步长，值与按钮都夹在 min..max；设置页「滚轮调音量步进」、直播间「延迟播放」与「同屏播放」的时间偏移共用 |
