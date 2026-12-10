@@ -65,17 +65,20 @@
 
 ## 4. 页面 Screen
 
-`PAGES` 里的七个路由，一一对应。
+`PAGES` 里的七个路由，一一对应。`level` 是页面层级，决定缓存怎么留、地址怎么排：
+一级页由侧栏进入并互相切换，二级页挂在某个一级页下面，直播间是第三级。
 
-| 英文名 | 中文叫法 | 路由 | 实现 |
-| --- | --- | --- | --- |
-| Home Screen | 首页 | `home` | `web/js/pages/home.js` |
-| Category Screen | 分类页 | `category` | `web/js/pages/category.js` |
-| Follow Screen | 关注页 | `follow` | `web/js/pages/follow.js` |
-| Settings Screen | 我的 / 设置 | `settings` | `web/js/pages/settings.js` |
-| Category Rooms Screen | 分区直播 | `categoryRooms` | `web/js/pages/category-rooms.js` |
-| Search Screen | 搜索页 | `search` | `web/js/pages/search.js` |
-| Room Screen | 直播间 | `room` | `web/js/pages/room.js` |
+| 英文名 | 中文叫法 | 路由 | 层级 | 实现 |
+| --- | --- | --- | --- | --- |
+| Home Screen | 首页 | `home` | 1 | `web/js/pages/home.js` |
+| Category Screen | 分类页 | `category` | 1 | `web/js/pages/category.js` |
+| Follow Screen | 关注页 | `follow` | 1 | `web/js/pages/follow.js` |
+| Settings Screen | 我的 / 设置 | `settings` | 列表 1、分区 2 | `web/js/pages/settings.js` |
+| Category Rooms Screen | 分区直播 | `categoryRooms` | 2 | `web/js/pages/category-rooms.js` |
+| Search Screen | 搜索页 | `search` | 2 | `web/js/pages/search.js` |
+| Room Screen | 直播间 | `room` | 3 | `web/js/pages/room.js` |
+
+层级地址由 `web/js/page-path.js` 保存标题，`app.js` 维护，显示在「其他设置 → 内存管理」的「当前路径」。
 
 > 「分区直播」指某个二级分类下的直播间列表，不是「视频流」。历史文档里出现过的「分区视频流」一律按这个改。
 

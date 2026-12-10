@@ -120,7 +120,7 @@ export function paintAbout(content, ctx) {
         if (!IS_MOBILE) api.setGpuMode('auto').catch(() => {});
         applyTheme();
         toast('已恢复默认设置', 'success');
-        ctx.go('settings');
+        ctx.go('settings', {}, { replace: true });
       },
     },
   ]) {

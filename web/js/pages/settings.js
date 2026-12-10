@@ -66,6 +66,7 @@ import { paintAbout, paintLicenses, paintDisclaimer } from './settings/about.js'
 import { paintAccount } from './settings/account.js';
 import { paintSync, stopLanSync } from '../sync/ui.js';
 import { dropAllPages, pageCount, sweepPages, keepTime } from '../page-cache.js';
+import { pagePathLabel } from '../page-path.js';
 import { applyCustomTitlebar } from '../titlebar.js';
 import { REPEAT_KEYS, applyRepeatSwitch } from '../danmaku/repeat.js';
 
@@ -83,17 +84,6 @@ let wideKey = 'appearance';
 /// 分区 -> 上一级分区。许可与免责声明归在「关于」下，其余回列表。
 function parentSection(section) {
   return SECTION_PARENT[section] || '';
-}
-
-/// 单栏且开着分区时，返回箭头回到上一级。
-export function settingsHasUp(params = {}) {
-  return Boolean(params.section) && !useWideSettings();
-}
-
-export function settingsUp(ctx, params = {}) {
-  const parent = parentSection(params.section);
-  ctx.go('settings', parent ? { section: parent } : {}, { replace: true });
-  return true;
 }
 
 export function renderSettings(ctx, params = {}) {
@@ -1142,6 +1132,7 @@ function detailSections(key, ctx, repaint) {
     case 'other': {
       const ttl = Math.round(keepTime() / 60000);
       const kept = pageCount();
+      const low = getSetting('other.memoryLevel') === 'low';
       return [
         {
           label: '内存管理',
@@ -1150,15 +1141,24 @@ function detailSections(key, ctx, repaint) {
               type: 'radioGroup',
               key: 'other.memoryLevel',
               options: [
-                { label: '默认', value: 'normal', desc: '需要平台资源的页面离开后保留 10 分钟，回来不用重新加载' },
-                { label: '低内存', value: 'low', desc: '保留时间缩到 1 分钟，回来重新请求；长时间开着更省内存' },
+                { label: '默认', value: 'normal', desc: `进入子页面时母页面留着，回到该页直接用缓存；离开超过 ${ttl} 分钟整页释放` },
+                { label: '低内存', value: 'low', desc: '离开即释放，回来重新加载；长时间开着更省内存' },
               ],
-              onChange: () => sweepPages(),
+              // 切到低内存档时，已经留在缓存里的页面也用不上了，一起释放。
+              onChange: () => (getSetting('other.memoryLevel') === 'low' ? dropAllPages() : sweepPages()),
+            },
+            {
+              type: 'info',
+              title: '当前路径',
+              desc: '一级页在左，当前页在右',
+              value: pagePathLabel() || '首页',
             },
             {
               type: 'info',
               title: '保留中的页面',
-              desc: `离开超过 ${ttl} 分钟未回到的页面整页释放，回来重新加载；关注与设置离开即释放，直播间离开即断开播放与弹幕连接`,
+              desc: low
+                ? '低内存档不保留页面，离开的页面当场释放；直播间离开即断开播放与弹幕连接'
+                : `离开超过 ${ttl} 分钟未回到的页面整页释放，回来重新加载；直播间离开即断开播放与弹幕连接`,
               value: kept ? `${kept} 个` : '无',
             },
             {

@@ -17,13 +17,13 @@ import {
 } from './store.js';
 import { btn, dismissOverlays, escapeHtml, openModal, toast } from './ui.js';
 import { createNavUnderline } from './controls.js';
-import { webdavUrl } from './pages/settings/shared.js';
+import { DETAIL_TITLES, SECTION_PARENT, webdavUrl } from './pages/settings/shared.js';
 import { renderHome } from './pages/home.js';
 import { renderCategory } from './pages/category.js';
 import { renderCategoryRooms } from './pages/category-rooms.js';
 import { renderFollow } from './pages/follow.js';
 import { renderSearch } from './pages/search.js';
-import { renderSettings, settingsHasUp, settingsUp, useWideSettings } from './pages/settings.js';
+import { renderSettings, useWideSettings } from './pages/settings.js';
 import { renderRoom } from './pages/room.js';
 import { importData } from './sync/bundle.js';
 import { refreshFollowStatus } from './follow-refresh.js';
@@ -36,17 +36,17 @@ import { applyPlatformFlags, IS_MOBILE } from './platform.js';
 import { addEnterClass, currentMotion, scrollBehavior } from './motion.js';
 import { forgetCovers, resumeCovers, trimCovers } from './image-cache.js';
 import {
-  PAGE_OTHER,
-  PAGE_PLAIN,
-  PAGE_RESOURCE,
   dropPage,
+  dropPagesAbove,
   dropPagesWhere,
   keepPage,
+  keepsPages,
   peekPage,
   setPageDispose,
   startPageSweep,
   takePage,
 } from './page-cache.js';
+import { setPagePath } from './page-path.js';
 
 const view = document.getElementById('view');
 const rail = document.getElementById('rail');
@@ -56,34 +56,44 @@ const favoritesButton = document.getElementById('topbar-favorites');
 const searchButton = document.getElementById('topbar-search');
 const refreshButton = document.getElementById('topbar-refresh');
 
-// 每个页面的返回策略（back）：
-//   none —— 一级页面，界面不提供返回，返回键直接回首页；
-//   stack —— 弹返回栈；
-//   up —— 页面内部还有一层，由 hasUp / up 决定（设置页的分区退回列表）；
-//   room —— 退出直播间。
 // rail 为函数时按当前参数算，用于设置页：单栏开着分区时收起底栏。
-// cache 为离开时的释放方式，见 page-cache.js。
+// level 是页面层级：一级页由侧栏进入并互相切换，二级页必须挂在某个一级页下，
+// 直播间是第三级、任何页都能进。保留与释放都按层级来，见 page-cache.js。
+// title 是层级地址里显示的名字，函数形式按参数算（设置分区、分区列表）。
 const PAGES = {
-  home: { render: renderHome, rail: true, topbar: true, search: true, className: '', back: 'none', cache: PAGE_RESOURCE },
-  category: { render: renderCategory, rail: true, topbar: true, search: false, className: '', back: 'none', cache: PAGE_RESOURCE },
-  follow: { render: renderFollow, rail: true, topbar: false, search: false, className: '', back: 'none', cache: PAGE_PLAIN },
+  home: { render: renderHome, rail: true, topbar: true, search: true, className: '', level: 1, title: '首页' },
+  category: { render: renderCategory, rail: true, topbar: true, search: false, className: '', level: 1, title: '分类' },
+  follow: { render: renderFollow, rail: true, topbar: false, search: false, className: '', level: 1, title: '关注' },
   settings: {
     render: renderSettings,
     rail: (params) => !params.section || useWideSettings(),
     topbar: false,
     search: false,
     className: '',
-    back: 'up',
-    cache: PAGE_PLAIN,
-    hasUp: settingsHasUp,
-    up: (params) => settingsUp(ctx, params),
+    // 分区是二级页，列表本身就是一级页；许可与免责声明挂在「关于」下面，算第三级。
+    level: (params) => {
+      if (!params.section) return 1;
+      return SECTION_PARENT[params.section] ? 3 : 2;
+    },
+    title: (params) => (params.section ? settingsSectionTitle(params.section) : '我的'),
   },
-  categoryRooms: { render: renderCategoryRooms, rail: false, topbar: false, search: false, className: '', back: 'stack', cache: PAGE_RESOURCE },
-  search: { render: renderSearch, rail: false, topbar: false, search: false, className: '', back: 'stack', cache: PAGE_RESOURCE },
-  room: { render: renderRoom, rail: false, topbar: false, search: false, className: 'is-room', back: 'room', cache: PAGE_OTHER },
+  categoryRooms: {
+    render: renderCategoryRooms,
+    rail: false,
+    topbar: false,
+    search: false,
+    className: '',
+    level: 2,
+    title: (params) => params.name || '分区',
+  },
+  search: { render: renderSearch, rail: false, topbar: false, search: false, className: '', level: 2, title: '搜索' },
+  room: { render: renderRoom, rail: false, topbar: false, search: false, className: 'is-room', level: 3, title: '直播间' },
 };
 
 const backStack = [];
+// 层级地址：从一级页到当前页，长度恒等于 backStack.length + 1。
+// 只存标题，缓存决策看 level，界面显示看 title（「其他设置 → 内存管理」）。
+let pagePath = [];
 // 进房前所在的一级页面，即退出直播间后的返回目标。
 let roomRoot = 'home';
 let roomRootParams = {};
@@ -111,8 +121,16 @@ const ctx = {
   route: () => state.page,
   params: () => state.routeParams,
   /// 只改当前路由的参数，不重画（页内切换用）。
+  /// 宽屏设置页靠它切分区，层级地址要跟着变。
   patchParams(patch) {
+    const before = levelOf(state.page, state.routeParams);
     state.routeParams = { ...state.routeParams, ...patch };
+    const after = levelOf(state.page, state.routeParams);
+    const title = titleOf(state.page, state.routeParams);
+    if (after > before) pagePath.push(title);
+    else if (after < before) pagePath = pagePath.slice(0, Math.max(1, pagePath.length - 1));
+    else if (pagePath.length) pagePath[pagePath.length - 1] = title;
+    syncPagePath();
   },
   selectPlatform,
   selectCategoryFavorites,
@@ -143,6 +161,34 @@ function routeKey(route, params) {
   return `${route}:${JSON.stringify(params || {})}`;
 }
 
+/// 页面层级：一级页 1，二级页 2，直播间 3。
+function levelOf(route, params) {
+  const level = PAGES[route]?.level;
+  return (typeof level === 'function' ? level(params || {}) : Number(level)) || 1;
+}
+
+/// 页面在层级地址里的名字。设置分区与分区列表按参数取。
+function titleOf(route, params) {
+  const title = PAGES[route]?.title;
+  return (typeof title === 'function' ? title(params || {}) : title) || '页面';
+}
+
+/// 设置分区的标题，与分区页顶部标题同源。
+function settingsSectionTitle(section) {
+  return DETAIL_TITLES[section] || '设置';
+}
+
+/// 把地址同步给显示层。
+function syncPagePath() {
+  setPagePath(pagePath);
+}
+
+/// 地址压一项，同时给当前页记账。
+function pushPath(route, params) {
+  pagePath.push(titleOf(route, params));
+  syncPagePath();
+}
+
 function go(route, params = {}, options = {}) {
   if (!PAGES[route]) return;
   const nextKey = routeKey(route, params);
@@ -150,7 +196,18 @@ function go(route, params = {}, options = {}) {
     if (!options.keepScroll) render({ keepScroll: options.keepScroll });
     return;
   }
-  if (!options.replace && state.page) {
+  const nextLevel = levelOf(route, params);
+  if (nextLevel === 1) {
+    // 一级页是新起点：清空来路，地址只剩这一页。
+    backStack.length = 0;
+    pagePath = [];
+  } else if (options.replace) {
+    // 替换当前地址并回到目标层：把比它更深（含同层）的来路一并弹掉，
+    // 否则返回栈里会留下一条指向已经被替换掉的页面的记录。
+    while (backStack.length && levelOf(backStack[backStack.length - 1].route, backStack[backStack.length - 1].params) >= nextLevel) {
+      backStack.pop();
+    }
+  } else if (state.page) {
     backStack.push({ route: state.page, params: state.routeParams, key: currentKey });
     if (backStack.length > 40) backStack.shift();
   }
@@ -160,24 +217,22 @@ function go(route, params = {}, options = {}) {
   }
   state.page = route;
   state.routeParams = params;
+  // 地址与返回栈同步：新开一层就压一项，替换就换掉当前项。
+  if (options.replace && pagePath.length) pagePath[pagePath.length - 1] = titleOf(route, params);
+  else pushPath(route, params);
+  if (pagePath.length > backStack.length + 1) pagePath = pagePath.slice(-(backStack.length + 1));
+  syncPagePath();
   render({ keepScroll: options.keepScroll });
 }
 
 /// 当前页面是否还有上一层：决定界面是否画返回箭头、返回键是否生效。
 function canGoBack() {
-  const config = PAGES[state.page];
-  if (config?.back === 'room') return true;
-  if (config?.back === 'up' && config.hasUp?.(state.routeParams)) return true;
+  if (state.page === 'room') return true;
   return backStack.length > 0;
 }
 
 /// 全应用唯一的返回出口：返回箭头、Esc、Alt+←、安卓返回键都走这里。
 function back() {
-  const config = PAGES[state.page];
-  if (config?.back === 'up' && config.hasUp?.(state.routeParams)) {
-    config.up?.(state.routeParams);
-    return;
-  }
   const previous = backStack.pop();
   if (!previous) {
     // 栈已经空了：直播间里退出一级页面，其余情况回首页。
@@ -187,11 +242,17 @@ function back() {
     }
     state.page = 'home';
     state.routeParams = {};
+    pagePath = [titleOf('home', {})];
+    syncPagePath();
     render({ dir: 'back' });
     return;
   }
   state.page = previous.route;
   state.routeParams = previous.params;
+  // 地址与返回栈一起退一项。
+  pagePath = pagePath.slice(0, backStack.length + 1);
+  if (!pagePath.length) pagePath = [titleOf(previous.route, previous.params)];
+  syncPagePath();
   render({ keepScroll: true, dir: 'back' });
 }
 
@@ -202,6 +263,8 @@ function exitRoom() {
   }
   state.page = roomRoot && PAGES[roomRoot] ? roomRoot : 'home';
   state.routeParams = roomRoot && PAGES[roomRoot] ? roomRootParams : {};
+  pagePath = pagePath.slice(0, backStack.length + 1);
+  syncPagePath();
   render({ keepScroll: true, dir: 'back' });
 }
 
@@ -504,9 +567,12 @@ function renderChrome() {
 // 当前页：{ route, platform, categoryView, params, node, cleanup, scroll, ... }。
 let currentPage = null;
 
-/// 缓存键：路由 + 平台 + 视图 + 参数；不保留的页面返回空串。
+/// 缓存键：路由 + 平台 + 视图 + 参数；直播间与设置分区不入缓存，返回空串。
+/// 设置分区各自带着轮询与局域网广播，离开就该停，所以只保留一级的列表页。
 function cacheKeyOf(route, { platform, categoryView, params } = {}) {
-  if (PAGES[route]?.cache !== PAGE_RESOURCE) return '';
+  if (route === 'room') return '';
+  if (route === 'follow') return 'follow';
+  if (route === 'settings') return params?.section ? '' : 'settings|list';
   // 分类页的书签与平台分区树是两份内容，各存一份；书签不属于任何平台。
   if (route === 'category') return categoryView === 'favorites' ? 'category|favorites' : `category|${platform}`;
   // 首页按平台各留一份。
@@ -555,12 +621,16 @@ function stashPage() {
   currentPage = null;
   if (!leaving) return null;
   const cacheKey = cacheKeyOf(leaving.route, leaving);
-  if (!cacheKey || !leaving.node) {
+  // 直播间持有播放与弹幕连接、错误页也没有可复用的节点，都不进缓存。
+  // 低内存档离开即释放，回来重新请求。
+  if (!cacheKey || !leaving.node || !keepsPages()) {
     forgetCovers(leaving.node);
     runCleanup(leaving.cleanup);
     return null;
   }
   leaving.scroll = view.scrollTop;
+  // 层级跟着页面走：回到上层时按它判断谁能留。
+  leaving.level = levelOf(leaving.route, leaving.params);
   // 从这一刻开始算保留时长：到期整页销毁，再进来重新加载。
   leaving.awayAt = Date.now();
   // 页面注册的刷新动作跟着页面走，切回时还给顶栏按钮与下拉手势。
@@ -634,6 +704,8 @@ function render({ keepScroll = false, dir = 'forward', animate = true, fresh = f
   slider?.reset();
   const leavingScroll = view.scrollTop;
   const leavingNode = stashPage();
+  // 回到上层：比这一页更深的页面整批释放，不再留在缓存里。
+  dropPagesAbove(levelOf(state.page, state.routeParams));
   if (currentKey) {
     scrollPositions.delete(currentKey);
     scrollPositions.set(currentKey, leavingScroll);
@@ -684,10 +756,7 @@ function render({ keepScroll = false, dir = 'forward', animate = true, fresh = f
       pageFailed = true;
       console.error(error);
       view.innerHTML = `<div class="page-error" style="margin:40px"><span>页面渲染失败：${escapeHtml(error)}</span>${btn({ label: '回到首页', small: true, id: 'render-retry' })}</div>`;
-      view.querySelector('#render-retry')?.addEventListener('click', () => {
-        backStack.length = 0;
-        go('home', {}, { replace: true });
-      });
+      view.querySelector('#render-retry')?.addEventListener('click', () => go('home'));
     }
     currentPage = {
       route: state.page,
@@ -751,9 +820,8 @@ function initRail() {
         view.scrollTo({ top: 0, behavior: scrollBehavior() });
         return;
       }
-      // 一级导航作为新起点，清空返回栈
-      backStack.length = 0;
-      go(route, {}, { replace: true });
+      // 一级导航作为新起点：go 会清空返回栈与层级地址。
+      go(route);
     });
   }
   // 移动端不留快捷主题按钮：底栏/侧栏只放导航，主题在设置里改。
@@ -1163,6 +1231,8 @@ function init() {
   initOrientationLayout();
   state.page = 'home';
   state.routeParams = {};
+  pagePath = [titleOf('home', {})];
+  syncPagePath();
   render({ keepScroll: false });
   setupWindowState();
   showDisclaimer();

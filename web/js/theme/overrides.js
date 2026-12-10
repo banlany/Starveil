@@ -34,10 +34,11 @@ const ITEMS = new Map(OVERRIDE_GROUPS.flatMap((group) => group.items).map((item)
 export const OVERRIDE_KEYS = new Set(ITEMS.keys());
 
 /// 界面密度三档写入的预设值；未列出的档位用皮肤自带值。
+/// 列表行高与卡片网格间距一起调，卡片尺寸由「卡片尺寸」单独控制。
 export const DENSITY_PRESETS = {
-  compact: { '--row-min-h': '52px', '--row-pad-y': '8px' },
+  compact: { '--row-min-h': '52px', '--row-pad-y': '8px', '--tile-gap': '12px', '--tile-gap-y': '15px' },
   comfortable: {},
-  relaxed: { '--row-min-h': '68px' },
+  relaxed: { '--row-min-h': '68px', '--row-pad-y': '14px', '--tile-gap': '22px', '--tile-gap-y': '28px' },
 };
 
 /// 数值 + 单位。

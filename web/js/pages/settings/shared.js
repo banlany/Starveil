@@ -88,13 +88,14 @@ export function setWideSectionSelector(selector) {
 }
 
 /// 打开某个分区：两栏时只换右侧内容，单栏时整页换成该分区。
-/// 分区是设置页内部的一层，不进返回栈，上一级由 SECTION_PARENT 决定。
+/// 进入分区：单栏压一层返回栈，两栏直接换右侧内容。
+/// 许可与免责声明的上一级是「关于」，由 SECTION_PARENT 给出。
 export function openSection(key, ctx) {
   if (wideSectionSelector && ctx.route() === 'settings') {
     wideSectionSelector(key);
     return;
   }
-  ctx.go('settings', { section: key }, { replace: true });
+  ctx.go('settings', { section: key });
 }
 
 export const DETAIL_TITLES = {
@@ -197,9 +198,10 @@ export function switchRow({ id = '', title, desc = '', icon: iconName = '', tag 
 
 /// 单选行：标题（可带色点、描述与补充说明）在左、圆形标记在右。
 /// `locked` 为真时只做展示，不响应点击；`dot` 是标题前的标记 HTML（如皮肤的色点）。
+/// 一组选项合计相当于一个设置行：选项行更矮、左侧缩进、选项之间不画分隔线。
 export function radioRow({ title, desc = '', meta = '', dot = '', checked = false, locked = false, onPick }) {
   const row = document.createElement('div');
-  row.className = `setting-row${locked ? '' : ' clickable'}`;
+  row.className = `setting-row is-option${locked ? '' : ' clickable'}`;
   row.setAttribute('role', 'radio');
   row.setAttribute('aria-checked', String(Boolean(checked)));
   row.innerHTML = `<div class="setting-info">

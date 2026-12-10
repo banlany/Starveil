@@ -1,19 +1,13 @@
 // 页面释放管理：离开的页面统一在这里决定留下还是销毁，不再分散在路由里。
-// 页面按资源依赖分三类（PAGES 的 cache 字段）：
-//   resource —— 需要平台资源（封面、标题、图标），整页留在内存里，到期释放；
-//   plain    —— 不依赖平台资源，离开即释放；
-//   other    —— 其他页面，离开即释放；页面自身持有的连接由它的 cleanup 断开。
+// 保留与否按页面层级来（见 PAGES 的 level）：一级页在被二级页覆盖时留着，
+// 二级页在被三级页覆盖时留着；回到上层时下层整批释放（dropPagesAbove）。
+// 低内存档离开即释放，由 app.js 在收进缓存前判定。
 import { getSetting } from './store.js';
-
-export const PAGE_RESOURCE = 'resource';
-export const PAGE_PLAIN = 'plain';
-export const PAGE_OTHER = 'other';
 
 // 同时保留的页面数上限；超出先释放最早离开的那份。
 const KEEP_LIMIT = 12;
-// 资源页的保留时长：默认 10 分钟，低内存档 1 分钟。
+// 保留时长。
 const KEEP_MS = 10 * 60 * 1000;
-const KEEP_MS_LOW = 60 * 1000;
 // 到期扫描间隔。
 const SWEEP_MS = 20 * 1000;
 
@@ -25,9 +19,14 @@ export function setPageDispose(fn) {
   dispose = typeof fn === 'function' ? fn : null;
 }
 
-/// 当前内存管理等级下的保留时长。
+/// 保留时长。
 export function keepTime() {
-  return getSetting('other.memoryLevel') === 'low' ? KEEP_MS_LOW : KEEP_MS;
+  return KEEP_MS;
+}
+
+/// 低内存档不保留：离开的页面直接销毁。
+export function keepsPages() {
+  return getSetting('other.memoryLevel') !== 'low';
 }
 
 export function pageCount() {
@@ -69,6 +68,16 @@ export function dropPage(key) {
   if (!entry) return;
   entries.delete(key);
   dispose?.(entry, 'dropped');
+}
+
+/// 释放比当前页更深的所有页面：回到上一层时，下层不再留。
+export function dropPagesAbove(level) {
+  const floor = Number(level) || 1;
+  for (const [key, entry] of [...entries]) {
+    if ((Number(entry.level) || 1) <= floor) continue;
+    entries.delete(key);
+    dispose?.(entry, 'dropped');
+  }
 }
 
 export function dropAllPages() {

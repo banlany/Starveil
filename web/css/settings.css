@@ -238,6 +238,27 @@
   border-top: var(--row-divider);
 }
 
+/* 单选选项：一组选项合计相当于一个设置行，所以行更矮、文字左缩进，
+   选项彼此之间不画分隔线（与上一行的那条保留，把一组和上面隔开）。 */
+.setting-row.is-option {
+  min-height: 44px;
+  padding-top: 6px;
+  padding-bottom: 6px;
+  padding-left: calc(var(--row-pad-x) + 10px);
+}
+
+.setting-row.is-option + .setting-row.is-option {
+  border-top: 0;
+}
+
+.setting-row.is-option .setting-title {
+  font-size: 13.5px;
+}
+
+.setting-row.is-option .setting-desc {
+  margin-top: 2px;
+}
+
 .setting-row.clickable {
   cursor: pointer;
 }
