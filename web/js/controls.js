@@ -380,6 +380,7 @@ export function createNavUnderline(bar) {
   if (!underline) return null;
   let ready = false;
   let sliding = false;
+  let needsRefresh = false;
 
   const boxOf = (tab) => {
     const base = bar.getBoundingClientRect();
@@ -398,12 +399,27 @@ export function createNavUnderline(bar) {
     underline.style.transform = `translateX(${left}px)`;
   }
 
+  /// 当前选中的页签：跳过隐藏的（离开分类页后书签仍带 active）与尚未完成布局的。
+  function currentTab() {
+    for (const tab of bar.querySelectorAll('.nav-tab.active')) {
+      if (tab.hidden) continue;
+      if (!tab.getBoundingClientRect().width) continue;
+      return tab;
+    }
+    return null;
+  }
+
   function place(tab, ms) {
-    if (!tab || !bar.getBoundingClientRect().width) {
+    // 导航条还没进布局（切页瞬间 display: none）：保持原样，等尺寸恢复后重新定位。
+    if (!bar.getBoundingClientRect().width) return;
+    if (!tab) {
       apply(0, 0, 0);
       return;
     }
     const box = boxOf(tab);
+    // 页签宽度为 0 说明它还不可见，这时候写下去只会把色条清成 0 宽。
+    if (!box.width) return;
+    needsRefresh = false;
     if (!ready) {
       apply(box.left, box.width, 0);
       // 首帧直接定位，别让色条从最左边滑进第一个标签。
@@ -426,6 +442,8 @@ export function createNavUnderline(bar) {
   function release() {
     sliding = false;
     underline.style.transition = '';
+    // 滑动途中被切页打断时，尺寸变化攒下的重新测量在这里补上。
+    if (needsRefresh) refresh();
   }
 
   /// 只交还滑动标记，保留正在进行的过渡；用于落定动画自己接管位置。
@@ -434,8 +452,11 @@ export function createNavUnderline(bar) {
   }
 
   function refresh() {
-    if (sliding) return;
-    place(bar.querySelector('.nav-tab.active'));
+    if (sliding) {
+      needsRefresh = true;
+      return;
+    }
+    place(currentTab());
   }
 
   const onScroll = () => refresh();

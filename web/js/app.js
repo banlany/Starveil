@@ -475,9 +475,10 @@ function syncFavoritesTab(active) {
   topbar.classList.toggle('has-favorites', show);
   if (!favoritesButton) return;
   favoritesButton.hidden = !show;
-  if (!show) return;
-  favoritesButton.classList.toggle('active', active);
-  favoritesButton.setAttribute('aria-selected', String(active));
+  // 隐藏时也要清掉选中态：下划线按 `.nav-tab.active` 找页签，留着的书签会抢走定位。
+  const on = show && Boolean(active);
+  favoritesButton.classList.toggle('active', on);
+  favoritesButton.setAttribute('aria-selected', String(on));
 }
 
 /// 切到分类页的书签列表；已在分类页时直接重画。
