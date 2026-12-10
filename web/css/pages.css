@@ -195,8 +195,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: color-mix(in srgb, var(--bg) 88%, transparent);
-  backdrop-filter: var(--panel-blur);
+  /* 不透明底色：滚动内容从标题栏背后穿过时完全不透出来。 */
+  background: var(--bg);
 }
 
 .subpage-header h1 {

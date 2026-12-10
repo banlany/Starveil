@@ -181,8 +181,6 @@ html[data-skin="default"] {
   --scrim: rgba(5, 5, 8, 0.58);
   /* 弹窗/抽屉背后那层压暗的模糊 */
   --blur-overlay: blur(5px);
-  /* 弹窗、菜单这类「浮起来的板子」的毛玻璃强度 */
-  --panel-blur: blur(14px);
 
   /* -------------------------------------------------- 媒体层（压在画面上：顶栏、控制条、浮层）
      默认白字 + 半透明黑底；底色与字色需成对调整。 */
@@ -317,10 +315,10 @@ html[data-skin="default"] {
   --row-hover: var(--surface-2);
 
   /* 网格内容卡：默认无底框；可接回 --card-* 改为带框卡片。 */
-  --tile-bg: transparent;
+  --tile-bg: var(--surface);
   --tile-border: none;
   --tile-radius: var(--card-radius);
-  --tile-shadow: none;
+  --tile-shadow: 0 0 0 1px var(--line);
 
   /* -------------------------------------------------- 圆角阶梯
      由 skins/base.css 的 --radius-scale 派生，组件一律从这八档里取。 */

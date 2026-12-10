@@ -8,6 +8,7 @@ import {
   emptyState,
   escapeHtml,
   openMenu,
+  platformChip,
   roomGrid,
   skeletonGrid,
   spinner,
@@ -284,6 +285,7 @@ export function renderSearch(ctx, params = {}) {
         <div class="anchor-body">
           <div class="anchor-name" title="${escapeHtml(anchor.user_name)}">${escapeHtml(anchor.user_name || '未知主播')}</div>
           <div class="anchor-meta">
+            ${platform ? '' : platformChip(anchor.platform)}
             <span class="follow-status${anchor.live ? ' live' : ''}">${anchor.live ? '直播中' : '未开播'}</span>
             <span>UID ${escapeHtml(anchor.uid || '-')}</span>
             <span>房间 ${escapeHtml(anchor.room_id)}</span>
@@ -348,7 +350,7 @@ export function renderSearch(ctx, params = {}) {
       }
       if (rooms.length) {
         body.appendChild(groupTitle(`直播间 ${rooms.length}`));
-        body.appendChild(roomGrid(rooms, { onOpen: (item) => ctx.openRoom(item.platform, item.room_id) }));
+        body.appendChild(roomGrid(rooms, { showPlatform: true, onOpen: (item) => ctx.openRoom(item.platform, item.room_id) }));
       }
     } catch (error) {
       if (!alive(seq)) return;

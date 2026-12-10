@@ -163,7 +163,7 @@
 
 | 英文名 | 中文叫法 | 代码定位 | 备注 |
 | --- | --- | --- | --- |
-| Room Card | 直播卡片 | `roomCard()` | 首页、分区直播共用 |
+| Room Card | 直播卡片 | `roomCard()` | 整块底色 + 1px 细边，圆角只到封面，文字留 12px 内边距（手机 8px）；首页、分区、搜索共用 |
 | Room Grid | 卡片网格 | `roomGrid()` + `cardDelay()` | 一次成批渲染用 `roomGrid()`；分页追加走 Room Feed |
 | Room Feed | 分页直播列表 | `createRoomFeed()`，`web/js/room-feed.js` | 首页与分区直播共用：屏蔽过滤、按 `room_id` 去重、推进页码、画页脚；数据槽由页面持有 |
 | Cover | 封面 | `.cover` / `.cover-img` / `.cover-fallback` | 加载失败走 fallback 底色 + 标题 |
@@ -171,6 +171,7 @@
 | Block Button | 屏蔽按钮 | `.cover-block` | 圆圈斜杠；点击先弹 Confirm Dialog |
 | Room Title | 卡片标题 | `.room-title` | |
 | Room Meta | 卡片信息行 | `.room-meta`：头像 + 主播名 + 在线人数 | |
+| Platform Badge | 平台徽标 | `.live-badge.with-platform` + `.badge-text` | 封面左上角，图标加平台简称；只在全平台搜索时带简称 |
 | Card Enter | 入场动画 | `.card-enter` + `--card-delay` | 只播一次；错峰延迟由 `cardDelay()` 算 |
 | Card Leave | 退场动画 | `.card-leave` | 屏蔽后原地淡出 |
 | Skeleton Grid | 骨架网格 | `skeletonGrid()` | |

@@ -1,7 +1,7 @@
 // 通用 UI：卡片、提示、弹窗、空态、骨架屏。
 import { api, avatarImage, coverImage, formatOnline } from './api.js';
 import { toggleBlock } from './blocked.js';
-import { icon, platformIcon } from './icons.js';
+import { icon, PLATFORM_META, platformIcon } from './icons.js';
 import { deferCovers } from './image-cache.js';
 import { motionDelay, showOnNextFrame } from './motion.js';
 import { IS_MOBILE } from './platform.js';
@@ -96,6 +96,13 @@ export function bindImageFallback(root = document) {
   }
 }
 
+/// 平台标识：列表混合了多个平台时，说明这条结果来自哪个平台。
+export function platformChip(platform) {
+  const meta = PLATFORM_META[platform];
+  if (!meta) return '';
+  return `<span class="platform-chip">${escapeHtml(meta.short)}</span>`;
+}
+
 export function roomCard(room, options = {}) {
   const card = document.createElement('article');
   card.className = 'room-card';
@@ -104,12 +111,14 @@ export function roomCard(room, options = {}) {
   const platform = room.platform || options.platform || 'bilibili';
   const cover = coverImage(room.cover, platform);
   const title = room.title || '未命名直播间';
+  // 全平台搜索时，封面左上角的平台徽标带上简称，说明这条结果来自哪个平台。
+  const badgeText = options.showPlatform ? PLATFORM_META[platform]?.short || '' : '';
   card.innerHTML = `
     <div class="cover${cover ? '' : ' cover-broken'}">
       ${cover ? `<img class="cover-img" data-src="${escapeHtml(cover)}" alt="" decoding="async" referrerpolicy="no-referrer" data-fallback />` : ''}
       <div class="cover-fallback"><span>${escapeHtml(title.slice(0, 18))}</span></div>
       <div class="cover-top">
-        <span class="live-badge" title="${room.live === false ? '未开播' : '直播中'}">${platformIcon(platform, 17)}</span>
+        <span class="live-badge${badgeText ? ' with-platform' : ''}" title="${room.live === false ? '未开播' : '直播中'}">${platformIcon(platform, 17)}${badgeText ? `<span class="badge-text">${escapeHtml(badgeText)}</span>` : ''}</span>
         ${options.block ? `<button class="cover-block" type="button" title="屏蔽主播" aria-label="屏蔽主播">${icon('ban', 15)}</button>` : ''}
       </div>
     </div>
@@ -191,8 +200,8 @@ export function skeletonGrid(count = 12) {
     card.className = 'room-card skeleton-card';
     card.innerHTML = `
       <div class="cover skeleton"></div>
-      <div class="skeleton skeleton-line" style="width:88%"></div>
-      <div class="skeleton skeleton-line" style="width:52%;height:12px"></div>`;
+      <div class="skeleton skeleton-line" style="width:80%"></div>
+      <div class="skeleton skeleton-line" style="width:46%;height:12px"></div>`;
     grid.appendChild(card);
   }
   return grid;

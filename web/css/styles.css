@@ -958,10 +958,12 @@ textarea.input {
   background: var(--tile-bg);
   border: var(--tile-border);
   box-shadow: var(--tile-shadow);
+  /* 封面顶到卡片边缘，裁掉圆角外的四个角，避免露出底色。 */
+  overflow: hidden;
   transition: transform var(--dur-fast) var(--ease);
   /* 屏外卡片不参与布局绘制，长列表滚动时明显更轻。 */
   content-visibility: auto;
-  contain-intrinsic-size: 220px 206px;
+  contain-intrinsic-size: 220px 232px;
 }
 
 /* 屏蔽后当场退场：缩一下再淡出，和入场动画对称。 */
@@ -976,6 +978,8 @@ textarea.input {
 .room-card > .cover {
   border-radius: var(--tile-radius) var(--tile-radius) 0 0;
 }
+
+/* 文字区让出圆角的弧线：左右与底部各留 12px，头像不会被圆角裁到。 */
 
 .room-card:hover {
   transform: translateY(-2px);
@@ -1060,6 +1064,19 @@ textarea.input {
   line-height: 1;
 }
 
+/* 带平台简称时横向撑开，图标与文字之间留 3px。 */
+.live-badge.with-platform {
+  width: auto;
+  padding: 0 6px 0 4px;
+  gap: 3px;
+}
+
+.badge-text {
+  color: var(--cover-chip-fg);
+  font-size: calc(11px * var(--font-scale, 1));
+  line-height: 1;
+}
+
 .live-badge .platform-img {
   width: 17px;
   height: 17px;
@@ -1095,7 +1112,7 @@ textarea.input {
 }
 
 .room-title {
-  margin: 8px 1px 0;
+  margin: 10px 12px 0;
   font-size: calc(15px * var(--font-scale, 1));
   font-weight: 600;
   line-height: 1.4;
@@ -1106,7 +1123,7 @@ textarea.input {
 }
 
 .room-meta {
-  margin-top: 5px;
+  margin: 6px 12px 12px;
   display: flex;
   align-items: center;
   gap: 5px;
@@ -1121,6 +1138,18 @@ textarea.input {
   text-overflow: ellipsis;
   white-space: nowrap;
   max-width: 62%;
+}
+
+/* 平台标识：只放文字，说明这条结果属于哪个平台。 */
+.platform-chip {
+  flex: none;
+  padding: 1px 5px;
+  border-radius: var(--radius-2xs);
+  background: color-mix(in srgb, var(--fg) 8%, transparent);
+  color: var(--muted);
+  font-size: calc(11px * var(--font-scale, 1));
+  line-height: 1.5;
+  white-space: nowrap;
 }
 
 .room-online {
@@ -1164,10 +1193,19 @@ textarea.input {
   aspect-ratio: 16 / 9;
 }
 
+/* 骨架块比卡片底色高一档：卡片本身已用 --surface 打底，同色会看不见。 */
+.skeleton-card .skeleton {
+  background: color-mix(in srgb, var(--fg) 8%, var(--surface));
+}
+
+.skeleton-card .skeleton-line:last-child {
+  margin-bottom: 12px;
+}
+
 .skeleton-line {
   height: 14px;
   border-radius: var(--radius-2xs);
-  margin-top: 9px;
+  margin: 9px 12px 0;
 }
 
 /* ------------------------------------------------------------ 空态/加载 */

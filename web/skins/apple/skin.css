@@ -166,8 +166,6 @@ html[data-skin="apple"][data-theme="light"] {
   --shadow-a-line: 0.28;
   --scrim: rgba(0, 0, 0, 0.3);
   --blur-overlay: blur(8px);
-  /* 20px 是这套风格的 vibrancy 取值：浮层要能透出背后的颜色轮廓 */
-  --panel-blur: blur(20px);
 
   /* -------------------------------------------------- 媒体层：白字 + 半透明黑底，模糊 20px */
   --media-bg: #000000;
@@ -288,10 +286,10 @@ html[data-skin="apple"][data-theme="light"] {
 
   /* 网格内容卡（首页/分类/关注/搜索）：只留封面和文字，不给底框。
      封面自己带 18px 圆角，卡片上再加一层白底会把封面挤出「豆腐块」。 */
-  --tile-bg: transparent;
+  --tile-bg: var(--surface);
   --tile-border: none;
   --tile-radius: var(--radius-lg);
-  --tile-shadow: none;
+  --tile-shadow: 0 0 0 1px var(--line);
 
   /* -------------------------------------------------- 圆角阶梯：整体放大，中圆角保持 12px */
   --radius-scale: 1.25;

@@ -153,14 +153,13 @@
 }
 
 /* 分区标题固定在滚动容器顶端，与竖屏的二级页头部一致：
-   半透明底色加模糊，内容从下方穿过时不与标题叠在一起。 */
+   不透明底色，内容从下方穿过时完全不透出来。 */
 .pane-head {
   position: sticky;
   top: 0;
   z-index: 12;
   width: 100%;
-  background: color-mix(in srgb, var(--bg) 88%, transparent);
-  backdrop-filter: var(--panel-blur);
+  background: var(--bg);
 }
 
 .pane-head-inner {

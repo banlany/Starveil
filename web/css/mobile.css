@@ -257,6 +257,23 @@ html.is-mobile .page-pad {
   padding-bottom: calc(24px + var(--safe-bottom));
 }
 
+/* 手机卡片更窄，文字区内边距收小，标题能多显示几个字。 */
+html.is-mobile .room-title {
+  margin: 8px 8px 0;
+}
+
+html.is-mobile .room-meta {
+  margin: 4px 8px 8px;
+}
+
+html.is-mobile .skeleton-card .skeleton-line {
+  margin: 8px 8px 0;
+}
+
+html.is-mobile .skeleton-card .skeleton-line:last-child {
+  margin-bottom: 8px;
+}
+
 /* 竖屏卡片列数按屏宽自适应。 */
 @media (orientation: portrait) {
   html.is-mobile .room-grid {

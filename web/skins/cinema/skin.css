@@ -167,7 +167,6 @@ html[data-skin="cinema"][data-theme="light"] {
   --shadow-a-line: 0.9;
   --scrim: rgba(0, 0, 0, 0.78);
   --blur-overlay: blur(3px);
-  --panel-blur: blur(8px);
 
   /* -------------------------------------------------- 媒体层
      画面上的控件退成暖白浮字：胶囊底压到极淡，关掉模糊与长渐隐。
@@ -276,10 +275,10 @@ html[data-skin="cinema"][data-theme="light"] {
   --row-pad-y: 10px;
   --row-min-h: 56px;
   --row-hover: var(--surface-2);
-  --tile-bg: transparent;
+  --tile-bg: var(--surface);
   --tile-border: none;
   --tile-radius: var(--radius-sm);
-  --tile-shadow: none;
+  --tile-shadow: 0 0 0 1px var(--line);
 
   /* -------------------------------------------------- 阶梯系数 */
   --radius-scale: 0.35;
