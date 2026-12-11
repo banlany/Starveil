@@ -149,7 +149,7 @@ export function registerChatWindow(S) {
     }
     // 每帧最多插入的行数，避免长任务掉帧。
     const batch = S.pendingChatLines.splice(0, S.CHAT_LINES_PER_FRAME);
-    S.chatPane.querySelector('.chat-placeholder')?.remove();
+    S.chatPane.querySelector('.chat-placeholder, .chat-skeleton')?.remove();
     if (!S.windowEnd) paintChatWindow({ bottom: true });
     else appendChatRows(batch);
     if (S.pendingChatLines.length) S.chatFlushHandle = requestAnimationFrame(flushChatLines);

@@ -15,6 +15,9 @@ const FRAME_BUDGET_RATIO = 0.3;
 /// 同时等待固化的位图数上限。
 const MAX_PENDING_BITMAPS = 8;
 
+/// 量宽缓存的条数上限。每条只占一个键串与两个数值，比位图轻得多。
+const SIZES_LIMIT = 800;
+
 /// 描边颜色固定，与设置里的描边宽度配合。
 const STROKE_COLOR = 'rgba(0, 0, 0, 1)';
 
@@ -32,6 +35,8 @@ function createCanvas(width, height) {
 
 export function createTextCache({ dpr = 1, perf = 'balanced' } = {}) {
   const entries = new Map();
+  // 量宽结果另存一份：颜色、描边、边框都不改变字宽，位图淘汰也不该让它失效。
+  const sizes = new Map();
   const initial = TEX_BUDGETS[perf] || TEX_BUDGETS.balanced;
   // 复制一份：共享档位对象一旦被改写，其他实例的预算会跟着变。
   let budget = { entries: initial.entries, bytes: initial.bytes };
@@ -116,6 +121,17 @@ export function createTextCache({ dpr = 1, perf = 'balanced' } = {}) {
     ].join('|');
   }
 
+  /// 量宽的键：只留影响尺寸的属性。颜色、描边宽度与边框不改变字宽，
+  /// 不进键里，命中率明显高于位图的键。
+  function sizeKeyOf(segs, style) {
+    let key = `${style.fontSize}|${style.weight}|${style.fontFamily}|${style.slotH}|`;
+    for (const seg of segs) {
+      key += seg.type === 'text' ? `t${seg.text}` : `i${seg.w}x${seg.h}`;
+      key += '\u0001';
+    }
+    return key;
+  }
+
   /// 排版：逐字推进，起始位置保留精确宽度，只在落笔时取整。
   /// 累加时取整会让每个字最多少半像素，长句末尾能压缩十几个像素，字与字叠在一起。
   function layout(segs, style) {
@@ -139,13 +155,31 @@ export function createTextCache({ dpr = 1, perf = 'balanced' } = {}) {
   }
 
   /// 量一条弹幕的尺寸。高度按最大段高与行高取大者。
+  /// 只累加宽度，不建 ops 数组——那个数组只有光栅化用得上。
   function measure(segs, style) {
-    const { widthDevice } = layout(segs, style);
+    const key = sizeKeyOf(segs, style);
+    const cached = sizes.get(key);
+    if (cached) return cached;
+    useFont(style);
+    let widthDevice = 0;
     let height = style.slotH;
     for (const seg of segs) {
-      if (seg.type !== 'text') height = Math.max(height, seg.h);
+      if (seg.type === 'text') {
+        for (const ch of seg.text) widthDevice += measureCtx.measureText(ch).width;
+      } else {
+        widthDevice += seg.w * dpr;
+        height = Math.max(height, seg.h);
+      }
     }
-    return { w: Math.max(1, Math.ceil(widthDevice / dpr)), h: Math.max(1, Math.ceil(height)) };
+    const size = {
+      // 与 layout() 同一口径：先在设备像素上取整，再折算回 CSS 像素。
+      w: Math.max(1, Math.ceil(Math.ceil(widthDevice) / dpr)),
+      h: Math.max(1, Math.ceil(height)),
+    };
+    // 按插入顺序淘汰：弹幕文字集合在单场直播内有限，不必做 LRU。
+    if (sizes.size >= SIZES_LIMIT) sizes.delete(sizes.keys().next().value);
+    sizes.set(key, size);
+    return size;
   }
 
   /// 每帧开始重置光栅化预算。时间取本线程时钟：主线程传入的帧时间与 Worker
@@ -287,6 +321,7 @@ export function createTextCache({ dpr = 1, perf = 'balanced' } = {}) {
   /// 丢弃全部缓存。屏上弹幕保留自己的位图，直到离场。
   function clear() {
     entries.clear();
+    sizes.clear();
     bytes = 0;
   }
 

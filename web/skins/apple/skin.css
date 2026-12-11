@@ -199,7 +199,6 @@ html[data-skin="apple"][data-theme="light"] {
      比首页画布再冷一档（#f2f2f7 是系统的分组底），面板纯白浮在上面。 */
   --room-bg: #f2f2f7;
   --room-panel: #ffffff;
-  --room-bar: #ffffff;
   --room-line: rgba(0, 0, 0, 0.07);
   --room-float-bg: rgba(255, 255, 255, 0.94);
   --room-float-fg: #1d1d1f;

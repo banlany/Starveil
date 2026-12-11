@@ -248,14 +248,15 @@ export function filterPanel({ groups = [], onChange, placeholder = '全部', lab
     if (!panel) return;
     const list = picked();
     panel.querySelector('.filter-count').textContent = `已选 ${list.length} 项`;
-    for (const group of data) {
-      for (const button of panel.querySelectorAll('.filter-item')) {
-        if (button.dataset.group !== group.key) continue;
-        const value = button.dataset.value;
-        const on = value === 'all' ? group.selected.size === 0 : group.selected.has(value);
-        button.classList.toggle('on', on);
-        button.querySelector('.filter-check').innerHTML = on ? icon('check', 11) : '';
-      }
+    // 一次查询 + 只改状态翻过的按钮：勾一项不必重写整块面板。
+    for (const button of panel.querySelectorAll('.filter-item')) {
+      const group = data.find((entry) => entry.key === button.dataset.group);
+      if (!group) continue;
+      const value = button.dataset.value;
+      const on = value === 'all' ? group.selected.size === 0 : group.selected.has(value);
+      if (button.classList.contains('on') === on) continue;
+      button.classList.toggle('on', on);
+      button.querySelector('.filter-check').innerHTML = on ? icon('check', 11) : '';
     }
   }
 
@@ -382,8 +383,7 @@ export function createNavUnderline(bar) {
   let sliding = false;
   let needsRefresh = false;
 
-  const boxOf = (tab) => {
-    const base = bar.getBoundingClientRect();
+  const boxOf = (tab, base) => {
     const tabBox = tab.getBoundingClientRect();
     const text = textSpanOf(tab);
     return {
@@ -411,12 +411,13 @@ export function createNavUnderline(bar) {
 
   function place(tab, ms) {
     // 导航条还没进布局（切页瞬间 display: none）：保持原样，等尺寸恢复后重新定位。
-    if (!bar.getBoundingClientRect().width) return;
+    const base = bar.getBoundingClientRect();
+    if (!base.width) return;
     if (!tab) {
       apply(0, 0, 0);
       return;
     }
-    const box = boxOf(tab);
+    const box = boxOf(tab, base);
     // 页签宽度为 0 说明它还不可见，这时候写下去只会把色条清成 0 宽。
     if (!box.width) return;
     needsRefresh = false;
@@ -434,8 +435,10 @@ export function createNavUnderline(bar) {
   function slide(progress, from, to, ms) {
     if (!from || !to) return;
     sliding = true;
-    const a = boxOf(from);
-    const b = boxOf(to);
+    const base = bar.getBoundingClientRect();
+    if (!base.width) return;
+    const a = boxOf(from, base);
+    const b = boxOf(to, base);
     apply(a.left + (b.left - a.left) * progress, a.width + (b.width - a.width) * progress, ms);
   }
 
@@ -459,7 +462,15 @@ export function createNavUnderline(bar) {
     place(currentTab());
   }
 
-  const onScroll = () => refresh();
+  // 横向滚动时每帧可能触发多次，合成到一次测量里。
+  let scrollHandle = 0;
+  const onScroll = () => {
+    if (scrollHandle) return;
+    scrollHandle = requestAnimationFrame(() => {
+      scrollHandle = 0;
+      refresh();
+    });
+  };
   const relayout = debounce(refresh, 80);
   const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(relayout) : null;
   observer?.observe(bar);
@@ -474,6 +485,8 @@ export function createNavUnderline(bar) {
     refresh,
     destroy() {
       relayout.cancel();
+      if (scrollHandle) cancelAnimationFrame(scrollHandle);
+      scrollHandle = 0;
       observer?.disconnect();
       bar.removeEventListener('scroll', onScroll, true);
       window.removeEventListener('resize', relayout);

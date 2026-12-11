@@ -11,10 +11,26 @@ import { currentMotion, motionDelay } from '../motion.js';
 import { presetChoices, fixedChoices } from './format.js';
 import { blockKeywordsOf, openBlockKeywordsDialog } from '../block-keywords.js';
 import { applyRepeatSwitch } from '../danmaku/repeat.js';
+import { skeletonChat } from '../skeleton.js';
 import * as cfg from './config.js';
 const { SC_FLOAT_MAX_CHOICES, SC_FLOAT_MAX_DEFAULT, CS_PRESETS, MESSAGE_LIMIT_OPTIONS } = cfg;
 
 export function registerChatTabs(S) {
+  /// 聊天区骨架：刚进房还没到弹幕时占位，第一条消息到达由 flushChatLines 换掉。
+  function showChatSkeleton() {
+    if (S.session.tab !== 'chat' || S.session.messages.length) return;
+    const pane = S.chatPane;
+    if (pane.querySelector('.chat-skeleton')) return;
+    pane.querySelector('.chat-placeholder')?.remove();
+    pane.appendChild(skeletonChat(8));
+    // 冷清的房间不能一直挂着骨架：到点换回占位说明。
+    setTimeout(() => {
+      const box = pane.querySelector('.chat-skeleton');
+      if (!box || S.session.messages.length) return;
+      box.replaceWith(placeholder(chatPlaceholderText(), 'danmaku'));
+    }, 6000);
+  }
+
   function placeholder(text, iconName = 'danmaku') {
     const box = document.createElement('div');
     box.className = 'chat-placeholder';
@@ -678,7 +694,7 @@ export function registerChatTabs(S) {
       if (!S.session.destroyed) S.chatInput.focus();
     }
   }
-  Object.assign(S, { placeholder, chatPlaceholderText, refreshChatPlaceholder, refreshRoomFollowStatus, renderChatTab, renderChatSettings, setPlayerConfig, setConfig, setLocalSend, composerMode, chatGapToBottom, updateChatToBottom, scrollChatToBottom, chatDirection, neighbourChatTab, chatSlideApply, chatSlideRelease, chatSlideBegin, chatSlideMove, chatSlideSettle, applyChatTab, setChatTab, syncChatTabUnderline, updateComposer, submitDanmaku });
+  Object.assign(S, { placeholder, chatPlaceholderText, refreshChatPlaceholder, refreshRoomFollowStatus, showChatSkeleton, renderChatTab, renderChatSettings, setPlayerConfig, setConfig, setLocalSend, composerMode, chatGapToBottom, updateChatToBottom, scrollChatToBottom, chatDirection, neighbourChatTab, chatSlideApply, chatSlideRelease, chatSlideBegin, chatSlideMove, chatSlideSettle, applyChatTab, setChatTab, syncChatTabUnderline, updateComposer, submitDanmaku });
 }
 
 export function initChatTabs(S) {

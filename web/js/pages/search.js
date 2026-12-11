@@ -10,10 +10,10 @@ import {
   openMenu,
   platformChip,
   roomGrid,
-  skeletonGrid,
   spinner,
   toast,
 } from '../ui.js';
+import { skeletonGrid } from '../skeleton.js';
 
 function isUrlLike(text) {
   return /^(https?:\/\/)?([\w-]+\.)+[a-z]{2,}(\/|$)/i.test(text.trim());

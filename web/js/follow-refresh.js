@@ -22,6 +22,11 @@ export function refreshFollowStatus(options = {}) {
   return inflight;
 }
 
+/// 是否有一批状态刷新在途：关注页用它决定进页时先给骨架还是直接画缓存。
+export function isFollowRefreshing() {
+  return Boolean(inflight);
+}
+
 async function run({ threads } = {}) {
   const list = loadFollow();
   if (!list.length) return 0;

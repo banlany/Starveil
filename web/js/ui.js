@@ -1,4 +1,4 @@
-// 通用 UI：卡片、提示、弹窗、空态、骨架屏。
+// 通用 UI：卡片、提示、弹窗、空态。
 import { api, avatarImage, coverImage, formatOnline } from './api.js';
 import { toggleBlock } from './blocked.js';
 import { icon, PLATFORM_META, platformIcon } from './icons.js';
@@ -130,13 +130,6 @@ export function roomCard(room, options = {}) {
     </div>`;
   bindImageFallback(card);
   deferCovers(card);
-  // 入场动画只播一次：播完摘掉标记，页面被换到别处再挂回时不会重播一遍。
-  card.classList.add('card-enter');
-  card.addEventListener('animationend', (event) => {
-    if (event.target !== card) return;
-    card.classList.remove('card-enter');
-    card.style.removeProperty('--card-delay');
-  });
   const open = () => options.onOpen?.(room);
   card.addEventListener('click', open);
   card.addEventListener('keydown', (event) => {
@@ -175,51 +168,13 @@ export function roomCard(room, options = {}) {
   return card;
 }
 
-/// 卡片入场的错峰系数：间隔随序号收窄，总时延收敛到 var(--dur-base) * 2.5，
-/// 卡片再多也依次浮起。写进卡片的 `--card-delay`。
-export function cardDelay(index) {
-  return (2.5 * (1 - Math.pow(0.95, index))).toFixed(4);
-}
-
 export function roomGrid(rooms, options = {}) {
   const grid = document.createElement('div');
   grid.className = `room-grid ${options.className || ''}`.trim();
-  for (const [index, room] of rooms.entries()) {
-    const card = roomCard(room, options);
-    card.style.setProperty('--card-delay', cardDelay(index));
-    grid.appendChild(card);
+  for (const room of rooms) {
+    grid.appendChild(roomCard(room, options));
   }
   return grid;
-}
-
-export function skeletonGrid(count = 12) {
-  const grid = document.createElement('div');
-  grid.className = 'room-grid';
-  for (let index = 0; index < count; index += 1) {
-    const card = document.createElement('div');
-    card.className = 'room-card skeleton-card';
-    card.innerHTML = `
-      <div class="cover skeleton"></div>
-      <div class="skeleton skeleton-line" style="width:80%"></div>
-      <div class="skeleton skeleton-line" style="width:46%;height:12px"></div>`;
-    grid.appendChild(card);
-  }
-  return grid;
-}
-
-/// 分类页的骨架：两段标题 + 图标网格。加载态与横滑预览共用。
-export function skeletonCategoryLines() {
-  const wrap = document.createElement('div');
-  const items = Array.from(
-    { length: 14 },
-    () => '<div class="category-item"><div class="category-icon skeleton"></div><div class="skeleton skeleton-line" style="width:56px;height:10px;margin-top:2px"></div></div>'
-  ).join('');
-  wrap.innerHTML = `
-    <div class="skeleton skeleton-line" style="width:120px;height:24px;margin:24px 0 22px"></div>
-    <div class="category-grid">${items}</div>
-    <div class="skeleton skeleton-line" style="width:100px;height:22px;margin:42px 0 20px"></div>
-    <div class="category-grid">${items}</div>`;
-  return wrap;
 }
 
 export function emptyState({ iconName = 'spark', title, text, actionLabel, onAction, compact = false }) {
@@ -282,7 +237,7 @@ export function openModal({ title = '', subtitle = '', body, actions = [], width
   const actionNode = panel.querySelector('.modal-actions');
   const close = () => {
     overlay.classList.remove('show');
-    const exit = motionDelay(160);
+    const exit = motionDelay(110);
     if (exit) setTimeout(() => overlay.remove(), exit);
     else overlay.remove();
     document.removeEventListener('keydown', onKey);
@@ -423,7 +378,7 @@ export function openMenu(anchor, items, { align = 'end', placement = 'bottom', g
     document.removeEventListener('keydown', onKey);
     // 先播退场再摘节点；closing 期间该 overlay 不计入「有菜单打开」。
     overlay.classList.add('closing');
-    const exit = motionDelay(140);
+    const exit = motionDelay(110);
     if (exit) setTimeout(() => overlay.remove(), exit);
     else overlay.remove();
     if (arrowSize) {

@@ -329,18 +329,13 @@
   color: var(--media-accent);
 }
 
-/* 顶栏的关注按钮压在画面上，取 --media-accent；底栏与聊天头部在页面上，取 --accent。 */
+/* 顶栏的关注按钮压在画面上，取 --media-accent；聊天头部在页面上，取 --accent。 */
 #room-follow.active {
   color: var(--media-accent);
 }
 
-#footer-follow.active,
 #chat-follow.active {
   color: var(--accent);
-}
-
-#footer-follow.active {
-  background: var(--accent-soft);
 }
 
 /* ------------------------------------------------------------ 播放器控制条 */
@@ -481,27 +476,12 @@ input[type="range"]::-webkit-slider-thumb {
   flex: 1;
 }
 
-.live-progress {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 2px;
-  background: linear-gradient(
-    90deg,
-    var(--media-accent),
-    color-mix(in srgb, var(--media-accent) 20%, transparent)
-  );
-}
-
 /* ------------------------------------------------------------ 全屏 */
 
-/* 全屏时隐藏聊天栏、动作栏与折叠按钮；上下浮层由 ui-idle 控制。 */
+/* 全屏时隐藏聊天栏与折叠按钮；上下浮层由 ui-idle 控制。 */
 .room-page.is-fullscreen .room-chat,
-.room-page.is-fullscreen .room-footer,
 .room-page.is-fullscreen .chat-expand,
 .room-page:fullscreen .room-chat,
-.room-page:fullscreen .room-footer,
 .room-page:fullscreen .chat-expand {
   display: none;
 }

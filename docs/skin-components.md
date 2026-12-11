@@ -78,7 +78,7 @@
 | 封面角标 / 屏蔽按钮 | `.live-badge` `.cover-block` | `--cover-chip` `--cover-chip-fg` |
 | 头像 | `.avatar` `.avatar-text` | `--avatar-fg` `--avatar-sat` `--avatar-light`；色相 `--avatar-hue`（运行时） |
 | 直播中圆点 | `.dot-live` `.chat-follow-dot` | `--success` `--success-soft`（尺寸固定，属几何） |
-| 骨架屏 | `.skeleton` | `--surface` `--shimmer` `--radius-2xs` |
+| 骨架屏 | `.skeleton` / `.skeleton-veil` | `--surface` `--shimmer` `--bg` `--radius-2xs` |
 
 ## 五、直播间
 
@@ -92,7 +92,6 @@
 | 聊天输入 | `.chat-input` | `--wash-2` `--wash-3` `--line-strong` `--fg` `--accent` |
 | 设置面板 | `.chat-settings` 内复用 `.settings-group-label` `.settings-group` `.setting-row` | `--card-*` `--room-line` `--radius-xs` `--accent` |
 | 自绘下拉 | `.select-btn.small.chat-setting-select` | 复用 `.select-btn.small`，只覆盖宽度；`--muted` `--dim` `--fg` `--row-hover` |
-| 底部动作栏 | `.room-actions` | `--room-bar` `--room-line` `--fg-muted` |
 | 音量浮层 | `.volume-pop` | `--media-surface` `--media-line` `--media-shadow` `--media-fg` |
 | 同屏 | `.dual-panel` | `--room-line` `--media-surface` `--media-line`；遮罩 `--mask-solid`（布局） |
 | 直播间浮层 | `.room-float` | `--room-float-bg` `--room-float-fg` `--room-float-line` `--room-float-shadow` |

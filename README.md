@@ -7,7 +7,7 @@
 <p align="center"><strong>把喜欢的直播，放在同一幕</strong></p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-0.12.0-blue" alt="版本">
+  <img src="https://img.shields.io/badge/version-0.12.1-blue" alt="版本">
   <img src="https://img.shields.io/badge/platform-Windows%20%7C%20Android-green" alt="平台">
   <img src="https://img.shields.io/badge/license-GPL--3.0-orange" alt="许可">
   <img src="https://img.shields.io/badge/Tauri-2-red" alt="Tauri">
@@ -15,7 +15,7 @@
 
 用 **Tauri 2 + WebView** 写的聚合直播客户端，支持哔哩哔哩 / 斗鱼 / 虎牙 / 抖音 / 快手的
 推荐、分类、搜索、直播间与播放。界面是纯 HTML / CSS / ES Modules（无前端框架），
-播放走 mpegts.js（FLV）与 hls.js（HLS），协议层是 Rust 的 [`live_core`](src-tauri/vendor/live_core)。
+播放走 mpegts.js（FLV）与 hls.js（HLS），协议层是 Rust 的 [`live_core`](src-tauri/live_core)。
 
 > 非官方第三方客户端，仅供学习交流 · Windows 10/11 x64 · Android 8.0+（arm64-v8a） · GPL-3.0
 
@@ -181,7 +181,7 @@ Starveil/
 │  │  ├─ webdav.rs          WebDAV 同步
 │  │  └─ flv / fonts / logging / win32.rs
 │  ├─ gen/android/          Android 工程，MainActivity.kt 提供方向 / 小窗 / 系统栏桥接
-│  └─ vendor/live_core/     内嵌直播协议层（五站）
+│  └─ live_core/            直播协议层（五站）
 ├─ web/
 │  ├─ index.html            首帧前按皮肤预涂 data-skin / data-theme
 │  ├─ css/                  styles（外壳与变量）、pages（列表页）、settings / search / history /

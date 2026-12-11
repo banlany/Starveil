@@ -16,9 +16,8 @@ html[data-motion="off"] {
 html[data-motion="reduced"] .page-enter,
 html[data-motion="reduced"] .page-enter.back,
 html[data-motion="reduced"] .pane-in,
-html[data-motion="reduced"] .room-grid > .room-card:not(.skeleton-card),
-html[data-motion="reduced"] .follow-grid > .follow-card,
-html[data-motion="reduced"] .follow-list-view > .follow-card {
+html[data-motion="reduced"] .room-page.room-enter > .room-main > .stage,
+html[data-motion="reduced"] .room-page.room-enter > .room-main > .room-chat {
   animation-name: motion-fade-in;
   animation-delay: 0ms;
 }

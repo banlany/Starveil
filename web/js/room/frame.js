@@ -45,6 +45,7 @@ export function initFrame(S) {
         <div class="player-controls" id="player-controls">
           <!-- 三段式：音量居左、全屏居右，中段按可用宽度收起。 -->
           <div class="pc-side pc-left">
+            <button class="ctrl" id="ctrl-refresh" title="刷新直播流">${icon('refresh', 21)}</button>
             <div class="volume-wrap" id="volume-wrap">
               <button class="ctrl" id="ctrl-volume" title="静音">${icon('volume', 21)}</button>
               <!-- 音量条：桌面靠 hover 在按钮右侧展开，手机上改为按钮上方的浮层
@@ -66,7 +67,6 @@ export function initFrame(S) {
           <div class="pc-side pc-right">
             <button class="ctrl" id="ctrl-fullscreen" title="全屏（F / 双击画面）">${icon('fullscreen', 21)}</button>
           </div>
-          <div class="live-progress"></div>
         </div>
       </div>
       <aside class="room-chat" id="room-chat">
@@ -100,14 +100,6 @@ export function initFrame(S) {
         <button class="chat-to-bottom" id="chat-to-bottom" title="回到底部">${icon('chevronDown', 15)}<span>回到底部</span></button>
       </aside>
     </div>
-    <footer class="room-footer">
-      <button class="footer-action" id="footer-refresh">${icon('refresh', 17)}<span>刷新</span></button>
-      <button class="footer-action" id="footer-follow">${icon('follow', 17)}<span>关注</span></button>
-      <button class="footer-action" id="footer-tag">${icon('tag', 17)}<span>标签</span></button>
-      <div class="footer-right">
-        <button class="footer-action" id="footer-share">${icon('share', 17)}<span>分享</span></button>
-      </div>
-    </footer>
     <button class="chat-expand hidden" id="chat-expand" title="展开聊天区"><span class="dir-landscape">${icon('back', 18)}</span><span class="dir-portrait">${icon('chevronUp', 16)}</span><span class="ce-label">聊天</span></button>`;
 
   S.$ = (id) => S.page.querySelector(`#${id}`);
@@ -177,6 +169,8 @@ export function initFrame(S) {
     scSweep: 0,
     followRefreshing: false,
     dedupe: new Map(),
+    // 去重表上次按时间清理的时刻。
+    dedupePrunedAt: 0,
     recentBlocked: 0,
     wakeBound: false,
     destroyed: false,
@@ -188,6 +182,8 @@ export function initFrame(S) {
     follow: false,
     playerReady: false,
     lastUiWake: 0,
+    // 音量是 -1 ~ 1 的数：正数有声，0 与负数静音。见 volume.js。
+    volume: 0.8,
     lastVolume: 0.8,
     lineFailures: 0,
     // 直播流无进展时的连续自动重试上限。

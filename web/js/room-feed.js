@@ -1,7 +1,8 @@
 // 分页直播列表：首页与二级分类共用。
 // 只追加卡片、不重建网格；屏蔽只影响展示，数据槽里保留原条目。
 import { filterBlocked } from './blocked.js';
-import { btn, cardDelay, emptyState, escapeHtml, loadMore, roomCard, skeletonGrid, spinner } from './ui.js';
+import { btn, emptyState, escapeHtml, loadMore, roomCard, spinner } from './ui.js';
+import { dismissVeil, skeletonGrid, veil } from './skeleton.js';
 
 /// slot 由调用方持有（缓存页各一份），含 items / page / loading / done / error。
 /// texts：{ loadingFirst, loadingMore, empty, blocked, done, more }；
@@ -26,30 +27,52 @@ export function createRoomFeed({
   texts = {},
 }) {
   let grid = null;
-  let skeletonNode = null;
+  let skeletonVeil = null;
   // 重置会打断在途请求：序号一变，旧结果直接丢弃。
   let loadToken = 0;
+
+  // 骨架绝对定位盖在列表上，正片在它下面占位，两者交叉时不跳位。
+  body.classList.add('feed-body');
+
+  function showSkeleton() {
+    skeletonVeil = veil(skeleton());
+    body.replaceChildren(skeletonVeil, tail);
+  }
+
+  /// 正片已经挂好，骨架淡出后移除；淡出期间它仍盖着正片。
+  function dropSkeleton() {
+    if (!skeletonVeil) return;
+    dismissVeil(skeletonVeil);
+    skeletonVeil = null;
+  }
 
   function makeGrid() {
     if (!grid) {
       grid = document.createElement('div');
       grid.className = 'room-grid';
-      body.replaceChildren(grid, tail);
+      if (skeletonVeil) body.replaceChildren(grid, skeletonVeil, tail);
+      else body.replaceChildren(grid, tail);
     }
     return grid;
   }
 
-  function appendRooms(rooms) {
+  function appendRooms(rooms, animate = true) {
     // 网格先建出来：整批都被屏蔽时也不会只剩一片空白，尾部提示才有地方可挂。
     const target = makeGrid();
     const visible = filterBlocked(rooms, platform());
     if (!visible.length) return;
     const fragment = document.createDocumentFragment();
-    visible.forEach((room, index) => {
+    for (const room of visible) {
       const card = roomCard(room, { onOpen, block: true });
-      card.style.setProperty('--card-delay', cardDelay(index));
+      // 同一批同一时刻淡入，播完摘掉标记，缓存页挂回时不重播。
+      if (animate) {
+        card.classList.add('cards-in');
+        card.addEventListener('animationend', (event) => {
+          if (event.target === card) card.classList.remove('cards-in');
+        });
+      }
       fragment.appendChild(card);
-    });
+    }
     target.appendChild(fragment);
   }
 
@@ -103,8 +126,7 @@ export function createRoomFeed({
       slot.page = 0;
       slot.done = false;
       grid = null;
-      skeletonNode = skeleton();
-      body.replaceChildren(skeletonNode, tail);
+      showSkeleton();
       onReset?.();
     }
     slot.loading = true;
@@ -113,14 +135,13 @@ export function createRoomFeed({
     try {
       const items = await fetchPage(nextPage);
       if (token !== loadToken || isStale?.()) return;
-      skeletonNode?.remove();
-      skeletonNode = null;
       const seen = new Set(slot.items.map((room) => room.room_id));
       const name = platform();
       const fresh = items
         .filter((room) => !seen.has(room.room_id))
         .map((room) => ({ ...room, platform: name }));
       appendRooms(fresh);
+      dropSkeleton();
       slot.items.push(...fresh);
       slot.page = nextPage;
       slot.done = doneWhen({ fresh, nextPage });
@@ -132,6 +153,8 @@ export function createRoomFeed({
       // 先复位 loading 再画页脚：renderTail 用 loading 决定显示转圈还是按钮，顺序反了页脚会停在加载中。
       if (token === loadToken) {
         slot.loading = false;
+        // 没有正片可交（失败或空列表）时不能让骨架一直盖着，错误与空态要露出来。
+        if (!slot.items.length) dropSkeleton();
         renderTail();
       }
     }
@@ -143,12 +166,12 @@ export function createRoomFeed({
     slot.done = false;
   }
   if (slot.items.length) {
-    appendRooms(slot.items);
+    // 缓存页恢复：卡片早就入场过，不再播淡入。
+    appendRooms(slot.items, false);
     renderTail();
   } else {
     // 无数据时只铺占位：页脚等首次 load 再画，否则会同时出现「空列表」与骨架屏。
-    skeletonNode = skeleton();
-    body.replaceChildren(skeletonNode, tail);
+    showSkeleton();
   }
 
   return { load, renderTail };

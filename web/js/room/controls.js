@@ -48,14 +48,9 @@ export function registerControls(S) {
     S.hudTimer = setTimeout(() => S.gestureHud.classList.remove('show'), 900);
   }
   /// 按百分比改音量并给出提示，滚轮与方向键共用。
+  /// 下限是 0，负数只由静音键产生；静音时任何调整都按幅度改并直接取消静音。
   function nudgeVolume(delta) {
-    const base = S.video.muted ? 0 : S.video.volume;
-    const value = Math.min(1, Math.max(0, base + delta / 100));
-    S.video.volume = value;
-    S.video.muted = value === 0;
-    S.session.lastVolume = value || S.session.lastVolume;
-    S.updateVolumeIcon();
-    showHud(`音量 ${Math.round(value * 100)}%`);
+    S.setVolume(Math.min(1, Math.max(0, S.volumeLevel() + delta / 100)), { hud: true });
   }
   function onGestureStart(event) {
     if (!state.settings.live.gesture || event.touches.length !== 1) return;
@@ -69,7 +64,7 @@ export function registerControls(S) {
     S.gesture.x = touch.clientX;
     S.gesture.y = touch.clientY;
     S.gesture.side = touch.clientX - rect.left >= rect.width / 2 ? 'right' : 'left';
-    S.gesture.base = S.gesture.side === 'left' ? S.brightness : S.video.muted ? 0 : S.video.volume;
+    S.gesture.base = S.gesture.side === 'left' ? S.brightness : S.volumeLevel();
   }
   function onGestureMove(event) {
     if (!S.gesture.pending || event.touches.length !== 1) return;
@@ -94,12 +89,8 @@ export function registerControls(S) {
       showHud(`亮度 ${Math.round(S.brightness * 100)}%`);
       return;
     }
-    const value = Math.min(1, Math.max(0, S.gesture.base + delta));
-    S.video.volume = value;
-    S.video.muted = value === 0;
-    S.session.lastVolume = value || S.session.lastVolume;
-    S.updateVolumeIcon();
-    showHud(`音量 ${Math.round(value * 100)}%`);
+    // 手势只改幅度，拖到 0 即静音。
+    S.setVolume(Math.min(1, Math.max(0, S.gesture.base + delta)), { hud: true });
   }
   function onGestureEnd() {
     S.gesture.pending = false;
@@ -127,13 +118,13 @@ export function initControls(S) {
 
   // ------------------------------------------------------------ 基础 UI
 
-  // 返回：全屏时先退全屏，再从直播间回到一级界面。
+  // 返回：全屏时先退全屏，再走统一返回（与系统返回键同一条路）。
   S.$('room-back').addEventListener('click', () => {
     if (S.isPlayerFullscreen()) {
       S.exitPlayerFullscreen();
       return;
     }
-    S.ctx.exitRoom();
+    S.ctx.back();
   });
   // 音量：桌面点击静音、悬停展开滑条；触屏点击在按钮上方弹出竖直滑条。
   S.$('ctrl-volume').addEventListener('click', () => {
@@ -146,11 +137,8 @@ export function initControls(S) {
   // 点别处收起音量浮层；监听挂在捕获阶段，先于控制条的处理。
   document.addEventListener('pointerdown', S.onVolumeOutside, true);
   S.volumeRange.addEventListener('input', () => {
-    S.video.volume = Number(S.volumeRange.value) / 100;
-    S.video.muted = S.video.volume === 0;
-    // 拖到 0 时保留上一次的非零音量，取消静音才有得恢复。
-    if (S.video.volume > 0) S.session.lastVolume = S.video.volume;
-    S.updateVolumeIcon();
+    // 拖到 0 即静音；拖离 0 即恢复声音。
+    S.setVolume(Number(S.volumeRange.value) / 100);
     S.wake();
   });
   // 这两个函数带默认参数，直接作监听器会把 Event 当成 anchor 传入，需包一层。
@@ -178,12 +166,9 @@ export function initControls(S) {
   S.$('ctrl-fullscreen').addEventListener('click', S.toggleFullscreen);
   S.$('ctrl-pip').addEventListener('click', S.togglePip);
   S.$('room-follow').addEventListener('click', S.onFollowClick);
-  S.$('footer-follow').addEventListener('click', S.onFollowClick);
   S.$('chat-follow').addEventListener('click', S.onFollowClick);
-  S.$('footer-tag').addEventListener('click', S.onTagClick);
   S.$('room-share').addEventListener('click', S.copyRoomLink);
-  S.$('footer-share').addEventListener('click', S.copyRoomLink);
-  S.$('footer-refresh').addEventListener('click', () => S.manualRefreshStream());
+  S.$('ctrl-refresh').addEventListener('click', () => S.manualRefreshStream());
   S.$('room-more').addEventListener('click', S.showMoreMenu);
   S.$('chat-collapse').addEventListener('click', () => S.setChatCollapsed(true));
   S.$('chat-expand').addEventListener('click', () => S.setChatCollapsed(false));

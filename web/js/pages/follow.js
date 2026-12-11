@@ -16,10 +16,11 @@ import {
   updateFollow,
 } from '../store.js';
 import { importData } from '../sync/bundle.js';
-import { refreshFollowStatus as pullFollowStatus } from '../follow-refresh.js';
+import { isFollowRefreshing, refreshFollowStatus as pullFollowStatus } from '../follow-refresh.js';
 import { IS_MOBILE } from '../platform.js';
 import { avatarHtml, bindImageFallback, confirmDialog, emptyState, escapeHtml, loadMore, openMenu, openModal, promptDialog, saveJsonFile, toast } from '../ui.js';
 import { filterPanel, segGroup } from '../controls.js';
+import { dismissVeil, skeletonFollow, veil } from '../skeleton.js';
 
 /// 自动刷新防循环标记：仅本页触发的重建跳过自动刷新。
 let skipAutoRefreshOnce = false;
@@ -108,7 +109,7 @@ export function renderFollow(ctx) {
       </div>
     </div>
     </div>
-    <div id="follow-body"></div>`;
+    <div class="feed-body" id="follow-body"></div>`;
 
   const tagsBox = page.querySelector('#follow-tags');
   const filtersBox = page.querySelector('#follow-filters');
@@ -251,12 +252,29 @@ export function renderFollow(ctx) {
     return list.length > 3 ? `${shown} +${list.length - 3}` : shown;
   }
 
+  // 刷新开播状态期间先盖一层骨架：状态栏与卡片都要等网络回来才知道。
+  let skeletonVeil = null;
+
+  function showSkeleton() {
+    if (skeletonVeil) return;
+    skeletonVeil = veil(skeletonFollow(Math.min(12, Math.max(follows.length, 6)), { list: state.followView !== 'grid' }));
+    body.replaceChildren(skeletonVeil);
+  }
+
+  function dropSkeleton() {
+    if (!skeletonVeil) return;
+    dismissVeil(skeletonVeil);
+    skeletonVeil = null;
+  }
+
   function renderCards(reset = true) {
     const list = filtered();
     if (reset || !shownCount) shownCount = pageSize();
     updateCount(list);
+    // 骨架还盖着时，正片垫在它下面，等这一帧画完再淡出骨架。
+    const mount = (...nodes) => body.replaceChildren(...nodes, ...(skeletonVeil ? [skeletonVeil] : []));
     if (!follows.length) {
-      body.replaceChildren(
+      mount(
         emptyState({
           iconName: 'follow',
           title: '还没有关注的主播',
@@ -270,7 +288,7 @@ export function renderFollow(ctx) {
     if (!list.length) {
       // 搜索没命中要说清楚是「没搜到」，而不是笼统的「没符合条件」。
       const keyword = String(state.followFilter.keyword || '').trim();
-      body.replaceChildren(
+      mount(
         keyword
           ? emptyState({
               iconName: 'search',
@@ -347,13 +365,15 @@ export function renderFollow(ctx) {
       });
       grid.appendChild(card);
     }
-    body.replaceChildren(grid);
+    mount(grid);
     bindImageFallback(grid);
     if (shownCount < list.length) {
       const more = loadMore(`加载更多（还有 ${list.length - shownCount} 位）`);
       more.addEventListener('click', showMore);
-      body.appendChild(more);
+      if (skeletonVeil) body.insertBefore(more, skeletonVeil);
+      else body.appendChild(more);
     }
+    dropSkeleton();
   }
 
   function showMore() {
@@ -654,7 +674,11 @@ export function renderFollow(ctx) {
       await pullFollowStatus();
     } finally {
       refreshing = false;
-      if (alive) button?.classList.remove('is-loading');
+      if (alive) {
+        button?.classList.remove('is-loading');
+        // 刷新没带回更新（失败或全部未变）时也要把骨架换成卡片。
+        if (skeletonVeil) renderCards(false);
+      }
     }
     if (alive && !silent) toast('关注直播状态已刷新', 'success');
   }
@@ -689,14 +713,18 @@ export function renderFollow(ctx) {
 
   document.getElementById('view').appendChild(page);
   renderAll();
-  // 开启「进入页面自动刷新」时自动拉一次，默认关闭。
+  // 开播状态要联网才知道：这一趟刷新期间先盖骨架，回来后换成卡片。
   const skipAutoRefresh = skipAutoRefreshOnce;
   skipAutoRefreshOnce = false;
-  if (state.settings.follow?.autoRefresh && follows.length && !skipAutoRefresh) {
-    // 放到下一帧再发请求：页面已经挂上，用户能先看到列表和刷新图标转起来。
-    requestAnimationFrame(() => {
-      if (alive) refreshFollowStatus({ silent: true });
-    });
+  const willRefresh = state.settings.follow?.autoRefresh && follows.length && !skipAutoRefresh;
+  if (willRefresh || isFollowRefreshing()) {
+    showSkeleton();
+    if (willRefresh) {
+      // 放到下一帧再发请求：骨架先落位，刷新图标同步转起来。
+      requestAnimationFrame(() => {
+        if (alive) refreshFollowStatus({ silent: true });
+      });
+    }
   }
   return () => {
     alive = false;

@@ -3,7 +3,7 @@ import { api } from '../api.js';
 import { icon, PLATFORM_META } from '../icons.js';
 import { createRoomFeed } from '../room-feed.js';
 import { homeSlot, state } from '../store.js';
-import { skeletonGrid } from '../ui.js';
+import { skeletonGrid } from '../skeleton.js';
 
 // 后端错误常带完整 URL 与多层前缀，状态行只留前两段，够定位又不撑破版面；
 // 完整原文留给 title 与日志。

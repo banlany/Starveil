@@ -5,6 +5,12 @@ import { icon } from '../icons.js';
 import { IS_MOBILE } from '../platform.js';
 import { saveSettings, state } from '../store.js';
 
+/// 去重表按时间清理的间隔。窗口内每条弹幕都要查表，不能每条都扫一遍全表。
+const DEDUPE_PRUNE_INTERVAL = 1000;
+/// 去重表的硬上限：窗口很长时条目来不及过期，超出后按插入顺序裁到这个数。
+const DEDUPE_HARD_LIMIT = 700;
+const DEDUPE_TRIM_TO = 500;
+
 export function registerDanmaku(S) {
   function initDanmaku() {
     if (S.danmaku) return;
@@ -71,19 +77,21 @@ export function registerDanmaku(S) {
     const now = Date.now();
     const windowMs = Math.max(1, Number(config.dedupeWindow) || 10) * 1000;
     const step = Math.max(2, Number(config.dedupeStep) || 2);
+    const table = S.session.dedupe;
     const key = dedupeKeyOf(message);
-    const entry = S.session.dedupe.get(key);
+    const entry = table.get(key);
     const count = entry && now - entry.at < windowMs ? entry.count + 1 : 1;
-    S.session.dedupe.set(key, { at: now, count });
-    if (S.session.dedupe.size > 600) {
+    table.set(key, { at: now, count });
+    // 清理按固定间隔跑：逐条扫全表会让开销随弹幕密度线性增长。
+    if (now - S.session.dedupePrunedAt >= DEDUPE_PRUNE_INTERVAL) {
+      S.session.dedupePrunedAt = now;
       // 按当前窗口清理：固定 15 秒会让长窗口的去重提前失效。
-      for (const [item, value] of S.session.dedupe) {
-        if (now - value.at > windowMs) S.session.dedupe.delete(item);
+      for (const [item, value] of table) {
+        if (now - value.at > windowMs) table.delete(item);
       }
-      // 窗口内的条目按插入顺序淘汰，长窗口下也不让这张表无限增长。
-      for (const item of S.session.dedupe.keys()) {
-        if (S.session.dedupe.size <= 600) break;
-        S.session.dedupe.delete(item);
+      for (const item of table.keys()) {
+        if (table.size <= DEDUPE_HARD_LIMIT) break;
+        table.delete(item);
       }
     }
     return count >= step;

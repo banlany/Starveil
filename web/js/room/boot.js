@@ -60,6 +60,8 @@ export function registerBoot(S) {
       // 补历史 SC，须在首次 setChatTab 之前完成。
       S.backfillSuperChats(payload.detail.super_chats);
       S.setChatTab('chat');
+      // 弹幕还没到时聊天区先给骨架，第一条消息到达后换成正片。
+      S.showChatSkeleton();
       S.setQualityLabel();
       // 弹幕与直播流是两条独立连接：先连弹幕再取流，互不等待。
       S.startDanmaku();
@@ -81,10 +83,7 @@ export function registerBoot(S) {
       await S.refreshStream();
       // await 期间可能已经退出直播间，cleanup 清过的定时器不能再建回来。
       if (S.session.destroyed) return;
-      if (state.settings.player.muteOnStart) {
-        S.video.muted = true;
-        S.updateVolumeIcon();
-      }
+      if (state.settings.player.muteOnStart && !S.isMuted()) S.toggleMute();
       if (state.settings.player.autoFullscreen) {
         setTimeout(S.toggleFullscreen, 300);
       }
@@ -186,7 +185,7 @@ export function initBoot(S) {
         S.setTheater(false);
         return;
       }
-      S.ctx.exitRoom();
+      S.ctx.back();
       return;
     }
     if (event.key === 'f' || event.key === 'F') {

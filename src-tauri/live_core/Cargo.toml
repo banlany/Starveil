@@ -3,7 +3,7 @@ name = "live_core"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.95"
-description = "聚合直播协议层：哔哩哔哩 / 斗鱼 / 虎牙"
+description = "聚合直播协议层：哔哩哔哩 / 斗鱼 / 虎牙 / 抖音 / 快手"
 license = "MIT"
 
 [lib]

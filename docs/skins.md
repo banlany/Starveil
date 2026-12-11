@@ -55,7 +55,7 @@
 | 类别 | 例子 | 归属 |
 | --- | --- | --- |
 | 布局尺寸 | `--rail-width` `--topbar-height` `--titlebar-height` `--safe-*` `--stage-h` `--chat-width` `--mask-solid` | 组件 CSS / 移动端安全区 / JS 测量 |
-| 运行时值 | `--accent` `--accent-soft` `--accent-on` `--sc-bg` `--sc-bg-strong` `--avatar-hue` `--big-emoji-lines` `--font-user` `--dm-font` `--card-delay` | JS `setProperty` |
+| 运行时值 | `--accent` `--accent-soft` `--accent-on` `--sc-bg` `--sc-bg-strong` `--avatar-hue` `--big-emoji-lines` `--font-user` `--dm-font` | JS `setProperty` |
 | 组件规则 | 选择器、布局、`@media`、`@keyframes` | 组件 CSS |
 
 **两条硬约束**：
@@ -421,7 +421,7 @@ html[data-skin="apple"][data-theme="light"] { /* 一套值 */ }
 
 | 变量 | 作用 | 类型 / 示例 | 必填 |
 | --- | --- | --- | --- |
-| `--room-bg` `--room-panel` `--room-bar` | 房间外壳 / 聊天栏 / 底部动作栏 | `#050507` / `#101015` / `#0b0b0f` | ✓ |
+| `--room-bg` `--room-panel` | 房间外壳 / 聊天栏 | `#050507` / `#101015` | ✓ |
 | `--room-line` | 直播间分隔线 | `rgba(255,255,255,.06)` | ✓ |
 | `--room-float-bg` `--room-float-fg` `--room-float-line` `--room-float-shadow` | 聊天栏上的浮层（回到底部） | `rgba(30,32,40,.92)` / `rgba(255,255,255,.86)` / `<color>` / `<shadow>` | ✓ |
 
@@ -483,7 +483,7 @@ html[data-skin="apple"][data-theme="light"] { /* 一套值 */ }
 
 `--accent` `--accent-soft` `--accent-on`（运行时覆盖，skin.css 里留首帧值）、
 `--font-user` `--dm-font`、`--sc-bg` `--sc-bg-strong`、`--avatar-hue`、
-`--big-emoji-lines`、`--chat-width`、`--card-delay`、
+`--big-emoji-lines`、`--chat-width`、
 `--rail-width` `--topbar-height` `--titlebar-height` `--safe-top` `--safe-bottom`
 `--safe-left` `--safe-right` `--sys-safe-top` `--sys-safe-bottom` `--sys-safe-left`
 `--sys-safe-right` `--ime-bottom` `--mask-solid` `--stage-h`。
@@ -525,12 +525,12 @@ html[data-skin="apple"][data-theme="light"] { /* 一套值 */ }
 
 | 档位 | `--motion-scale` | 行为 |
 | --- | --- | --- |
-| `full` | `1` | 保留过渡、入场、错峰与加载动画 |
-| `reduced` | `0.5` | 入场只留淡入，去掉错峰与装饰性无限循环 |
+| `full` | `1` | 保留过渡、入场与加载动画 |
+| `reduced` | `0.5` | 入场只留淡入，去掉装饰性无限循环 |
 | `off` | `0` | 全局 `0.01ms !important` 兜底；JS 同步加 show、直接移除浮层、不加入场 class |
 
 皮肤里不写裸时长、裸缓动；较长的循环写 `calc(var(--dur-base) * N)`，缓动走 `--ease`。
-`web/js/motion.js` 是档位唯一取值来源，触屏左右滑页与首页卡片错峰都按档位处理。
+`web/js/motion.js` 是档位唯一取值来源，页面入场、卡片批次、浮层进出与直播间入场都按档位处理。
 弹幕画布、播放重连、SC 到期、控制栏空闲等待、轮询与窗口保存是功能性计时，不归动效档。
 
 ---

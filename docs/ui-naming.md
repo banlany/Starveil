@@ -164,7 +164,7 @@
 | 英文名 | 中文叫法 | 代码定位 | 备注 |
 | --- | --- | --- | --- |
 | Room Card | 直播卡片 | `roomCard()` | 整块底色 + 1px 细边，圆角只到封面，文字留 12px 内边距（手机 8px）；首页、分区、搜索共用 |
-| Room Grid | 卡片网格 | `roomGrid()` + `cardDelay()` | 一次成批渲染用 `roomGrid()`；分页追加走 Room Feed |
+| Room Grid | 卡片网格 | `roomGrid()` | 一次成批渲染用 `roomGrid()`；分页追加走 Room Feed |
 | Room Feed | 分页直播列表 | `createRoomFeed()`，`web/js/room-feed.js` | 首页与分区直播共用：屏蔽过滤、按 `room_id` 去重、推进页码、画页脚；数据槽由页面持有 |
 | Cover | 封面 | `.cover` / `.cover-img` / `.cover-fallback` | 加载失败走 fallback 底色 + 标题 |
 | Cover Badge | 封面角标 | `.live-badge` | 平台图标，兼作开播状态 |
@@ -172,9 +172,12 @@
 | Room Title | 卡片标题 | `.room-title` | |
 | Room Meta | 卡片信息行 | `.room-meta`：头像 + 主播名 + 在线人数 | |
 | Platform Badge | 平台徽标 | `.live-badge.with-platform` + `.badge-text` | 封面左上角，图标加平台简称；只在全平台搜索时带简称 |
-| Card Enter | 入场动画 | `.card-enter` + `--card-delay` | 只播一次；错峰延迟由 `cardDelay()` 算 |
+| Cards In | 批次入场 | `.cards-in` | 翻页追加的一批卡片同时淡入，不按序号排队；播完摘掉标记 |
 | Card Leave | 退场动画 | `.card-leave` | 屏蔽后原地淡出 |
-| Skeleton Grid | 骨架网格 | `skeletonGrid()` | |
+| Skeleton Grid | 骨架网格 | `skeletonGrid()`，`web/js/skeleton.js` |
+| Skeleton Veil | 骨架覆盖层 | `veil()` / `dismissVeil()` | 盖在正片上方淡出，两者交叉 |
+| Skeleton Follow | 关注页骨架 | `skeletonFollow()` | 卡片模式与列表模式各一套 |
+| Skeleton Chat | 聊天区骨架 | `skeletonChat()` | 进房到首条弹幕之间 | |
 | Spinner | 转圈 | `spinner()` | |
 | Load More | 加载更多 | `loadMore()` | |
 | List End | 到底提示 | `.list-end` | |
@@ -235,16 +238,15 @@
 | PiP Close | 小窗关闭 | `#pip-close` |
 | Secondary Player | 第二路画面 | `#player-b`（同屏播放时的 B 路） |
 
-### 8.2 房间头部与底栏
+### 8.2 房间头部
 
 | 英文名 | 中文叫法 | 代码定位 |
 | --- | --- | --- |
 | Room Topbar | 房间头部 | `.room-topbar`：返回 + 标题 + 关注/分享/更多 |
 | Room Heading | 房间标题区 | `.room-heading`（标题 + 副信息） |
-| Follow Button | 关注按钮 | `#room-follow` / `#chat-follow` / `#footer-follow` |
-| Share Button | 分享按钮 | `#room-share` / `#footer-share`（复制直播间链接） |
+| Follow Button | 关注按钮 | `#room-follow` / `#chat-follow` |
+| Share Button | 分享按钮 | `#room-share`（复制直播间链接） |
 | More Button | 更多按钮 | `#room-more`，打开 Menu |
-| Room Footer | 房间底栏 | `.room-footer`：刷新 / 关注 / 标签 / 分享 |
 
 ### 8.3 播放控制
 
@@ -252,6 +254,7 @@
 | --- | --- | --- |
 | Player Controls | 控制条 | `.player-controls` |
 | Controls Left / Mid / Right | 控制条三段 | `.pc-left` / `.pc-mid` / `.pc-right` |
+| Refresh Button | 刷新直播流 | `#ctrl-refresh`（控制条最左） |
 | Volume Pop | 音量浮层 | `.volume-pop`（桌面 hover、移动端按钮上方） |
 | Player Clock | 时间 | `#player-clock` |
 | Quality Button | 清晰度 | `#ctrl-quality` → Choice Menu |
@@ -260,7 +263,6 @@
 | Settings Button | 房间设置入口 | `#ctrl-settings` → Menu |
 | PiP Button | 画中画 | `#ctrl-pip` |
 | Fullscreen Button | 全屏 | `#ctrl-fullscreen` |
-| Live Progress | 直播进度条 | `.live-progress` |
 
 ### 8.4 聊天区 Chat Panel
 

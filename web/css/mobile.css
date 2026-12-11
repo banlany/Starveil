@@ -407,7 +407,7 @@ html.is-mobile .modal {
 /* ------------------------------------------------------------ 直播间 */
 
 /* 音量交给系统音量键：横竖屏都不再提供音量图标与滑条，避免两个音量各调一半。 */
-html.is-mobile .room-page .player-controls .pc-left {
+html.is-mobile .room-page .player-controls .volume-wrap {
   display: none;
 }
 
@@ -455,7 +455,7 @@ html.is-mobile .chat-resizer {
 
   /* 控制条已沉到底部，展开把手让到它上面，不再压住画质与线路。 */
   html.is-mobile .room-page.chat-folded .chat-expand {
-    bottom: calc(46px + 62px + 8px);
+    bottom: calc(var(--safe-bottom) + 62px + 8px);
   }
 
   /* 竖屏直播本身就快占满一屏，折叠后贴顶——居中会在额头上多留一条黑。 */
@@ -502,11 +502,6 @@ html.is-mobile .chat-resizer {
 
   html.is-mobile .room-heading .room-sub {
     font-size: calc(11.5px * var(--font-scale, 1));
-  }
-
-  html.is-mobile .room-footer {
-    padding-bottom: var(--safe-bottom);
-    height: calc(46px + var(--safe-bottom));
   }
 
   /* 控制条逐级收起（见 applyControlDensity），收起的项在「更多」菜单里。 */
@@ -619,7 +614,6 @@ html.is-mobile .chat-resizer {
 /* ------------------------------------------------------------ 小窗（Android PiP） */
 /* 小窗里视口只有一两百像素：只留视频，其余 UI 全部收起。 */
 html.is-pip.is-mobile .rail,
-html.is-pip .room-footer,
 html.is-pip .room-chat,
 html.is-pip .room-topbar,
 html.is-pip .player-controls,
@@ -656,7 +650,6 @@ html.is-mobile.is-theater {
 
 /* 顶部浮层保留，与底部控制条共用 ui-idle。 */
 html.is-theater .rail,
-html.is-theater .room-footer,
 html.is-theater .room-chat,
 html.is-theater .chat-expand {
   display: none !important;
@@ -711,7 +704,7 @@ html.is-mobile.is-rotating[data-rotate-to='portrait'] .app {
 }
 
 /* ------------------------------------------------------------ 下拉刷新 */
-/* 下拉刷新胶囊：挂在顶栏下方，位移由 JS 控制，未下拉时透明。 */
+/* 下拉刷新浮标：只有一枚环形图标，位移由 JS 控制，未下拉时透明。 */
 .pull-refresh {
   position: fixed;
   top: calc(var(--safe-top, 0px) + var(--topbar-height, 54px) + 6px);
@@ -720,19 +713,9 @@ html.is-mobile.is-rotating[data-rotate-to='portrait'] .app {
   opacity: 0;
   display: none;
   align-items: center;
-  gap: 7px;
-  padding: 6px 14px;
-  border-radius: var(--radius-pill);
-  background: var(--bg-elev);
-  border: 1px solid var(--line);
-  color: var(--muted);
-  font-size: calc(12px * var(--font-scale, 1));
-  /* 不加投影，避免在内容上留下暗边。 */
-  box-shadow: none;
   z-index: 3500;
   pointer-events: none;
-  transition: transform var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease),
-    opacity var(--dur-fast) var(--ease);
+  transition: transform var(--dur-fast) var(--ease), opacity var(--dur-fast) var(--ease);
 }
 
 html.is-mobile .pull-refresh {
@@ -741,18 +724,14 @@ html.is-mobile .pull-refresh {
   left: calc(50% + var(--rail-width) / 2);
 }
 
+/* 环形图标：灰色轨道加顶部一段主题色，刷新中旋转。 */
 .pull-refresh .pull-arrow {
-  width: 12px;
-  height: 12px;
+  width: 20px;
+  height: 20px;
   border-radius: 50%;
   border: 2px solid var(--line-strong);
   border-top-color: var(--accent);
   transition: border-color var(--dur-fast) var(--ease);
-}
-
-.pull-refresh.ready {
-  color: var(--fg);
-  border-color: var(--line-strong);
 }
 
 .pull-refresh.ready .pull-arrow {

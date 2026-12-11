@@ -4,7 +4,8 @@ import { icon } from '../icons.js';
 import { state } from '../store.js';
 import { isCategoryFavorite, toggleCategoryFavorite } from '../category-favorites.js';
 import { createRoomFeed } from '../room-feed.js';
-import { skeletonGrid, toast } from '../ui.js';
+import { toast } from '../ui.js';
+import { skeletonGrid } from '../skeleton.js';
 
 export function renderCategoryRooms(ctx, params) {
   const context = {

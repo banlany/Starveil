@@ -69,7 +69,7 @@ export function createPageSlider(view, hooks = {}) {
     // 缓存节点可能带着上一次被打断的位移，先还原成静止的样子。
     clearSwipeState(content);
     content.classList.remove('page-enter', 'back');
-    for (const card of content.querySelectorAll('.card-enter')) card.classList.remove('card-enter');
+    for (const card of content.querySelectorAll('.cards-in')) card.classList.remove('cards-in');
     peek.appendChild(content);
     view.insertBefore(peek, page);
     // 复用缓存页时把它原来的滚动位置对回来，滑动中看到的就是切过去的样子。

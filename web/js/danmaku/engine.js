@@ -29,6 +29,8 @@ const COUNT_RESERVE = ' ×999';
 const COUNT_MAX = 999;
 /// 合并表的条数上限，超出按最早入表淘汰。
 const MERGE_LIMIT = 400;
+/// 合并表过期清理的间隔。与轨道回收同频，不必每帧遍历。
+const MERGE_PRUNE_INTERVAL = 500;
 
 function clamp(value, min, max) {
   return Math.min(max, Math.max(min, value));
@@ -79,6 +81,10 @@ export function createEngine({ backend, tex, scheduler, config = null, bodyFont 
   /// 重复弹幕合并：合并键 → 屏上那条。条目离场或窗口过期就摘掉，下次从 ×1 重新计。
   const merges = new Map();
 
+  /// 计数变过、位图还没跟上的条目。只有命中合并才入列，避免每帧遍历整张合并表。
+  const dirtyMerges = new Set();
+  let lastMergePrune = 0;
+
   /// 这条还能接新计数：排队的等满等待上限，上屏的看是否还在屏上。
   /// 合并只由在屏时长决定，判定窗口仅作用于重复过滤。
   function mergeable(item) {
@@ -95,17 +101,25 @@ export function createEngine({ backend, tex, scheduler, config = null, bodyFont 
       return false;
     }
     item.count = Math.min(COUNT_MAX, item.count + 1);
+    dirtyMerges.add(item);
     return true;
   }
 
-  /// 清掉离场的合并键；计数变了的条目重建位图，新位图没好就继续用旧的。
+  /// 只重建计数变过的位图；新位图没好就继续用旧的，下一帧再试。
   function refreshMerges() {
+    if (!dirtyMerges.size) return;
+    for (const item of dirtyMerges) {
+      // 已离场：位图不必再重建，等 pruneMerges 摘掉这条。
+      if (!mergeable(item) || prepare(item)) dirtyMerges.delete(item);
+    }
+  }
+
+  /// 摘掉离场的合并键。合并表只在命中时写入，清理按固定间隔跑。
+  function pruneMerges(now) {
+    if (now - lastMergePrune < MERGE_PRUNE_INTERVAL) return;
+    lastMergePrune = now;
     for (const [key, item] of merges) {
-      if (!mergeable(item)) {
-        merges.delete(key);
-        continue;
-      }
-      if (item.countDrawn !== item.count) prepare(item);
+      if (!mergeable(item)) merges.delete(key);
     }
   }
 
@@ -421,6 +435,7 @@ export function createEngine({ backend, tex, scheduler, config = null, bodyFont 
       tex.tick(frameMs);
       scheduler.step(now, prepare);
       refreshMerges();
+      pruneMerges(now);
       backend.render(
         scheduler.items,
         scheduler.fixed,
@@ -476,6 +491,8 @@ export function createEngine({ backend, tex, scheduler, config = null, bodyFont 
         hovered = null;
         scheduler.clear();
         merges.clear();
+        dirtyMerges.clear();
+        lastMergePrune = 0;
         backend.clear();
       }
     },
@@ -483,6 +500,8 @@ export function createEngine({ backend, tex, scheduler, config = null, bodyFont 
       hovered = null;
       scheduler.clear();
       merges.clear();
+      dirtyMerges.clear();
+      lastMergePrune = 0;
       backend.clear();
     },
     /** 字体就绪：位图要按最终字形重新光栅化。 */

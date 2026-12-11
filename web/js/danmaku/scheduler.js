@@ -12,6 +12,10 @@ const LENGTH_GAIN = 0.2;
 /// 每帧最多上屏的条数。只统计真正放上轨道的条目，放不下的不占额度。
 const DRAIN_PER_FRAME = 40;
 
+/// 连续备不到位图的条目数上限。位图预算按帧计，预算耗尽后同一帧里后面的条目
+/// 同样备不出来，继续逐条找轨道只是重复计算，整批留到下一帧。
+const PREPARE_MISS_LIMIT = 3;
+
 /// 待发队列上限，超出丢最旧。
 const PENDING_LIMIT = 500;
 
@@ -354,6 +358,7 @@ export function createScheduler({ maxWait = QUEUE_WAIT_DEFAULT } = {}) {
     if (!state.pending.length) return;
     let write = 0;
     let budget = DRAIN_PER_FRAME;
+    let misses = 0;
     for (let i = 0; i < state.pending.length; i += 1) {
       const item = state.pending[i];
       if (!item.at) item.at = now;
@@ -368,13 +373,23 @@ export function createScheduler({ maxWait = QUEUE_WAIT_DEFAULT } = {}) {
           item.v = speedFor(item);
         }
         const y = item.kind === 'scroll' ? findScrollLane(item, now) : findFixedY(item, now);
-        if (y >= 0 && prepare(item)) {
-          budget -= 1;
-          placeAt(item, y, now);
-          state.sent += 1;
-          record(latencies, now - item.at);
-          record(outcomes, true);
-          continue;
+        if (y >= 0) {
+          if (prepare(item)) {
+            budget -= 1;
+            placeAt(item, y, now);
+            state.sent += 1;
+            record(latencies, now - item.at);
+            record(outcomes, true);
+            misses = 0;
+            continue;
+          }
+          misses += 1;
+          // 后面的条目同样备不出位图：剩余条目原样留队，下一帧再试。
+          if (misses >= PREPARE_MISS_LIMIT) {
+            state.pending.copyWithin(write, i);
+            state.pending.length = write + (state.pending.length - i);
+            return;
+          }
         }
       }
       state.pending[write++] = item;

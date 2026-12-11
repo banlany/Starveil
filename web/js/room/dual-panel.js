@@ -39,8 +39,8 @@ export function registerDualPanel(S) {
     const source = S.session.danmakuSource;
     const canUseB = Boolean(current.key && current.detail?.live);
     const offset = (Number(S.session.dualOffset) || 0).toFixed(1);
-    // 滑块显示的就是实际音量：静音等价于 0，不再单列静音按钮。
-    const volA = Math.round((S.video.muted ? 0 : S.video.volume) * 100);
+    // 滑块显示静音前的幅度；静音只体现在图标上，不再单列静音按钮。
+    const volA = Math.round(S.volumeLevel() * 100);
     const volB = Math.round((S.videoB.muted ? 0 : S.videoB.volume) * 100);
     const pipOn = S.session.dualPip.on;
     body.innerHTML = `
@@ -127,14 +127,11 @@ export function registerDualPanel(S) {
       loadDual();
     });
     body.querySelector('#dual-load')?.addEventListener('click', loadDual);
-    // 音量滑块：A 直接改 video.volume，B 走 dual.setVolume。
+    // 音量滑块：A 走 setVolume，B 走 dual.setVolume。
     const volA = body.querySelector('#dual-vol-a');
     volA?.addEventListener('input', () => {
       const value = Number(volA.value) / 100;
-      S.video.volume = value;
-      S.video.muted = value === 0;
-      if (value > 0) S.session.lastVolume = value;
-      S.updateVolumeIcon();
+      S.setVolume(value);
       const num = body.querySelector('#dual-vol-a-num');
       if (num) num.textContent = String(Math.round(value * 100));
     });

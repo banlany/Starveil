@@ -63,8 +63,6 @@ const RUNTIME_VARS = new Set([
   '--mask-solid',
   // room.js 的 applyStageSize 按视频比例量出来的竖屏舞台高度
   '--stage-h',
-  // ui.js::roomGrid 按卡片序号注入的入场延迟系数
-  '--card-delay',
 ]);
 
 const problems = [];

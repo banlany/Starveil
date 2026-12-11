@@ -230,7 +230,8 @@ export function registerPlayback(S) {
     const promise = S.video.play();
     if (promise?.catch) promise.catch(() => {
       if (S.session.destroyed) return;
-      S.video.muted = true;
+      // 自动播放被拒时先静音再播，图标与音量状态一起落到静音。
+      S.setVolume(-S.volumeLevel());
       S.video.play().catch(() => {});
     });
   }
@@ -363,16 +364,17 @@ export function registerPlayback(S) {
       bindHintActions();
     }
   }
+  /// 有音量时直接取负，负值时取正；音量为 0 时回到上次的幅度。
   function toggleMute(tip = false) {
-    S.video.muted = !S.video.muted;
-    if (!S.video.muted && S.video.volume === 0) S.video.volume = S.session.lastVolume || 0.8;
-    updateVolumeIcon();
-    if (tip) S.showHud(`音量 ${Math.round((S.video.muted ? 0 : S.video.volume) * 100)}%`);
+    const current = S.session.volume;
+    S.setVolume(current !== 0 ? -current : S.session.lastVolume || 0.8, { hud: tip });
   }
   function updateVolumeIcon() {
-    const muted = S.video.muted || S.video.volume === 0;
+    const muted = S.session.volume <= 0;
     S.$('ctrl-volume').innerHTML = icon(muted ? 'mute' : 'volume', 21);
-    S.volumeRange.value = String(Math.round((muted ? 0 : S.video.volume) * 100));
+    S.$('ctrl-volume').title = muted ? '取消静音' : '静音';
+    // 静音时滑条停在静音前的幅度，拖一下就恢复声音。
+    S.volumeRange.value = String(Math.round(S.volumeLevel() * 100));
   }
   function setVolumePop(open) {
     S.volumeWrap.classList.toggle('is-open', Boolean(open));
@@ -646,7 +648,6 @@ export function initPlayback(S) {
     S.page.classList.remove('ui-idle');
     S.stopWatchClock();
   });
-  S.video.addEventListener('volumechange', S.updateVolumeIcon);
   S.video.addEventListener('error', () => {
     if (S.session.destroyed) return;
     S.stopWatchClock();

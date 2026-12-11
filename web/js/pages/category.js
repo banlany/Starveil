@@ -3,7 +3,8 @@ import { api, categoryImage } from '../api.js';
 import { icon, PLATFORM_META, platformIcon } from '../icons.js';
 import { categorySlot, state } from '../store.js';
 import { loadCategoryFavorites, removeCategoryFavorite, setCategoryFavoritePics } from '../category-favorites.js';
-import { confirmDialog, emptyState, escapeHtml, skeletonCategoryLines, toast } from '../ui.js';
+import { confirmDialog, emptyState, escapeHtml, toast } from '../ui.js';
+import { skeletonCategoryLines } from '../skeleton.js';
 import { scrollBehavior } from '../motion.js';
 
 const COLLAPSED_COUNT = 15;

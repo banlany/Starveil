@@ -2,7 +2,7 @@
 import { api, canonicalImage, formatOnline, roomUrl } from '../api.js';
 import { icon, PLATFORM_META } from '../icons.js';
 import { isFollowing, loadFollow, state, toggleFollow } from '../store.js';
-import { avatarHtml, bindImageFallback, escapeHtml, promptDialog, toast } from '../ui.js';
+import { avatarHtml, bindImageFallback, escapeHtml, toast } from '../ui.js';
 import { platformBadge } from './format.js';
 
 export function registerRoomInfo(S) {
@@ -103,14 +103,13 @@ export function registerRoomInfo(S) {
   }
   function renderFollowState() {
     S.session.follow = isFollowing(S.session.platform, S.session.roomId);
-    for (const button of [S.$('room-follow'), S.$('footer-follow'), S.$('chat-follow')]) {
+    for (const button of [S.$('room-follow'), S.$('chat-follow')]) {
       button.classList.toggle('active', S.session.follow);
     }
     const mark = S.session.follow ? 'followFilled' : 'follow';
     S.$('room-follow').innerHTML = `${icon(mark, 16)}<span class="label">${S.session.follow ? '已关注' : '关注'}</span>`;
     S.$('chat-follow').innerHTML = icon(mark, 17);
     S.$('chat-follow').title = S.session.follow ? '取消关注' : '关注';
-    S.$('footer-follow').innerHTML = `${icon(mark, 17)}<span>${S.session.follow ? '已关注' : '关注'}</span>`;
   }
   async function onFollowClick() {
     if (!S.session.detail) return;
@@ -130,22 +129,6 @@ export function registerRoomInfo(S) {
     S.session.follow = following;
     renderFollowState();
     toast(following ? '已关注，主播开播时可以在关注页找到' : '已取消关注', following ? 'success' : 'info');
-  }
-  async function onTagClick() {
-    if (!S.session.detail) return;
-    if (!isFollowing(S.session.platform, S.session.roomId)) {
-      toast('先关注主播，才能设置标签');
-      return;
-    }
-    const tag = await promptDialog({ title: '设置标签', text: '给这个主播一个分组标签。', placeholder: '例如：游戏、歌势', value: '默认' });
-    if (tag === null) return;
-    const list = loadFollow();
-    const index = list.findIndex((item) => item.platform === S.session.platform && item.room_id === S.session.roomId);
-    if (index >= 0) {
-      list[index].tag = tag || '默认';
-      localStorage.setItem('simple-live.follow.v2', JSON.stringify(list));
-      toast('标签已更新', 'success');
-    }
   }
   async function copyText(text, successMessage) {
     try {
@@ -185,5 +168,5 @@ export function registerRoomInfo(S) {
       copyText(current, '直播流地址已复制（只有声音）');
     }
   }
-  Object.assign(S, { audienceStat, renderRoomHeader, renderChatMeta, renderChatStats, applyRoomStats, switchToNextRoom, refreshRoomInfo, renderFollowState, onFollowClick, onTagClick, copyText, openExternal, copyRoomLink, copyStream });
+  Object.assign(S, { audienceStat, renderRoomHeader, renderChatMeta, renderChatStats, applyRoomStats, switchToNextRoom, refreshRoomInfo, renderFollowState, onFollowClick, copyText, openExternal, copyRoomLink, copyStream });
 }

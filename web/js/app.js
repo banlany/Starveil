@@ -91,14 +91,16 @@ const PAGES = {
 };
 
 const backStack = [];
-// 层级地址：从一级页到当前页，长度恒等于 backStack.length + 1。
+// 层级地址：从一级页到当前页。同层跳转（直播间换直播间）替换当前项，不叠一层，
+// 所以长度不再与 backStack 对应，返回时用栈项里存的副本还原。
 // 只存标题，缓存决策看 level，界面显示看 title（「其他设置 → 内存管理」）。
 let pagePath = [];
 // 进房前所在的一级页面，即退出直播间后的返回目标。
 let roomRoot = 'home';
 let roomRootParams = {};
-// 进入直播间时的返回栈深度；退出时恢复到该深度。
+// 进入第一个直播间时的返回栈深度与地址；退出时恢复到这两份。
 let roomStackDepth = 0;
+let roomRootPath = [];
 let currentKey = '';
 // 整页横滑层：移动端跟手拖动，两端都能由平台标签点击驱动。
 let slider = null;
@@ -183,12 +185,6 @@ function syncPagePath() {
   setPagePath(pagePath);
 }
 
-/// 地址压一项，同时给当前页记账。
-function pushPath(route, params) {
-  pagePath.push(titleOf(route, params));
-  syncPagePath();
-}
-
 function go(route, params = {}, options = {}) {
   if (!PAGES[route]) return;
   const nextKey = routeKey(route, params);
@@ -197,6 +193,8 @@ function go(route, params = {}, options = {}) {
     return;
   }
   const nextLevel = levelOf(route, params);
+  const prevLevel = state.page ? levelOf(state.page, state.routeParams) : 0;
+  const prevPath = [...pagePath];
   if (nextLevel === 1) {
     // 一级页是新起点：清空来路，地址只剩这一页。
     backStack.length = 0;
@@ -208,7 +206,8 @@ function go(route, params = {}, options = {}) {
       backStack.pop();
     }
   } else if (state.page) {
-    backStack.push({ route: state.page, params: state.routeParams, key: currentKey });
+    // 来路连地址一起存：同层跳转（直播间换直播间）不再叠加层级，返回时要能还原。
+    backStack.push({ route: state.page, params: state.routeParams, key: currentKey, path: prevPath });
     if (backStack.length > 40) backStack.shift();
   }
   // 从别的页面进分类时先落在书签；书签与平台分区树各自有缓存，互不影响。
@@ -217,10 +216,12 @@ function go(route, params = {}, options = {}) {
   }
   state.page = route;
   state.routeParams = params;
-  // 地址与返回栈同步：新开一层就压一项，替换就换掉当前项。
-  if (options.replace && pagePath.length) pagePath[pagePath.length - 1] = titleOf(route, params);
-  else pushPath(route, params);
-  if (pagePath.length > backStack.length + 1) pagePath = pagePath.slice(-(backStack.length + 1));
+  const title = titleOf(route, params);
+  // 地址与返回栈同步：新开一层压一项，同层与替换都换掉当前项。
+  if (nextLevel === 1) pagePath = [title];
+  else if (nextLevel === prevLevel || options.replace) pagePath = [...prevPath.slice(0, -1), title];
+  else pagePath = [...prevPath, title];
+  if (!pagePath.length) pagePath = [title];
   syncPagePath();
   render({ keepScroll: options.keepScroll });
 }
@@ -233,13 +234,13 @@ function canGoBack() {
 
 /// 全应用唯一的返回出口：返回箭头、Esc、Alt+←、安卓返回键都走这里。
 function back() {
+  // 直播间：无论换过几次房间，返回一律回到进房前的页面，不逐层退历史。
+  if (state.page === 'room') {
+    exitRoom();
+    return;
+  }
   const previous = backStack.pop();
   if (!previous) {
-    // 栈已经空了：直播间里退出一级页面，其余情况回首页。
-    if (state.page === 'room') {
-      exitRoom();
-      return;
-    }
     state.page = 'home';
     state.routeParams = {};
     pagePath = [titleOf('home', {})];
@@ -249,8 +250,8 @@ function back() {
   }
   state.page = previous.route;
   state.routeParams = previous.params;
-  // 地址与返回栈一起退一项。
-  pagePath = pagePath.slice(0, backStack.length + 1);
+  // 地址回到来路当时的样子（直播间之间是同层，靠栈里存的副本还原）。
+  pagePath = previous.path ? [...previous.path] : pagePath.slice(0, -1);
   if (!pagePath.length) pagePath = [titleOf(previous.route, previous.params)];
   syncPagePath();
   render({ keepScroll: true, dir: 'back' });
@@ -263,9 +264,11 @@ function exitRoom() {
   }
   state.page = roomRoot && PAGES[roomRoot] ? roomRoot : 'home';
   state.routeParams = roomRoot && PAGES[roomRoot] ? roomRootParams : {};
-  pagePath = pagePath.slice(0, backStack.length + 1);
+  pagePath = roomRootPath.length ? [...roomRootPath] : pagePath.slice(0, backStack.length + 1);
+  if (!pagePath.length) pagePath = [titleOf(state.page, state.routeParams)];
   syncPagePath();
-  render({ keepScroll: true, dir: 'back' });
+  // 退回列表不播入场：列表是刚离开不久的那一页，重淡一次像闪屏。
+  render({ keepScroll: true, animate: false });
 }
 
 function openRoom(platform, roomId) {
@@ -278,6 +281,7 @@ function openRoom(platform, roomId) {
     roomRoot = state.page;
     roomRootParams = state.routeParams;
     roomStackDepth = backStack.length;
+    roomRootPath = [...pagePath];
   }
   // 同平台进房（从搜索结果/首页点卡片）不要动缓存，否则返回后列表和关键词都没了。
   const platformChanged = platform !== state.platform;
@@ -287,7 +291,8 @@ function openRoom(platform, roomId) {
     resetSearchState();
     syncPlatformTabs();
   }
-  go('room', { platform, roomId: String(roomId) });
+  // 直播间之间跳转只换当前房间：不记来路，地址也不叠一层（返回直接回进房前的页面）。
+  go('room', { platform, roomId: String(roomId) }, { replace: state.page === 'room' });
 }
 
 function openCategoryRooms(params) {
@@ -727,8 +732,8 @@ function render({ keepScroll = false, dir = 'forward', animate = true, fresh = f
     view.replaceChildren(cached.node);
     // 挂回文档会重播仍在队列里的入场动画、也可能带着上次被打断的位移，一并摘干净。
     clearSwipeState(cached.node);
-    cached.node.classList.remove('page-enter', 'back');
-    for (const card of cached.node.querySelectorAll('.card-enter')) card.classList.remove('card-enter');
+    cached.node.classList.remove('page-enter', 'back', 'room-enter');
+    for (const card of cached.node.querySelectorAll('.cards-in')) card.classList.remove('cards-in');
     homeRefreshHandler = cached.homeRefresh || null;
     pullRefreshHandler = cached.pullRefresh || null;
     pageActivate = cached.activate || null;
@@ -779,12 +784,17 @@ function render({ keepScroll = false, dir = 'forward', animate = true, fresh = f
   }
   // 页面入场动画；直播间跳过，返回时从上方落下。切平台的位移由横滑层自己做。
   const pageEl = view.firstElementChild;
-  if (animate && pageEl && state.page !== 'room') {
-    addEnterClass(pageEl, 'page-enter');
-    if (dir === 'back') addEnterClass(pageEl, 'back');
+  if (animate && pageEl) {
+    if (state.page === 'room') {
+      // 直播间按区块入场：画面、聊天区、控制条同一条淡入。
+      addEnterClass(pageEl, 'room-enter');
+    } else {
+      addEnterClass(pageEl, 'page-enter');
+      if (dir === 'back') addEnterClass(pageEl, 'back');
+    }
   } else if (pageEl) {
     // 从缓存取回的页面带着上次的入场 class，挂回文档会重播，这里摘掉。
-    pageEl.classList.remove('page-enter', 'back');
+    pageEl.classList.remove('page-enter', 'back', 'room-enter');
   }
   // 新页挂好后再回收：此刻离开的页面已脱离文档，封面能按保留数释放。
   trimCovers(leavingNode);
@@ -973,13 +983,12 @@ function initGlobalShortcuts() {
 function initPullRefresh() {
   const indicator = document.createElement('div');
   indicator.className = 'pull-refresh';
-  indicator.innerHTML = '<span class="pull-arrow"></span><span class="pull-text">下拉刷新</span>';
+  indicator.innerHTML = '<span class="pull-arrow"></span>';
   document.body.appendChild(indicator);
-  const label = indicator.querySelector('.pull-text');
 
   const THRESHOLD = 64;
   const MAX = 96;
-  // 胶囊本身只滑出一小段，手指继续下拉也只是文案变化，别压到列表卡片上。
+  // 浮标本身只滑出一小段，手指继续下拉也只是图标变化，别压到列表卡片上。
   const TRAVEL = 16;
   let startX = 0;
   let startY = 0;
@@ -992,7 +1001,6 @@ function initPullRefresh() {
     indicator.classList.remove('ready', 'loading');
     indicator.style.transform = '';
     indicator.style.opacity = '';
-    label.textContent = '下拉刷新';
   };
 
   view.addEventListener('touchstart', (event) => {
@@ -1022,7 +1030,6 @@ function initPullRefresh() {
     if (currentMotion() !== 'off') indicator.style.transform = `translate(-50%, ${Math.min(distance, TRAVEL)}px)`;
     const ready = distance >= THRESHOLD;
     indicator.classList.toggle('ready', ready);
-    label.textContent = ready ? '松开刷新' : '下拉刷新';
   }, { passive: true });
 
   view.addEventListener('touchend', async () => {
@@ -1035,7 +1042,6 @@ function initPullRefresh() {
     }
     indicator.classList.add('loading');
     indicator.classList.remove('ready');
-    label.textContent = '正在刷新…';
     indicator.style.transform = 'translate(-50%, 8px)';
     try {
       await pullRefreshHandler?.();

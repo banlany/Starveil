@@ -71,49 +71,7 @@
   color: var(--fg);
 }
 
-/* ------------------------------------------------------------ 底部动作栏 */
-
-.room-footer {
-  flex: none;
-  height: 46px;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 0 14px;
-  background: var(--room-bar);
-  border-top: 1px solid var(--room-line);
-  color: var(--muted);
-}
-
-.footer-action {
-  height: 32px;
-  padding: 0 11px;
-  border-radius: var(--radius-sm);
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--muted);
-  font-size: calc(12.5px * var(--font-scale, 1));
-  white-space: nowrap;
-}
-
-.footer-action:hover {
-  color: var(--fg);
-  background: var(--wash-2);
-}
-
-.footer-action.active {
-  color: var(--accent);
-}
-
-.room-footer .footer-right {
-  margin-left: auto;
-  display: flex;
-  align-items: center;
-  gap: 2px;
-}
-
-/* 聊天折叠后的展开按钮 */
+/* ------------------------------------------------------------ 聊天折叠后的展开按钮 */
 
 .chat-expand {
   position: absolute;
@@ -195,10 +153,6 @@
 
   .chat-tabs .nav-tab {
     font-size: calc(11.5px * var(--font-scale, 1));
-  }
-
-  .footer-action span:last-child {
-    display: none;
   }
 }
 
