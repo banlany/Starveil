@@ -187,7 +187,7 @@ export const DEFAULT_SETTINGS = {
     refreshOnLaunch: false,
     threads: 0,
     pageSize: 200,
-    // 关注页排序窗口（天）。7 = 近 7 天进房次数，0 = 用累计次数。
+    // 关注页排序窗口（天），只算本机。7 = 近 7 天，0 = 全部记录。
     sortWindow: 7,
   },
   sync: {
@@ -1155,23 +1155,37 @@ export function statsDevices(range = 'all', now = Date.now()) {
     .sort((a, b) => b.ms - a.ms || (a.id === local ? -1 : b.id === local ? 1 : 0));
 }
 
-/// 最近 `days` 天每个房间的进房次数，返回 `Map<platform:roomId, 次数>`。
-export function recentVisitCounts(days = 7, now = Date.now()) {
-  const windowDays = Math.max(1, Math.floor(Number(days) || 7));
-  const cutoff = now - windowDays * 86400000;
-  const counts = new Map();
+/// 关注页排序指数：窗口内的进房次数与观看时长合成。
+/// 10 分钟观看折算一次进房，两者同量纲后取对数压缩：常看的主播靠前，一次长挂机压不过长期常看。
+function followScore(visits, ms) {
+  const units = Math.max(0, Number(visits) || 0) + Math.max(0, Number(ms) || 0) / 600000;
+  return Math.log1p(units);
+}
+
+/// 最近 `days` 天每个房间的活动指数，只算本机设备。
+/// 返回 `Map<platform:roomId, { score, visits, minutes }>`；`days <= 0` 表示本机全部记录。
+export function followActivity(days = 7, now = Date.now()) {
+  const windowDays = Math.floor(Number(days) || 0);
+  const cutoff = windowDays > 0 ? now - windowDays * 86400000 : 0;
+  const picked = new Set([localDeviceId()]);
+  const result = new Map();
   const stats = loadStats();
   for (const [key, entry] of Object.entries(stats.rooms)) {
     let visits = 0;
+    let ms = 0;
     for (const [day, bucket] of Object.entries(entry.daily || {})) {
       const timestamp = Date.parse(`${day}T00:00:00`);
-      // 按「日」存的数据：cutoff 当天整天计入，否则近 7 天会少一天。
-      if (Number.isNaN(timestamp) || timestamp + 86400000 <= cutoff) continue;
-      visits += Number(bucket?.visits) || 0;
+      // 按「日」存的数据：cutoff 当天整天计入，否则近 N 天会少一天。
+      if (Number.isNaN(timestamp)) continue;
+      if (cutoff && timestamp + 86400000 <= cutoff) continue;
+      const totals = dayTotals(bucket, picked);
+      visits += totals.visits;
+      ms += totals.ms;
     }
-    if (visits > 0) counts.set(key, visits);
+    if (!visits && !ms) continue;
+    result.set(key, { score: followScore(visits, ms), visits, minutes: Math.round(ms / 60000) });
   }
-  return counts;
+  return result;
 }
 
 // ---------------------------------------------------------------- 搜索历史

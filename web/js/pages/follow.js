@@ -5,11 +5,11 @@ import {
   allFollowTags,
   applyTheme,
   followKey,
+  followActivity,
   followTagsOf,
   loadFollow,
   loadFollowTags,
   loadLogin,
-  recentVisitCounts,
   removeFollow,
   saveFollowTags,
   state,
@@ -180,26 +180,22 @@ export function renderFollow(ctx) {
     }
   }
 
-  /// 排序热度：近 N 天进房次数，整页只计算一次；0 表示用累计次数。
-  let heatCache;
-  let heatIsTotal = false;
-  function heatFor(item) {
-    if (heatCache === undefined) {
-      const windowDays = Number(state.settings?.follow?.sortWindow ?? 7) || 0;
-      heatIsTotal = windowDays <= 0;
-      heatCache = heatIsTotal ? null : recentVisitCounts(windowDays);
+  /// 排序指数：窗口内本机的进房次数与观看时长，整页只计算一次。
+  let activityCache;
+  function activityFor(item) {
+    if (activityCache === undefined) {
+      activityCache = followActivity(Number(state.settings?.follow?.sortWindow ?? 7) || 0);
     }
-    if (heatIsTotal) return Number(item.clicks) || 0;
-    return heatCache.get(roomKeyOf(item)) || 0;
+    return activityCache.get(roomKeyOf(item))?.score || 0;
   }
 
-  /// 排序优先级：直播中 → 特别关注 → 进房次数 → 最近访问 → 昵称。
+  /// 排序优先级：直播中 → 特别关注 → 观看指数 → 最近访问 → 昵称。
   function sortFollows(list) {
     return list.slice().sort((a, b) => {
       if (Boolean(a.live) !== Boolean(b.live)) return a.live ? -1 : 1;
       if (Boolean(a.starred) !== Boolean(b.starred)) return a.starred ? -1 : 1;
-      const clicks = heatFor(b) - heatFor(a);
-      if (clicks) return clicks;
+      const score = activityFor(b) - activityFor(a);
+      if (score) return score;
       const visit = (Number(b.lastVisit) || 0) - (Number(a.lastVisit) || 0);
       if (visit) return visit;
       return String(a.user_name || '').localeCompare(String(b.user_name || ''), 'zh-CN');

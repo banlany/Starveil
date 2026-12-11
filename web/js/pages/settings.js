@@ -1169,8 +1169,8 @@ function detailSections(key, ctx, repaint) {
         {
           label: '排序',
           rows: [
-            // 排序按近期观看次数，直播中的始终排在前面。
-            { type: 'select', key: 'follow.sortWindow', title: '按进房热度排序', numeric: true, valueMap: { 7: '近 7 天的进房次数', 15: '近 15 天的进房次数', 0: '累计进房次数' }, desc: '直播中的主播始终排在前面；这一项决定其余情况下的顺序。' },
+            // 排序按本机的进房次数与观看时长合成，直播中的始终排在前面。
+            { type: 'select', key: 'follow.sortWindow', title: '按观看排序', numeric: true, valueMap: { 7: '近 7 天', 15: '近 15 天', 0: '全部记录' }, desc: '指数由本机的进房次数与观看时长合成，10 分钟观看折算一次进房；直播中的主播始终排在前面。' },
           ],
         },
       ];
