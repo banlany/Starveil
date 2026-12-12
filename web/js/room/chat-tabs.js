@@ -1,19 +1,19 @@
 // 聊天页签、设置面板与发送框。
-import { api } from '../api.js';
+import { api } from '../data/api.js';
 import { FPS_OPTIONS, PERF_OPTIONS, DANMAKU_SPEED_OPTIONS, RENDERER_MAP, TEX_CACHE_MAP } from '../danmaku/config.js';
-import { icon, PLATFORM_META } from '../icons.js';
-import { IS_MOBILE } from '../platform.js';
-import { openFontPicker, fontLabelOf } from '../font-picker.js';
-import { followStatusOf, loadFollow, saveSettings, state } from '../store.js';
-import { followSorter } from '../follow-sort.js';
-import { refreshFollowStatus } from '../follow-refresh.js';
-import { avatarHtml, bindImageFallback, btn, confirmDialog, escapeHtml, openMenu, openModal, toast } from '../ui.js';
-import { segGroup, createNavUnderline } from '../controls.js';
-import { currentMotion, motionDelay } from '../motion.js';
+import { icon, PLATFORM_META } from '../ui/icons.js';
+import { IS_MOBILE } from '../core/platform.js';
+import { openFontPicker, fontLabelOf } from '../ui/font-picker.js';
+import { followStatusOf, loadFollow, saveSettings, state } from '../data/store/index.js';
+import { followSorter } from '../cards/follow-sort.js';
+import { refreshFollowStatus } from '../cards/follow-refresh.js';
+import { avatarHtml, bindImageFallback, btn, confirmDialog, escapeHtml, openMenu, openModal, toast } from '../ui/components.js';
+import { segGroup, createNavUnderline } from '../ui/controls.js';
+import { currentMotion, motionDelay } from '../core/motion.js';
 import { presetChoices, fixedChoices } from './format.js';
-import { blockKeywordsOf, openBlockKeywordsDialog } from '../block-keywords.js';
+import { blockKeywordsOf, openBlockKeywordsDialog } from '../ui/block-keywords.js';
 import { applyRepeatSwitch } from '../danmaku/repeat.js';
-import { skeletonChat } from '../skeleton.js';
+import { skeletonChat } from '../ui/skeleton.js';
 import * as cfg from './config.js';
 const { SC_FLOAT_MAX_CHOICES, SC_FLOAT_MAX_DEFAULT, CS_PRESETS, MESSAGE_LIMIT_OPTIONS } = cfg;
 

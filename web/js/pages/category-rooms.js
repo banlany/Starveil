@@ -1,11 +1,11 @@
 // 二级分类下的直播间列表。
-import { api } from '../api.js';
-import { icon } from '../icons.js';
-import { state } from '../store.js';
-import { isCategoryFavorite, toggleCategoryFavorite } from '../category-favorites.js';
-import { createRoomFeed } from '../room-feed.js';
-import { toast } from '../ui.js';
-import { skeletonGrid } from '../skeleton.js';
+import { api } from '../data/api.js';
+import { icon } from '../ui/icons.js';
+import { state } from '../data/store/index.js';
+import { isCategoryFavorite, toggleCategoryFavorite } from '../cards/favorites.js';
+import { createRoomFeed } from '../cards/room-feed.js';
+import { toast } from '../ui/components.js';
+import { skeletonGrid } from '../ui/skeleton.js';
 
 export function renderCategoryRooms(ctx, params) {
   const context = {

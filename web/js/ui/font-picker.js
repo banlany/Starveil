@@ -1,6 +1,6 @@
 // 字体选择浮层：窗口立即出现，字体清单在后台读取，读完后分批渲染。
 // 设置页的界面字体、弹幕字体，以及直播间弹幕面板共用；字体清单来自后端 `list_fonts`。
-import { listFonts } from './api.js';
+import { listFonts } from '../data/api.js';
 import { icon } from './icons.js';
 
 /// 每次渲染的条目数。系统字体可上千条，一次性建完会卡住首帧。

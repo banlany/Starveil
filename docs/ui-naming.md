@@ -76,9 +76,9 @@
 | Settings Screen | 我的 / 设置 | `settings` | 列表 1、分区 2 | `web/js/pages/settings.js` |
 | Category Rooms Screen | 分区直播 | `categoryRooms` | 2 | `web/js/pages/category-rooms.js` |
 | Search Screen | 搜索页 | `search` | 2 | `web/js/pages/search.js` |
-| Room Screen | 直播间 | `room` | 3 | `web/js/pages/room.js` |
+| Room Screen | 直播间 | `room` | 3 | `web/js/room/mount.js` |
 
-层级地址由 `web/js/page-path.js` 保存标题，`app.js` 维护，显示在「其他设置 → 内存管理」的「当前路径」。
+层级地址由 `web/js/app/pager.js` 保存标题，`app.js` 维护，显示在「其他设置 → 内存管理」的「当前路径」。
 
 > 「分区直播」指某个二级分类下的直播间列表，不是「视频流」。历史文档里出现过的「分区视频流」一律按这个改。
 
@@ -165,7 +165,7 @@
 | --- | --- | --- | --- |
 | Room Card | 直播卡片 | `roomCard()` | 整块底色 + 1px 细边，圆角只到封面，文字留 12px 内边距（手机 8px）；首页、分区、搜索共用 |
 | Room Grid | 卡片网格 | `roomGrid()` | 一次成批渲染用 `roomGrid()`；分页追加走 Room Feed |
-| Room Feed | 分页直播列表 | `createRoomFeed()`，`web/js/room-feed.js` | 首页与分区直播共用：屏蔽过滤、按 `room_id` 去重、推进页码、画页脚；数据槽由页面持有 |
+| Room Feed | 分页直播列表 | `createRoomFeed()`，`web/js/cards/room-feed.js` | 首页与分区直播共用：屏蔽过滤、按 `room_id` 去重、推进页码、画页脚；数据槽由页面持有 |
 | Cover | 封面 | `.cover` / `.cover-img` / `.cover-fallback` | 加载失败走 fallback 底色 + 标题 |
 | Cover Badge | 封面角标 | `.live-badge` | 平台图标，兼作开播状态 |
 | Block Button | 屏蔽按钮 | `.cover-block` | 圆圈斜杠；点击先弹 Confirm Dialog |
@@ -174,7 +174,7 @@
 | Platform Badge | 平台徽标 | `.live-badge.with-platform` + `.badge-text` | 封面左上角，图标加平台简称；只在全平台搜索时带简称 |
 | Cards In | 批次入场 | `.cards-in` | 翻页追加的一批卡片同时淡入，不按序号排队；播完摘掉标记 |
 | Card Leave | 退场动画 | `.card-leave` | 屏蔽后原地淡出 |
-| Skeleton Grid | 骨架网格 | `skeletonGrid()`，`web/js/skeleton.js` | 文字区复用 `.room-title` / `.room-meta`，卡片与真实卡片同宽同高 |
+| Skeleton Grid | 骨架网格 | `skeletonGrid()`，`web/js/ui/skeleton.js` | 文字区复用 `.room-title` / `.room-meta`，卡片与真实卡片同宽同高 |
 | Skeleton Bar | 骨架条块 | `.skeleton-bar` / `.skeleton-dot` | 只填空，不参与定高 |
 | Skeleton Veil | 骨架覆盖层 | `veil()` / `dismissVeil()` | 盖在正片上方淡出，两者交叉；内边距继承父容器 |
 | Skeleton Follow | 关注页骨架 | `skeletonFollow()` | 卡片模式与列表模式各一套，头像边长由页面传入 |
@@ -375,11 +375,11 @@
 | --- | --- |
 | 外壳结构与顶栏 | `web/index.html`、`web/js/app.js`、`web/css/styles.css` |
 | 页面路由与切换 | `web/js/app.js`（`PAGES`） |
-| 页面释放与缓存 | `web/js/page-cache.js` |
-| 分页直播列表（首页 / 分区） | `web/js/room-feed.js`（`createRoomFeed()`） |
-| 防抖 | `web/js/debounce.js`（`debounce()`，带 `cancel()` / `flush()`） |
-| 卡片、弹窗、提示、空态、菜单 | `web/js/ui.js` |
-| 屏蔽名单读写 | `web/js/blocked.js` |
+| 页面释放与缓存 | `web/js/app/pager.js` |
+| 分页直播列表（首页 / 分区） | `web/js/cards/room-feed.js`（`createRoomFeed()`） |
+| 防抖 | `web/js/core/debounce.js`（`debounce()`，带 `cancel()` / `flush()`） |
+| 卡片、弹窗、提示、空态、菜单 | `web/js/ui/components.js` |
+| 屏蔽名单读写 | `web/js/cards/blocked.js` |
 | 设置页骨架与分组 | `web/js/pages/settings.js`、`web/js/pages/settings/shared.js` |
 | 开关行 / 单选组 / 动作行 | `web/js/pages/settings/shared.js`（`switchRow()` / `radioGroup()` / `radioRow()` / `actionRow()`） |
 | 同步包与同步页 | `web/js/sync/bundle.js`、`web/js/sync/ui.js` |

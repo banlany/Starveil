@@ -1,8 +1,8 @@
 // 直播间骨架：DOM 结构、共享状态与双路播放器。
 
-import { createDualPlayback } from '../dual-player.js';
-import { icon } from '../icons.js';
-import { state } from '../store.js';
+import { createDualPlayback } from '../player/dual-player.js';
+import { icon } from '../ui/icons.js';
+import { state } from '../data/store/index.js';
 
 export function initFrame(S) {
   S.platform = S.params.platform || state.platform;

@@ -1,6 +1,6 @@
 // 关注页：本地关注列表、标签与平台筛选、特别关注。
-import { api } from '../api.js';
-import { icon, PLATFORM_META } from '../icons.js';
+import { api } from '../data/api.js';
+import { icon, PLATFORM_META } from '../ui/icons.js';
 import {
   allFollowTags,
   applyTheme,
@@ -14,14 +14,14 @@ import {
   saveFollowTags,
   state,
   updateFollow,
-} from '../store.js';
+} from '../data/store/index.js';
 import { importData } from '../sync/bundle.js';
-import { isFollowRefreshing, refreshFollowStatus as pullFollowStatus } from '../follow-refresh.js';
-import { followSorter } from '../follow-sort.js';
-import { IS_MOBILE } from '../platform.js';
-import { avatarHtml, bindImageFallback, confirmDialog, emptyState, escapeHtml, loadMore, openMenu, openModal, promptDialog, saveJsonFile, toast } from '../ui.js';
-import { filterPanel, segGroup } from '../controls.js';
-import { dismissVeil, skeletonFollow, veil } from '../skeleton.js';
+import { isFollowRefreshing, refreshFollowStatus as pullFollowStatus } from '../cards/follow-refresh.js';
+import { followSorter } from '../cards/follow-sort.js';
+import { IS_MOBILE } from '../core/platform.js';
+import { avatarHtml, bindImageFallback, confirmDialog, emptyState, escapeHtml, loadMore, openMenu, openModal, promptDialog, saveJsonFile, toast } from '../ui/components.js';
+import { filterPanel, segGroup } from '../ui/controls.js';
+import { dismissVeil, skeletonFollow, veil } from '../ui/skeleton.js';
 
 /// 自动刷新防循环标记：仅本页触发的重建跳过自动刷新。
 let skipAutoRefreshOnce = false;

@@ -1,8 +1,8 @@
 // 控制条：密度、自动隐藏、音量与手势。
 
-import { IS_MOBILE } from '../platform.js';
-import { bindHorizontalSwipe } from '../swipe.js';
-import { state } from '../store.js';
+import { IS_MOBILE } from '../core/platform.js';
+import { bindHorizontalSwipe } from '../ui/swipe.js';
+import { state } from '../data/store/index.js';
 
 export function registerControls(S) {
   function applyControlDensity() {

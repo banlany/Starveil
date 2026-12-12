@@ -24,9 +24,9 @@ import {
   switchRow,
   appendSection,
 } from '../pages/settings/shared.js';
-import { loadBlocked } from '../blocked.js';
-import { DEVICE_NAME_LIMIT, localDeviceName, setLocalDeviceName } from '../device.js';
-import { segGroup } from '../controls.js';
+import { loadBlocked } from '../cards/blocked.js';
+import { DEVICE_NAME_LIMIT, localDeviceName, setLocalDeviceName } from '../data/device.js';
+import { segGroup } from '../ui/controls.js';
 
 const NOTE_TONE = {
   error: { cls: ' error', icon: 'info' },

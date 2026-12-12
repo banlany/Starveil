@@ -1,10 +1,10 @@
 // 控制条与房间头部的弹出菜单。
-import { formatOnline, roomUrl } from '../api.js';
-import { BUFFER_PRESETS } from '../player-buffer.js';
-import { icon, PLATFORM_META } from '../icons.js';
-import { IS_MOBILE } from '../platform.js';
-import { saveSettings, state } from '../store.js';
-import { escapeHtml, openMenu, openModal, toast } from '../ui.js';
+import { formatOnline, roomUrl } from '../data/api.js';
+import { BUFFER_PRESETS } from '../player/buffer.js';
+import { icon, PLATFORM_META } from '../ui/icons.js';
+import { IS_MOBILE } from '../core/platform.js';
+import { saveSettings, state } from '../data/store/index.js';
+import { escapeHtml, openMenu, openModal, toast } from '../ui/components.js';
 import * as cfg from './config.js';
 const { SCALE_MODES, objectFitFor } = cfg;
 

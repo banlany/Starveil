@@ -1,7 +1,7 @@
 # 弹幕引擎
 
 弹幕的轨道调度、位图光栅化与绘制由本项目实现。`web/js/danmaku/index.js` 是对外入口，转出
-`createDanmakuLayer` 与设置页共用的档位表。`web/js/pages/room.js` 只调用 `send()`、`update()`、`setEnabled()`、
+`createDanmakuLayer` 与设置页共用的档位表。`web/js/room/mount.js` 只调用 `send()`、`update()`、`setEnabled()`、
 `clear()`、`destroy()`。
 
 ## 1. 模块

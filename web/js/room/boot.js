@@ -1,8 +1,8 @@
 // 直播间入口：加载、断流重连、键盘与退出清理。
-import { api, normalizePlatform } from '../api.js';
-import { icon } from '../icons.js';
-import { loadLogin, recordHistory, state, touchFollowVisit, updateFollow } from '../store.js';
-import { btn, toast } from '../ui.js';
+import { api, normalizePlatform } from '../data/api.js';
+import { icon } from '../ui/icons.js';
+import { loadLogin, recordHistory, state, touchFollowVisit, updateFollow } from '../data/store/index.js';
+import { btn, toast } from '../ui/components.js';
 import * as cfg from './config.js';
 import { initVolume } from './volume.js';
 const { QUALITY_KEY, REFRESH_INFO_INTERVAL } = cfg;

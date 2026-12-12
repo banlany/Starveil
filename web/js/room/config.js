@@ -1,6 +1,6 @@
 // 直播间常量。
 import { DANMAKU_PRESETS } from '../danmaku/config.js';
-import { state } from '../store.js';
+import { state } from '../data/store/index.js';
 // 本场聊天全留在内存里，翻得到进房时的消息；DOM 只渲染其中一段（见聊天窗口）。
 
 export const MAX_MESSAGES = 10000;

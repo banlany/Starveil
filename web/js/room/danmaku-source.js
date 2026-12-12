@@ -1,9 +1,9 @@
 // 弹幕连接、来源切换与消息解析。
-import { api, roomUrl } from '../api.js';
-import { signDouyinDanmaku } from '../douyin-sign-bridge.js';
-import { seekInBuffer } from '../dual-player.js';
-import { state } from '../store.js';
-import { toast } from '../ui.js';
+import { api, roomUrl } from '../data/api.js';
+import { signDouyinDanmaku } from '../data/douyin-sign-bridge.js';
+import { seekInBuffer } from '../player/dual-player.js';
+import { state } from '../data/store/index.js';
+import { toast } from '../ui/components.js';
 
 export function registerDanmakuSource(S) {
   async function switchDanmakuSource(source, { force = false } = {}) {

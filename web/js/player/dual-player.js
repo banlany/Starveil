@@ -1,7 +1,7 @@
 // 同屏播放的 B 路：独立取流与播放，向 A 提供音量、对齐与销毁。
-import { api, normalizePlatform } from './api.js';
-import { flvBufferOptions, hlsBufferOptions } from './player-buffer.js';
-import { state } from './store.js';
+import { api, normalizePlatform } from '../data/api.js';
+import { flvBufferOptions, hlsBufferOptions } from './buffer.js';
+import { state } from '../data/store/index.js';
 
 /// 直链判断：只认 http(s) 且以 .flv / .m3u8 结尾（允许带查询串）。
 const STREAM_URL = /^https?:\/\/\S+\.(flv|m3u8)(\?|#|$)/i;

@@ -1,6 +1,6 @@
 // 弹幕层共用的常量与档位表：设置页、直播间设置面板、渲染引擎都从这里取。
 
-import { IS_MOBILE } from '../platform.js';
+import { IS_MOBILE } from '../core/platform.js';
 
 /// 行高倍数：字号乘以它就是槽高，显示区域与避让都按它计算。
 export const LINE_HEIGHT_RATIO = 1.35;

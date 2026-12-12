@@ -1,7 +1,7 @@
 // 前端异常转发：落到后端日志文件，出问题时用户不必开 DevTools 复制控制台。
 // 只收 error 级；同一段文本 10 秒内只发一次、每分钟最多 20 条，
 // 防止渲染循环里的异常把日志文件刷满。
-import { api } from './api.js';
+import { api } from '../data/api.js';
 
 const REPEAT_MS = 10_000;
 const BUDGET = 20;

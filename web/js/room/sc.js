@@ -1,8 +1,8 @@
 // SC 列表、悬浮层与撤下计时。
 
-import { icon } from '../icons.js';
-import { state } from '../store.js';
-import { avatarHtml, bindImageFallback, escapeHtml } from '../ui.js';
+import { icon } from '../ui/icons.js';
+import { state } from '../data/store/index.js';
+import { avatarHtml, bindImageFallback, escapeHtml } from '../ui/components.js';
 import * as cfg from './config.js';
 const { SC_FLOAT_MIN_MS, SC_PRICE_FULL, SC_FLOAT_MAX_DEFAULT } = cfg;
 

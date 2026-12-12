@@ -1,8 +1,8 @@
 // 舞台尺寸、聊天栏宽度与画质线路菜单。
 
-import { IS_MOBILE } from '../platform.js';
-import { state } from '../store.js';
-import { escapeHtml, openMenu, toast } from '../ui.js';
+import { IS_MOBILE } from '../core/platform.js';
+import { state } from '../data/store/index.js';
+import { escapeHtml, openMenu, toast } from '../ui/components.js';
 import * as cfg from './config.js';
 const { QUALITY_KEY } = cfg;
 

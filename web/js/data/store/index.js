@@ -1,13 +1,13 @@
 // 本地状态与持久化：设置、关注、观看记录、搜索历史。
-import { api, canonicalImage, roomUrl } from './api.js';
-import { setIconOverrides } from './icons.js';
-import { IS_MOBILE } from './platform.js';
-import { normalizeSpeed } from './danmaku/config.js';
-import { DEFAULT_SKIN_ID, SKINS, accentForMode, getSkin, skinAccent, skinAllowsAccent, skinAllowsFont, skinAllowsOverrides, skinBase, skinHref, skinModes } from './theme/registry.js';
-import { FONT_SCALES, fontScaleOf, resolvedOverrides, sanitizeOverrides } from './theme/overrides.js';
-import { defaultMotion, sanitizeMotion } from './motion.js';
-import { loadSkinPacks, packCss } from './theme/pack.js';
-import { deviceLabel, localDeviceId } from './device.js';
+import { api, canonicalImage, roomUrl } from '../api.js';
+import { setIconOverrides } from '../../ui/icons.js';
+import { IS_MOBILE } from '../../core/platform.js';
+import { normalizeSpeed } from '../../danmaku/config.js';
+import { DEFAULT_SKIN_ID, SKINS, accentForMode, getSkin, skinAccent, skinAllowsAccent, skinAllowsFont, skinAllowsOverrides, skinBase, skinHref, skinModes } from '../../theme/registry.js';
+import { FONT_SCALES, fontScaleOf, resolvedOverrides, sanitizeOverrides } from '../../theme/overrides.js';
+import { defaultMotion, sanitizeMotion } from '../../core/motion.js';
+import { loadSkinPacks, packCss } from '../../theme/pack.js';
+import { deviceLabel, localDeviceId } from '../device.js';
 
 // 注册本机皮肤包，loadSettings() 里校验 appearance.skin 时才能认出它们。
 loadSkinPacks();
@@ -530,7 +530,7 @@ export async function loadSkinIcons(id = currentSkin().id) {
     return;
   }
   try {
-    const mod = await import(`./theme/icons-${skin.id}.js`);
+    const mod = await import(`../../theme/icons-${skin.id}.js`);
     setIconOverrides(mod.ICON_PATHS || mod.default || null);
   } catch (error) {
     console.warn('皮肤图标表加载失败，沿用默认图标：', skin.id, error);

@@ -1,10 +1,10 @@
 // 通用 UI：卡片、提示、弹窗、空态。
-import { api, avatarImage, coverImage, formatOnline } from './api.js';
-import { toggleBlock } from './blocked.js';
+import { api, avatarImage, coverImage, formatOnline } from '../data/api.js';
+import { toggleBlock } from '../cards/blocked.js';
 import { icon, PLATFORM_META, platformIcon } from './icons.js';
-import { deferCovers } from './image-cache.js';
-import { motionDelay, showOnNextFrame } from './motion.js';
-import { IS_MOBILE } from './platform.js';
+import { deferCovers } from '../data/image-cache.js';
+import { motionDelay, showOnNextFrame } from '../core/motion.js';
+import { IS_MOBILE } from '../core/platform.js';
 
 export function escapeHtml(value) {
   return String(value ?? '')

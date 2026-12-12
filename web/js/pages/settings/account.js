@@ -14,7 +14,7 @@ import {
   toast,
   appendSection,
 } from './shared.js';
-import { segGroup } from '../../controls.js';
+import { segGroup } from '../../ui/controls.js';
 
 export function paintAccount(content, ctx) {
   const repaint = () => {

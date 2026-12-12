@@ -1,8 +1,8 @@
 // 消息入队与聊天行构造。
 
-import { expandDouyinEmoticons } from '../douyin-emoji.js';
+import { expandDouyinEmoticons } from '../data/douyin-emoji.js';
 import { plainEmoticonText } from '../danmaku/emoticon-text.js';
-import { state } from '../store.js';
+import { state } from '../data/store/index.js';
 import * as cfg from './config.js';
 const { messageLimit, SC_BACKFILL_MIN_MS } = cfg;
 

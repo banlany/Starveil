@@ -1,7 +1,7 @@
 // 统一控件：分段筛选组、筛选面板、步进输入与导航下划线。
-import { debounce } from './debounce.js';
+import { debounce } from '../core/debounce.js';
 import { icon } from './icons.js';
-import { escapeHtml, textSpanOf } from './ui.js';
+import { escapeHtml, textSpanOf } from './components.js';
 
 /// 分段组：容器淡底描边，选中段用淡主题色滑块。
 /// items 为 [{ value, label, count, icon }]，项数固定，不折叠、不省略，放不下时整条折行。

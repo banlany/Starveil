@@ -57,17 +57,17 @@ import {
   toast,
 } from './settings/shared.js';
 import { SCALE_MODES, objectFitFor } from '../room/config.js';
-import { stepper } from '../controls.js';
-import { blockKeywordsOf, openBlockKeywordsDialog } from '../block-keywords.js';
+import { stepper } from '../ui/controls.js';
+import { blockKeywordsOf, openBlockKeywordsDialog } from '../ui/block-keywords.js';
 import { paintHistory } from './settings/history.js';
 import { paintBlocked } from './settings/blocked.js';
 import { paintLink } from './settings/link.js';
 import { paintAbout, paintLicenses, paintDisclaimer } from './settings/about.js';
 import { paintAccount } from './settings/account.js';
 import { paintSync, stopLanSync } from '../sync/ui.js';
-import { dropAllPages, pageCount, sweepPages, keepTime } from '../page-cache.js';
-import { pagePathLabel } from '../page-path.js';
-import { applyCustomTitlebar } from '../titlebar.js';
+import { dropAllPages, pageCount, sweepPages, keepTime } from '../app/pager.js';
+import { pagePathLabel } from '../app/pager.js';
+import { applyCustomTitlebar } from '../ui/titlebar.js';
 import { REPEAT_KEYS, applyRepeatSwitch } from '../danmaku/repeat.js';
 
 

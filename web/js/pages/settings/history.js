@@ -20,7 +20,7 @@ import {
   statsDevices,
   appendSection,
 } from './shared.js';
-import { filterPanel, segGroup } from '../../controls.js';
+import { filterPanel, segGroup } from '../../ui/controls.js';
 
 export function paintHistory(content, ctx) {
   // 观看记录页两个视图：原始记录与统计，共用同一份数据源。

@@ -1,7 +1,7 @@
 // 搜索：房间链接解析 / 纯房间号直达 / 关键词搜索。
-import { api, ALL_PLATFORMS, ENABLED_PLATFORMS } from '../api.js';
-import { icon, PLATFORM_META } from '../icons.js';
-import { addSearchHistory, clearSearchHistory, state } from '../store.js';
+import { api, ALL_PLATFORMS, ENABLED_PLATFORMS } from '../data/api.js';
+import { icon, PLATFORM_META } from '../ui/icons.js';
+import { addSearchHistory, clearSearchHistory, state } from '../data/store/index.js';
 import {
   avatarHtml,
   bindImageFallback,
@@ -12,8 +12,8 @@ import {
   roomGrid,
   spinner,
   toast,
-} from '../ui.js';
-import { skeletonGrid } from '../skeleton.js';
+} from '../ui/components.js';
+import { skeletonGrid } from '../ui/skeleton.js';
 
 function isUrlLike(text) {
   return /^(https?:\/\/)?([\w-]+\.)+[a-z]{2,}(\/|$)/i.test(text.trim());

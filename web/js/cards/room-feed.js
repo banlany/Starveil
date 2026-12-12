@@ -1,8 +1,8 @@
 // 分页直播列表：首页与二级分类共用。
 // 只追加卡片、不重建网格；屏蔽只影响展示，数据槽里保留原条目。
 import { filterBlocked } from './blocked.js';
-import { btn, emptyState, escapeHtml, loadMore, roomCard, spinner } from './ui.js';
-import { dismissVeil, skeletonGrid, veil } from './skeleton.js';
+import { btn, emptyState, escapeHtml, loadMore, roomCard, spinner } from '../ui/components.js';
+import { dismissVeil, skeletonGrid, veil } from '../ui/skeleton.js';
 
 /// slot 由调用方持有（缓存页各一份），含 items / page / loading / done / error。
 /// texts：{ loadingFirst, loadingMore, empty, blocked, done, more }；

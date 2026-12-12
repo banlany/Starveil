@@ -1,9 +1,9 @@
 // 同屏双路：面板、小窗与布局。
 
-import { PLATFORM_META } from '../icons.js';
-import { stepper } from '../controls.js';
-import { state } from '../store.js';
-import { btn, escapeHtml, openModal, toast } from '../ui.js';
+import { PLATFORM_META } from '../ui/icons.js';
+import { stepper } from '../ui/controls.js';
+import { state } from '../data/store/index.js';
+import { btn, escapeHtml, openModal, toast } from '../ui/components.js';
 
 export function registerDualPanel(S) {
   function openDualPanel() {

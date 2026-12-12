@@ -149,7 +149,7 @@ SC 浮卡的文字不走 `--media-*`：卡片底色是平台档位色，字色�
 列表行与设置行的箭头、控制条的播放/音量/弹幕/小窗/全屏、画面上的更多/分享/关注、
 聊天栏标签页、`pages/settings/` 里各分组的小图标。**换图形只改 `ICON_PATHS`，不要动这些组件。**
 
-可以覆盖的名字以 `web/js/icons.js` 的 `PATHS` 为准（`home` `follow` `followFilled` `category`
+可以覆盖的名字以 `web/js/ui/icons.js` 的 `PATHS` 为准（`home` `follow` `followFilled` `category`
 `categoryFilled` `settings` `search` `back` `chevron` `refresh` `play` `volume` `fullscreen` `screen`
 `danmaku` `more` `share` `link` `copy` `send` `star` `tag` `close` `check` `history`
 `account` `sync` `moon` `sun` `contrast` `download` `upload` `external` `run` `shield` `info` `live`…）。

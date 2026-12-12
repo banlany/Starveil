@@ -1,9 +1,9 @@
 // 首页：平台热门推荐，分页加载；追加时只插入新卡片，不重建网格。
-import { api } from '../api.js';
-import { icon, PLATFORM_META } from '../icons.js';
-import { createRoomFeed } from '../room-feed.js';
-import { homeSlot, state } from '../store.js';
-import { skeletonGrid } from '../skeleton.js';
+import { api } from '../data/api.js';
+import { icon, PLATFORM_META } from '../ui/icons.js';
+import { createRoomFeed } from '../cards/room-feed.js';
+import { homeSlot, state } from '../data/store/index.js';
+import { skeletonGrid } from '../ui/skeleton.js';
 
 // 后端错误常带完整 URL 与多层前缀，状态行只留前两段，够定位又不撑破版面；
 // 完整原文留给 title 与日志。

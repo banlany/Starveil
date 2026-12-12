@@ -1,11 +1,11 @@
 // 播放器与线路：取流、换线、清晰度与观看时长。
-import { api, roomUrl } from '../api.js';
-import { flvBufferOptions, hlsBufferOptions } from '../player-buffer.js';
-import { icon } from '../icons.js';
-import { IS_MOBILE } from '../platform.js';
-import { addWatchTime, state } from '../store.js';
-import { btn, toast } from '../ui.js';
-import { currentMotion, motionDelay } from '../motion.js';
+import { api, roomUrl } from '../data/api.js';
+import { flvBufferOptions, hlsBufferOptions } from '../player/buffer.js';
+import { icon } from '../ui/icons.js';
+import { IS_MOBILE } from '../core/platform.js';
+import { addWatchTime, state } from '../data/store/index.js';
+import { btn, toast } from '../ui/components.js';
+import { currentMotion, motionDelay } from '../core/motion.js';
 import * as cfg from './config.js';
 const { REFRESH_INFO_INTERVAL } = cfg;
 

@@ -1,23 +1,23 @@
 // 设置页分区共用：外部依赖重导出 + 共享常量与工具。
 
-export { api, formatCount, formatOnline, listFonts, roomUrl } from '../../api.js';
-export { aggregateStats, statsDevices, applySkin, applyTheme, currentAccentValue, currentSkin, clearHistory, clearLogin, clearStats, collectAccounts, HISTORY_LIMIT, STATS_RANGES, getSetting, loadFollow, loadLogin, loadSearchHistory, loadStats, resetSettings, saveLogin, setAccent, setOverride, setSetting, skinAccentValue, state } from '../../store.js';
-export { icon, PLATFORM_META, platformAsset } from '../../icons.js';
+export { api, formatCount, formatOnline, listFonts, roomUrl } from '../../data/api.js';
+export { aggregateStats, statsDevices, applySkin, applyTheme, currentAccentValue, currentSkin, clearHistory, clearLogin, clearStats, collectAccounts, HISTORY_LIMIT, STATS_RANGES, getSetting, loadFollow, loadLogin, loadSearchHistory, loadStats, resetSettings, saveLogin, setAccent, setOverride, setSetting, skinAccentValue, state } from '../../data/store/index.js';
+export { icon, PLATFORM_META, platformAsset } from '../../ui/icons.js';
 export { SKINS, accentForMode, skinAccents, skinAllowsAccent, skinAllowsFont, skinAllowsOverrides, skinModes, DEFAULT_SKIN_ID } from '../../theme/registry.js';
 export { OVERRIDE_GROUPS, formatOverride } from '../../theme/overrides.js';
-export { addEnterClass } from '../../motion.js';
+export { addEnterClass } from '../../core/motion.js';
 export { installSkinPack, removeSkinPack, templatePack } from '../../theme/pack.js';
 export { buildBundle, bundleScope, importData } from '../../sync/bundle.js';
 export { DANMAKU_PRESETS, FPS_OPTIONS, PERF_OPTIONS, RENDERER_OPTIONS, DANMAKU_SPEED_OPTIONS, TEX_CACHE_OPTIONS, PERF_MAP, RENDERER_MAP, FPS_MAP, TEX_CACHE_MAP } from '../../danmaku/config.js';
-export { BUFFER_PRESETS } from '../../player-buffer.js';
-export { IS_MOBILE } from '../../platform.js';
-export { openFontPicker, fontLabelOf } from '../../font-picker.js';
-export { avatarHtml, bindImageFallback, btn, confirmDialog, emptyState, escapeHtml, openMenu, openModal, promptDialog, roomGrid, saveJsonFile, toast, loadMore } from '../../ui.js';
-import { api } from '../../api.js';
-import { getSetting, loadLogin } from '../../store.js';
+export { BUFFER_PRESETS } from '../../player/buffer.js';
+export { IS_MOBILE } from '../../core/platform.js';
+export { openFontPicker, fontLabelOf } from '../../ui/font-picker.js';
+export { avatarHtml, bindImageFallback, btn, confirmDialog, emptyState, escapeHtml, openMenu, openModal, promptDialog, roomGrid, saveJsonFile, toast, loadMore } from '../../ui/components.js';
+import { api } from '../../data/api.js';
+import { getSetting, loadLogin } from '../../data/store/index.js';
 import { bundleScope, importData } from '../../sync/bundle.js';
-import { escapeHtml } from '../../ui.js';
-import { icon, PLATFORM_META } from '../../icons.js';
+import { escapeHtml } from '../../ui/components.js';
+import { icon, PLATFORM_META } from '../../ui/icons.js';
 
 // 兜底版本号，与 tauri.conf.json 一致；运行时优先用 app.getVersion()。
 export const FALLBACK_VERSION = '0.12.1';

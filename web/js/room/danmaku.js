@@ -1,9 +1,9 @@
 // 弹幕层：创建、样式应用与发送。
 
 import { createDanmakuLayer } from '../danmaku/index.js';
-import { icon } from '../icons.js';
-import { IS_MOBILE } from '../platform.js';
-import { saveSettings, state } from '../store.js';
+import { icon } from '../ui/icons.js';
+import { IS_MOBILE } from '../core/platform.js';
+import { saveSettings, state } from '../data/store/index.js';
 
 /// 去重表按时间清理的间隔。窗口内每条弹幕都要查表，不能每条都扫一遍全表。
 const DEDUPE_PRUNE_INTERVAL = 1000;

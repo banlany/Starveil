@@ -1,8 +1,8 @@
 // 房间头部、信息统计与分享。
-import { api, canonicalImage, formatOnline, roomUrl } from '../api.js';
-import { icon, PLATFORM_META } from '../icons.js';
-import { isFollowing, loadFollow, state, toggleFollow } from '../store.js';
-import { avatarHtml, bindImageFallback, escapeHtml, toast } from '../ui.js';
+import { api, canonicalImage, formatOnline, roomUrl } from '../data/api.js';
+import { icon, PLATFORM_META } from '../ui/icons.js';
+import { isFollowing, loadFollow, state, toggleFollow } from '../data/store/index.js';
+import { avatarHtml, bindImageFallback, escapeHtml, toast } from '../ui/components.js';
 import { platformBadge } from './format.js';
 
 export function registerRoomInfo(S) {

@@ -205,7 +205,7 @@ Starveil/
 └─ .github/workflows/       CI：Windows 与 Android 并行构建，手动触发
 ```
 
-直播间以 `web/js/pages/room.js` 为编排入口：先由各 `room/*` 模块把函数注册到共享状态，
+直播间以 `web/js/room/mount.js` 为编排入口：先由各 `room/*` 模块把函数注册到共享状态，
 再按固定顺序初始化，页面行为与单文件版本一致。CSS 按加载顺序拼接，拆分不改变层叠关系。
 
 ## 后端命令

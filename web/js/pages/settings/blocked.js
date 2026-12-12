@@ -11,8 +11,8 @@ import {
   toast,
   appendSection,
 } from './shared.js';
-import { clearBlocked, loadBlocked, removeBlocked } from '../../blocked.js';
-import { dayKey } from '../../store.js';
+import { clearBlocked, loadBlocked, removeBlocked } from '../../cards/blocked.js';
+import { dayKey } from '../../data/store/index.js';
 
 export function paintBlocked(content, ctx) {
   const repaint = () => {

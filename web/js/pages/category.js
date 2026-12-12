@@ -1,11 +1,11 @@
 // 分类：书签列表，或一级分区纵向排列、二级分类图标网格。
-import { api, categoryImage } from '../api.js';
-import { icon, PLATFORM_META, platformIcon } from '../icons.js';
-import { categorySlot, state } from '../store.js';
-import { loadCategoryFavorites, removeCategoryFavorite, setCategoryFavoritePics } from '../category-favorites.js';
-import { confirmDialog, emptyState, escapeHtml, toast } from '../ui.js';
-import { skeletonCategoryLines } from '../skeleton.js';
-import { scrollBehavior } from '../motion.js';
+import { api, categoryImage } from '../data/api.js';
+import { icon, PLATFORM_META, platformIcon } from '../ui/icons.js';
+import { categorySlot, state } from '../data/store/index.js';
+import { loadCategoryFavorites, removeCategoryFavorite, setCategoryFavoritePics } from '../cards/favorites.js';
+import { confirmDialog, emptyState, escapeHtml, toast } from '../ui/components.js';
+import { skeletonCategoryLines } from '../ui/skeleton.js';
+import { scrollBehavior } from '../core/motion.js';
 
 const COLLAPSED_COUNT = 15;
 

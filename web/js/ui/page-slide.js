@@ -1,6 +1,6 @@
 // 整页横滑的动画层：当前页跟手拖动，目标平台的骨架页从外侧跟进。
 // 手势拖动与点击平台标签共用这一层，点击时不开拖动、一次滑到位。
-import { motionDelay } from './motion.js';
+import { motionDelay } from '../core/motion.js';
 import { buildSwipePeek } from './swipe-peek.js';
 
 // 标签条上的槽位：除平台外，分类页最左边多一个「书签」，不归属任何平台。

@@ -20,7 +20,7 @@ import {
   appendSection,
 } from './shared.js';
 import { openLogPanel } from './log.js';
-import { applyCustomTitlebar } from '../../titlebar.js';
+import { applyCustomTitlebar } from '../../ui/titlebar.js';
 
 export function paintAbout(content, ctx) {
   const card = document.createElement('div');

@@ -1,9 +1,9 @@
 // 自绘标题栏：拖拽、最小化/最大化/关闭、无边框窗口的边缘缩放热区。
 
 import { macIcon, winIcon } from './icons.js';
-import { IS_MOBILE } from './platform.js';
-import { currentSkin, getSetting } from './store.js';
-import { TITLEBAR_MODES } from './theme/registry.js';
+import { IS_MOBILE } from '../core/platform.js';
+import { currentSkin, getSetting } from '../data/store/index.js';
+import { TITLEBAR_MODES } from '../theme/registry.js';
 
 const windowApi = () => window.__TAURI__?.window;
 

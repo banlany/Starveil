@@ -529,7 +529,7 @@ html[data-skin="apple"][data-theme="light"] { /* 一套值 */ }
 | `off` | `0` | 全局 `0.01ms !important` 兜底；JS 同步加 show、直接移除浮层、不加入场 class |
 
 皮肤里不写裸时长、裸缓动；较长的循环写 `calc(var(--dur-base) * N)`，缓动走 `--ease`。
-`web/js/motion.js` 是档位唯一取值来源，页面入场、卡片批次、浮层进出与直播间入场都按档位处理。
+`web/js/core/motion.js` 是档位唯一取值来源，页面入场、卡片批次、浮层进出与直播间入场都按档位处理。
 弹幕画布、播放重连、SC 到期、控制栏空闲等待、轮询与窗口保存是功能性计时，不归动效档。
 
 ---
@@ -609,7 +609,7 @@ appearance.accents[皮肤 id] ──> resolveAccentValue() ──> accentForMode
 想连图形一起换：内置皮肤在 `js/theme/icons-<id>.js` 导出 `ICON_PATHS`（只写要覆盖的名字）
 并在注册表标 `icons: true`；皮肤包在 `icons` 里写同名对象。切皮肤时会就地重画已渲染的图标。
 
-可覆盖的名字（以 `web/js/icons.js` 的 `PATHS` 为全集）：
+可覆盖的名字（以 `web/js/ui/icons.js` 的 `PATHS` 为全集）：
 
 `account` `accountFilled` `anchor` `back` `buffer` `category` `categoryFilled` `check` `chevron`
 `chevronDown` `chevronUp` `close` `contrast` `copy` `danmaku` `danmakuOff` `delay`

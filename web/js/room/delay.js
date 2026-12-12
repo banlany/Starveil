@@ -1,9 +1,9 @@
 // 延迟播放、只播放音频与立即同步。
-import { api } from '../api.js';
-import { stepper } from '../controls.js';
-import { seekInBuffer } from '../dual-player.js';
-import { state } from '../store.js';
-import { btn, openModal, toast } from '../ui.js';
+import { api } from '../data/api.js';
+import { stepper } from '../ui/controls.js';
+import { seekInBuffer } from '../player/dual-player.js';
+import { state } from '../data/store/index.js';
+import { btn, openModal, toast } from '../ui/components.js';
 
 export function registerDelay(S) {
   function syncToLiveEdge() {

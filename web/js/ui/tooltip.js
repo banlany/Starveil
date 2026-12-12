@@ -1,7 +1,7 @@
 // 自绘悬停提示：把 `title` 搬进 `data-tip`，悬停时画 `.app-tip`。
 // 只响应指针悬停；气泡是 fixed 层，不受父元素 overflow 影响。
 
-import { motionDelay } from './motion.js';
+import { motionDelay } from '../core/motion.js';
 
 const SHOW_DELAY = 420;
 const HIDE_DELAY = 40;

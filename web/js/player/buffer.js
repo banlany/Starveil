@@ -1,5 +1,5 @@
 // 播放缓冲档位：FLV（mpegts.js）与 HLS（hls.js）的缓冲参数，房间页与同屏页共用。
-import { state } from './store.js';
+import { state } from '../data/store/index.js';
 
 /// `label` / `desc` 只给设置页用；`flv` 摊进 `mpegts.createPlayer` 的第二个参数。
 export const BUFFER_PRESETS = {

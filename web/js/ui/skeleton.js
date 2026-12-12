@@ -1,6 +1,6 @@
 // 骨架：加载期间的占位，形状与真实页面同构。
 // 数据到达后由 veil() 盖在正片上方淡出，正片在它下面同时淡入。
-import { motionDelay } from './motion.js';
+import { motionDelay } from '../core/motion.js';
 
 /// 直播卡片网格：封面 + 标题 + 主播行。首页、二级分类、搜索共用。
 /// 文字区沿用真实卡片的 .room-title / .room-meta，行高与内外边距随字号档位一起变，卡片高度与真实卡片一致。

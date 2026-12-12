@@ -1,8 +1,8 @@
 // 关键词屏蔽的编辑弹窗：设置页与直播间的设置面板共用同一份数据。
 // 数据仍是 `state.settings.danmaku.blockKeywords`，一行一个关键词。
 import { icon } from './icons.js';
-import { state, saveSettings } from './store.js';
-import { btn, confirmDialog, escapeHtml, openModal, toast } from './ui.js';
+import { state, saveSettings } from '../data/store/index.js';
+import { btn, confirmDialog, escapeHtml, openModal, toast } from './components.js';
 
 /// 当前屏蔽词：按行拆开，去掉空行与首尾空白。
 export function blockKeywordsOf() {

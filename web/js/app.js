@@ -1,7 +1,7 @@
 // 应用入口：路由、左侧导航、平台切换、主题与首次启动免责声明。
-import { ALL_PLATFORMS, api, ENABLED_PLATFORMS, isPlatformEnabled, listFonts } from './api.js';
-import { debounce } from './debounce.js';
-import { icon, PLATFORM_META } from './icons.js';
+import { ALL_PLATFORMS, api, ENABLED_PLATFORMS, isPlatformEnabled, listFonts } from './data/api.js';
+import { debounce } from './core/debounce.js';
+import { icon, PLATFORM_META } from './ui/icons.js';
 import {
   ACCOUNT_PLATFORMS,
   applyTheme,
@@ -14,9 +14,9 @@ import {
   skinLockedMode,
   state,
   toggleTheme,
-} from './store.js';
-import { btn, dismissOverlays, escapeHtml, openModal, toast } from './ui.js';
-import { createNavUnderline } from './controls.js';
+} from './data/store/index.js';
+import { btn, dismissOverlays, escapeHtml, openModal, toast } from './ui/components.js';
+import { createNavUnderline } from './ui/controls.js';
 import { DETAIL_TITLES, SECTION_PARENT, webdavUrl } from './pages/settings/shared.js';
 import { renderHome } from './pages/home.js';
 import { renderCategory } from './pages/category.js';
@@ -24,17 +24,17 @@ import { renderCategoryRooms } from './pages/category-rooms.js';
 import { renderFollow } from './pages/follow.js';
 import { renderSearch } from './pages/search.js';
 import { renderSettings, useWideSettings } from './pages/settings.js';
-import { renderRoom } from './pages/room.js';
+import { renderRoom } from './room/mount.js';
 import { importData } from './sync/bundle.js';
-import { refreshFollowStatus } from './follow-refresh.js';
-import { installLogForwarding } from './log.js';
-import { initTitlebar } from './titlebar.js';
-import { bindHorizontalSwipe } from './swipe.js';
-import { clearSwipeState, createPageSlider, FAVORITES_SLOT } from './page-slide.js';
-import { initTooltips } from './tooltip.js';
-import { applyPlatformFlags, IS_MOBILE } from './platform.js';
-import { addEnterClass, currentMotion, scrollBehavior } from './motion.js';
-import { forgetCovers, resumeCovers, trimCovers } from './image-cache.js';
+import { refreshFollowStatus } from './cards/follow-refresh.js';
+import { installLogForwarding } from './core/log.js';
+import { initTitlebar } from './ui/titlebar.js';
+import { bindHorizontalSwipe } from './ui/swipe.js';
+import { clearSwipeState, createPageSlider, FAVORITES_SLOT } from './ui/page-slide.js';
+import { initTooltips } from './ui/tooltip.js';
+import { applyPlatformFlags, IS_MOBILE } from './core/platform.js';
+import { addEnterClass, currentMotion, scrollBehavior } from './core/motion.js';
+import { forgetCovers, resumeCovers, trimCovers } from './data/image-cache.js';
 import {
   dropPage,
   dropPagesAbove,
@@ -45,8 +45,8 @@ import {
   setPageDispose,
   startPageSweep,
   takePage,
-} from './page-cache.js';
-import { setPagePath } from './page-path.js';
+} from './app/pager.js';
+import { setPagePath } from './app/pager.js';
 
 const view = document.getElementById('view');
 const rail = document.getElementById('rail');
