@@ -319,21 +319,7 @@
   justify-content: center;
 }
 
-.overlay-btn.active {
-  color: var(--media-accent);
-  background: var(--media-chip-active);
-}
-
-.overlay-btn.follow-btn.active {
-  background: var(--media-chip-active);
-  color: var(--media-accent);
-}
-
-/* 顶栏的关注按钮压在画面上，取 --media-accent；聊天头部在页面上，取 --accent。 */
-#room-follow.active {
-  color: var(--media-accent);
-}
-
+/* 顶栏按钮压在画面上，聊天头部的关注按钮在页面上，取 --accent。 */
 #chat-follow.active {
   color: var(--accent);
 }

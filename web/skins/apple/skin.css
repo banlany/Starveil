@@ -164,8 +164,7 @@ html[data-skin="apple"][data-theme="light"] {
   --shadow-a2: 0.13;
   --shadow-a3: 0.16;
   --shadow-a-line: 0.28;
-  --scrim: rgba(0, 0, 0, 0.3);
-  --blur-overlay: blur(8px);
+  --scrim: rgba(0, 0, 0, 0.2);
 
   /* -------------------------------------------------- 媒体层：白字 + 半透明黑底，模糊 20px */
   --media-bg: #000000;
@@ -176,7 +175,6 @@ html[data-skin="apple"][data-theme="light"] {
   --media-chip: rgba(0, 0, 0, 0.35);
   --media-chip-soft: rgba(255, 255, 255, 0.12);
   --media-chip-hover: rgba(255, 255, 255, 0.2);
-  --media-chip-active: rgba(0, 0, 0, 0.5);
   --media-surface: rgba(28, 28, 30, 0.72);
   --media-surface-strong: rgba(0, 0, 0, 0.5);
   --media-line: rgba(255, 255, 255, 0.18);

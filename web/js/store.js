@@ -778,6 +778,18 @@ export function followKey(platform, roomId) {
   return `${platform}:${roomId}`;
 }
 
+// 本进程启动时刻：在此之前确认的状态一律作废。
+const SESSION_START = Date.now();
+
+/// 关注主播的直播状态：`live`，`offline`，`unknown`。
+/// `live` 是上次确认的结果，`checked_at` 是确认时间；
+/// 本机启动前确认的一律按 `unknown` 处理。
+export function followStatusOf(item) {
+  const at = Number(item?.checked_at) || 0;
+  if (at < SESSION_START) return 'unknown';
+  return item.live ? 'live' : 'offline';
+}
+
 export function isFollowing(platform, roomId) {
   return loadFollow().some((item) => followKey(item.platform, item.room_id) === followKey(platform, roomId));
 }
@@ -800,6 +812,7 @@ export function toggleFollow(room) {
     cover: canonicalImage(room.cover || ''),
     online: Number(room.online) || 0,
     live: Boolean(room.live),
+    checked_at: Date.now(),
     area: room.area || '',
     url: room.url || roomUrl(room.platform, room.room_id),
     tags: followTagsOf(room),

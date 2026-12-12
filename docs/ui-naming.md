@@ -119,7 +119,7 @@
 | --- | --- | --- |
 | Follow Sticky Header | 吸顶头部 | `.follow-sticky` + `.follow-sticky-sentinel` |
 | Follow Toolbar | 标签工具行 | `.follow-toolbar`：标签、计数、模式 |
-| Follow Card | 关注卡片 | `.follow-card`；卡片模式下 `.follow-status` 是主播名前的直播状态圆点（绿色在播、灰色未开播），左上角 `.star-btn`、右上角 `.remove-btn` 常态显示 |
+| Follow Card | 关注卡片 | `.follow-card`；卡片模式下 `.follow-status` 是主播名前的直播状态圆点（绿色直播中、灰色未开播与未确认），左上角 `.star-btn`、右上角 `.remove-btn` 常态显示 |
 | Tag Picker | 标签选择 | `.tag-picker-*` |
 | Tag Manager Dialog | 标签管理弹窗 | `openModal({ title: '标签管理' })` |
 | Remove Button | 取关按钮 | `.remove-btn`，先弹 Confirm Dialog |
@@ -174,9 +174,10 @@
 | Platform Badge | 平台徽标 | `.live-badge.with-platform` + `.badge-text` | 封面左上角，图标加平台简称；只在全平台搜索时带简称 |
 | Cards In | 批次入场 | `.cards-in` | 翻页追加的一批卡片同时淡入，不按序号排队；播完摘掉标记 |
 | Card Leave | 退场动画 | `.card-leave` | 屏蔽后原地淡出 |
-| Skeleton Grid | 骨架网格 | `skeletonGrid()`，`web/js/skeleton.js` |
-| Skeleton Veil | 骨架覆盖层 | `veil()` / `dismissVeil()` | 盖在正片上方淡出，两者交叉 |
-| Skeleton Follow | 关注页骨架 | `skeletonFollow()` | 卡片模式与列表模式各一套 |
+| Skeleton Grid | 骨架网格 | `skeletonGrid()`，`web/js/skeleton.js` | 文字区复用 `.room-title` / `.room-meta`，卡片与真实卡片同宽同高 |
+| Skeleton Bar | 骨架条块 | `.skeleton-bar` / `.skeleton-dot` | 只填空，不参与定高 |
+| Skeleton Veil | 骨架覆盖层 | `veil()` / `dismissVeil()` | 盖在正片上方淡出，两者交叉；内边距继承父容器 |
+| Skeleton Follow | 关注页骨架 | `skeletonFollow()` | 卡片模式与列表模式各一套，头像边长由页面传入 |
 | Skeleton Chat | 聊天区骨架 | `skeletonChat()` | 进房到首条弹幕之间 | |
 | Spinner | 转圈 | `spinner()` | |
 | Load More | 加载更多 | `loadMore()` | |

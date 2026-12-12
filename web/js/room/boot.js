@@ -1,7 +1,7 @@
 // 直播间入口：加载、断流重连、键盘与退出清理。
 import { api, normalizePlatform } from '../api.js';
 import { icon } from '../icons.js';
-import { loadLogin, recordHistory, state, touchFollowVisit } from '../store.js';
+import { loadLogin, recordHistory, state, touchFollowVisit, updateFollow } from '../store.js';
 import { btn, toast } from '../ui.js';
 import * as cfg from './config.js';
 import { initVolume } from './volume.js';
@@ -57,6 +57,11 @@ export function registerBoot(S) {
       S.renderFollowState();
       recordHistory({ ...payload.detail, platform: detailPlatform });
       touchFollowVisit(detailPlatform, S.session.roomId);
+      // 进房即确认了这一间的开播状态，关注列表里同步。
+      updateFollow(detailPlatform, S.session.roomId, {
+        live: Boolean(payload.detail.live),
+        checked_at: Date.now(),
+      });
       // 补历史 SC，须在首次 setChatTab 之前完成。
       S.backfillSuperChats(payload.detail.super_chats);
       S.setChatTab('chat');

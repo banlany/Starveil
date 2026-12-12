@@ -165,7 +165,7 @@ export function initControls(S) {
   });
   S.$('ctrl-fullscreen').addEventListener('click', S.toggleFullscreen);
   S.$('ctrl-pip').addEventListener('click', S.togglePip);
-  S.$('room-follow').addEventListener('click', S.onFollowClick);
+  S.$('room-follow').addEventListener('click', S.openFollowList);
   S.$('chat-follow').addEventListener('click', S.onFollowClick);
   S.$('room-share').addEventListener('click', S.copyRoomLink);
   S.$('ctrl-refresh').addEventListener('click', () => S.manualRefreshStream());

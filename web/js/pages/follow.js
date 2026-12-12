@@ -5,7 +5,7 @@ import {
   allFollowTags,
   applyTheme,
   followKey,
-  followActivity,
+  followStatusOf,
   followTagsOf,
   loadFollow,
   loadFollowTags,
@@ -17,6 +17,7 @@ import {
 } from '../store.js';
 import { importData } from '../sync/bundle.js';
 import { isFollowRefreshing, refreshFollowStatus as pullFollowStatus } from '../follow-refresh.js';
+import { followSorter } from '../follow-sort.js';
 import { IS_MOBILE } from '../platform.js';
 import { avatarHtml, bindImageFallback, confirmDialog, emptyState, escapeHtml, loadMore, openMenu, openModal, promptDialog, saveJsonFile, toast } from '../ui.js';
 import { filterPanel, segGroup } from '../controls.js';
@@ -24,6 +25,10 @@ import { dismissVeil, skeletonFollow, veil } from '../skeleton.js';
 
 /// 自动刷新防循环标记：仅本页触发的重建跳过自动刷新。
 let skipAutoRefreshOnce = false;
+
+/// 卡片模式头像边长：手机竖屏一行两张卡，62px 会把卡片撑得很高，小一号才匀称。
+/// 骨架按同一尺寸画，两种卡片高度才对得上。
+const GRID_AVATAR = IS_MOBILE ? 46 : 62;
 
 function roomKeyOf(item) {
   return followKey(item.platform, item.room_id);
@@ -158,6 +163,7 @@ export function renderFollow(ctx) {
           { value: 'all', label: '全部' },
           { value: 'live', label: '直播中' },
           { value: 'offline', label: '未开播' },
+          { value: 'unknown', label: '未确认' },
         ],
         onPick: (value) => {
           state.followFilter.status = value;
@@ -180,27 +186,8 @@ export function renderFollow(ctx) {
     }
   }
 
-  /// 排序指数：窗口内本机的进房次数与观看时长，整页只计算一次。
-  let activityCache;
-  function activityFor(item) {
-    if (activityCache === undefined) {
-      activityCache = followActivity(Number(state.settings?.follow?.sortWindow ?? 7) || 0);
-    }
-    return activityCache.get(roomKeyOf(item))?.score || 0;
-  }
-
-  /// 排序优先级：直播中 → 特别关注 → 观看指数 → 最近访问 → 昵称。
-  function sortFollows(list) {
-    return list.slice().sort((a, b) => {
-      if (Boolean(a.live) !== Boolean(b.live)) return a.live ? -1 : 1;
-      if (Boolean(a.starred) !== Boolean(b.starred)) return a.starred ? -1 : 1;
-      const score = activityFor(b) - activityFor(a);
-      if (score) return score;
-      const visit = (Number(b.lastVisit) || 0) - (Number(a.lastVisit) || 0);
-      if (visit) return visit;
-      return String(a.user_name || '').localeCompare(String(b.user_name || ''), 'zh-CN');
-    });
-  }
+  /// 排序规则与聊天区关注列表共用。
+  const sortFollows = followSorter();
 
   function filtered() {
     const keyword = String(state.followFilter.keyword || '').trim().toLowerCase();
@@ -209,8 +196,8 @@ export function renderFollow(ctx) {
       if (pickedTags.length && !pickedTags.some((tag) => followTagsOf(item).includes(tag))) return false;
       const pickedPlatforms = state.followFilter.platforms;
       if (pickedPlatforms.length && !pickedPlatforms.includes(item.platform)) return false;
-      if (state.followFilter.status === 'live' && !item.live) return false;
-      if (state.followFilter.status === 'offline' && item.live) return false;
+      const status = followStatusOf(item);
+      if (state.followFilter.status !== 'all' && state.followFilter.status !== status) return false;
       // 搜索走同一条筛选链，计数与最终结果一致。
       if (keyword) {
         const haystack = `${item.user_name || ''} ${item.title || ''} ${item.room_id || ''}`.toLowerCase();
@@ -228,6 +215,7 @@ export function renderFollow(ctx) {
     let label = '位主播';
     if (filter.status === 'live') label = '位直播中';
     else if (filter.status === 'offline') label = '位未开播';
+    else if (filter.status === 'unknown') label = '位未确认';
     else if (filter.platforms.length || filter.tags.length) label = '位 · 已筛选';
     // 有搜索条件时额外说明这是搜出来的数量。
     const keyword = String(filter.keyword || '').trim();
@@ -248,12 +236,24 @@ export function renderFollow(ctx) {
     return list.length > 3 ? `${shown} +${list.length - 3}` : shown;
   }
 
-  // 刷新开播状态期间先盖一层骨架：状态栏与卡片都要等网络回来才知道。
+  // 刷新开播状态期间整页换成骨架：铺满一屏，刷新结束后回到最上方。
   let skeletonVeil = null;
+
+  /// 按视口估骨架数量：卡片按列宽与约 200px 的行高，列表按 80px 一行。
+  function skeletonCount(listMode) {
+    const width = body.clientWidth || window.innerWidth || 1200;
+    const height = window.innerHeight || 800;
+    if (listMode) return Math.ceil(height / 80) + 1;
+    const tile = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--tile-min')) || 212;
+    const cols = Math.max(1, Math.floor(width / tile));
+    const rows = Math.ceil(height / (tile * 0.56 + 78)) + 1;
+    return cols * rows;
+  }
 
   function showSkeleton() {
     if (skeletonVeil) return;
-    skeletonVeil = veil(skeletonFollow(Math.min(12, Math.max(follows.length, 6)), { list: state.followView !== 'grid' }));
+    const listMode = state.followView !== 'grid';
+    skeletonVeil = veil(skeletonFollow(skeletonCount(listMode), { list: listMode, avatar: GRID_AVATAR }));
     body.replaceChildren(skeletonVeil);
   }
 
@@ -279,6 +279,7 @@ export function renderFollow(ctx) {
           onAction: () => ctx.go('home'),
         })
       );
+      dropSkeleton();
       return;
     }
     if (!list.length) {
@@ -304,23 +305,23 @@ export function renderFollow(ctx) {
               compact: true,
             })
       );
+      dropSkeleton();
       return;
     }
     const grid = document.createElement('div');
     const gridMode = state.followView === 'grid';
     grid.className = gridMode ? 'follow-grid' : 'follow-list-view';
-    // 手机竖屏一行两张卡，62px 头像会把卡片撑得很高，小一号才匀称。
-    const gridAvatar = IS_MOBILE ? 46 : 62;
     for (const item of list.slice(0, shownCount)) {
       const card = document.createElement('article');
       card.className = 'follow-card';
       card.tabIndex = 0;
       const tagLabel = tagsText(item);
-      const statusText = item.live ? '直播中' : '未开播';
-      const statusCls = `follow-status${item.live ? ' live' : ''}`;
+      const status = followStatusOf(item);
+      const statusText = status === 'live' ? '直播中' : status === 'offline' ? '未开播' : '未确认';
+      const statusCls = `follow-status${status === 'live' ? ' live' : ''}`;
       // 卡片模式的状态点放在名字前，列表模式仍带文字留在名字下面一行。
       card.innerHTML = `
-        ${avatarHtml(item.user_name, item.avatar || item.cover, gridMode ? gridAvatar : 44)}
+        ${avatarHtml(item.user_name, item.avatar || item.cover, gridMode ? GRID_AVATAR : 44)}
         <div class="follow-text">
           <div class="follow-name">${
             gridMode ? `<span class="${statusCls}" title="${statusText}" aria-label="${statusText}"></span>` : ''
@@ -666,6 +667,7 @@ export function renderFollow(ctx) {
     refreshing = true;
     const button = page.querySelector('#follow-refresh');
     button?.classList.add('is-loading');
+    showSkeleton();
     try {
       await pullFollowStatus();
     } finally {
@@ -674,6 +676,8 @@ export function renderFollow(ctx) {
         button?.classList.remove('is-loading');
         // 刷新没带回更新（失败或全部未变）时也要把骨架换成卡片。
         if (skeletonVeil) renderCards(false);
+        // 刷新把列表换成了骨架，结果从顶部开始看。
+        if (scrollView) scrollView.scrollTop = 0;
       }
     }
     if (alive && !silent) toast('关注直播状态已刷新', 'success');
@@ -709,17 +713,17 @@ export function renderFollow(ctx) {
 
   document.getElementById('view').appendChild(page);
   renderAll();
-  // 开播状态要联网才知道：这一趟刷新期间先盖骨架，回来后换成卡片。
+  // 开播状态要联网才知道：这一趟刷新期间先换成骨架，回来后换成卡片。
   const skipAutoRefresh = skipAutoRefreshOnce;
   skipAutoRefreshOnce = false;
   const willRefresh = state.settings.follow?.autoRefresh && follows.length && !skipAutoRefresh;
   if (willRefresh || isFollowRefreshing()) {
     showSkeleton();
     if (willRefresh) {
-      // 放到下一帧再发请求：骨架先落位，刷新图标同步转起来。
-      requestAnimationFrame(() => {
+      // 骨架先进 DOM，再发请求；请求期间骨架已经在屏幕上。
+      setTimeout(() => {
         if (alive) refreshFollowStatus({ silent: true });
-      });
+      }, 0);
     }
   }
   return () => {

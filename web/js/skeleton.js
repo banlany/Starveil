@@ -3,6 +3,7 @@
 import { motionDelay } from './motion.js';
 
 /// 直播卡片网格：封面 + 标题 + 主播行。首页、二级分类、搜索共用。
+/// 文字区沿用真实卡片的 .room-title / .room-meta，行高与内外边距随字号档位一起变，卡片高度与真实卡片一致。
 export function skeletonGrid(count = 12) {
   const grid = document.createElement('div');
   grid.className = 'room-grid';
@@ -11,8 +12,11 @@ export function skeletonGrid(count = 12) {
     card.className = 'room-card skeleton-card';
     card.innerHTML = `
       <div class="cover skeleton"></div>
-      <div class="skeleton skeleton-line" style="width:80%"></div>
-      <div class="skeleton skeleton-line" style="width:46%;height:12px"></div>`;
+      <h3 class="room-title"><span class="skeleton skeleton-bar" style="width:78%"></span></h3>
+      <div class="room-meta">
+        <span class="skeleton skeleton-dot"></span>
+        <span class="skeleton skeleton-bar" style="width:40%"></span>
+      </div>`;
     grid.appendChild(card);
   }
   return grid;
@@ -34,19 +38,18 @@ export function skeletonCategoryLines() {
 }
 
 /// 关注页：卡片模式头像居中，列表模式头像居左。
-export function skeletonFollow(count = 12, { list = false } = {}) {
+/// 头像与文字行沿用真实卡片的 .avatar / .follow-name / .follow-meta，卡片高度与真实卡片一致。
+/// avatar 传卡片模式的头像边长，跟随真实卡片的取值（桌面 62、手机 46）。
+export function skeletonFollow(count = 12, { list = false, avatar = 62 } = {}) {
   const wrap = document.createElement('div');
   wrap.className = list ? 'follow-list-view' : 'follow-grid';
-  const inner = list
-    ? `<span class="skeleton follow-skeleton-avatar"></span>
-       <div style="width:120px">
-         <span class="skeleton" style="display:block;width:96px;height:13px;border-radius:var(--radius-2xs)"></span>
-         <span class="skeleton" style="display:block;width:60px;height:10px;margin-top:7px;border-radius:var(--radius-2xs)"></span>
-       </div>`
-    : `<span class="skeleton follow-skeleton-avatar"></span>
-       <div style="width:76px">
-         <span class="skeleton" style="display:block;width:72px;height:13px;border-radius:var(--radius-2xs)"></span>
-         <span class="skeleton" style="display:block;width:48px;height:10px;margin-top:7px;border-radius:var(--radius-2xs)"></span>
+  const size = list ? 44 : avatar;
+  const nameWidth = Math.round(size * 1.2);
+  const metaWidth = Math.round(size * 0.8);
+  const inner = `<span class="avatar skeleton" style="width:${size}px;height:${size}px"></span>
+       <div class="follow-text">
+         <div class="follow-name"><span class="skeleton skeleton-bar" style="width:${nameWidth}px"></span></div>
+         <div class="follow-meta"><span class="skeleton skeleton-bar" style="width:${metaWidth}px"></span></div>
        </div>`;
   for (let index = 0; index < count; index += 1) {
     const card = document.createElement('div');

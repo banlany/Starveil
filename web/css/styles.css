@@ -1175,17 +1175,34 @@ textarea.input {
   }
 }
 
-.skeleton-card .cover {
-  aspect-ratio: 16 / 9;
-}
-
 /* 骨架块比卡片底色高一档：卡片本身已用 --card-bg 打底，同色会看不见。 */
 .skeleton-card .skeleton {
   background: color-mix(in srgb, var(--fg) 8%, var(--card-bg));
 }
 
-.skeleton-card .skeleton-line:last-child {
-  margin-bottom: 12px;
+/* 卡片骨架的文字区复用真实卡片的行高，块体只填空，不参与定高。 */
+.skeleton-bar {
+  display: inline-block;
+  height: 0.8em;
+  border-radius: var(--radius-2xs);
+  vertical-align: middle;
+}
+
+.skeleton-dot {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  border-radius: 50%;
+}
+
+.room-meta .skeleton-bar {
+  height: 10px;
+}
+
+/* 关注卡片的 meta 行是 flex 容器，条块作为弹性项不产生行盒：
+   按行高给高度，整行与真实文字行同高。 */
+.skeleton-card .follow-meta .skeleton-bar {
+  height: 1.3em;
 }
 
 .skeleton-line {
@@ -1199,31 +1216,14 @@ textarea.input {
   position: relative;
 }
 
+/* 绝对定位的包含块是父容器的内边距盒，内边距跟着父容器继承，
+   骨架网格才和正片同宽同列；背景仍铺满整块。 */
 .skeleton-veil {
   position: absolute;
   inset: 0 0 auto;
   z-index: 2;
+  padding: inherit;
   background: var(--bg);
-}
-
-/* 关注页骨架：头像与卡片同尺寸，卡片模式居中、列表模式居左。 */
-.follow-skeleton-avatar {
-  width: 56px;
-  height: 56px;
-  flex: none;
-  border-radius: 50%;
-  margin-bottom: 9px;
-}
-
-.follow-list-view .follow-skeleton-avatar {
-  width: 44px;
-  height: 44px;
-  margin-bottom: 0;
-}
-
-/* 卡片模式的骨架块比卡片底色高一档，与直播卡片同一处理。 */
-.follow-card.skeleton-card .skeleton {
-  background: color-mix(in srgb, var(--fg) 8%, var(--card-bg));
 }
 
 /* 聊天区骨架：昵称条 + 内容条，与聊天行的字号同高。 */
@@ -1434,7 +1434,6 @@ textarea.input {
   inset: 0;
   z-index: 3000;
   background: var(--scrim);
-  backdrop-filter: var(--blur-overlay);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1626,7 +1625,6 @@ textarea.input {
   justify-content: center;
   padding: 24px;
   background: var(--scrim);
-  backdrop-filter: var(--blur-overlay);
 }
 
 .font-picker {

@@ -4,8 +4,10 @@ import { FPS_OPTIONS, PERF_OPTIONS, DANMAKU_SPEED_OPTIONS, RENDERER_MAP, TEX_CAC
 import { icon, PLATFORM_META } from '../icons.js';
 import { IS_MOBILE } from '../platform.js';
 import { openFontPicker, fontLabelOf } from '../font-picker.js';
-import { loadFollow, saveSettings, state, updateFollow } from '../store.js';
-import { avatarHtml, bindImageFallback, btn, confirmDialog, escapeHtml, openMenu, toast } from '../ui.js';
+import { followStatusOf, loadFollow, saveSettings, state } from '../store.js';
+import { followSorter } from '../follow-sort.js';
+import { refreshFollowStatus } from '../follow-refresh.js';
+import { avatarHtml, bindImageFallback, btn, confirmDialog, escapeHtml, openMenu, openModal, toast } from '../ui.js';
 import { segGroup, createNavUnderline } from '../controls.js';
 import { currentMotion, motionDelay } from '../motion.js';
 import { presetChoices, fixedChoices } from './format.js';
@@ -16,6 +18,9 @@ import * as cfg from './config.js';
 const { SC_FLOAT_MAX_CHOICES, SC_FLOAT_MAX_DEFAULT, CS_PRESETS, MESSAGE_LIMIT_OPTIONS } = cfg;
 
 export function registerChatTabs(S) {
+  // 关注列表的排序函数；观看统计跟着这一份缓存。
+  const sortFollows = followSorter();
+
   /// 聊天区骨架：刚进房还没到弹幕时占位，第一条消息到达由 flushChatLines 换掉。
   function showChatSkeleton() {
     if (S.session.tab !== 'chat' || S.session.messages.length) return;
@@ -51,37 +56,89 @@ export function registerChatTabs(S) {
     const text = chatPlaceholderText();
     if (label.textContent !== text) label.textContent = text;
   }
-  async function refreshRoomFollowStatus() {
-    if (S.session.followRefreshing) return;
-    const list = loadFollow();
-    if (!list.length) return;
+  /// 刷新关注直播状态。target 是列表容器；弹窗里的列表用它自己的重画函数。
+  async function refreshRoomFollowStatus(target = S.chatPane, repaint) {
+    if (S.session.followRefreshing || !loadFollow().length) return;
     S.session.followRefreshing = true;
-    const button = S.chatPane.querySelector('#chat-follow-refresh');
+    const button = target.querySelector('#chat-follow-refresh');
     button?.classList.add('is-loading');
-    let cursor = 0;
-    const worker = async () => {
-      while (cursor < list.length) {
-        const item = list[cursor++];
-        try {
-          const payload = await api.openRoom(item.platform, item.room_id);
-          updateFollow(item.platform, item.room_id, {
-            live: Boolean(payload.detail.live),
-            title: payload.detail.title || item.title,
-            user_name: payload.detail.user_name || item.user_name,
-            avatar: payload.detail.avatar || item.avatar || '',
-            cover: payload.detail.cover || item.cover || '',
-            online: Number(payload.detail.online) || 0,
-          });
-        } catch {
-          /* 忽略单个失败 */
-        }
-      }
-    };
-    const limit = Math.max(1, Math.min(8, Number(state.settings.follow?.threads) || 4));
-    await Promise.all(Array.from({ length: Math.min(limit, list.length) }, worker));
-    S.session.followRefreshing = false;
-    if (S.session.tab === 'follow') renderChatTab();
+    try {
+      await refreshFollowStatus();
+    } catch (error) {
+      toast(`刷新失败：${error}`, 'error');
+      return;
+    } finally {
+      S.session.followRefreshing = false;
+      button?.classList.remove('is-loading');
+    }
+    // 聊天区的列表跟着页签走；弹窗里的只在还开着时重画。
+    if (target === S.chatPane) {
+      if (S.session.tab === 'follow') renderChatTab();
+    } else if (target.isConnected) {
+      repaint?.();
+    }
     toast('关注直播状态已刷新', 'success');
+  }
+  /// 关注列表：只列确认在直播的关注，排序与关注页一致。
+  /// options.onPick 用于弹窗里点卡片：先关弹窗再进房间。
+  function renderChatFollow(target = S.chatPane, options = {}) {
+    const paint = () => {
+      target.replaceChildren();
+      const all = loadFollow();
+      const follows = sortFollows(all.filter((item) => followStatusOf(item) === 'live'));
+      const toolbar = document.createElement('div');
+      toolbar.className = 'chat-follow-toolbar';
+      toolbar.innerHTML = `<span>${follows.length} 位正在直播</span>${btn({ label: '刷新状态', small: true, nav: true, icon: 'refresh', iconSize: 13, id: 'chat-follow-refresh' })}`;
+      toolbar.querySelector('#chat-follow-refresh').addEventListener('click', () => refreshRoomFollowStatus(target, paint));
+      target.appendChild(toolbar);
+      if (!follows.length) {
+        const text = !all.length
+          ? '你还没有关注其他主播'
+          : all.some((item) => followStatusOf(item) === 'unknown')
+            ? '关注的主播状态还没确认，点「刷新状态」获取'
+            : '关注的主播都还没开播';
+        target.appendChild(placeholder(text, 'follow'));
+        return;
+      }
+      const grid = document.createElement('div');
+      grid.className = 'chat-follow-grid';
+      for (const item of follows) {
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = 'chat-follow-card';
+        card.innerHTML = `
+          ${avatarHtml(item.user_name, item.avatar || item.cover, 38)}
+          <span class="chat-follow-info">
+            <b title="${escapeHtml(item.user_name || '未知主播')}">${escapeHtml(item.user_name || '未知主播')}</b>
+            <small><i class="chat-follow-dot live"></i>${escapeHtml(PLATFORM_META[item.platform]?.short || item.platform)}</small>
+          </span>`;
+        card.addEventListener('click', () => {
+          if (options.onPick) options.onPick(item);
+          else S.ctx.openRoom(item.platform, item.room_id);
+        });
+        grid.appendChild(card);
+      }
+      target.appendChild(grid);
+      bindImageFallback(grid);
+    };
+    paint();
+  }
+  /// 顶栏关注按钮：非全屏切到聊天区的关注页签，全屏用弹窗居中显示。
+  function openFollowList() {
+    if (S.isPlayerFullscreen()) {
+      const body = document.createElement('div');
+      body.className = 'room-follow-modal';
+      const modal = openModal({ title: '关注列表', subtitle: '正在直播', width: 460, body });
+      renderChatFollow(body, {
+        onPick: (item) => {
+          modal.close();
+          S.ctx.openRoom(item.platform, item.room_id);
+        },
+      });
+      return;
+    }
+    S.setChatCollapsed(false);
+    S.setChatTab('follow');
   }
   /// 翻页预览用的聊天快照：只画末尾一屏，不改主层、窗口状态与滚动位置。
   /// 聊天页签之外时聊天行的 DOM 已经被别的页签覆盖，滑过去要自己造这段。
@@ -194,35 +251,7 @@ export function registerChatTabs(S) {
         bindImageFallback(target);
       }
     } else if (tab === 'follow') {
-      // 只列正在直播的关注，副标题只保留平台名，直播状态用左侧圆点表达。
-      const all = loadFollow();
-      const follows = all.filter((item) => item.live).slice(0, 40);
-      const toolbar = document.createElement('div');
-      toolbar.className = 'chat-follow-toolbar';
-      toolbar.innerHTML = `<span>${follows.length} 位正在直播</span>${btn({ label: '刷新状态', small: true, nav: true, icon: 'refresh', iconSize: 13, id: 'chat-follow-refresh' })}`;
-      toolbar.querySelector('#chat-follow-refresh').addEventListener('click', refreshRoomFollowStatus);
-      target.appendChild(toolbar);
-      if (!follows.length) {
-        target.appendChild(placeholder(all.length ? '关注的主播都还没开播' : '你还没有关注其他主播', 'follow'));
-      } else {
-        const grid = document.createElement('div');
-        grid.className = 'chat-follow-grid';
-        for (const item of follows) {
-          const card = document.createElement('button');
-          card.type = 'button';
-          card.className = 'chat-follow-card';
-          card.innerHTML = `
-          ${avatarHtml(item.user_name, item.avatar || item.cover, 38)}
-          <span class="chat-follow-info">
-            <b title="${escapeHtml(item.user_name || '未知主播')}">${escapeHtml(item.user_name || '未知主播')}</b>
-            <small><i class="chat-follow-dot live"></i>${escapeHtml(PLATFORM_META[item.platform]?.short || item.platform)}</small>
-          </span>`;
-          card.addEventListener('click', () => S.ctx.openRoom(item.platform, item.room_id));
-          grid.appendChild(card);
-        }
-        target.appendChild(grid);
-        bindImageFallback(grid);
-      }
+      renderChatFollow(target);
     } else if (tab === 'settings') {
       renderChatSettings(target);
     }
@@ -694,7 +723,7 @@ export function registerChatTabs(S) {
       if (!S.session.destroyed) S.chatInput.focus();
     }
   }
-  Object.assign(S, { placeholder, chatPlaceholderText, refreshChatPlaceholder, refreshRoomFollowStatus, showChatSkeleton, renderChatTab, renderChatSettings, setPlayerConfig, setConfig, setLocalSend, composerMode, chatGapToBottom, updateChatToBottom, scrollChatToBottom, chatDirection, neighbourChatTab, chatSlideApply, chatSlideRelease, chatSlideBegin, chatSlideMove, chatSlideSettle, applyChatTab, setChatTab, syncChatTabUnderline, updateComposer, submitDanmaku });
+  Object.assign(S, { placeholder, chatPlaceholderText, refreshChatPlaceholder, refreshRoomFollowStatus, renderChatFollow, openFollowList, showChatSkeleton, renderChatTab, renderChatSettings, setPlayerConfig, setConfig, setLocalSend, composerMode, chatGapToBottom, updateChatToBottom, scrollChatToBottom, chatDirection, neighbourChatTab, chatSlideApply, chatSlideRelease, chatSlideBegin, chatSlideMove, chatSlideSettle, applyChatTab, setChatTab, syncChatTabUnderline, updateComposer, submitDanmaku });
 }
 
 export function initChatTabs(S) {

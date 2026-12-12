@@ -103,13 +103,10 @@ export function registerRoomInfo(S) {
   }
   function renderFollowState() {
     S.session.follow = isFollowing(S.session.platform, S.session.roomId);
-    for (const button of [S.$('room-follow'), S.$('chat-follow')]) {
-      button.classList.toggle('active', S.session.follow);
-    }
-    const mark = S.session.follow ? 'followFilled' : 'follow';
-    S.$('room-follow').innerHTML = `${icon(mark, 16)}<span class="label">${S.session.follow ? '已关注' : '关注'}</span>`;
-    S.$('chat-follow').innerHTML = icon(mark, 17);
-    S.$('chat-follow').title = S.session.follow ? '取消关注' : '关注';
+    const button = S.$('chat-follow');
+    button.classList.toggle('active', S.session.follow);
+    button.innerHTML = icon(S.session.follow ? 'followFilled' : 'follow', 17);
+    button.title = S.session.follow ? '取消关注' : '关注';
   }
   async function onFollowClick() {
     if (!S.session.detail) return;

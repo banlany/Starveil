@@ -46,7 +46,7 @@
 | 步进器 | `.stepper` `.stepper-btn` `.stepper-field` `.stepper-unit` | `--surface-2` `--surface-3` `--btn-line` `--bg-elev` `--radius-sm` |
 | 单项重置 | `.override-reset` | `--radius-pill` `--muted` `--wash-2` `--btn-line` |
 | 下拉菜单 | `.menu` `.menu-item` | `--surface-menu` `--line-strong` `--shadow-2` `--panel-blur` `--radius` `--radius-sm`；选中 `--accent` |
-| 弹窗 | `.modal` | `--surface-overlay` `--line-strong` `--radius-lg` `--shadow-3` `--panel-blur`；遮罩 `--scrim` `--blur-overlay` |
+| 弹窗 | `.modal` | `--surface-overlay` `--line-strong` `--radius-lg` `--shadow-3` `--panel-blur`；遮罩 `--scrim` |
 | 提示条 | `.toast` | `--toast-bg` `--toast-fg` `--toast-border` `--shadow-3` `--radius-md` |
 
 开关和单选是**整组尺寸都归皮肤**的：方形开关、细长开关、小圆点单选都只改这几个值，不用碰组件 CSS。

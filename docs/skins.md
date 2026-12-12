@@ -303,8 +303,7 @@ html[data-skin="apple"][data-theme="light"] { /* 一套值 */ }
 | `--line` | 常规分隔线 | `<color>` `rgba(255,255,255,.07)` | ✓ |
 | `--line-strong` | 强调分隔线、输入框描边 | `<color>` `rgba(255,255,255,.13)` | ✓ |
 | `--wash-1` `--wash-2` `--wash-3` `--wash-4` | hover 底 → 输入框底 → 按下态四级蒙层 | `<color>` `rgba(255,255,255,.035)` / `.07` / `.12` / `.18` | ✓ |
-| `--scrim` | 弹窗背后的压暗层 | `<color>` `rgba(5,5,8,.58)` | ✓ |
-| `--blur-overlay` | 弹窗背后的模糊 | `<filter>` `blur(5px)` | ✓ |
+| `--scrim` | 弹窗背后的压暗层 | `<color>` `rgba(0,0,0,.2)` | ✓ |
 | `--panel-blur` | 弹窗 / 菜单自身的毛玻璃 | `<filter>` `blur(14px)` | ✓ |
 | `--shadow-rgb` `--shadow-a1` `--shadow-a2` `--shadow-a3` `--shadow-a-line` | 阴影颜色与四级透明度，详见 §8 | `0, 0, 0` / `0.22` … | 系数 |
 

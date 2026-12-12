@@ -458,6 +458,15 @@ body.is-resizing-chat .room-chat {
   border-color: var(--line-strong);
 }
 
+/* 全屏时的关注列表弹窗：行与网格沿用聊天区，内边距交给弹窗。 */
+.room-follow-modal .chat-follow-toolbar {
+  padding: 0 0 8px;
+}
+
+.room-follow-modal .chat-follow-grid {
+  padding: 0;
+}
+
 .chat-follow-card .avatar {
   width: 38px;
   height: 38px;

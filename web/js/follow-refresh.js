@@ -42,11 +42,13 @@ async function run({ threads } = {}) {
   if (!details.length) return 0;
   const byKey = new Map(list.map((item) => [followKey(item.platform, item.room_id), item]));
   const patches = new Map();
+  const checkedAt = Date.now();
   for (const detail of details) {
     const key = followKey(detail.platform, detail.room_id);
     const previous = byKey.get(key);
     patches.set(key, {
       live: Boolean(detail.live),
+      checked_at: checkedAt,
       title: detail.title || previous?.title || '',
       user_name: detail.user_name || previous?.user_name || '',
       avatar: detail.avatar || previous?.avatar || '',
