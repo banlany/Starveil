@@ -37,7 +37,7 @@ export function initFrame(S) {
             <div class="room-sub" id="room-sub"></div>
           </div>
           <div class="room-top-actions">
-            <button class="overlay-btn" id="room-follow" title="关注列表">${icon('list', 17)}<span class="label">关注列表</span></button>
+            <button class="overlay-btn icon-only" id="room-follow" title="关注列表">${icon('gridView', 18)}</button>
             <button class="overlay-btn icon-only" id="room-share" title="分享">${icon('share', 18)}</button>
             <button class="overlay-btn icon-only" id="room-more" title="更多">${icon('more', 18)}</button>
           </div>

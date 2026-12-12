@@ -34,6 +34,11 @@ function roomKeyOf(item) {
   return followKey(item.platform, item.room_id);
 }
 
+/// 关注与标签的存储原文，用来判断缓存页回到前台时数据是否变过。
+function dataSignature() {
+  return `${localStorage.getItem('simple-live.follow.v2') || ''}\u0000${localStorage.getItem('simple-live.follow-tags.v1') || ''}`;
+}
+
 /// 新标签追加在表尾；空名与重名都拒绝。
 function addTag(name) {
   const text = String(name || '').trim();
@@ -84,6 +89,8 @@ export function renderFollow(ctx) {
   let follows = loadFollow();
   let tags = allFollowTags();
   let platforms = [...new Set(follows.map((item) => item.platform))];
+  // 存储原文即数据版本：关注、标签、开播状态任何改动都会换掉这份文本。
+  let signature = dataSignature();
 
   page.innerHTML = `
     <div class="follow-sticky-sentinel" id="follow-sentinel" aria-hidden="true"></div>
@@ -383,7 +390,8 @@ export function renderFollow(ctx) {
   // 滚到底自动续页：一页 200 位时基本用不到按钮。
   const scrollView = document.getElementById('view');
   const onFollowScroll = () => {
-    if (!scrollView) return;
+    // 缓存页在后台时滚动的是别页，别再续页。
+    if (!scrollView || !page.isConnected) return;
     if (scrollView.scrollTop + scrollView.clientHeight > scrollView.scrollHeight - 420) showMore();
   };
   scrollView?.addEventListener('scroll', onFollowScroll, { passive: true });
@@ -399,6 +407,7 @@ export function renderFollow(ctx) {
     follows = loadFollow();
     tags = allFollowTags();
     platforms = [...new Set(follows.map((item) => item.platform))];
+    signature = dataSignature();
     renderAll();
   }
 
@@ -687,12 +696,19 @@ export function renderFollow(ctx) {
   // 下拉刷新与页内按钮是同一件事：重新拉一遍主播的直播状态。
   ctx.setPullRefresh(refreshFollowStatus);
   ctx.setFollowRefresh(refreshFollowStatus);
+  // 缓存页回到前台：这期间在直播间改过关注或标签，就地重画一次。
+  ctx.setPageActivate(() => {
+    if (!alive) return;
+    if (dataSignature() === signature) return;
+    reloadFollows();
+  });
 
   // 刷新完成由事件驱动：就地换数据，不整页重建，滚动位置与筛选条件都不动。
   const onFollowUpdated = () => {
-    if (!alive) return;
+    if (!alive || !page.isConnected) return;
     follows = loadFollow();
     tags = allFollowTags();
+    signature = dataSignature();
     renderCards(false);
   };
   window.addEventListener('simple-live:follow-updated', onFollowUpdated);
@@ -730,6 +746,7 @@ export function renderFollow(ctx) {
     alive = false;
     ctx.setPullRefresh(null);
     ctx.setFollowRefresh(null);
+    ctx.setPageActivate(null);
     window.removeEventListener('simple-live:follow-updated', onFollowUpdated);
     stickyObserver?.disconnect();
     scrollView?.removeEventListener('scroll', onFollowScroll);
