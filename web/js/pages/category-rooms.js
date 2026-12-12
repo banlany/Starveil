@@ -1,5 +1,5 @@
 // 二级分类下的直播间列表。
-import { api } from '../data/api.js';
+import { api } from '../data/api/index.js';
 import { icon } from '../ui/icons.js';
 import { state } from '../data/store/index.js';
 import { isCategoryFavorite, toggleCategoryFavorite } from '../cards/favorites.js';

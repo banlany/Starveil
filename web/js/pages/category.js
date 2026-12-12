@@ -1,5 +1,5 @@
 // 分类：书签列表，或一级分区纵向排列、二级分类图标网格。
-import { api, categoryImage } from '../data/api.js';
+import { api, categoryImage } from '../data/api/index.js';
 import { icon, PLATFORM_META, platformIcon } from '../ui/icons.js';
 import { categorySlot, state } from '../data/store/index.js';
 import { loadCategoryFavorites, removeCategoryFavorite, setCategoryFavoritePics } from '../cards/favorites.js';

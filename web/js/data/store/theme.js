@@ -1,5 +1,5 @@
 // 皮肤与外观：切换样式表、图标表与变量层，把设置落到 <html>。
-import { api } from '../api.js';
+import { api } from '../api/index.js';
 import { setIconOverrides } from '../../ui/icons.js';
 import { IS_MOBILE } from '../../core/platform.js';
 import {

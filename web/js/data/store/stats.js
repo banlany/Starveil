@@ -1,5 +1,5 @@
 // 观看统计：底层只记按天的累加值，周/月/年由展示层聚合。
-import { canonicalImage } from '../api.js';
+import { canonicalImage } from '../api/index.js';
 import { deviceLabel, localDeviceId } from '../device.js';
 
 const STATS_KEY = 'simple-live.stats.v2';

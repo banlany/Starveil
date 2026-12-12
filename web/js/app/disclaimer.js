@@ -1,5 +1,5 @@
 // 首次启动的免责声明。
-import { api } from '../data/api.js';
+import { api } from '../data/api/index.js';
 import { saveSettings, state } from '../data/store/index.js';
 import { openModal, toast } from '../ui/components.js';
 

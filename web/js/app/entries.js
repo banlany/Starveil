@@ -3,7 +3,7 @@ import { DETAIL_TITLES, SECTION_PARENT } from '../pages/settings/shared.js';
 import { renderHome } from '../pages/home.js';
 import { renderCategory } from '../pages/category.js';
 import { renderCategoryRooms } from '../pages/category-rooms.js';
-import { renderFollow } from '../pages/follow.js';
+import { renderFollow } from '../pages/follow/index.js';
 import { renderSearch } from '../pages/search.js';
 import { renderSettings, useWideSettings } from '../pages/settings.js';
 import { renderRoom } from '../room/mount.js';

@@ -1,6 +1,6 @@
 // 外壳：左侧导航、顶栏平台标签与下划线、整页横滑、主题按钮与平台锁定提示。
 // 导航动作（render / go）由 router 在启动时注入，本模块不反向引用。
-import { ALL_PLATFORMS, ENABLED_PLATFORMS, isPlatformEnabled } from '../data/api.js';
+import { ALL_PLATFORMS, ENABLED_PLATFORMS, isPlatformEnabled } from '../data/api/index.js';
 import { resetSearchState, skinLockedMode, state, toggleTheme } from '../data/store/index.js';
 import { IS_MOBILE } from '../core/platform.js';
 import { currentMotion, scrollBehavior } from '../core/motion.js';

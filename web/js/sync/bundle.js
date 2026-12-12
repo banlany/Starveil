@@ -1,7 +1,7 @@
 // 外部数据导入与同步包构建。
 // 支持的输入：starveil 备份、中立同步包。
 
-import { canonicalImage, ENABLED_PLATFORMS, normalizePlatform, roomUrl } from '../data/api.js';
+import { canonicalImage, ENABLED_PLATFORMS, normalizePlatform, roomUrl } from '../data/api/index.js';
 import { loadCategoryFavorites, mergeCategoryFavorites } from '../cards/favorites.js';
 import { loadBlocked, mergeBlocked } from '../cards/blocked.js';
 import { loadDeviceNames, mergeDeviceNames } from '../data/device.js';

@@ -1,11 +1,18 @@
 // 房间头部、信息统计与分享。
-import { api, canonicalImage, formatOnline, roomUrl } from '../data/api.js';
+import { api, canonicalImage, formatOnline, roomUrl } from '../data/api/index.js';
 import { icon, PLATFORM_META } from '../ui/icons.js';
 import { isFollowing, loadFollow, state, toggleFollow } from '../data/store/index.js';
 import { avatarHtml, bindImageFallback, escapeHtml, toast } from '../ui/components.js';
 import { platformBadge } from './format.js';
 
 export function registerRoomInfo(S) {
+  // 观众数据口径：B 站为累计观看，抖音/快手为实时在看。
+  S.AUDIENCE_LABEL = { douyin: '在看', kuaishou: '在看' };
+  // 守卫人数在各站的叫法。
+  S.GUARD_LABEL = { bilibili: '大航海', huya: '守护', douyu: '贵宾' };
+  // 斗鱼的贵宾是贵族人数，用人群图标；B 站 / 虎牙是付费守护，用船锚。
+  S.GUARD_ICON = { douyu: 'users' };
+
   function audienceStat(platform, detail) {
     const viewers = Number(detail?.viewers) || 0;
     if (viewers > 0) return { label: '看过', value: viewers };

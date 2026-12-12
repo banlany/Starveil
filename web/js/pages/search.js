@@ -1,5 +1,5 @@
 // 搜索：房间链接解析 / 纯房间号直达 / 关键词搜索。
-import { api, ALL_PLATFORMS, ENABLED_PLATFORMS } from '../data/api.js';
+import { api, ALL_PLATFORMS, ENABLED_PLATFORMS } from '../data/api/index.js';
 import { icon, PLATFORM_META } from '../ui/icons.js';
 import { addSearchHistory, clearSearchHistory, state } from '../data/store/index.js';
 import {

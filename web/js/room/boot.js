@@ -1,5 +1,5 @@
 // 直播间入口：加载、断流重连、键盘与退出清理。
-import { api, normalizePlatform } from '../data/api.js';
+import { api, normalizePlatform } from '../data/api/index.js';
 import { icon } from '../ui/icons.js';
 import { loadLogin, recordHistory, state, touchFollowVisit, updateFollow } from '../data/store/index.js';
 import { btn, toast } from '../ui/components.js';

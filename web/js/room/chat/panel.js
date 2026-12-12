@@ -184,7 +184,7 @@ export function registerChatPanel(S) {
         if (!ok) return;
       }
       localSwitch.setAttribute('aria-checked', String(next));
-      setLocalSend(next);
+      S.setLocalSend(next);
     });
     // 关键词屏蔽在弹窗里编辑：右侧只显示已添加的数量。
     const keywordValue = wrap.querySelector('#cs-block-keywords-value');

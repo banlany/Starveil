@@ -1,5 +1,5 @@
 // 通用 UI：卡片、提示、弹窗、空态。
-import { api, avatarImage, coverImage, formatOnline } from '../data/api.js';
+import { api, avatarImage, coverImage, formatOnline } from '../data/api/index.js';
 import { toggleBlock } from '../cards/blocked.js';
 import { icon, PLATFORM_META, platformIcon } from './icons.js';
 import { deferCovers } from '../data/image-cache.js';

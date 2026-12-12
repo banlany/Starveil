@@ -1,5 +1,5 @@
 // 路由核心：页面栈与层级地址、页面挂载与缓存、唯一的返回出口。
-import { isPlatformEnabled } from '../data/api.js';
+import { isPlatformEnabled } from '../data/api/index.js';
 import { categorySlot, homeSlot, resetSearchState, state } from '../data/store/index.js';
 import { btn, dismissOverlays, escapeHtml } from '../ui/components.js';
 import { icon } from '../ui/icons.js';

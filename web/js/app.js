@@ -1,5 +1,5 @@
 // 应用入口：装配外壳与路由，启动时的一次性任务都在这里。
-import { api, isPlatformEnabled, listFonts } from './data/api.js';
+import { api, isPlatformEnabled, listFonts } from './data/api/index.js';
 import { ACCOUNT_PLATFORMS, applyTheme, categorySlot, loadFollow, loadLogin, loadSkinIcons, saveSettings, state } from './data/store/index.js';
 import { toast } from './ui/components.js';
 import { webdavUrl } from './pages/settings/shared.js';

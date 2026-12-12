@@ -1,5 +1,5 @@
 // 首页：平台热门推荐，分页加载；追加时只插入新卡片，不重建网格。
-import { api } from '../data/api.js';
+import { api } from '../data/api/index.js';
 import { icon, PLATFORM_META } from '../ui/icons.js';
 import { createRoomFeed } from '../cards/room-feed.js';
 import { homeSlot, state } from '../data/store/index.js';

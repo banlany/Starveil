@@ -1,5 +1,5 @@
 // 全局快捷键与安卓返回键。返回动作与路由由 router 注入。
-import { api } from '../data/api.js';
+import { api } from '../data/api/index.js';
 import { applyTheme, state } from '../data/store/index.js';
 import { IS_MOBILE } from '../core/platform.js';
 

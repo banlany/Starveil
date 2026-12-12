@@ -1,0 +1,22 @@
+// Tauri 命令封装。浏览器里直接打开 web/ 时退化为演示数据，方便单独调样式。
+import { roomApi } from './rooms.js';
+import { systemApi } from './system.js';
+
+export {
+  ALL_PLATFORMS,
+  ENABLED_PLATFORMS,
+  isPlatformEnabled,
+  normalizePlatform,
+  roomUrl,
+} from './platforms.js';
+export {
+  avatarImage,
+  canonicalImage,
+  categoryImage,
+  coverImage,
+  formatCount,
+  formatOnline,
+} from './images.js';
+export { listFonts } from './bridge.js';
+
+export const api = { ...roomApi, ...systemApi };

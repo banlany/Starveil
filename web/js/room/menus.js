@@ -1,5 +1,5 @@
 // 控制条与房间头部的弹出菜单。
-import { formatOnline, roomUrl } from '../data/api.js';
+import { formatOnline, roomUrl } from '../data/api/index.js';
 import { BUFFER_PRESETS } from '../player/buffer.js';
 import { icon, PLATFORM_META } from '../ui/icons.js';
 import { IS_MOBILE } from '../core/platform.js';

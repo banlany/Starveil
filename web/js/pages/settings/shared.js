@@ -1,6 +1,6 @@
 // 设置页分区共用：外部依赖重导出 + 共享常量与工具。
 
-export { api, formatCount, formatOnline, listFonts, roomUrl } from '../../data/api.js';
+export { api, formatCount, formatOnline, listFonts, roomUrl } from '../../data/api/index.js';
 export { aggregateStats, statsDevices, applySkin, applyTheme, currentAccentValue, currentSkin, clearHistory, clearLogin, clearStats, collectAccounts, HISTORY_LIMIT, STATS_RANGES, getSetting, loadFollow, loadLogin, loadSearchHistory, loadStats, resetSettings, saveLogin, setAccent, setOverride, setSetting, skinAccentValue, state } from '../../data/store/index.js';
 export { icon, PLATFORM_META, platformAsset } from '../../ui/icons.js';
 export { SKINS, accentForMode, skinAccents, skinAllowsAccent, skinAllowsFont, skinAllowsOverrides, skinModes, DEFAULT_SKIN_ID } from '../../theme/registry.js';
@@ -13,7 +13,7 @@ export { BUFFER_PRESETS } from '../../player/buffer.js';
 export { IS_MOBILE } from '../../core/platform.js';
 export { openFontPicker, fontLabelOf } from '../../ui/font-picker.js';
 export { avatarHtml, bindImageFallback, btn, confirmDialog, emptyState, escapeHtml, openMenu, openModal, promptDialog, roomGrid, saveJsonFile, toast, loadMore } from '../../ui/components.js';
-import { api } from '../../data/api.js';
+import { api } from '../../data/api/index.js';
 import { getSetting, loadLogin } from '../../data/store/index.js';
 import { bundleScope, importData } from '../../sync/bundle.js';
 import { escapeHtml } from '../../ui/components.js';

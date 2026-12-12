@@ -1,5 +1,6 @@
 // 观看记录：最近进过的直播间，按时间倒序，上限 HISTORY_LIMIT。
-import { canonicalImage } from '../api.js';
+import { canonicalImage } from '../api/index.js';
+import { localDeviceId } from '../device.js';
 import { state } from './state.js';
 import { followKey } from './follow.js';
 import { bumpStatsVisit } from './stats.js';

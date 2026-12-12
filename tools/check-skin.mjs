@@ -16,7 +16,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { OVERRIDE_KEYS } from '../web/js/theme/overrides.js';
-import { MOTION_MODES, sanitizeMotion } from '../web/js/motion.js';
+import { MOTION_MODES, sanitizeMotion } from '../web/js/core/motion.js';
 import { BUILTIN_SKINS, TITLEBAR_MODES, skinAllowsAccent, skinAllowsFont, skinAllowsOverrides } from '../web/js/theme/registry.js';
 import { PACK_FORMAT, PACK_VERSION, packCss, sanitizeSkinPack } from '../web/js/theme/pack.js';
 
@@ -313,10 +313,10 @@ for (const entry of entries) {
 // ---------------------------------------------------------------- 2b. 动效契约
 
 if (MOTION_MODES.join(',') !== 'full,reduced,off') {
-  problems.push('web/js/motion.js: MOTION_MODES 必须是 full / reduced / off');
+  problems.push('web/js/core/motion.js: MOTION_MODES 必须是 full / reduced / off');
 }
 if (sanitizeMotion('nope', 'full') !== 'full' || sanitizeMotion('off') !== 'off') {
-  problems.push('web/js/motion.js: sanitizeMotion 没有收敛非法档位');
+  problems.push('web/js/core/motion.js: sanitizeMotion 没有收敛非法档位');
 }
 const baseSource = fs.existsSync(baseFile) ? read(baseFile) : '';
 for (const name of ['--dur-fast', '--dur-base', '--dur-slow']) {

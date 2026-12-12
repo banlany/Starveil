@@ -1,5 +1,5 @@
 // 关注列表：标签、直播状态与进房计数。
-import { canonicalImage, roomUrl } from '../api.js';
+import { canonicalImage, roomUrl } from '../api/index.js';
 
 const FOLLOW_KEY = 'simple-live.follow.v2';
 const FOLLOW_TAGS_KEY = 'simple-live.follow-tags.v1';

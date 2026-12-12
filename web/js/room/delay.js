@@ -1,5 +1,5 @@
 // 延迟播放、只播放音频与立即同步。
-import { api } from '../data/api.js';
+import { api } from '../data/api/index.js';
 import { stepper } from '../ui/controls/index.js';
 import { seekInBuffer } from '../player/dual-player.js';
 import { state } from '../data/store/index.js';

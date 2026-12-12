@@ -7,16 +7,18 @@ import { registerChatCore } from './chat-core.js';
 import { registerChatWindow, initChatWindow } from './chat-window.js';
 import { registerChatTabs, initChatTabs } from './chat-tabs.js';
 import { registerLayout, initLayout } from './layout.js';
-import { registerPlayback, initPlayback } from './playback.js';
+import { registerPlayback, initPlayback } from './playback/index.js';
 import { registerRoomInfo } from './room-info.js';
 import { registerMenus } from './menus.js';
 import { registerDelay, initDelay } from './delay.js';
 import { registerDualPanel } from './dual-screen.js';
 import { registerDanmakuSource, initDanmakuSource } from './danmaku-source.js';
 import { registerBoot, initBoot } from './boot.js';
+import { registerVolume } from './volume.js';
 
 export function renderRoom(ctx, params = {}) {
   const S = { ctx, params };
+  registerVolume(S);
   registerControls(S);
   registerDanmaku(S);
   registerSc(S);

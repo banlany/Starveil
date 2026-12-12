@@ -1,6 +1,6 @@
 // 刷新关注列表的直播状态：整批交给后端并发拉取，结果一次落盘。
 // 关注页的刷新按钮、下拉刷新、进入页面与启动时刷新共用这一份。
-import { api } from '../data/api.js';
+import { api } from '../data/api/index.js';
 import { followKey, loadFollow, saveFollow, state } from '../data/store/index.js';
 
 /// 同一时刻只跑一批：启动刷新与进入刷新经常重叠，重复请求没有意义。

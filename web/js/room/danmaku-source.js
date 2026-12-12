@@ -1,5 +1,5 @@
 // 弹幕连接、来源切换与消息解析。
-import { api, roomUrl } from '../data/api.js';
+import { api, roomUrl } from '../data/api/index.js';
 import { signDouyinDanmaku } from '../data/douyin-sign-bridge.js';
 import { seekInBuffer } from '../player/dual-player.js';
 import { state } from '../data/store/index.js';

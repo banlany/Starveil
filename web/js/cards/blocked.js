@@ -1,5 +1,5 @@
 // 屏蔽主播：主页与分区直播不再出现，搜索仍能搜到。只存本机，随备份/同步包一起走。
-import { canonicalImage, normalizePlatform } from '../data/api.js';
+import { canonicalImage, normalizePlatform } from '../data/api/index.js';
 
 const BLOCKED_KEY = 'simple-live.blocked.v1';
 /// 上限：屏蔽是低频操作，留够用又不至于把 localStorage 撑满。

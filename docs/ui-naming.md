@@ -72,7 +72,7 @@
 | --- | --- | --- | --- | --- |
 | Home Screen | 首页 | `home` | 1 | `web/js/pages/home.js` |
 | Category Screen | 分类页 | `category` | 1 | `web/js/pages/category.js` |
-| Follow Screen | 关注页 | `follow` | 1 | `web/js/pages/follow.js` |
+| Follow Screen | 关注页 | `follow` | 1 | `web/js/pages/follow/index.js` |
 | Settings Screen | 我的 / 设置 | `settings` | 列表 1、分区 2 | `web/js/pages/settings.js` |
 | Category Rooms Screen | 分区直播 | `categoryRooms` | 2 | `web/js/pages/category-rooms.js` |
 | Search Screen | 搜索页 | `search` | 2 | `web/js/pages/search.js` |
@@ -381,9 +381,9 @@
 | 防抖 | `web/js/core/debounce.js`（`debounce()`，带 `cancel()` / `flush()`） |
 | 卡片、弹窗、提示、空态、菜单 | `web/js/ui/components.js` |
 | 屏蔽名单读写 | `web/js/cards/blocked.js` |
-| 设置页版式与分组 | `web/js/pages/settings.js`（列表 / 两栏 / 单栏）、`web/js/pages/settings/sections.js`（分区行配置）、`web/js/pages/settings/rows.js`（行控件） |
+| 设置页版式与分组 | `web/js/pages/settings.js`（列表 / 两栏 / 单栏）、`web/js/pages/settings/sections/`（每分区一份行配置）、`web/js/pages/settings/rows.js`（行控件） |
 | 开关行 / 单选组 / 动作行 | `web/js/pages/settings/shared.js`（`switchRow()` / `radioGroup()` / `radioRow()` / `actionRow()`） |
-| 同步包与同步页 | `web/js/sync/bundle.js`、`web/js/sync/ui.js` |
+| 同步包与同步页 | `web/js/sync/bundle.js`、`web/js/sync/ui.js`（装配），`self` / `backup` / `scope` / `lan` / `webdav` / `notes` 各一节 |
 | 直播间骨架 | `web/js/room/frame.js` |
 | 直播间各面板 | `web/js/room/*.js` |
 | 皮肤变量 | `web/skins/<id>/skin.css`、`web/skins/base.css` |

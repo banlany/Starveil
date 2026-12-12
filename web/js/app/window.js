@@ -1,5 +1,5 @@
 // 窗口位置与尺寸的记忆、屏幕方向；桌面端专用，移动端由系统全屏管理。
-import { api } from '../data/api.js';
+import { api } from '../data/api/index.js';
 import { state } from '../data/store/index.js';
 import { debounce } from '../core/debounce.js';
 import { IS_MOBILE } from '../core/platform.js';

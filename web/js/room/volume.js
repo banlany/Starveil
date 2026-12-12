@@ -1,6 +1,8 @@
 // 音量是一个 -1 ~ 1 的数：正数为音量，0 与负数为静音，负号保留静音前的幅度。
 // 所有直播间共用一份，只存本机，不进同步包。落盘取绝对值：静音键的静音不进下一间，
 // 音量归零的静音保留。
+import { icon } from '../ui/icons.js';
+
 const VOLUME_KEY = 'simple-live.volume.v1';
 // 0.10.2 及以前按直播间记录音量，键里存的是「房间 → 音量」的映射。这一份已不再读取。
 const LEGACY_VOLUME_KEY = 'simple-live.room-volume.v1';
@@ -49,6 +51,32 @@ function writeVolume(level) {
   } catch {
     // 存储写满时放弃这一次，音量照常按内存里的值走。
   }
+}
+
+/// 控制条上的音量控件：静音键、图标、滑条浮层。控制条初始化时要用到这些函数，先于 initVolume 注册。
+export function registerVolume(S) {
+  /// 有音量时直接取负，负值时取正；音量为 0 时回到上次的幅度。
+  function toggleMute(tip = false) {
+    const current = S.session.volume;
+    S.setVolume(current !== 0 ? -current : S.session.lastVolume || 0.8, { hud: tip });
+  }
+  function updateVolumeIcon() {
+    const muted = S.session.volume <= 0;
+    S.$('ctrl-volume').innerHTML = icon(muted ? 'mute' : 'volume', 21);
+    S.$('ctrl-volume').title = muted ? '取消静音' : '静音';
+    // 静音时滑条停在静音前的幅度，拖一下就恢复声音。
+    S.volumeRange.value = String(Math.round(S.volumeLevel() * 100));
+  }
+  function setVolumePop(open) {
+    S.volumeWrap.classList.toggle('is-open', Boolean(open));
+    S.$('ctrl-volume').classList.toggle('active', Boolean(open));
+  }
+  function onVolumeOutside(event) {
+    if (!S.volumeWrap.classList.contains('is-open')) return;
+    if (S.volumeWrap.contains(event.target)) return;
+    setVolumePop(false);
+  }
+  Object.assign(S, { toggleMute, updateVolumeIcon, setVolumePop, onVolumeOutside });
 }
 
 /// 恢复音量，并定义音量的唯一写入口。

@@ -192,14 +192,16 @@ Starveil/
 │  │  ├─ app/               路由（entries / router）、外壳（chrome）、页面缓存（pager）、
 │  │  │                     页面动作（handlers）、窗口、快捷键、下拉刷新、免责声明
 │  │  ├─ core/              debounce / motion / log / platform
-│  │  ├─ data/              api、store（设置 / 外观 / 关注 / 记录 / 统计 / 搜索 / 账号）、
+│  │  ├─ data/              api/（平台清单 / 图片 / 调用桥接 / 房间 / 系统 / 演示）、
+│  │  │                     store/（设置 / 外观 / 关注 / 记录 / 统计 / 搜索 / 账号）、
 │  │  │                     image-cache、device、抖音签名与表情
 │  │  ├─ ui/                components、icons、controls（导航 / 分段 / 筛选 / 步进）、
 │  │  │                     skeleton、tooltip、font-picker、titlebar、page-slide、swipe
 │  │  ├─ cards/             room-feed、follow-sort、follow-refresh、blocked、favorites
 │  │  ├─ player/            双播放器与缓冲
-│  │  ├─ pages/             一级页面；pages/settings/ 拆分行构建、分区配置与各分区页
-│  │  ├─ room/              直播间按域拆分：frame / playback / chat-core / chat-window /
+│  │  ├─ pages/             一级页面；pages/settings/ 拆分行构建与分区（sections/）、
+│  │  │                     pages/follow/ 拆分标签管理、标签存储与导入导出
+│  │  ├─ room/              直播间按域拆分：frame / playback/（取流 / 时长 / 计时 / 全屏）/
 │  │  │                     chat-tabs / chat/（占位 / 关注 / 面板 / 发送框 / 页签视图）/
 │  │  │                     menus / layout / sc / danmaku / danmaku-source /
 │  │  │                     dual-screen / delay / room-info / controls / boot / config / format

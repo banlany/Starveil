@@ -1,5 +1,5 @@
 // 聊天区底部的发送框：平台发送与本地弹幕共用一条输入。
-import { api } from '../../data/api.js';
+import { api } from '../../data/api/index.js';
 import { PLATFORM_META } from '../../ui/icons.js';
 import { saveSettings, state } from '../../data/store/index.js';
 import { confirmDialog, toast } from '../../ui/components.js';

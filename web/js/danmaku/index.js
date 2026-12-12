@@ -12,17 +12,9 @@ import { createTextCache } from './tex.js';
 import { createBackend2D } from './backend-2d.js';
 import { createBackendDom } from './backend-dom.js';
 import { createFrameClock } from './clock.js';
-
-/// 界面字体取自 body 计算后的 font-family。
-function themeFontFamily() {
-  try {
-    const value = getComputedStyle(document.body).fontFamily;
-    if (value && value.trim()) return value;
-  } catch {
-    /* 取不到就用兜底 */
-  }
-  return '"Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", sans-serif';
-}
+import { themeFontFamily } from './font.js';
+import { createImageStore } from './images.js';
+import { intervalsJitter, percentile95, sampleSnapshot } from './metrics.js';
 
 /**
  * 创建一个弹幕层。
@@ -65,75 +57,21 @@ export function createDanmakuLayer(container, video, config = null) {
   // 主线程响应：回调真正开始执行的时刻相对 rAF 时间戳的滞后，p95 反映主线程被谁拖住。
   const mainLags = [];
   let mainLagP95 = null;
-  /// 间隔抖动率 = 最大偏差 / 平均间隔 × 100，用于呈现节拍参考。
-  function intervalsJitter(values) {
-    if (values.length < 10) return null;
-    let sum = 0;
-    for (const d of values) sum += d;
-    const mean = sum / values.length;
-    if (mean <= 0) return 0;
-    let maxDev = 0;
-    for (const d of values) {
-      const dev = Math.abs(d - mean);
-      if (dev > maxDev) maxDev = dev;
-    }
-    return Math.round((maxDev / mean) * 1000) / 10;
-  }
-  /// 主线程响应延迟的 95 分位，比平均值更能暴露偶发阻塞。
-  function percentile95(values) {
-    if (!values.length) return null;
-    const sorted = [...values].sort((a, b) => a - b);
-    return Math.round(sorted[Math.floor(0.95 * (sorted.length - 1))]);
-  }
   let stats = { sent: 0, active: 0, queued: 0, dropped: 0, cached: 0, backend: '' };
 
-  // 表情只加载一次，位图交给渲染线程。
-  const images = new Map();
-  function ensureImage(url) {
-    const known = images.get(url);
-    if (known) return;
-    images.set(url, { ready: false });
-    if (images.size > 300) {
-      // 只淘汰加载完成的旧图。删掉仍在加载的项会让 onload 静默丢弃位图，
-      // 渲染线程那边的占位永远不就绪，弹幕卡在 pending 直到超时。
-      for (const [oldUrl, entry] of images) {
-        if (images.size <= 300) break;
-        if (oldUrl === url || !entry.ready) continue;
-        images.delete(oldUrl);
-      }
-    }
-    const image = new Image();
-    // 必须走 CORS：未获 CORS 批准的 ImageBitmap 是「被跨域污染」的，postMessage 转移时
-    // 直接抛 DataCloneError，渲染线程永远收不到图，表情弹幕只剩一段空白。
-    // 表情图都在自家 CDN 上，允许跨域；个别不支持时会走 onerror，按无表情处理。
-    image.crossOrigin = 'anonymous';
-    image.decoding = 'async';
-    image.onload = () => {
-      createImageBitmap(image)
-        .then((bitmap) => {
-          const entry = images.get(url);
-          if (!entry) {
-            bitmap.close();
-            return;
-          }
-          if (worker) worker.postMessage({ type: 'image', url, bitmap }, [bitmap]);
-          else engine?.setImage(url, bitmap);
-          entry.ready = true;
-          wake();
-        })
-        .catch(() => {
-          if (worker) worker.postMessage({ type: 'image-failed', url });
-          else engine?.failImage(url);
-          wake();
-        });
-    };
-    image.onerror = () => {
+  // 表情只加载一次，位图交给渲染线程。四个回调读的是调用时刻的渲染路径。
+  const imageStore = createImageStore({
+    setImage: (url, bitmap) => {
+      if (worker) worker.postMessage({ type: 'image', url, bitmap }, [bitmap]);
+      else engine?.setImage(url, bitmap);
+    },
+    failImage: (url) => {
       if (worker) worker.postMessage({ type: 'image-failed', url });
       else engine?.failImage(url);
-      wake();
-    };
-    image.src = url;
-  }
+    },
+    wake: () => wake(),
+  });
+  const ensureImage = (url) => imageStore.ensure(url);
 
   // ------------------------------------------------------------ 渲染线程
 
@@ -200,7 +138,7 @@ export function createDanmakuLayer(container, video, config = null) {
     engine = null;
     domBackend = null;
     path = '';
-    images.clear();
+    imageStore.clear();
     surface.style.display = '';
   }
 
@@ -257,7 +195,7 @@ export function createDanmakuLayer(container, video, config = null) {
     clearTimeout(fallbackTimer);
     fallbackTimer = 0;
     // 表情位图已转移给旧线程，重新加载才能交给新的渲染引擎。
-    images.clear();
+    imageStore.clear();
     startInline(replaceCanvas());
     wake();
     if (reason) console.error('[danmaku] worker unavailable', reason);
@@ -312,7 +250,7 @@ export function createDanmakuLayer(container, video, config = null) {
     worker = null;
     workerReady = false;
     clearTimeout(fallbackTimer);
-    images.clear();
+    imageStore.clear();
     try {
       launchWorker(replaceCanvas());
     } catch (error) {
@@ -549,44 +487,16 @@ export function createDanmakuLayer(container, video, config = null) {
     },
     /** 性能面板：主线程帧率、画布尺寸、视频丢帧与渲染线程统计。 */
     sampleStats() {
-      const quality = video?.getVideoPlaybackQuality?.() || {};
-      // 停帧超过 1.2 秒视为没有在渲染：弹幕关闭、屏上无弹幕或页面隐藏。
-      const idleNow = performance.now() - lastFrameWall > 1200;
-      return {
-        backend: stats.backend || '',
-        // 停帧后 worker 不再回传统计，active 会停在最后一次的值；
-        // 此时必须跟随 idleNow 归零，否则面板拿旧值当「有弹幕」再拿归零的帧率判成卡顿。
-        active: idleNow ? 0 : stats.active,
-        queued: stats.queued,
-        sent: stats.sent || 0,
-        dropped: stats.dropped,
-        cached: stats.cached,
-        tick: stats.tick ?? 0,
-        gpuMs: stats.gpuMs ?? null,
-        drawFps: idleNow ? 0 : stats.drawFps || 0,
-        // 屏幕刷新率与出帧率对照：高刷屏上 drawFps 掉一半时 captureRatio 约为 0.5。
-        rafFps: idleNow ? 0 : rafFps,
-        // 出帧节拍由渲染线程测，经 engine.stats 透传。
-        submitJitter: idleNow ? null : stats.submitJitter ?? null,
-        submitSpikes: idleNow ? null : stats.submitSpikes ?? null,
-        presentJitter: idleNow ? null : presentJitter,
-        mainLagP95: idleNow ? null : mainLagP95,
+      return sampleSnapshot({
+        stats,
+        video,
+        lastFrameWall,
+        rafFps,
+        presentJitter,
+        mainLagP95,
         fpsLimit: Number(settings.fps) || 0,
-        dropRate: idleNow ? 0 : stats.dropRate || 0,
-        latency: stats.latency || { p50: 0, p95: 0, max: 0 },
-        congestionWindowMs: stats.congestionWindowMs || 5000,
-        clamp: idleNow ? 0 : stats.clamp || 0,
-        droppedMs: idleNow ? 0 : stats.droppedMs || 0,
-        canvasWidth: stats.canvasWidth || 0,
-        canvasHeight: stats.canvasHeight || 0,
-        dpr: stats.dpr || window.devicePixelRatio || 1,
-        texDpr: stats.texDpr || 1,
-        canvasScale: stats.canvasScale || 1,
-        videoWidth: video?.videoWidth || 0,
-        videoHeight: video?.videoHeight || 0,
-        videoDropped: Number(quality.droppedVideoFrames) || 0,
-        videoFrames: Number(quality.totalVideoFrames) || 0,
-      };
+        now: performance.now(),
+      });
     },
     get sent() {
       return stats.sent;
@@ -627,7 +537,7 @@ export function createDanmakuLayer(container, video, config = null) {
       }
       engine?.destroy();
       engine = null;
-      images.clear();
+      imageStore.clear();
       host.remove();
     },
   };

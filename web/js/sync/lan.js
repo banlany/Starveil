@@ -1,0 +1,299 @@
+// 局域网同步：同一 Wi-Fi 下自动发现，通过本机 HTTP 服务推送（src-tauri/src/lan_sync.rs）。
+import {
+  appendSection,
+  applyImport,
+  btn,
+  buildBundle,
+  bundleScopeNote,
+  confirmDialog,
+  describeBundleContents,
+  describeImport,
+  escapeHtml,
+  formatBytes,
+  icon,
+  setSetting,
+} from '../pages/settings/shared.js';
+import { api } from '../data/api/index.js';
+import { localDeviceName } from '../data/device.js';
+import { segGroup } from '../ui/controls/index.js';
+import { failureReason, paintNote } from './notes.js';
+
+// 页面级单例：进页启动、离页停掉。
+let pollTimer = null;
+// 重绘或离页时递增，作废仍在 await 中的启动与轮询流程。
+let generation = 0;
+
+function stopTimers() {
+  if (pollTimer) {
+    clearInterval(pollTimer);
+    pollTimer = null;
+  }
+}
+
+/// 离开「数据同步」页：清定时器并停止局域网服务。
+export function stopLanSync() {
+  generation += 1;
+  stopTimers();
+  api.lanSyncStop().catch(() => {});
+}
+
+// 推送形式：合并取并集，覆盖整份替换对方那份。
+const MODE_HINTS = {
+  merge:
+    '合并：关注、分类书签、屏蔽主播、屏蔽词、观看记录、搜索历史与观看统计取并集，两边独有的都保留；设置、外观与登录信息按本机覆盖。',
+  replace:
+    '覆盖：对方的关注、分类书签、屏蔽主播、屏蔽词、观看记录与统计被本机整份替换，对方独有的条目会消失，无法撤销。',
+};
+
+export function paintLan(content) {
+  // 重画前先清旧定时器，并作废上一轮尚未返回的请求。
+  stopTimers();
+  const serial = ++generation;
+  const alive = () => serial === generation;
+
+  const lan = document.createElement('div');
+  lan.className = 'tool-card';
+  lan.innerHTML = `
+    <p>同一 Wi-Fi 下打开了本页的设备会自动互相发现。只能把本机的配置推送给对方，
+       数据只在两台设备之间传输。</p>
+    <div class="lan-mode">
+      <span>推送形式</span>
+    </div>
+    <p class="lan-mode-hint" id="lan-mode-hint"></p>
+    <div class="lan-self" id="lan-self"></div>
+    <div class="lan-peers" id="lan-peers"></div>
+    <div class="lan-manual">
+      <input class="input" id="lan-address" placeholder="没找到？手动填对方地址，如 192.168.1.20:23244" />
+      ${btn({ label: '连接', icon: 'link', iconSize: 16, id: 'lan-connect' })}
+    </div>
+    <div id="lan-state"></div>`;
+  appendSection(content, '局域网同步', lan);
+  const lanScope = document.createElement('div');
+  lanScope.style.marginTop = '14px';
+  lanScope.innerHTML = bundleScopeNote();
+  lan.appendChild(lanScope);
+
+  const lanSelf = lan.querySelector('#lan-self');
+  const lanPeers = lan.querySelector('#lan-peers');
+  const lanState = lan.querySelector('#lan-state');
+
+  // 推送形式只在本次会话里记着。
+  let pushMode = 'merge';
+  const modeHint = lan.querySelector('#lan-mode-hint');
+  const modeGroup = segGroup({
+    label: '推送形式',
+    active: pushMode,
+    items: [
+      { value: 'merge', label: '合并' },
+      { value: 'replace', label: '覆盖' },
+    ],
+    onPick: (value) => {
+      pushMode = value;
+      modeHint.textContent = MODE_HINTS[pushMode];
+    },
+  });
+  lan.querySelector('.lan-mode').appendChild(modeGroup);
+  modeHint.textContent = MODE_HINTS[pushMode];
+
+  /// 本机的同步协议版本，取自 lanSyncStatus；旧版本没有这个字段时按 1 处理。
+  let localProtocol = 1;
+  /// 收到配置包时置位，避免 2 秒轮询在确认框上叠出第二个。
+  let busy = false;
+  /// 手动填地址连上的设备：广播发现不到它，但要能对它推送。
+  let manualPeers = [];
+
+  const renderPeers = (peers) => {
+    // 手动填地址连上的设备不在广播列表里，单独补进来，否则连完看不到按钮。
+    const merged = [...peers];
+    for (const peer of manualPeers) {
+      if (!merged.some((item) => item.address === peer.address && item.port === peer.port)) {
+        merged.push(peer);
+      }
+    }
+    if (!merged.length) {
+      lanPeers.innerHTML = `<div class="lan-empty">正在搜索同一局域网内的设备…</div>`;
+      return;
+    }
+    lanPeers.innerHTML = '';
+    for (const peer of merged) {
+      const row = document.createElement('div');
+      row.className = 'lan-peer';
+      // 协议号只在数据格式变到旧版读不了时递增；不一致就不给按钮，免得解析出错。
+      const protocol = Number(peer.protocol) || 1;
+      const compatible = protocol === localProtocol;
+      row.innerHTML = `
+        <div class="lan-peer-main">
+          <div class="lan-peer-name">${escapeHtml(peer.name || '未知设备')}</div>
+          <div class="lan-peer-desc">${escapeHtml(peer.platform || '')}${
+            peer.version ? ` · ${escapeHtml(peer.version)}` : ''
+          } · ${escapeHtml(`${peer.address}:${peer.port}`)}</div>
+          ${
+            compatible
+              ? ''
+              : `<div class="lan-peer-warn">同步协议不一致（对方 ${protocol} / 本机 ${localProtocol}），请把两台设备升级到同一版本</div>`
+          }
+        </div>
+        <div class="lan-peer-actions">
+          ${btn({ label: '推送配置', variant: 'primary', small: true, attrs: 'data-act="push"', disabled: !compatible })}
+        </div>`;
+      const peerLabel = peer.name || `${peer.address}:${peer.port}`;
+      row.querySelector('[data-act="push"]').addEventListener('click', async () => {
+        const outgoing = buildBundle();
+        const replace = pushMode === 'replace';
+        const ok = await confirmDialog({
+          title: replace ? '覆盖对方的数据' : '合并到对方',
+          text: `本机的${describeBundleContents(outgoing)}会推送给「${peerLabel}」。${
+            replace
+              ? '对方的关注、分类书签、屏蔽主播、屏蔽词、观看记录与统计会被整份替换，对方独有的条目会消失，无法撤销。'
+              : '对方的关注、书签、屏蔽名单、关键词、观看记录与统计与本机取并集，两边独有的条目都保留。'
+          }设置、外观与登录信息按本机覆盖。`,
+          okLabel: replace ? '覆盖推送' : '合并推送',
+          danger: replace,
+        });
+        if (!ok) return;
+        paintNote(lanState, `正在推送给「${peerLabel}」…`, 'pending');
+        try {
+          const size = await api.lanSyncPush(
+            peer.address,
+            peer.port,
+            peer.token,
+            JSON.stringify({ ...outgoing, applyMode: pushMode })
+          );
+          setSetting('sync.lastSyncAt', Date.now());
+          paintNote(lanState, `已推送，对端收到 ${formatBytes(size?.bytes)}`, 'success');
+        } catch (error) {
+          paintNote(lanState, `推送失败：${failureReason(error)}`, 'error');
+        }
+      });
+      lanPeers.appendChild(row);
+    }
+  };
+
+  // 本机地址要在「一个设备都没发现」时也显示——那正是对方需要手填地址的场景。
+  const renderSelf = (status) => {
+    if (!status?.running) {
+      lanSelf.innerHTML = '';
+      return;
+    }
+    const addresses = status.addresses?.length
+      ? status.addresses.map((ip) => `${ip}:${status.http_port}`).join(' 或 ')
+      : '（没拿到局域网地址）';
+    lanSelf.innerHTML = `<div class="lan-self-line">${icon('wifi', 14)} 本机：${escapeHtml(
+      status.device?.name || '未知设备'
+    )} · ${escapeHtml(addresses)}</div>`;
+  };
+
+  const tick = async () => {
+    if (!alive()) return;
+    try {
+      const status = await api.lanSyncStatus();
+      if (!alive()) return;
+      if (!status) {
+        lanSelf.innerHTML = '';
+        lanPeers.innerHTML = `<div class="lan-empty">浏览器预览模式没有局域网服务，请在应用内使用。</div>`;
+        return;
+      }
+      if (!status.running) {
+        lanPeers.innerHTML = `<div class="lan-empty">${
+          status.error ? escapeHtml(status.error) : '同步服务未启动'
+        }</div>`;
+        lanSelf.innerHTML = '';
+        return;
+      }
+      // 设备清单与自身地址每 2 秒刷新；本机数据只在推送时打包，不再周期性交给后端。
+      localProtocol = Number(status.device?.protocol) || 1;
+      const peers = (await api.lanSyncPeers()) || [];
+      if (!alive()) return;
+      renderSelf(status);
+      renderPeers(peers);
+      if (busy) return;
+      const inbox = (await api.lanSyncInbox()) || [];
+      if (!alive() || !inbox.length) return;
+      busy = true;
+      const item = inbox[inbox.length - 1];
+      // 先解包：解析失败要在这里就露出来，别卡在 busy=true 上让轮询再也不继续。
+      let incoming;
+      try {
+        incoming = JSON.parse(item.payload);
+      } catch {
+        busy = false;
+        paintNote(lanState, '收到的配置包内容不是 JSON，已丢弃', 'error');
+        return;
+      }
+      // 对端推送时选了哪种形式，包里的 applyMode 说了算；旧版本没有这个字段按合并处理。
+      const mode = incoming.applyMode === 'replace' ? 'replace' : 'merge';
+      const ok = await confirmDialog({
+        title: mode === 'replace' ? '收到覆盖包' : '收到合并包',
+        text: `「${item.from || item.address}」推来一份配置（${formatBytes(item.bytes)}）：${describeBundleContents(
+          incoming
+        )}。${
+          mode === 'replace'
+            ? '对方选择的是覆盖：本机的同类列表会被整份替换。'
+            : '对方选择的是合并：同类列表取并集。'
+        }设置、外观与登录信息按对方覆盖。`,
+        okLabel: '应用',
+        danger: true,
+      });
+      busy = false;
+      if (!alive() || !ok) {
+        if (alive()) paintNote(lanState, '已忽略这次收到的配置');
+        return;
+      }
+      try {
+        const summary = await applyImport(incoming, mode);
+        if (!alive()) return;
+        setSetting('sync.lastSyncAt', Date.now());
+        paintNote(lanState, `已应用对端配置：${describeImport(summary)}，正在重新载入…`, 'success');
+        setTimeout(() => location.reload(), 900);
+      } catch (error) {
+        paintNote(lanState, `应用失败：${failureReason(error)}`, 'error');
+      }
+    } catch (error) {
+      if (!alive()) return;
+      lanPeers.innerHTML = `<div class="lan-empty">${escapeHtml(failureReason(error))}</div>`;
+    }
+  };
+
+  lan.querySelector('#lan-connect').addEventListener('click', async () => {
+    const raw = lan.querySelector('#lan-address').value.trim();
+    if (!raw) return;
+    const [address, portText] = raw.replace(/^https?:\/\//, '').split(':');
+    const port = Number(portText) || 23244;
+    paintNote(lanState, `正在连接 ${address}:${port}…`, 'pending');
+    try {
+      const peer = await api.lanSyncProbe(address, port);
+      if (!peer) throw new Error('浏览器演示模式没有局域网服务');
+      if (!peer.token) throw new Error('对方版本过旧，没有配对令牌，请两边都升级');
+      // 逐个累积：连着连过几台设备时，广播发现不到的那几台都要留在列表里。
+      manualPeers = [
+        ...manualPeers.filter((item) => item.address !== peer.address || item.port !== peer.port),
+        peer,
+      ];
+      await tick();
+      const protocol = Number(peer.protocol) || 1;
+      paintNote(
+        lanState,
+        protocol === localProtocol
+          ? `已找到「${peer.name || address}」，可以在它下面推送配置`
+          : `「${peer.name || address}」的同步协议是 ${protocol}，本机是 ${localProtocol}，请把两台设备升级到同一版本`,
+        protocol === localProtocol ? 'success' : 'error'
+      );
+    } catch (error) {
+      paintNote(lanState, `连接失败：${failureReason(error)}`, 'error');
+    }
+  });
+
+  // 启动服务（已在跑就只返回状态），然后开始轮询。离页即停服务与定时器。
+  (async () => {
+    // 已命名的设备先告诉后端，广播与「本机」那一行才会用这个名字。
+    const deviceName = localDeviceName();
+    if (deviceName) await api.lanSyncSetName(deviceName).catch(() => {});
+    await api.lanSyncStart().catch((error) => {
+      if (alive()) paintNote(lanState, `局域网服务启动失败：${failureReason(error)}`, 'error');
+    });
+    if (!alive()) return;
+    await tick();
+    if (!alive()) return;
+    pollTimer = setInterval(tick, 2000);
+  })();
+}
