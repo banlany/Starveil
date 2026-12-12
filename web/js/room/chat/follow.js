@@ -1,0 +1,97 @@
+// 聊天区的关注页签与全屏关注列表弹窗。
+import { PLATFORM_META, icon } from '../../ui/icons.js';
+import { followStatusOf, loadFollow } from '../../data/store/index.js';
+import { followSorter } from '../../cards/follow-sort.js';
+import { refreshFollowStatus } from '../../cards/follow-refresh.js';
+import { avatarHtml, bindImageFallback, btn, escapeHtml, openModal, toast } from '../../ui/components.js';
+
+export function registerChatFollow(S) {
+  // 关注列表的排序函数；观看统计跟着这一份缓存。
+  const sortFollows = followSorter();
+  /// 刷新关注直播状态。target 是列表容器；弹窗里的列表用它自己的重画函数。
+  async function refreshRoomFollowStatus(target = S.chatPane, repaint) {
+    if (S.session.followRefreshing || !loadFollow().length) return;
+    S.session.followRefreshing = true;
+    const button = target.querySelector('#chat-follow-refresh');
+    button?.classList.add('is-loading');
+    try {
+      await refreshFollowStatus();
+    } catch (error) {
+      toast(`刷新失败：${error}`, 'error');
+      return;
+    } finally {
+      S.session.followRefreshing = false;
+      button?.classList.remove('is-loading');
+    }
+    // 聊天区的列表跟着页签走；弹窗里的只在还开着时重画。
+    if (target === S.chatPane) {
+      if (S.session.tab === 'follow') S.renderChatTab();
+    } else if (target.isConnected) {
+      repaint?.();
+    }
+    toast('关注直播状态已刷新', 'success');
+  }
+  /// 关注列表：只列确认在直播的关注，排序与关注页一致。
+  /// options.onPick 用于弹窗里点卡片：先关弹窗再进房间。
+  function renderChatFollow(target = S.chatPane, options = {}) {
+    const paint = () => {
+      target.replaceChildren();
+      const all = loadFollow();
+      const follows = sortFollows(all.filter((item) => followStatusOf(item) === 'live'));
+      const toolbar = document.createElement('div');
+      toolbar.className = 'chat-follow-toolbar';
+      toolbar.innerHTML = `<span>${follows.length} 位正在直播</span>${btn({ label: '刷新状态', small: true, nav: true, icon: 'refresh', iconSize: 13, id: 'chat-follow-refresh' })}`;
+      toolbar.querySelector('#chat-follow-refresh').addEventListener('click', () => refreshRoomFollowStatus(target, paint));
+      target.appendChild(toolbar);
+      if (!follows.length) {
+        const text = !all.length
+          ? '你还没有关注其他主播'
+          : all.some((item) => followStatusOf(item) === 'unknown')
+            ? '关注的主播状态还没确认，点「刷新状态」获取'
+            : '关注的主播都还没开播';
+        target.appendChild(S.placeholder(text, 'follow'));
+        return;
+      }
+      const grid = document.createElement('div');
+      grid.className = 'chat-follow-grid';
+      for (const item of follows) {
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = 'chat-follow-card';
+        card.innerHTML = `
+          ${avatarHtml(item.user_name, item.avatar || item.cover, 38)}
+          <span class="chat-follow-info">
+            <b title="${escapeHtml(item.user_name || '未知主播')}">${escapeHtml(item.user_name || '未知主播')}</b>
+            <small><i class="chat-follow-dot live"></i>${escapeHtml(PLATFORM_META[item.platform]?.short || item.platform)}</small>
+          </span>`;
+        card.addEventListener('click', () => {
+          if (options.onPick) options.onPick(item);
+          else S.ctx.openRoom(item.platform, item.room_id);
+        });
+        grid.appendChild(card);
+      }
+      target.appendChild(grid);
+      bindImageFallback(grid);
+    };
+    paint();
+  }
+  /// 顶栏关注按钮：非全屏切到聊天区的关注页签，全屏用弹窗居中显示。
+  function openFollowList() {
+    if (S.isPlayerFullscreen()) {
+      const body = document.createElement('div');
+      body.className = 'room-follow-modal';
+      const modal = openModal({ title: '关注列表', subtitle: '正在直播', width: 460, body });
+      renderChatFollow(body, {
+        onPick: (item) => {
+          modal.close();
+          S.ctx.openRoom(item.platform, item.room_id);
+        },
+      });
+      return;
+    }
+    S.setChatCollapsed(false);
+    S.setChatTab('follow');
+  }
+
+  Object.assign(S, { refreshRoomFollowStatus, renderChatFollow, openFollowList });
+}

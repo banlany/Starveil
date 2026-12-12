@@ -1,0 +1,266 @@
+// 聊天区的四个页签：绘制、翻页滑动与回到底部。
+import { icon } from '../../ui/icons.js';
+import { avatarHtml, bindImageFallback, escapeHtml } from '../../ui/components.js';
+import { segGroup } from '../../ui/controls/index.js';
+import { currentMotion, motionDelay } from '../../core/motion.js';
+
+export function registerChatView(S) {
+  /// 翻页预览用的聊天快照：只画末尾一屏，不改主层、窗口状态与滚动位置。
+  /// 聊天页签之外时聊天行的 DOM 已经被别的页签覆盖，滑过去要自己造这段。
+  function buildChatSnapshot(target) {
+    if (!S.session.messages.length) {
+      target.replaceChildren(S.placeholder(S.chatPlaceholderText(), 'danmaku'));
+      return;
+    }
+    const viewport = S.chatList.clientHeight || 480;
+    let start = S.session.messages.length;
+    let filled = 0;
+    while (start > 0 && filled < viewport) {
+      start -= 1;
+      filled += S.rowHeightAt(start);
+    }
+    target.classList.add('chat-pane-snapshot');
+    target.replaceChildren(
+      ...S.session.messages.slice(start).map((message) => S.buildChatLine(message))
+    );
+  }
+  /// options.scroll 为 false 时只画内容、不动滚动，供横滑时预渲染相邻页签。
+  function renderChatTab(target = S.chatPane, tab = S.session.tab, options = {}) {
+    // 记录滚动位置，重渲染后还原。
+    const keepScroll = S.chatList.scrollTop;
+    // 只有重画当前层才作废攒着的聊天行；横滑时预渲染邻页不影响正在显示的聊天。
+    if (options.scroll !== false) {
+      S.cancelChatFlush();
+      // 换标签页或重画时先收起悬浮按钮，聊天页画完再按位置决定显隐。
+      S.chatToBottom.classList.remove('is-shown');
+    }
+    // 从这里开始整表重画；聊天页签只重画窗口，SC / 关注 / 设置都是短列表。
+    target.innerHTML = '';
+    if (tab === 'chat') {
+      if (target !== S.chatPane) {
+        if (S.session.tab === 'chat') {
+          // 当前就是聊天页：抄一份当前窗口，滑过去时内容与原来一致。
+          target.replaceChildren(...[...S.chatPane.childNodes].map((node) => node.cloneNode(true)));
+        } else {
+          buildChatSnapshot(target);
+        }
+      } else if (!S.session.messages.length) {
+        S.resetChatWindow();
+        target.appendChild(S.placeholder(S.chatPlaceholderText(), 'danmaku'));
+      } else {
+        // 窗口自己负责定位与底部按钮，不必再走下面的滚动收尾。
+        S.paintChatWindow({ bottom: true });
+        return;
+      }
+    } else if (tab === 'sc') {
+      // 一次只渲染一个 SC 列表。
+      const nav = document.createElement('div');
+      nav.className = 'sc-view-nav';
+      nav.appendChild(
+        segGroup({
+          small: true,
+          label: 'SC 视图',
+          active: S.session.scView,
+          items: [
+            { value: 'active', label: '正在显示', count: S.session.scMessages.length },
+            { value: 'history', label: '历史', count: S.session.scHistory.length },
+          ],
+          onPick: (view) => {
+            S.session.scView = view;
+            renderChatTab();
+          },
+        })
+      );
+      target.appendChild(nav);
+
+      if (S.session.scView === 'history') {
+        if (!S.session.scHistory.length) {
+          target.appendChild(S.placeholder('还没有归档的 SC', 'history'));
+        } else {
+          for (const message of S.session.scHistory) {
+            const row = document.createElement('div');
+            row.className = 'sc-history-item';
+            const ended = new Date(message.endedAt);
+            const clock = `${String(ended.getHours()).padStart(2, '0')}:${String(ended.getMinutes()).padStart(2, '0')}`;
+            row.innerHTML = `
+            <span class="sc-history-time" title="${message.reason === 'manual' ? '手动结束' : '到期自动结束'}">${clock}</span>
+            <span class="sc-history-main">
+              <b>${escapeHtml(message.user || 'B 站用户')}</b>
+              <em>¥${Number(message.sc?.price) || 0}</em>
+              <span class="sc-history-text">${escapeHtml(message.text)}</span>
+            </span>`;
+            target.appendChild(row);
+          }
+        }
+      } else if (!S.session.scMessages.length) {
+        target.appendChild(S.placeholder('当前没有正在显示的 SC', 'spark'));
+      } else {
+        for (const message of S.session.scMessages.slice().reverse()) {
+          const card = document.createElement('div');
+          card.className = 'sc-card';
+          card.dataset.end = String(message.sc.end_time ?? '');
+          const { top, bottom } = S.scTierColors(message.sc);
+          card.style.backgroundColor = top;
+          card.innerHTML = `
+          <div class="sc-card-head">
+            ${avatarHtml(message.user, message.sc.avatar, 32)}
+            <b>${escapeHtml(message.user || 'B 站用户')}</b>
+            <span class="sc-price">¥${Number(message.sc.price) || 0}</span>
+            <button class="sc-card-close" title="结束这条 SC">${icon('close', 13)}</button>
+          </div>
+          <div class="sc-card-text">${escapeHtml(message.text)}</div>`;
+          card.querySelector('.sc-card-text').style.backgroundColor = bottom;
+          card.querySelector('.sc-card-close').addEventListener('click', () => S.removeScMessage(message, 'manual'));
+          target.appendChild(card);
+        }
+        bindImageFallback(target);
+      }
+    } else if (tab === 'follow') {
+      S.renderChatFollow(target);
+    } else if (tab === 'settings') {
+      S.renderChatSettings(target);
+    }
+    if (options.scroll === false) return;
+    // 聊天停在最新一条，设置从头开始，SC 与关注保持原来的滚动位置。
+    if (tab === 'chat') S.chatList.scrollTop = S.chatList.scrollHeight;
+    else if (tab === 'settings') S.chatList.scrollTop = 0;
+    else S.chatList.scrollTop = keepScroll;
+    S.updateChatToBottom();
+  }
+  function chatGapToBottom() {
+    return S.chatList.scrollHeight - S.chatList.scrollTop - S.chatList.clientHeight;
+  }
+  function updateChatToBottom() {
+    // 只有「聊天」标签页有底部可言，SC / 关注 / 设置页不显示这个按钮。
+    const show = S.session.tab === 'chat' && chatGapToBottom() > S.CHAT_BUTTON_GAP;
+    S.chatToBottom.classList.toggle('is-shown', show);
+  }
+  function scrollChatToBottom() {
+    S.chatStick = true;
+    // 窗口没覆盖到末尾时直接重画到最新位置，滚过去只会停在未渲染的空区。
+    if (S.windowEnd < S.session.messages.length) {
+      S.paintChatWindow({ bottom: true });
+      return;
+    }
+    S.chatList.scrollTop = S.chatList.scrollHeight;
+    S.updateChatToBottom();
+  }
+  function chatDirection(tab) {
+    const from = S.CHAT_TABS.indexOf(S.session.tab);
+    const to = S.CHAT_TABS.indexOf(tab);
+    if (from < 0 || to < 0 || from === to) return '';
+    return to > from ? 'left' : 'right';
+  }
+  function neighbourChatTab(direction) {
+    const index = S.CHAT_TABS.indexOf(S.session.tab);
+    if (index < 0) return '';
+    return S.CHAT_TABS[index + (direction === 'left' ? 1 : -1)] || '';
+  }
+  function chatSlideApply(dx, ms) {
+    const { peek, width, sign } = S.chatSlide;
+    const transition = ms ? `transform ${ms}ms var(--ease)` : 'none';
+    S.chatPane.style.transition = transition;
+    peek.style.transition = transition;
+    S.chatPane.style.transform = `translateX(${dx}px)`;
+    // 预览层贴在当前层的外侧：左划从右边进来，右划从左边。
+    peek.style.transform = `translateX(${sign * width + dx}px)`;
+  }
+  function chatSlideRelease() {
+    const { peek } = S.chatSlide;
+    // 先锁住过渡再复位，主层不要从上一格滑回来。
+    S.chatPane.style.transition = 'none';
+    S.chatPane.style.transform = '';
+    peek.remove();
+    void S.chatPane.offsetWidth;
+    S.chatPane.style.transition = '';
+    S.chatPane.style.willChange = '';
+    S.chatSlide = null;
+  }
+  function chatSlideBegin(tab, direction) {
+    if (S.chatSlide) return false;
+    const width = S.chatList.clientWidth;
+    if (!width) return false;
+    const peek = document.createElement('div');
+    peek.className = 'chat-peek';
+    peek.style.height = `${S.chatList.clientHeight}px`;
+    peek.style.top = `${S.chatList.scrollTop}px`;
+    const inner = document.createElement('div');
+    inner.className = 'chat-pane';
+    peek.appendChild(inner);
+    renderChatTab(inner, tab, { scroll: false });
+    S.chatList.appendChild(peek);
+    S.chatPane.style.willChange = 'transform';
+    S.chatSlide = { peek, inner, tab, width, sign: direction === 'left' ? 1 : -1 };
+    chatSlideApply(0, 0);
+    S.chatNav?.slide(0, chatTabElement(S.session.tab), chatTabElement(tab), 0);
+    return true;
+  }
+  function chatSlideMove(dx) {
+    if (!S.chatSlide) return;
+    const { width, tab } = S.chatSlide;
+    const clamped = Math.abs(dx) <= width ? dx : Math.sign(dx) * (width + (Math.abs(dx) - width) * 0.35);
+    S.chatSlide.peek.style.top = `${S.chatList.scrollTop}px`;
+    chatSlideApply(clamped, 0);
+    // 下划线与顶栏一致，跟着手势走；夹在 0–1 之间。
+    S.chatNav?.slide(Math.min(1, Math.abs(dx) / width), chatTabElement(S.session.tab), chatTabElement(tab), 0);
+  }
+  function chatSlideSettle(commit) {
+    if (!S.chatSlide) return;
+    const { sign, width, inner, tab } = S.chatSlide;
+    const ms = motionDelay(S.CHAT_SETTLE_MS);
+    chatSlideApply(commit ? -sign * width : 0, ms);
+    S.chatNav?.slide(commit ? 1 : 0, chatTabElement(S.session.tab), chatTabElement(tab), ms);
+    S.chatNav?.stop();
+    const done = () => {
+      if (!S.chatSlide) return;
+      if (!commit) {
+        chatSlideRelease();
+        syncChatTabUnderline();
+        return;
+      }
+      // 先把目标页签的内容画进主层，再撤预览层：否则主层先复位，
+      // 会露出上一页一帧再换成新页。
+      applyChatTab(tab);
+      if (tab === 'chat') {
+        S.paintChatWindow({ bottom: true });
+      } else {
+        // 内容已经在预览层里画好，直接搬进来，不重画也不会闪。
+        S.chatPane.replaceChildren(...inner.childNodes);
+      }
+      S.chatList.scrollTop = tab === 'chat' ? S.chatList.scrollHeight : 0;
+      S.updateChatToBottom();
+      chatSlideRelease();
+    };
+    if (ms) setTimeout(done, ms);
+    else done();
+  }
+  /// options.slide：点标签时走一次滑动；横滑手势自己开层。
+  function applyChatTab(tab) {
+    S.session.tab = tab;
+    for (const button of S.page.querySelectorAll('.chat-tabs .nav-tab')) {
+      button.classList.toggle('active', button.dataset.tab === tab);
+    }
+    syncChatTabUnderline();
+    S.updateComposer();
+  }
+  function setChatTab(tab, options = {}) {
+    if (tab === S.session.tab) return;
+    const direction = chatDirection(tab);
+    if (options.slide && direction && currentMotion() !== 'off' && chatSlideBegin(tab, direction)) {
+      // 先让起始位移落一帧，过渡才有起点。
+      requestAnimationFrame(() => chatSlideSettle(true));
+      return;
+    }
+    applyChatTab(tab);
+    renderChatTab(S.chatPane, tab);
+  }
+  function syncChatTabUnderline() {
+    S.chatNav?.refresh();
+  }
+
+  function chatTabElement(tab) {
+    return S.page.querySelector(`.chat-tabs .nav-tab[data-tab="${tab}"]`);
+  }
+
+  Object.assign(S, { renderChatTab, chatGapToBottom, updateChatToBottom, scrollChatToBottom, chatDirection, neighbourChatTab, chatSlideApply, chatSlideRelease, chatSlideBegin, chatSlideMove, chatSlideSettle, applyChatTab, setChatTab, syncChatTabUnderline });
+}
