@@ -16,7 +16,7 @@ import {
   toggleTheme,
 } from './data/store/index.js';
 import { btn, dismissOverlays, escapeHtml, openModal, toast } from './ui/components.js';
-import { createNavUnderline } from './ui/controls.js';
+import { createNavUnderline } from './ui/controls/index.js';
 import { DETAIL_TITLES, SECTION_PARENT, webdavUrl } from './pages/settings/shared.js';
 import { renderHome } from './pages/home.js';
 import { renderCategory } from './pages/category.js';

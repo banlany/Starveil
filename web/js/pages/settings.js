@@ -57,7 +57,7 @@ import {
   toast,
 } from './settings/shared.js';
 import { SCALE_MODES, objectFitFor } from '../room/config.js';
-import { stepper } from '../ui/controls.js';
+import { stepper } from '../ui/controls/index.js';
 import { blockKeywordsOf, openBlockKeywordsDialog } from '../ui/block-keywords.js';
 import { paintHistory } from './settings/history.js';
 import { paintBlocked } from './settings/blocked.js';

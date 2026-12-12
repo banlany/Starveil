@@ -8,7 +8,7 @@ import { followStatusOf, loadFollow, saveSettings, state } from '../data/store/i
 import { followSorter } from '../cards/follow-sort.js';
 import { refreshFollowStatus } from '../cards/follow-refresh.js';
 import { avatarHtml, bindImageFallback, btn, confirmDialog, escapeHtml, openMenu, openModal, toast } from '../ui/components.js';
-import { segGroup, createNavUnderline } from '../ui/controls.js';
+import { segGroup, createNavUnderline } from '../ui/controls/index.js';
 import { currentMotion, motionDelay } from '../core/motion.js';
 import { presetChoices, fixedChoices } from './format.js';
 import { blockKeywordsOf, openBlockKeywordsDialog } from '../ui/block-keywords.js';

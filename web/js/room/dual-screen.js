@@ -1,7 +1,7 @@
 // 同屏双路：面板、小窗与布局。
 
 import { PLATFORM_META } from '../ui/icons.js';
-import { stepper } from '../ui/controls.js';
+import { stepper } from '../ui/controls/index.js';
 import { state } from '../data/store/index.js';
 import { btn, escapeHtml, openModal, toast } from '../ui/components.js';
 

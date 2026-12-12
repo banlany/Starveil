@@ -26,7 +26,7 @@ import {
 } from '../pages/settings/shared.js';
 import { loadBlocked } from '../cards/blocked.js';
 import { DEVICE_NAME_LIMIT, localDeviceName, setLocalDeviceName } from '../data/device.js';
-import { segGroup } from '../ui/controls.js';
+import { segGroup } from '../ui/controls/index.js';
 
 const NOTE_TONE = {
   error: { cls: ' error', icon: 'info' },

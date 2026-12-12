@@ -20,7 +20,7 @@ import { isFollowRefreshing, refreshFollowStatus as pullFollowStatus } from '../
 import { followSorter } from '../cards/follow-sort.js';
 import { IS_MOBILE } from '../core/platform.js';
 import { avatarHtml, bindImageFallback, confirmDialog, emptyState, escapeHtml, loadMore, openMenu, openModal, promptDialog, saveJsonFile, toast } from '../ui/components.js';
-import { filterPanel, segGroup } from '../ui/controls.js';
+import { filterPanel, segGroup } from '../ui/controls/index.js';
 import { dismissVeil, skeletonFollow, veil } from '../ui/skeleton.js';
 
 /// 自动刷新防循环标记：仅本页触发的重建跳过自动刷新。
