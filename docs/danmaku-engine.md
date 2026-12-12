@@ -79,7 +79,7 @@
 
 ## 4. 配置
 
-`config.js` 的 `FALLBACK_CONFIG` 是引擎默认值；`store.js` 的 `DEFAULTS.danmaku` 是持久化默认值。
+`config.js` 的 `FALLBACK_CONFIG` 是引擎默认值；`data/store/settings.js` 的 `DEFAULT_SETTINGS.danmaku` 是持久化默认值。
 `DANMAKU_PRESETS` / `FPS_OPTIONS` / `PERF_OPTIONS` / `RENDERER_OPTIONS` 由设置页、直播间设置面板
 与引擎共用。
 

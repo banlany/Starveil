@@ -376,6 +376,7 @@
 | 外壳结构与顶栏 | `web/index.html`、`web/js/app.js`、`web/css/styles.css` |
 | 页面路由与切换 | `web/js/app.js`（`PAGES`） |
 | 页面释放与缓存 | `web/js/app/pager.js` |
+| 设置、外观、关注、观看记录、统计、搜索历史 | `web/js/data/store/`（`settings.js` / `theme.js` / `follow.js` / `history.js` / `stats.js` / `search.js`，`index.js` 聚合） |
 | 分页直播列表（首页 / 分区） | `web/js/cards/room-feed.js`（`createRoomFeed()`） |
 | 防抖 | `web/js/core/debounce.js`（`debounce()`，带 `cancel()` / `flush()`） |
 | 卡片、弹窗、提示、空态、菜单 | `web/js/ui/components.js` |

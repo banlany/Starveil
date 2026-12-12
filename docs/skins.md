@@ -625,7 +625,7 @@ appearance.accents[皮肤 id] ──> resolveAccentValue() ──> accentForMode
 实心图形显式写 `fill="currentColor" stroke="none"`。写错图标名会静默退回基础图形，
 `check-skin` 会核对每个键。窗口按钮（最小化 / 最大化 / 关闭）不进覆盖表，保持系统通用符号。
 
-合并顺序：**基础 `PATHS` → 皮肤 / 皮肤包 `icons` → 用户**。`store.js::loadSkinIcons()`
+合并顺序：**基础 `PATHS` → 皮肤 / 皮肤包 `icons` → 用户**。`data/store/theme.js::loadSkinIcons()`
 在首屏之前与切皮肤时加载，侧栏、标题栏这些不随页面重渲染的外壳靠就地重画跟上。
 
 ---
