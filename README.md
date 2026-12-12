@@ -188,13 +188,21 @@ Starveil/
 │  │                        account / sync、room-stage / room-chat / room-panel、mobile
 │  ├─ skins/                base.css 派生层、motion.css、<id>/skin.css
 │  ├─ js/
-│  │  ├─ app.js             路由与页面外壳
-│  │  ├─ page-cache.js      页面释放与缓存：资源页按内存等级保留，其余离开即释放
-│  │  ├─ api / store / blocked / ui / icons / motion / tooltip / titlebar / log.js
-│  │  ├─ pages/             一级页面；pages/settings/ 拆分设置分区
+│  │  ├─ app.js             装配外壳与路由，启动任务
+│  │  ├─ app/               路由（entries / router）、外壳（chrome）、页面缓存（pager）、
+│  │  │                     页面动作（handlers）、窗口、快捷键、下拉刷新、免责声明
+│  │  ├─ core/              debounce / motion / log / platform
+│  │  ├─ data/              api、store（设置 / 外观 / 关注 / 记录 / 统计 / 搜索 / 账号）、
+│  │  │                     image-cache、device、抖音签名与表情
+│  │  ├─ ui/                components、icons、controls（导航 / 分段 / 筛选 / 步进）、
+│  │  │                     skeleton、tooltip、font-picker、titlebar、page-slide、swipe
+│  │  ├─ cards/             room-feed、follow-sort、follow-refresh、blocked、favorites
+│  │  ├─ player/            双播放器与缓冲
+│  │  ├─ pages/             一级页面；pages/settings/ 拆分行构建、分区配置与各分区页
 │  │  ├─ room/              直播间按域拆分：frame / playback / chat-core / chat-window /
-│  │  │                     chat-tabs / menus / layout / sc / danmaku / danmaku-source /
-│  │  │                     dual-panel / delay / room-info / controls / boot / config / format
+│  │  │                     chat-tabs / chat/（占位 / 关注 / 面板 / 发送框 / 页签视图）/
+│  │  │                     menus / layout / sc / danmaku / danmaku-source /
+│  │  │                     dual-screen / delay / room-info / controls / boot / config / format
 │  │  ├─ danmaku/           自研弹幕引擎：调度、位图、2D / WebGPU 后端、Worker
 │  │  ├─ theme/             皮肤注册、皮肤包、覆盖项、皮肤图标
 │  │  └─ sync/              同步包结构与「数据同步」页

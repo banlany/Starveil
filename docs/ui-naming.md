@@ -78,7 +78,7 @@
 | Search Screen | 搜索页 | `search` | 2 | `web/js/pages/search.js` |
 | Room Screen | 直播间 | `room` | 3 | `web/js/room/mount.js` |
 
-层级地址由 `web/js/app/pager.js` 保存标题，`app.js` 维护，显示在「其他设置 → 内存管理」的「当前路径」。
+层级地址由 `web/js/app/pager.js` 保存标题，`web/js/app/router.js` 维护，显示在「其他设置 → 内存管理」的「当前路径」。
 
 > 「分区直播」指某个二级分类下的直播间列表，不是「视频流」。历史文档里出现过的「分区视频流」一律按这个改。
 
@@ -217,7 +217,7 @@
 | Room Info Dialog | 房间信息弹窗 | `menus.js` `showRoomInfo` | 信息表 |
 | Playback Stats Dialog | 播放统计弹窗 | `menus.js` `showPlaybackStats` | 每秒刷新 |
 | Danmaku Perf Float | 弹幕性能浮层 | `.perf-float` | 可拖动、可关闭，不遮遮罩层 |
-| Disclaimer Dialog | 免责声明弹窗 | `app.js` | 首次启动，一次性 |
+| Disclaimer Dialog | 免责声明弹窗 | `web/js/app/disclaimer.js` | 首次启动，一次性 |
 | Color Picker Dialog | 自定义主题色 | `settings.js` `自定义主题色` | 外观分区内 |
 
 **层级规则**：Modal 之上再开 Menu 时，Menu 挂进最上层 Modal（`menuRoot()`），否则会被遮罩压住。
@@ -287,8 +287,8 @@
 | Chat Expand | 展开聊天区 | `#chat-expand`（收起后的浮起按钮） |
 | SC Pane | SC 面板 | `.sc-history-*`、`.sc-card-*`；有「进行中 / 历史」两视图 |
 | SC Card | SC 卡片 | `.sc-card-head` / `.sc-price` / `.sc-card-text` |
-| Follow Info Pane | 关注信息面板 | `chat-tabs.js` 的关注 tab |
-| Room Settings Pane | 房间设置面板 | `chat-tabs.js` 的设置 tab；分组与行结构同设置页 |
+| Follow Info Pane | 关注信息面板 | `web/js/room/chat/follow.js` |
+| Room Settings Pane | 房间设置面板 | `web/js/room/chat/panel.js`；分组与行结构同设置页 |
 | Setting Row | 设置行 | `.setting-row`：左侧标题与说明，右侧开关或下拉；面板内沿用同一套 |
 | Row Description | 行说明 | `.setting-desc`：标题下方的小字 |
 
@@ -373,15 +373,15 @@
 
 | 想改什么 | 去哪 |
 | --- | --- |
-| 外壳结构与顶栏 | `web/index.html`、`web/js/app.js`、`web/css/styles.css` |
-| 页面路由与切换 | `web/js/app.js`（`PAGES`） |
+| 外壳结构与顶栏 | `web/index.html`、`web/js/app/chrome.js`、`web/css/styles.css` |
+| 页面路由与切换 | `web/js/app/entries.js`（`PAGES`）、`web/js/app/router.js` |
 | 页面释放与缓存 | `web/js/app/pager.js` |
 | 设置、外观、关注、观看记录、统计、搜索历史 | `web/js/data/store/`（`settings.js` / `theme.js` / `follow.js` / `history.js` / `stats.js` / `search.js`，`index.js` 聚合） |
 | 分页直播列表（首页 / 分区） | `web/js/cards/room-feed.js`（`createRoomFeed()`） |
 | 防抖 | `web/js/core/debounce.js`（`debounce()`，带 `cancel()` / `flush()`） |
 | 卡片、弹窗、提示、空态、菜单 | `web/js/ui/components.js` |
 | 屏蔽名单读写 | `web/js/cards/blocked.js` |
-| 设置页骨架与分组 | `web/js/pages/settings.js`、`web/js/pages/settings/shared.js` |
+| 设置页版式与分组 | `web/js/pages/settings.js`（列表 / 两栏 / 单栏）、`web/js/pages/settings/sections.js`（分区行配置）、`web/js/pages/settings/rows.js`（行控件） |
 | 开关行 / 单选组 / 动作行 | `web/js/pages/settings/shared.js`（`switchRow()` / `radioGroup()` / `radioRow()` / `actionRow()`） |
 | 同步包与同步页 | `web/js/sync/bundle.js`、`web/js/sync/ui.js` |
 | 直播间骨架 | `web/js/room/frame.js` |
