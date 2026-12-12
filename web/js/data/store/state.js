@@ -46,3 +46,10 @@ export function categorySlot(platform = state.platform) {
   }
   return state.categories[platform];
 }
+
+/// 清掉搜索页的临时结果：切平台与释放搜索页时都调它。
+export function resetSearchState() {
+  state.search.results = [];
+  state.search.keyword = '';
+}
+
