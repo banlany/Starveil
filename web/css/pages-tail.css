@@ -21,9 +21,11 @@
   cursor: pointer;
 }
 
-.select-btn:hover {
-  color: var(--fg);
-  background: var(--surface-2);
+@media (hover: hover) {
+  .select-btn:hover {
+    color: var(--fg);
+    background: var(--surface-2);
+  }
 }
 
 .select-btn.small {
@@ -124,9 +126,11 @@ input[type="range"].override-slider::-webkit-slider-thumb {
   color: var(--muted);
 }
 
-.override-reset:hover {
-  background: var(--wash-2);
-  color: var(--fg);
+@media (hover: hover) {
+  .override-reset:hover {
+    background: var(--wash-2);
+    color: var(--fg);
+  }
 }
 
 .override-reset[hidden] {

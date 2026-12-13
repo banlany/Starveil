@@ -48,9 +48,11 @@
   flex: none;
 }
 
-.search-back:hover {
-  color: var(--fg);
-  background: var(--surface-2);
+@media (hover: hover) {
+  .search-back:hover {
+    color: var(--fg);
+    background: var(--surface-2);
+  }
 }
 
 .search-type {
@@ -65,8 +67,10 @@
   border-radius: var(--radius-sm);
 }
 
-.search-type:hover {
-  background: var(--surface-2);
+@media (hover: hover) {
+  .search-type:hover {
+    background: var(--surface-2);
+  }
 }
 
 /* 全部平台时房间与主播一起搜，类型按钮隐藏（作者样式的 display:flex 会盖掉 hidden）。 */
@@ -112,9 +116,11 @@
   color: var(--muted);
 }
 
-.search-submit:hover {
-  color: var(--fg);
-  background: var(--surface-2);
+@media (hover: hover) {
+  .search-submit:hover {
+    color: var(--fg);
+    background: var(--surface-2);
+  }
 }
 
 .search-tabs {
@@ -175,9 +181,11 @@
   gap: 8px;
 }
 
-.recent-item:hover {
-  color: var(--fg);
-  background: var(--surface-2);
+@media (hover: hover) {
+  .recent-item:hover {
+    color: var(--fg);
+    background: var(--surface-2);
+  }
 }
 
 .recent-head {
@@ -224,10 +232,12 @@
   transition: background var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease);
 }
 
-.anchor-card:hover {
-  background: var(--row-hover);
-  border-color: var(--line-strong);
-  transform: translateY(-1px);
+@media (hover: hover) {
+  .anchor-card:hover {
+    background: var(--row-hover);
+    border-color: var(--line-strong);
+    transform: translateY(-1px);
+  }
 }
 
 .anchor-card .avatar {

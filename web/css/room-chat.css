@@ -32,9 +32,14 @@
   transition: background var(--dur-fast) var(--ease);
 }
 
-.chat-resizer:hover::after,
 .chat-resizer.is-dragging::after {
   background: var(--accent);
+}
+
+@media (hover: hover) {
+  .chat-resizer:hover::after {
+    background: var(--accent);
+  }
 }
 
 /* 拖动时不要选中文字，也不要触发 iframe 之外的默认行为。 */
@@ -147,9 +152,11 @@ body.is-resizing-chat .room-chat {
   color: var(--fg-subtle);
 }
 
-.chat-head-actions .icon-btn:hover {
-  color: var(--fg);
-  background: var(--wash-2);
+@media (hover: hover) {
+  .chat-head-actions .icon-btn:hover {
+    color: var(--fg);
+    background: var(--wash-2);
+  }
 }
 
 /* 关注后只让爱心变成主题色实心，不铺主题色背景。 */
@@ -158,7 +165,7 @@ body.is-resizing-chat .room-chat {
   background: transparent;
 }
 
-.sc-card {
+.superchat-card {
   /* 聊天卡片不参与压缩。 */
   flex: none;
   margin: 8px 10px;
@@ -170,7 +177,7 @@ body.is-resizing-chat .room-chat {
 }
 
 /* SC 面板的二级视图：一次只渲染「正在显示」或「历史」其中一个列表。 */
-.sc-view-nav {
+.superchat-view-nav {
   position: sticky;
   top: 0;
   z-index: 2;
@@ -180,7 +187,7 @@ body.is-resizing-chat .room-chat {
   background: var(--room-panel);
 }
 
-.sc-history-item {
+.superchat-history-item {
   display: flex;
   align-items: flex-start;
   gap: 8px;
@@ -193,14 +200,14 @@ body.is-resizing-chat .room-chat {
   line-height: 1.5;
 }
 
-.sc-history-time {
+.superchat-history-time {
   flex: none;
   width: 38px;
   color: var(--fg-subtle);
   font-variant-numeric: tabular-nums;
 }
 
-.sc-history-main {
+.superchat-history-main {
   flex: 1;
   min-width: 0;
   display: flex;
@@ -210,7 +217,7 @@ body.is-resizing-chat .room-chat {
 }
 
 /* 历史 SC 的用户名不再截断：B 站 SC 本身有字数上限，完整显示更实用。 */
-.sc-history-main b {
+.superchat-history-main b {
   flex: none;
   max-width: 100%;
   color: var(--fg-muted);
@@ -218,7 +225,7 @@ body.is-resizing-chat .room-chat {
   overflow-wrap: anywhere;
 }
 
-.sc-history-main em {
+.superchat-history-main em {
   flex: none;
   font-style: normal;
   font-weight: 700;
@@ -227,7 +234,7 @@ body.is-resizing-chat .room-chat {
 }
 
 /* 历史 SC 正文完整换行，不再单行省略。 */
-.sc-history-text {
+.superchat-history-text {
   flex: 1 1 100%;
   min-width: 0;
   white-space: normal;
@@ -235,7 +242,7 @@ body.is-resizing-chat .room-chat {
   color: var(--fg-subtle);
 }
 
-.sc-card-head {
+.superchat-card-head {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -243,13 +250,13 @@ body.is-resizing-chat .room-chat {
   padding: 9px 10px;
 }
 
-.sc-card-head .avatar {
+.superchat-card-head .avatar {
   width: 32px;
   height: 32px;
   border: 2px solid var(--on-sc-ring);
 }
 
-.sc-card-head b {
+.superchat-card-head b {
   flex: 1;
   min-width: 0;
   overflow: hidden;
@@ -258,13 +265,13 @@ body.is-resizing-chat .room-chat {
   font-size: calc(12px * var(--font-scale, 1));
 }
 
-.sc-price {
+.superchat-price {
   flex: none;
   font-size: calc(12px * var(--font-scale, 1));
   font-weight: 700;
 }
 
-.sc-card-text {
+.superchat-card-text {
   margin-top: 0;
   padding: 8px 10px 9px;
   color: var(--on-sc-strong);
@@ -274,7 +281,7 @@ body.is-resizing-chat .room-chat {
   text-shadow: 0 1px 1px var(--on-sc-shadow);
 }
 
-.sc-card-close {
+.superchat-card-close {
   width: 22px;
   height: 22px;
   margin-left: auto;
@@ -286,12 +293,14 @@ body.is-resizing-chat .room-chat {
   flex: none;
 }
 
-.sc-card-close:hover {
-  color: var(--on-sc);
-  background: var(--on-sc-hover);
+@media (hover: hover) {
+  .superchat-card-close:hover {
+    color: var(--on-sc);
+    background: var(--on-sc-hover);
+  }
 }
 
-.sc-float-layer {
+.superchat-float-layer {
   position: absolute;
   left: 16px;
   bottom: 86px;
@@ -306,11 +315,11 @@ body.is-resizing-chat .room-chat {
   overflow: hidden;
 }
 
-.sc-float-layer.hidden {
+.superchat-float-layer.hidden {
   display: none;
 }
 
-.sc-float-card {
+.superchat-float-card {
   /* 同样不能被压：层里用 max-height + overflow 裁的是超出顶部的老卡。 */
   flex: none;
   pointer-events: auto;
@@ -321,7 +330,7 @@ body.is-resizing-chat .room-chat {
   box-shadow: var(--shadow-2);
 }
 
-.sc-float-head {
+.superchat-float-head {
   display: flex;
   align-items: center;
   gap: 7px;
@@ -331,22 +340,24 @@ body.is-resizing-chat .room-chat {
   user-select: none;
 }
 
-.sc-float-head:focus-visible {
+.superchat-float-head:focus-visible {
   outline: 2px solid var(--on-sc-ring);
   outline-offset: -2px;
 }
 
-.sc-float-head:hover {
-  background: var(--on-sc-hover);
+@media (hover: hover) {
+  .superchat-float-head:hover {
+    background: var(--on-sc-hover);
+  }
 }
 
-.sc-float-head .avatar {
+.superchat-float-head .avatar {
   width: 28px;
   height: 28px;
   border: 1px solid var(--on-sc-ring);
 }
 
-.sc-float-head b {
+.superchat-float-head b {
   flex: 1;
   min-width: 0;
   overflow: hidden;
@@ -355,13 +366,13 @@ body.is-resizing-chat .room-chat {
   font-size: calc(11px * var(--font-scale, 1));
 }
 
-.sc-float-head > span {
+.superchat-float-head > span {
   flex: none;
   font-size: calc(11px * var(--font-scale, 1));
   font-weight: 700;
 }
 
-.sc-delete {
+.superchat-delete {
   width: 20px;
   height: 20px;
   flex: none;
@@ -372,12 +383,14 @@ body.is-resizing-chat .room-chat {
   color: var(--on-sc-weak);
 }
 
-.sc-delete:hover {
-  color: var(--on-sc);
-  background: var(--on-sc-hover);
+@media (hover: hover) {
+  .superchat-delete:hover {
+    color: var(--on-sc);
+    background: var(--on-sc-hover);
+  }
 }
 
-.sc-caret {
+.superchat-caret {
   flex: none;
   display: flex;
   align-items: center;
@@ -386,12 +399,12 @@ body.is-resizing-chat .room-chat {
   transition: transform calc(var(--dur-fast) * 1.3) var(--ease);
 }
 
-.sc-float-card.expanded .sc-caret {
+.superchat-float-card.expanded .superchat-caret {
   transform: rotate(180deg);
 }
 
 /* 每张卡都能点头部来回切（「浮动卡默认折叠」只决定进来时是哪种状态）。 */
-.sc-float-text {
+.superchat-float-text {
   margin-top: 0;
   padding: 6px 8px 7px;
   color: var(--on-sc-strong);
@@ -405,11 +418,11 @@ body.is-resizing-chat .room-chat {
   text-shadow: 0 1px 1px var(--on-sc-shadow);
 }
 
-.sc-float-card.expanded .sc-float-text {
+.superchat-float-card.expanded .superchat-float-text {
   display: -webkit-box;
 }
 
-.sc-tag {
+.superchat-tag {
   margin-right: 5px;
   color: var(--accent);
   font-size: calc(10px * var(--font-scale, 1));
@@ -453,9 +466,11 @@ body.is-resizing-chat .room-chat {
   transition: background var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease);
 }
 
-.chat-follow-card:hover {
-  background: var(--row-hover);
-  border-color: var(--line-strong);
+@media (hover: hover) {
+  .chat-follow-card:hover {
+    background: var(--row-hover);
+    border-color: var(--line-strong);
+  }
 }
 
 /* 全屏时的关注列表弹窗：行与网格沿用聊天区，内边距交给弹窗。 */
@@ -532,8 +547,10 @@ body.is-resizing-chat .room-chat {
   color: var(--fg-subtle);
 }
 
-.chat-tabs .nav-tab:hover {
-  color: var(--fg);
+@media (hover: hover) {
+  .chat-tabs .nav-tab:hover {
+    color: var(--fg);
+  }
 }
 
 .chat-tabs .nav-tab.active {
@@ -636,8 +653,10 @@ body.is-resizing-chat .room-chat {
   cursor: pointer;
 }
 
-.chat-status-action:hover {
-  background: var(--wash-4);
+@media (hover: hover) {
+  .chat-status-action:hover {
+    background: var(--wash-4);
+  }
 }
 
 .chat-status.is-connecting .chat-status-dot {
@@ -743,8 +762,10 @@ body.is-resizing-chat .room-chat {
   transition: opacity var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease);
 }
 
-.chat-send:hover {
-  transform: scale(1.05);
+@media (hover: hover) {
+  .chat-send:hover {
+    transform: scale(1.05);
+  }
 }
 
 .chat-composer.is-sending .chat-send {
@@ -794,9 +815,11 @@ body.is-resizing-chat .room-chat {
   transform: translateX(-50%) translateY(0);
 }
 
-.chat-to-bottom:hover {
-  color: var(--fg);
-  border-color: var(--line-strong);
+@media (hover: hover) {
+  .chat-to-bottom:hover {
+    color: var(--fg);
+    border-color: var(--line-strong);
+  }
 }
 
 .chat-to-bottom svg {
@@ -862,7 +885,7 @@ body.is-resizing-chat .room-chat {
 /* SC 内文字颜色由 room.js 按底色写入。 */
 .chat-line.sc .who,
 .chat-line.sc .text,
-.chat-line.sc .sc-tag {
+.chat-line.sc .superchat-tag {
   color: inherit;
 }
 
@@ -870,7 +893,7 @@ body.is-resizing-chat .room-chat {
   opacity: 0.66;
 }
 
-.chat-line.sc .sc-tag {
+.chat-line.sc .superchat-tag {
   opacity: 0.9;
 }
 

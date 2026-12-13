@@ -125,9 +125,11 @@
   transition: color var(--dur-fast) var(--ease), background var(--dur-fast) var(--ease);
 }
 
-.category-item:hover {
-  color: var(--fg);
-  background: var(--surface);
+@media (hover: hover) {
+  .category-item:hover {
+    color: var(--fg);
+    background: var(--surface);
+  }
 }
 
 .category-icon {
@@ -173,9 +175,11 @@
   border-radius: var(--radius-md);
 }
 
-.category-more:hover {
-  color: var(--fg);
-  background: var(--surface);
+@media (hover: hover) {
+  .category-more:hover {
+    color: var(--fg);
+    background: var(--surface);
+  }
 }
 
 /* ------------------------------------------------------------ 次级页面外壳 */
@@ -247,10 +251,12 @@
   transition: transform var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease), background var(--dur-fast) var(--ease);
 }
 
-.floating-refresh:hover {
-  color: var(--fg);
-  background: var(--surface-3);
-  transform: rotate(24deg);
+@media (hover: hover) {
+  .floating-refresh:hover {
+    color: var(--fg);
+    background: var(--surface-3);
+    transform: rotate(24deg);
+  }
 }
 
 /* ------------------------------------------------------------ 关注 */
@@ -400,9 +406,11 @@
   color: var(--muted);
 }
 
-.follow-search-go:hover {
-  color: var(--fg);
-  background: var(--surface-2);
+@media (hover: hover) {
+  .follow-search-go:hover {
+    color: var(--fg);
+    background: var(--surface-2);
+  }
 }
 
 /* 搜索条件末尾的清除图标 */
@@ -433,9 +441,11 @@
   transition: background var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease);
 }
 
-.follow-card:hover {
-  background: var(--row-hover);
-  transform: translateY(-2px);
+@media (hover: hover) {
+  .follow-card:hover {
+    background: var(--row-hover);
+    transform: translateY(-2px);
+  }
 }
 
 .follow-card .avatar {
@@ -528,16 +538,20 @@
   padding: 4px;
 }
 
-.follow-actions button:hover {
-  color: var(--fg);
+@media (hover: hover) {
+  .follow-actions button:hover {
+    color: var(--fg);
+  }
 }
 
 .follow-actions button.active {
   color: var(--accent);
 }
 
-.follow-actions .remove-btn:hover {
-  color: var(--danger);
+@media (hover: hover) {
+  .follow-actions .remove-btn:hover {
+    color: var(--danger);
+  }
 }
 
 /* 卡片模式：直播状态是名字前的一个点（文字已在模板里去掉）。
@@ -664,8 +678,10 @@
   text-align: left;
 }
 
-.tag-manager-add:hover {
-  background: var(--row-hover);
+@media (hover: hover) {
+  .tag-manager-add:hover {
+    background: var(--row-hover);
+  }
 }
 
 .tag-manager-add .ico {
@@ -681,8 +697,10 @@
   cursor: pointer;
 }
 
-.tag-manager-row:hover {
-  background: var(--row-hover);
+@media (hover: hover) {
+  .tag-manager-row:hover {
+    background: var(--row-hover);
+  }
 }
 
 .tag-manager-icon {
@@ -760,8 +778,10 @@
   cursor: pointer;
 }
 
-.tag-picker-row:hover {
-  background: var(--row-hover);
+@media (hover: hover) {
+  .tag-picker-row:hover {
+    background: var(--row-hover);
+  }
 }
 
 .tag-picker-row input {
@@ -829,8 +849,10 @@
   transition: border-color var(--dur-fast) var(--ease);
 }
 
-.fav-card:hover {
-  border-color: var(--line-strong);
+@media (hover: hover) {
+  .fav-card:hover {
+    border-color: var(--line-strong);
+  }
 }
 
 .fav-main {
@@ -896,7 +918,9 @@
   font-size: calc(11.5px * var(--font-scale, 1));
 }
 
-.fav-remove:hover {
-  color: var(--danger);
-  border-color: var(--danger);
+@media (hover: hover) {
+  .fav-remove:hover {
+    color: var(--danger);
+    border-color: var(--danger);
+  }
 }

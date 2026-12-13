@@ -146,19 +146,8 @@ html.is-mobile .rail-btn .ico {
   }
 }
 
-/* 触屏没有 hover，用 :active 给按下反馈。 */
+/* 触屏按下反馈：hover 规则只在能悬停的指针下生效，这里只补 :active。 */
 @media (hover: none) {
-  html.is-mobile .rail-btn:hover {
-    background: transparent;
-    color: var(--muted);
-  }
-
-  /* 触屏按下态；桌面规则会被 :hover 覆盖，这里单独写。 */
-  html.is-mobile .rail-btn.active:hover {
-    background: transparent;
-    color: var(--accent);
-  }
-
   html.is-mobile .rail-btn:active {
     background: color-mix(in srgb, var(--accent) 16%, transparent);
   }
@@ -166,15 +155,6 @@ html.is-mobile .rail-btn .ico {
   /* 菜单项按下去先给底色，不用等菜单关掉才知道点中了哪一行。 */
   html.is-mobile .menu-item:active {
     background: var(--surface-3);
-  }
-
-  /* 触屏无 hover，点按后保持未选中样式。 */
-  html.is-mobile .topbar .nav-tab:hover {
-    color: var(--muted);
-  }
-
-  html.is-mobile .topbar .nav-tab.active:hover {
-    color: var(--accent);
   }
 }
 

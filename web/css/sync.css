@@ -266,14 +266,16 @@
   border-color: transparent;
 }
 
-/* 鼠标悬停仍然要有反馈（上面那条规则把默认 hover 色盖掉了）。 */
-.lan-peer .btn:hover {
-  background: var(--surface-3);
-}
+@media (hover: hover) {
+  /* 鼠标悬停仍然要有反馈（上面那条规则把默认 hover 色盖掉了）。 */
+  .lan-peer .btn:hover {
+    background: var(--surface-3);
+  }
 
-.lan-peer .btn.primary:hover {
-  background: var(--accent);
-  filter: brightness(1.06);
+  .lan-peer .btn.primary:hover {
+    background: var(--accent);
+    filter: brightness(1.06);
+  }
 }
 
 /* 窄屏（手机竖屏）把按钮挪到下一行，别把设备名挤成省略号 */

@@ -224,8 +224,10 @@
   flex: none;
 }
 
-.room-topbar .back-btn:hover {
-  background: var(--media-chip-hover);
+@media (hover: hover) {
+  .room-topbar .back-btn:hover {
+    background: var(--media-chip-hover);
+  }
 }
 
 .room-heading {
@@ -309,8 +311,10 @@
   transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
 }
 
-.overlay-btn:hover {
-  background: var(--media-chip-hover);
+@media (hover: hover) {
+  .overlay-btn:hover {
+    background: var(--media-chip-hover);
+  }
 }
 
 .overlay-btn.icon-only {
@@ -371,9 +375,11 @@
   overflow: hidden;
 }
 
-.player-controls .ctrl:hover {
-  color: var(--media-fg);
-  background: var(--media-chip-hover);
+@media (hover: hover) {
+  .player-controls .ctrl:hover {
+    color: var(--media-fg);
+    background: var(--media-chip-hover);
+  }
 }
 
 .player-controls .ctrl.active {
@@ -394,9 +400,11 @@
   flex: none;
 }
 
-.player-controls .ctrl-text:hover {
-  background: var(--media-chip-hover);
-  color: var(--media-fg);
+@media (hover: hover) {
+  .player-controls .ctrl-text:hover {
+    background: var(--media-chip-hover);
+    color: var(--media-fg);
+  }
 }
 
 /* 档位文字单独一层，便于省略号截断；宽度上限见 mobile.css。 */
@@ -433,10 +441,16 @@
   transition: width var(--dur-fast) var(--ease), opacity var(--dur-fast) var(--ease);
 }
 
-.volume-wrap:hover input[type="range"],
 .volume-wrap:focus-within input[type="range"] {
   width: 74px;
   opacity: 1;
+}
+
+@media (hover: hover) {
+  .volume-wrap:hover input[type="range"] {
+    width: 74px;
+    opacity: 1;
+  }
 }
 
 input[type="range"] {

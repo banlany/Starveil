@@ -153,9 +153,11 @@ img {
   display: flex;
 }
 
-.rail-btn:hover {
-  color: var(--fg);
-  background: var(--surface);
+@media (hover: hover) {
+  .rail-btn:hover {
+    color: var(--fg);
+    background: var(--surface);
+  }
 }
 
 /* 选中项：主题色 + 实心图标，不垫底色。 */
@@ -164,9 +166,11 @@ img {
   background: transparent;
 }
 
-.rail-btn.active:hover {
-  color: var(--accent);
-  background: var(--surface);
+@media (hover: hover) {
+  .rail-btn.active:hover {
+    color: var(--accent);
+    background: var(--surface);
+  }
 }
 
 /* 按下只加一层主题色淡底，不缩放、不位移。 */
@@ -264,8 +268,10 @@ img {
   transition: color var(--dur-fast) var(--ease);
 }
 
-.nav-tab:hover {
-  color: var(--fg);
+@media (hover: hover) {
+  .nav-tab:hover {
+    color: var(--fg);
+  }
 }
 
 /* 选中项：加粗 + 主题色。 */
@@ -393,9 +399,11 @@ img {
   transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
 }
 
-.icon-btn:hover {
-  background: var(--surface-2);
-  color: var(--fg);
+@media (hover: hover) {
+  .icon-btn:hover {
+    background: var(--surface-2);
+    color: var(--fg);
+  }
 }
 
 .icon-btn.active {
@@ -432,8 +440,10 @@ img {
   transition: background var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease), opacity var(--dur-fast) var(--ease);
 }
 
-.btn:hover {
-  background: var(--surface-3);
+@media (hover: hover) {
+  .btn:hover {
+    background: var(--surface-3);
+  }
 }
 
 .btn:active {
@@ -448,8 +458,10 @@ img {
   border-color: color-mix(in srgb, var(--accent-on) 24%, transparent);
 }
 
-.btn.primary:hover {
-  filter: brightness(1.06);
+@media (hover: hover) {
+  .btn.primary:hover {
+    filter: brightness(1.06);
+  }
 }
 
 .btn.ghost {
@@ -457,9 +469,11 @@ img {
   color: var(--muted);
 }
 
-.btn.ghost:hover {
-  background: var(--surface-2);
-  color: var(--fg);
+@media (hover: hover) {
+  .btn.ghost:hover {
+    background: var(--surface-2);
+    color: var(--fg);
+  }
 }
 
 /* ghost 平时透明，按下给一档底色才算有反馈。 */
@@ -553,12 +567,14 @@ textarea.input {
   transition: color var(--dur-fast) var(--ease), background var(--dur-fast) var(--ease);
 }
 
-.seg-item:hover {
-  color: var(--fg);
-}
+@media (hover: hover) {
+  .seg-item:hover {
+    color: var(--fg);
+  }
 
-.seg-item:hover:not(.active) {
-  background: var(--seg-hover-bg);
+  .seg-item:hover:not(.active) {
+    background: var(--seg-hover-bg);
+  }
 }
 
 .seg-item.active {
@@ -605,8 +621,10 @@ textarea.input {
   transition: border-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
 }
 
-.filter-trigger:hover {
-  color: var(--fg);
+@media (hover: hover) {
+  .filter-trigger:hover {
+    color: var(--fg);
+  }
 }
 
 .filter-trigger .ico {
@@ -615,8 +633,10 @@ textarea.input {
   transition: transform var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
 }
 
-.filter-trigger:hover .ico {
-  color: var(--muted);
+@media (hover: hover) {
+  .filter-trigger:hover .ico {
+    color: var(--muted);
+  }
 }
 
 .filter-bar.open .filter-trigger {
@@ -725,9 +745,11 @@ textarea.input {
   min-width: 0;
 }
 
-.filter-item:hover {
-  background: var(--surface-2);
-  color: var(--fg);
+@media (hover: hover) {
+  .filter-item:hover {
+    background: var(--surface-2);
+    color: var(--fg);
+  }
 }
 
 .filter-item.on {
@@ -782,8 +804,10 @@ textarea.input {
   color: var(--dim);
 }
 
-.filter-link:hover {
-  color: var(--fg);
+@media (hover: hover) {
+  .filter-link:hover {
+    color: var(--fg);
+  }
 }
 
 .filter-done {
@@ -965,10 +989,12 @@ textarea.input {
   border-bottom-right-radius: 0;
 }
 
-/* 文字区让出圆角的弧线：左右与底部各留 12px，头像不会被圆角裁到。 */
+@media (hover: hover) {
+  /* 文字区让出圆角的弧线：左右与底部各留 12px，头像不会被圆角裁到。 */
 
-.room-card:hover {
-  transform: translateY(-2px);
+  .room-card:hover {
+    transform: translateY(-2px);
+  }
 }
 
 .room-card:focus-visible {
@@ -993,8 +1019,10 @@ textarea.input {
   transition: transform var(--dur-slow) var(--ease), opacity var(--dur-base) var(--ease);
 }
 
-.room-card:hover .cover-img {
-  transform: scale(1.035);
+@media (hover: hover) {
+  .room-card:hover .cover-img {
+    transform: scale(1.035);
+  }
 }
 
 .cover-fallback {
@@ -1082,13 +1110,18 @@ textarea.input {
   transition: opacity var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
 }
 
-.room-card:hover .cover-block,
 .cover-block:focus-visible {
   opacity: 1;
 }
 
-.cover-block:hover {
-  color: var(--danger);
+@media (hover: hover) {
+  .room-card:hover .cover-block {
+    opacity: 1;
+  }
+
+  .cover-block:hover {
+    color: var(--danger);
+  }
 }
 
 @media (hover: none) {
@@ -1333,9 +1366,11 @@ textarea.input {
   font-size: calc(13px * var(--font-scale, 1));
 }
 
-.load-more:hover {
-  color: var(--fg);
-  background: var(--surface-2);
+@media (hover: hover) {
+  .load-more:hover {
+    color: var(--fg);
+    background: var(--surface-2);
+  }
 }
 
 .list-end {
@@ -1587,8 +1622,10 @@ textarea.input {
   text-align: left;
 }
 
-.menu-item:hover {
-  background: var(--surface-2);
+@media (hover: hover) {
+  .menu-item:hover {
+    background: var(--surface-2);
+  }
 }
 
 .menu-item.active {
@@ -1706,8 +1743,10 @@ textarea.input {
   text-align: left;
 }
 
-.font-picker-item:hover {
-  background: var(--surface-2);
+@media (hover: hover) {
+  .font-picker-item:hover {
+    background: var(--surface-2);
+  }
 }
 
 .font-picker-item.active {
@@ -1916,19 +1955,23 @@ textarea.input {
   stroke-width: var(--icon-stroke-thin, 1.2);
 }
 
-.titlebar-btn:hover {
-  background: var(--titlebar-btn-hover);
-  color: var(--titlebar-fg);
+@media (hover: hover) {
+  .titlebar-btn:hover {
+    background: var(--titlebar-btn-hover);
+    color: var(--titlebar-fg);
+  }
 }
 
 .titlebar-btn:active {
   background: var(--titlebar-btn-active);
 }
 
-/* 关闭按钮：悬停变红，这是 Windows 上最容易被认出来的细节 */
-.titlebar-close:hover {
-  background: var(--window-close-hover);
-  color: var(--window-close-fg);
+@media (hover: hover) {
+  /* 关闭按钮：悬停变红，这是 Windows 上最容易被认出来的细节 */
+  .titlebar-close:hover {
+    background: var(--window-close-hover);
+    color: var(--window-close-fg);
+  }
 }
 
 .titlebar-close:active {
@@ -1982,13 +2025,15 @@ html[data-titlebar="traffic"] .titlebar-btn .ico {
   stroke-width: var(--traffic-glyph-stroke);
 }
 
-/* 鼠标进到这一组，三个符号一起浮出来——macOS 就是这么做的。 */
-html[data-titlebar="traffic"] .titlebar-controls:hover .titlebar-btn {
-  color: var(--traffic-glyph);
-}
+@media (hover: hover) {
+  /* 鼠标进到这一组，三个符号一起浮出来——macOS 就是这么做的。 */
+  html[data-titlebar="traffic"] .titlebar-controls:hover .titlebar-btn {
+    color: var(--traffic-glyph);
+  }
 
-html[data-titlebar="traffic"] .titlebar-btn:hover {
-  filter: brightness(1.08);
+  html[data-titlebar="traffic"] .titlebar-btn:hover {
+    filter: brightness(1.08);
+  }
 }
 
 html[data-titlebar="traffic"] .titlebar-btn:active {
@@ -2223,7 +2268,9 @@ body.is-fullscreen .resize-handle,
   color: var(--dim);
 }
 
-.block-remove:hover {
-  color: var(--danger);
-  background: color-mix(in srgb, var(--danger) 12%, transparent);
+@media (hover: hover) {
+  .block-remove:hover {
+    color: var(--danger);
+    background: color-mix(in srgb, var(--danger) 12%, transparent);
+  }
 }

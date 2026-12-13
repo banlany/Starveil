@@ -94,9 +94,11 @@
     background var(--dur-fast) var(--ease);
 }
 
-/* 压在画面上的控件统一用 --media-chip：与顶栏按钮同一套质感。 */
-.chat-expand:hover {
-  background: var(--media-chip-hover);
+@media (hover: hover) {
+  /* 压在画面上的控件统一用 --media-chip：与顶栏按钮同一套质感。 */
+  .chat-expand:hover {
+    background: var(--media-chip-hover);
+  }
 }
 
 /* 折叠箭头的两套图标由 CSS 按屏幕方向切换。 */
@@ -241,9 +243,11 @@
   transition: background var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease);
 }
 
-.pip-close:hover {
-  background: var(--media-surface-hover);
-  border-color: var(--media-fg-dim);
+@media (hover: hover) {
+  .pip-close:hover {
+    background: var(--media-surface-hover);
+    border-color: var(--media-fg-dim);
+  }
 }
 
 .pip-close[hidden] {

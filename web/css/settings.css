@@ -123,15 +123,21 @@
   transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
 }
 
-.side-item:hover {
-  color: var(--fg);
-  background: var(--row-hover);
-}
-
-.side-item.active,
-.side-item.active:hover {
+.side-item.active {
   color: var(--accent);
   background: var(--accent-soft);
+}
+
+@media (hover: hover) {
+  .side-item:hover {
+    color: var(--fg);
+    background: var(--row-hover);
+  }
+
+  .side-item.active:hover {
+    color: var(--accent);
+    background: var(--accent-soft);
+  }
 }
 
 .side-icon {
@@ -289,8 +295,10 @@
   cursor: pointer;
 }
 
-.setting-row.clickable:hover {
-  background: var(--row-hover);
+@media (hover: hover) {
+  .setting-row.clickable:hover {
+    background: var(--row-hover);
+  }
 }
 
 /* 被互斥的另一项关掉的设置：整体置灰，控件不再响应。 */
@@ -372,9 +380,11 @@
   transition: color var(--dur-fast) var(--ease), background var(--dur-fast) var(--ease);
 }
 
-.row-action:hover {
-  color: var(--fg);
-  background: var(--surface-2);
+@media (hover: hover) {
+  .row-action:hover {
+    color: var(--fg);
+    background: var(--surface-2);
+  }
 }
 
 .row-action:active {
@@ -480,9 +490,11 @@
   transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
 }
 
-.stepper-btn:hover {
-  color: var(--fg);
-  background: var(--surface-3);
+@media (hover: hover) {
+  .stepper-btn:hover {
+    color: var(--fg);
+    background: var(--surface-3);
+  }
 }
 
 /* 可填值：两侧是加减跨度按钮，中间输入框带单位。 */
@@ -555,8 +567,10 @@
   transition: transform var(--dur-fast) var(--ease);
 }
 
-.swatch:hover {
-  transform: scale(1.06);
+@media (hover: hover) {
+  .swatch:hover {
+    transform: scale(1.06);
+  }
 }
 
 /* 自定义色：虚线格子 + 加号；选中后显示当前色并隐藏加号。 */
@@ -567,9 +581,11 @@
   box-shadow: none;
 }
 
-.swatch-custom:hover {
-  border-color: var(--accent);
-  color: var(--accent);
+@media (hover: hover) {
+  .swatch-custom:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
 }
 
 .swatch-custom.active {

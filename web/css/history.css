@@ -101,9 +101,11 @@
   transition: background var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease);
 }
 
-.stats-row:hover {
-  background: var(--row-hover);
-  border-color: var(--line-strong);
+@media (hover: hover) {
+  .stats-row:hover {
+    background: var(--row-hover);
+    border-color: var(--line-strong);
+  }
 }
 
 .stats-rank {
