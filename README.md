@@ -189,8 +189,9 @@ Starveil/
 │  ├─ skins/                base.css 派生层、motion.css、<id>/skin.css
 │  ├─ js/
 │  │  ├─ app.js             装配外壳与路由，启动任务
-│  │  ├─ app/               路由（entries / router）、外壳（chrome）、页面缓存（pager）、
-│  │  │                     页面动作（handlers）、窗口、快捷键、下拉刷新、免责声明
+│  │  ├─ app/               路由（entries / router）、外壳（chrome/：入口 / 标签条 / 横滑 / 导航）、
+│  │  │                     页面缓存（pager）、页面动作（handlers）、窗口、快捷键、
+│  │  │                     下拉刷新、免责声明
 │  │  ├─ core/              debounce / motion / log / platform
 │  │  ├─ data/              api/（平台清单 / 图片 / 调用桥接 / 房间 / 系统 / 演示）、
 │  │  │                     store/（设置 / 外观 / 关注 / 记录 / 统计 / 搜索 / 账号）、
@@ -201,13 +202,16 @@ Starveil/
 │  │  ├─ cards/             room-feed、follow-sort、follow-refresh、blocked、favorites
 │  │  ├─ player/            双播放器与缓冲
 │  │  ├─ pages/             一级页面；pages/settings/ 拆分行构建与分区（sections/）、
-│  │  │                     pages/follow/ 拆分卡片、标签管理、标签存储与导入导出
-│  │  ├─ room/              直播间按域拆分：frame / playback/（取流 / 时长 / 计时 / 全屏）/
-│  │  │                     chat-tabs / chat/（占位 / 关注 / 面板 / 发送框 / 页签视图）/
+│  │  │                     pages/follow/ 拆分工具条、筛选、列表、卡片、标签管理、存储与导入导出、
+│  │  │                     pages/search/ 拆分最近搜索、直播间结果、主播结果与共用绘制
+│  │  ├─ room/              直播间按域拆分：frame / playback/（取流 / 时长 / 全屏）/
+│  │  │                     chat-tabs / chat/（占位 / 关注 / settings/（面板与行）/ 发送框 / 页签视图）/
 │  │  │                     menus（菜单与房间信息）/ stats-panel（播放统计、弹幕性能）/
-│  │  │                     layout / sc / danmaku / danmaku-source / dual-screen / delay /
-│  │  │                     room-info / controls / boot / config / format
-│  │  ├─ danmaku/           自研弹幕引擎：渲染路径（runtime）、调度、位图、2D / WebGPU 后端、Worker
+│  │  │                     layout / sc / danmaku / danmaku-source / dual/（状态机 / 面板 / 小窗）/ delay /
+│  │  │                     room-info / controls / boot / config
+│  │  ├─ danmaku/           自研弹幕引擎：渲染路径（runtime）、engine/（入口 / 成条 / 布局 / 统计）、
+│  │  │                     scheduler/（入口 / 队列 / 轨道 / 生命周期 / 统计）、位图（tex）、
+│  │  │                     2D / DOM 后端、webgpu/（入口 / 管线 / 图集）、Worker
 │  │  ├─ theme/             皮肤注册、皮肤包、覆盖项、皮肤图标
 │  │  └─ sync/              同步包（bundle/：打包、清单与导入）与「数据同步」页（五节各一份）
 │  └─ vendor/               mpegts.js、hls.js、cryptojs、qrcode

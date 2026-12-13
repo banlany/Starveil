@@ -10,12 +10,12 @@ import { initTitlebar } from './ui/titlebar.js';
 import { initTooltips } from './ui/tooltip.js';
 import { applyPlatformFlags, IS_MOBILE } from './core/platform.js';
 import { back, canGoBack, go, render, start } from './app/router.js';
-import { bindNavigation, initChrome } from './app/chrome.js';
+import { bindNavigation, initChrome } from './app/chrome/index.js';
 import { applyScreenOrientation, setupWindowState } from './app/window.js';
 import { initShortcuts } from './app/shortcuts.js';
 import { initPullRefresh } from './app/pull-refresh.js';
 import { showDisclaimer } from './app/disclaimer.js';
-import { followRefreshHandler } from './app/handlers.js';
+import { currentFollowRefresh } from './app/handlers.js';
 
 const view = document.getElementById('view');
 
@@ -100,7 +100,7 @@ function init() {
   // 关注页已挂载时走页面入口，按钮转起来、完成后就地更新；否则静默拉取。
   setTimeout(() => {
     if (!state.settings.follow?.refreshOnLaunch || !loadFollow().length) return;
-    const run = followRefreshHandler() || refreshFollowStatus;
+    const run = currentFollowRefresh() || refreshFollowStatus;
     Promise.resolve(run({ silent: true })).catch((error) => console.warn('启动刷新关注失败', error));
   }, 2500);
   // 预加载分类树，切换分类页更快。

@@ -1,23 +1,12 @@
-// 关注页：本地关注列表、标签与平台筛选、特别关注。
-import {
-  allFollowTags,
-  followStatusOf,
-  followTagsOf,
-  loadFollow,
-  removeFollow,
-  state,
-  updateFollow,
-} from '../../data/store/index.js';
-import { refreshFollowStatus as pullFollowStatus, isFollowRefreshing } from '../../cards/follow-refresh.js';
-import { followSorter } from '../../cards/follow-sort.js';
+// 关注页入口：取数据、空态与骨架、刷新，把顶栏、筛选与列表拼成整页。
+import { allFollowTags, loadFollow, state } from '../../data/store/index.js';
+import { isFollowRefreshing, refreshFollowStatus as pullFollowStatus } from '../../cards/follow-refresh.js';
 import { IS_MOBILE } from '../../core/platform.js';
-import { bindImageFallback, confirmDialog, createEmptyState, escapeHtml, createLoadMore, openMenu, showToast } from '../../ui/components/index.js';
-import { filterPanel, createSegGroup } from '../../ui/controls/index.js';
+import { showToast } from '../../ui/components/index.js';
 import { dismissVeil, skeletonFollow, veil } from '../../ui/skeleton.js';
-import { icon, PLATFORM_META } from '../../ui/icons.js';
-import { followCard } from './card.js';
-import { openTagManager } from './tag-manager.js';
-import { exportFollow, importFollow } from './transfer.js';
+import { createFollowFilters } from './filters.js';
+import { createFollowList } from './list.js';
+import { followToolbarHtml, initFollowToolbar } from './toolbar.js';
 
 /// 自动刷新防循环标记：仅本页触发的重建跳过自动刷新。
 let skipAutoRefreshOnce = false;
@@ -40,148 +29,13 @@ export function renderFollow(ctx) {
   // 存储原文即数据版本：关注、标签、开播状态任何改动都会换掉这份文本。
   let signature = dataSignature();
 
-  page.innerHTML = `
-    <div class="follow-sticky-sentinel" id="follow-sentinel" aria-hidden="true"></div>
-    <div class="follow-sticky" id="follow-sticky">
-    <header class="follow-header">
-      <div class="header-left">
-        <button class="icon-btn" id="follow-refresh" title="刷新直播状态">${icon('refresh', 19)}</button>
-        <button class="icon-btn" id="follow-tag-manage" title="标签管理">${icon('tag', 19)}</button>
-      </div>
-      <div class="follow-search">
-        <input id="follow-search-input" type="text" autocomplete="off" spellcheck="false" placeholder="按主播昵称搜索关注" />
-        <button class="follow-search-go" id="follow-search-go" title="搜索">${icon('search', 17)}</button>
-      </div>
-      <div class="header-right">
-        <button class="icon-btn" id="follow-view" title="切换布局">${icon('gridView', 18)}</button>
-        <button class="icon-btn" id="follow-more" title="更多">${icon('more', 19)}</button>
-      </div>
-    </header>
-    <div class="follow-toolbar">
-      <div class="follow-row">
-        <span class="follow-label">筛选</span>
-        <div class="follow-tag-filter" id="follow-tags"></div>
-        <span class="follow-count" id="follow-count">${follows.length} 位主播</span>
-      </div>
-      <div class="follow-row">
-        <span class="follow-label">状态</span>
-        <div class="follow-filters" id="follow-filters"></div>
-      </div>
-    </div>
-    </div>
+  page.innerHTML = `${followToolbarHtml(follows.length)}
     <div class="feed-body" id="follow-body"></div>`;
 
+  const body = page.querySelector('#follow-body');
   const tagsBox = page.querySelector('#follow-tags');
   const filtersBox = page.querySelector('#follow-filters');
-  const body = page.querySelector('#follow-body');
-  const searchInput = page.querySelector('#follow-search-input');
-
-  // 筛选面板只建一次：面板开着时点选要重画列表，触发器不能跟着重建。
-  const tagFilter = filterPanel({
-    label: '筛选平台与标签',
-    placeholder: '全部',
-    groups: [],
-    onChange: (value) => {
-      state.followFilter.platforms = value.platform || [];
-      state.followFilter.tags = value.tag || [];
-      renderCards();
-    },
-  });
-  tagsBox.replaceChildren(tagFilter);
-
-  /// 平台与标签两组：平台只列关注里出现过的，标签来自标签表。
-  function syncFilter() {
-    state.followFilter.tags = state.followFilter.tags.filter((tag) => tags.includes(tag));
-    state.followFilter.platforms = state.followFilter.platforms.filter((platform) => platforms.includes(platform));
-    tagFilter.update([
-      {
-        key: 'platform',
-        label: '平台',
-        items: platforms.map((platform) => ({ value: platform, label: PLATFORM_META[platform]?.short || platform })),
-        selected: state.followFilter.platforms,
-      },
-      {
-        key: 'tag',
-        label: '标签',
-        items: tags.map((tag) => ({ value: tag, label: tag })),
-        selected: state.followFilter.tags,
-      },
-    ]);
-  }
-
-  function renderFilters() {
-    filtersBox.replaceChildren(
-      createSegGroup({
-        label: '直播状态',
-        active: state.followFilter.status,
-        items: [
-          { value: 'all', label: '全部' },
-          { value: 'live', label: '直播中' },
-          { value: 'offline', label: '未开播' },
-          { value: 'unknown', label: '未确认' },
-        ],
-        onPick: (value) => {
-          state.followFilter.status = value;
-          renderCards();
-        },
-      })
-    );
-    // 搜索条件作为独立的一项显示，并带一个清除入口。
-    const keyword = String(state.followFilter.keyword || '').trim();
-    if (keyword) {
-      const clear = document.createElement('button');
-      clear.type = 'button';
-      clear.className = 'seg-item active follow-search-chip';
-      clear.innerHTML = `<span>搜索：${escapeHtml(keyword)}</span>${icon('close', 12)}`;
-      clear.addEventListener('click', () => {
-        state.followFilter.keyword = '';
-        renderAll();
-      });
-      filtersBox.appendChild(clear);
-    }
-  }
-
-  /// 排序规则与聊天区关注列表共用。
-  const sortFollows = followSorter();
-
-  function filtered() {
-    const keyword = String(state.followFilter.keyword || '').trim().toLowerCase();
-    return sortFollows(follows.filter((item) => {
-      const pickedTags = state.followFilter.tags;
-      if (pickedTags.length && !pickedTags.some((tag) => followTagsOf(item).includes(tag))) return false;
-      const pickedPlatforms = state.followFilter.platforms;
-      if (pickedPlatforms.length && !pickedPlatforms.includes(item.platform)) return false;
-      const status = followStatusOf(item);
-      if (state.followFilter.status !== 'all' && state.followFilter.status !== status) return false;
-      // 搜索走同一条筛选链，计数与最终结果一致。
-      if (keyword) {
-        const haystack = `${item.user_name || ''} ${item.title || ''} ${item.room_id || ''}`.toLowerCase();
-        if (!haystack.includes(keyword)) return false;
-      }
-      return true;
-    }));
-  }
-
-  /// 右上角计数跟随当前筛选：全部 / 直播中 / 未开播 / 某平台 各自显示自己的数量。
-  function updateCount(list) {
-    const box = page.querySelector('#follow-count');
-    if (!box) return;
-    const filter = state.followFilter;
-    let label = '位主播';
-    if (filter.status === 'live') label = '位直播中';
-    else if (filter.status === 'offline') label = '位未开播';
-    else if (filter.status === 'unknown') label = '位未确认';
-    else if (filter.platforms.length || filter.tags.length) label = '位 · 已筛选';
-    // 有搜索条件时额外说明这是搜出来的数量。
-    const keyword = String(filter.keyword || '').trim();
-    box.textContent = keyword ? `${list.length} 位 · 搜索「${keyword}」` : `${list.length} ${label}`;
-  }
-
-  // 分页：首屏只画「关注每页数量」那么多，滚到底或点按钮再续。
-  let shownCount = 0;
-  function pageSize() {
-    return Math.max(20, Number(state.settings.follow?.pageSize) || 200);
-  }
+  const countBox = page.querySelector('#follow-count');
 
   // 刷新开播状态期间整页换成骨架：铺满一屏，刷新结束后回到最上方。
   let skeletonVeil = null;
@@ -210,110 +64,10 @@ export function renderFollow(ctx) {
     skeletonVeil = null;
   }
 
-  function renderCards(reset = true) {
-    const list = filtered();
-    if (reset || !shownCount) shownCount = pageSize();
-    updateCount(list);
-    // 骨架还盖着时，正片垫在它下面，等这一帧画完再淡出骨架。
-    const mount = (...nodes) => body.replaceChildren(...nodes, ...(skeletonVeil ? [skeletonVeil] : []));
-    if (!follows.length) {
-      mount(
-        createEmptyState({
-          iconName: 'follow',
-          title: '还没有关注的主播',
-          text: '进入任意直播间，点一下关注；关注的主播会出现在这里，支持按平台和标签整理。',
-          actionLabel: '去首页发现主播',
-          onAction: () => ctx.go('home'),
-        })
-      );
-      dropSkeleton();
-      return;
-    }
-    if (!list.length) {
-      // 搜索没命中要说清楚是「没搜到」，而不是笼统的「没符合条件」。
-      const keyword = String(state.followFilter.keyword || '').trim();
-      mount(
-        keyword
-          ? createEmptyState({
-              iconName: 'search',
-              title: '没有找到匹配的主播',
-              text: `关注列表里没有包含「${keyword}」的主播，换个关键词试试，或清除搜索条件查看全部。`,
-              actionLabel: '清除搜索条件',
-              onAction: () => {
-                state.followFilter.keyword = '';
-                renderAll();
-              },
-              compact: true,
-            })
-          : createEmptyState({
-              iconName: 'filter',
-              title: '没有符合条件的主播',
-              text: '换一个标签或筛选条件试试。',
-              compact: true,
-            })
-      );
-      dropSkeleton();
-      return;
-    }
-    const grid = document.createElement('div');
-    const gridMode = state.followView === 'grid';
-    grid.className = gridMode ? 'follow-grid' : 'follow-list-view';
-    for (const item of list.slice(0, shownCount)) {
-      const card = followCard(item, {
-        gridMode,
-        avatar: GRID_AVATAR,
-        onOpen: () => ctx.openRoom(item.platform, item.room_id),
-        onStar: (starred) => {
-          updateFollow(item.platform, item.room_id, { starred });
-          reloadFollows();
-          showToast(starred ? `已把「${item.user_name}」设为特别关注` : '已取消特别关注', 'success');
-        },
-        onRemove: async () => {
-          const ok = await confirmDialog({
-            title: '取消关注',
-            text: `确定不再关注「${item.user_name}」吗？`,
-            okLabel: '取消关注',
-            danger: true,
-          });
-          if (!ok) return;
-          removeFollow(item.platform, item.room_id);
-          reloadFollows();
-          showToast('已取消关注');
-        },
-      });
-      grid.appendChild(card);
-    }
-    mount(grid);
-    bindImageFallback(grid);
-    if (shownCount < list.length) {
-      const more = createLoadMore(`加载更多（还有 ${list.length - shownCount} 位）`);
-      more.addEventListener('click', showMore);
-      if (skeletonVeil) body.insertBefore(more, skeletonVeil);
-      else body.appendChild(more);
-    }
-    dropSkeleton();
-  }
-
-  function showMore() {
-    const total = filtered().length;
-    if (shownCount >= total) return;
-    shownCount += pageSize();
-    renderCards(false);
-  }
-
-  // 滚到底自动续页：一页 200 位时基本用不到按钮。
-  const scrollView = document.getElementById('view');
-  const onFollowScroll = () => {
-    // 缓存页在后台时滚动的是别页，别再续页。
-    if (!scrollView || !page.isConnected) return;
-    if (scrollView.scrollTop + scrollView.clientHeight > scrollView.scrollHeight - 420) showMore();
-  };
-  scrollView?.addEventListener('scroll', onFollowScroll, { passive: true });
-
-  function refresh() {
-    // 改标签、取消关注这类操作之后的自我重建，不算「用户进入页面」。
-    skipAutoRefreshOnce = true;
-    ctx.go('follow');
+  function renderAll() {
+    filters.syncFilter({ tags, platforms });
+    filters.renderFilters();
+    list.renderCards();
   }
 
   /// 数据变了就地重画：标签管理与多选浮层开着时不能被整页重建关掉。
@@ -325,58 +79,55 @@ export function renderFollow(ctx) {
     renderAll();
   }
 
-  function renderAll() {
-    syncFilter();
-    renderFilters();
-    renderCards();
+  const filters = createFollowFilters({
+    tagsBox,
+    filtersBox,
+    countBox,
+    onFilterChange: () => list.renderCards(),
+    onReset: renderAll,
+  });
+
+  const list = createFollowList({
+    body,
+    getFollows: () => follows,
+    getSkeletonVeil: () => skeletonVeil,
+    dropSkeleton,
+    onCount: (items) => filters.updateCount(items),
+    onReload: reloadFollows,
+    // 搜索空态里的「清除搜索条件」要先清掉关键词，再连筛选行一起重画。
+    onClearSearch: () => {
+      state.followFilter.keyword = '';
+      renderAll();
+    },
+    onOpenRoom: (platform, roomId) => ctx.openRoom(platform, roomId),
+    onGoHome: () => ctx.go('home'),
+    avatarSize: GRID_AVATAR,
+  });
+
+  function refresh() {
+    // 改标签、取消关注这类操作之后的自我重建，不算「用户进入页面」。
+    skipAutoRefreshOnce = true;
+    ctx.go('follow');
   }
 
-  page.querySelector('#follow-view').addEventListener('click', () => {
-    state.followView = state.followView === 'grid' ? 'list' : 'grid';
-    page.querySelector('#follow-view').innerHTML = icon(state.followView === 'grid' ? 'gridView' : 'list', 18);
-    renderCards();
-  });
-  page.querySelector('#follow-view').innerHTML = icon(state.followView === 'grid' ? 'gridView' : 'list', 18);
-
-  /// 执行搜索：写入筛选条件并重渲染，然后清空输入框。
-  function submitSearch() {
-    const keyword = String(searchInput.value || '').trim();
-    state.followFilter.keyword = keyword;
-    searchInput.value = '';
-    renderAll();
-  }
-
-  page.querySelector('#follow-search-go').addEventListener('click', submitSearch);
-  searchInput.addEventListener('keydown', (event) => {
-    if (event.key === 'Enter') {
-      event.preventDefault();
-      submitSearch();
-    }
+  initFollowToolbar(page, {
+    ctx,
+    getFollows: () => follows,
+    onReload: reloadFollows,
+    onRefreshStatus: refreshFollowStatus,
+    onSearch: renderAll,
+    onViewChange: () => list.renderCards(),
+    onPageRefresh: refresh,
   });
 
-  // 标签管理的会话对象：读到的是本页当前的关注列表，改完由本页重画。
-  const tagHost = { list: () => follows, reload: reloadFollows };
-  page.querySelector('#follow-tag-manage').addEventListener('click', () => openTagManager(tagHost));
-
-  page.querySelector('#follow-more').addEventListener('click', (event) => {
-    openMenu(event.currentTarget, [
-      { label: '导出关注列表', icon: 'download', onClick: () => exportFollow() },
-      { label: '导入关注列表', icon: 'upload', onClick: () => importFollow(refresh) },
-      { separator: true },
-      {
-        label: '清空关注列表',
-        icon: 'close',
-        onClick: async () => {
-          if (!follows.length) return;
-          const ok = await confirmDialog({ title: '清空关注', text: '会删除本机保存的全部关注记录，确定吗？', okLabel: '清空', danger: true });
-          if (!ok) return;
-          localStorage.removeItem('simple-live.follow.v2');
-          ctx.go('follow');
-          showToast('已清空关注列表');
-        },
-      },
-    ]);
-  });
+  // 滚到底自动续页：一页 200 位时基本用不到按钮。
+  const scrollView = document.getElementById('view');
+  const onFollowScroll = () => {
+    // 缓存页在后台时滚动的是别页，别再续页。
+    if (!scrollView || !page.isConnected) return;
+    if (scrollView.scrollTop + scrollView.clientHeight > scrollView.scrollHeight - 420) list.showMore();
+  };
+  scrollView?.addEventListener('scroll', onFollowScroll, { passive: true });
 
   let alive = true;
   let refreshing = false;
@@ -399,7 +150,7 @@ export function renderFollow(ctx) {
       if (alive) {
         button?.classList.remove('is-loading');
         // 刷新没带回更新（失败或全部未变）时也要把骨架换成卡片。
-        if (skeletonVeil) renderCards(false);
+        if (skeletonVeil) list.renderCards(false);
         // 刷新把列表换成了骨架，结果从顶部开始看。
         if (scrollView) scrollView.scrollTop = 0;
       }
@@ -407,7 +158,6 @@ export function renderFollow(ctx) {
     if (alive && !silent) showToast('关注直播状态已刷新', 'success');
   }
 
-  page.querySelector('#follow-refresh').addEventListener('click', () => refreshFollowStatus());
   // 下拉刷新与页内按钮是同一件事：重新拉一遍主播的直播状态。
   ctx.setPullRefresh(refreshFollowStatus);
   ctx.setFollowRefresh(refreshFollowStatus);
@@ -424,7 +174,7 @@ export function renderFollow(ctx) {
     follows = loadFollow();
     tags = allFollowTags();
     signature = dataSignature();
-    renderCards(false);
+    list.renderCards(false);
   };
   window.addEventListener('simple-live:follow-updated', onFollowUpdated);
 

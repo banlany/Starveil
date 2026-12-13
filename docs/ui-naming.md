@@ -75,7 +75,7 @@
 | Follow Screen | 关注页 | `follow` | 1 | `web/js/pages/follow/index.js` |
 | Settings Screen | 我的 / 设置 | `settings` | 列表 1、分区 2 | `web/js/pages/settings.js` |
 | Category Rooms Screen | 分区直播 | `categoryRooms` | 2 | `web/js/pages/category-rooms.js` |
-| Search Screen | 搜索页 | `search` | 2 | `web/js/pages/search.js` |
+| Search Screen | 搜索页 | `search` | 2 | `web/js/pages/search/index.js` |
 | Room Screen | 直播间 | `room` | 3 | `web/js/room/mount.js` |
 
 层级地址由 `web/js/app/pager.js` 保存标题，`web/js/app/router.js` 维护，显示在「其他设置 → 内存管理」的「当前路径」。
@@ -288,7 +288,7 @@
 | SC Pane | SC 面板 | `.sc-history-*`、`.sc-card-*`；有「进行中 / 历史」两视图 |
 | SC Card | SC 卡片 | `.sc-card-head` / `.sc-price` / `.sc-card-text` |
 | Follow Info Pane | 关注信息面板 | `web/js/room/chat/follow.js` |
-| Room Settings Pane | 房间设置面板 | `web/js/room/chat/panel.js`；分组与行结构同设置页 |
+| Room Settings Pane | 房间设置面板 | `web/js/room/chat/settings/index.js`；分组与行结构同设置页 |
 | Setting Row | 设置行 | `.setting-row`：左侧标题与说明，右侧开关或下拉；面板内沿用同一套 |
 | Row Description | 行说明 | `.setting-desc`：标题下方的小字 |
 
@@ -373,7 +373,7 @@
 
 | 想改什么 | 去哪 |
 | --- | --- |
-| 外壳结构与顶栏 | `web/index.html`、`web/js/app/chrome.js`、`web/css/styles.css` |
+| 外壳结构与顶栏 | `web/index.html`、`web/js/app/chrome/`、`web/css/styles.css` |
 | 页面路由与切换 | `web/js/app/entries.js`（`PAGES`）、`web/js/app/router.js` |
 | 页面释放与缓存 | `web/js/app/pager.js` |
 | 设置、外观、关注、观看记录、统计、搜索历史 | `web/js/data/store/`（`settings.js` / `theme.js` / `follow.js` / `history.js` / `stats.js` / `search.js`，`index.js` 聚合） |

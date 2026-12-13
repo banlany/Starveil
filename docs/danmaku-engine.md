@@ -10,12 +10,21 @@
 | --- | --- |
 | `danmaku/index.js` | 主线程：画布、尺寸、指针、表情加载、帧驱动、Worker 生命周期 |
 | `danmaku/worker.js` | 渲染线程：串行消息分发、后端选择 |
-| `danmaku/engine.js` | 设置、成条、调度、位图准备、绘制（无 DOM） |
-| `danmaku/scheduler.js` | 队列、分桶避让、速度、回收（无 DOM、无 canvas） |
+| `danmaku/engine/index.js` | 引擎入口：tick / render 编排与对外 API（无 DOM） |
+| `danmaku/engine/items.js` | 成条：样式与尺寸快照、表情分段、位图准备、重复合并计数 |
+| `danmaku/engine/layout.js` | 设置 → 轨道高、显示区域、轨道间距、位图/画布像素比 |
+| `danmaku/engine/stats.js` | 出帧节拍与统计快照 |
+| `danmaku/scheduler/index.js` | 调度入口：状态、configure、每帧 step 与对外 API（无 DOM、无 canvas） |
+| `danmaku/scheduler/queue.js` | 入队、退回队列与排队上限 |
+| `danmaku/scheduler/lanes.js` | 分桶索引、轨道查找与避让、速度 |
+| `danmaku/scheduler/lifecycle.js` | 上屏定位、暂停恢复、回收、尺寸变化重排 |
+| `danmaku/scheduler/stats.js` | 上屏延迟与丢弃率 |
 | `danmaku/tex.js` | 文本与表情位图、LRU 缓存、每帧光栅化预算 |
 | `danmaku/backend-2d.js` | Canvas 2D 清屏与 `drawImage` |
-| `danmaku/backend-webgpu.js` | 1024² 起步、按需扩容的图集 + 实例化四边形合成 |
-| `danmaku/config.js` | 默认值、档位表、性能档 |
+| `danmaku/webgpu/index.js` | 设备/格式/时间戳、render 入口 |
+| `danmaku/webgpu/pipeline.js` | 着色器、管线、实例缓冲 |
+| `danmaku/webgpu/atlas.js` | 1024² 起步、按需扩容的图集与纹理上传 |
+| `danmaku/config.js` | 默认值、档位表、性能档、数值夹取 |
 | `danmaku/emoticon-text.js` | 关闭表情时的正文回退文本 |
 
 `web/js/room/` 负责安全边距（`.danmaku-layer` 的 `top` / `bottom`）、去重、屏蔽与消息转发；
@@ -26,7 +35,7 @@
 - **Worker**：画布经 `transferControlToOffscreen()` 转入渲染线程，主线程每帧发一条 `tick`。
   调度、光栅化、绘制都在渲染线程。
 - **主线程回退**：无 `OffscreenCanvas` / `Worker`、渲染线程初始化失败、或 3 秒内未收到 `ready`，
-  换一块新画布，在同一份 `engine.js` 上配 `backend-2d` 渲染。已转移的画布取不到 2D 上下文。
+换一块新画布，在同一份 `engine/` 上配 `backend-2d` 渲染。已转移的画布取不到 2D 上下文。
 - **后端**：`auto` 与 `dom` 都先起 DOM 合成（见 §10），DOM 建不起来时 `auto` 继续试
   WebGPU，不可用再退回 Canvas 2D；`2d` 直接用 Canvas 2D；`webgpu` 只试 GPU，失败回退 2D。
   WebGPU 与 2D 上下文在同一块画布上互斥，切换 `renderer` 会换画布并重建渲染线程，
@@ -89,7 +98,7 @@
 | `fontFamily` | 空串跟随界面字体；非空时包一层引号再接界面字体栈 |
 | `weight` / `stroke` / `strokeWidth` | 字重、描边开关、描边宽度（设备像素取整） |
 | `opacity` | 绘制时统一乘 `globalAlpha` / 实例 alpha，实时作用于屏上全部弹幕 |
-| `area` / `lines` | 显示区域：`regionH = min(H * area / 100, max(slotH, lines * slotH))` |
+| `area` / `lines` | 显示区域：`regionH = H * area / 100`；轨道数 `tracks = min(lines, floor(regionH / slotH))`，轨道间距 `pitch = max(slotH, round(regionH / tracks))` |
 | `speed` | `slowest` / `slow` / `normal` / `fast` / `fastest` 五档，固定像素速度 |
 | `queueWait` | 200–10000 ms，排队超时丢弃 |
 | `fps` | 0 或 60 |
@@ -151,10 +160,16 @@
 ## 6. 轨道与避让
 
 按真实像素区间避让，不建虚拟轨道。`buckets[k]` 收集与第 k 个槽位相交的活跃弹幕，
-跨行弹幕登记到它覆盖的每个桶；桶数覆盖 `max(regionH, H)`，底部固定弹幕贴在画布底边。
+跨行弹幕登记到它覆盖的每个桶（桶按 `slotH` 切）；桶数覆盖 `max(regionH, H)`，
+底部固定弹幕贴在画布底边。
 
-候选轨道按整数槽索引 `i` 生成 `y = i * slotH`，条数 `floor((regionH - h) / slotH) + 1`，
+候选轨道按整数槽索引 `i` 生成 `y = i * pitch`，条数 `floor((regionH - h) / pitch) + 1`，
 到 `regionH - h` 为止；固定弹幕同理按槽索引向下搜索，边界用精确比较。
+
+`pitch` 是轨道间距，独立于行高 `slotH`：显示区域大于「行数 × 行高」时，轨道在区域内均分。
+所以区域拉满、只设两行时，两条轨道分别落在画面顶部与中部，而不是挤在顶部两行；
+区域 50%、十行时则是十条均匀铺在半屏内。`pitch` 不低于 `slotH`，相邻轨道不会叠字；
+取值取整，字形仍落在整数像素上。
 对每个垂直相交的前车 `p`：
 
 ```
@@ -200,7 +215,7 @@ v = 档位 px/s * (1 + 0.2 * min(1, w / (0.6 * W)))
 - 画布宽度变化后重算屏上滚动弹幕的 `W` / `v` / `born` / `exitAt`，保持当前 x 连续；
   完全落到新右边界之外的条目退回队列，从右边界重新进入（它们本来就不可见，留着只会占轨道）；
   冻结中的弹幕保持 `exitAt = Infinity` 并同步更新 `frozenExitAt`。
-- 画布高度或显示区域变化后行距保持 `slotH`，不压缩：滚动弹幕按新区域算最大轨道 `floor((regionH - h) / slotH) * slotH`，
+- 画布高度或显示区域变化后轨道间距保持 `pitch`，不压缩：滚动弹幕按新区域算最大轨道 `floor((regionH - h) / pitch) * pitch`，
   超出上界的退回队列（清 `born` / `exitAt`，插到滚动弹幕之前，位图与 `id` 保留）；底部固定弹幕按 `bottomGap` 贴住新底边，
   装不下时结束显示，不重播。顶部固定弹幕不动。退回条目照常受 `queueWait` 约束，排不上则丢弃。
 

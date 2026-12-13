@@ -192,6 +192,10 @@ html[data-skin="default"] {
   --media-chip: rgba(0, 0, 0, 0.32);
   --media-chip-soft: rgba(255, 255, 255, 0.1);
   --media-chip-hover: rgba(255, 255, 255, 0.16);
+  /* 直接压在视频上的胶囊底（顶栏按钮、展开聊天区）：这几处不用毛玻璃，
+     底色要自己压住画面，浅色画面上白图标才看得清。 */
+  --media-chip-strong: rgba(0, 0, 0, 0.55);
+  --media-chip-strong-hover: rgba(0, 0, 0, 0.72);
   /* 画面上的卡片底：加载提示、音量浮层 */
   --media-surface: rgba(14, 14, 19, 0.78);
   --media-surface-strong: rgba(0, 0, 0, 0.55);

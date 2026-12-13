@@ -21,6 +21,18 @@ const SIZES_LIMIT = 800;
 /// 描边颜色固定，与设置里的描边宽度配合。
 const STROKE_COLOR = 'rgba(0, 0, 0, 1)';
 
+/// 界面字体取自 body 计算后的 font-family；取不到时用同一串兜底，
+/// 位图与主线程量宽必须用同一个字体栈，否则同一段文字会差出一两个字宽。
+export function themeFontFamily() {
+  try {
+    const value = getComputedStyle(document.body).fontFamily;
+    if (value && value.trim()) return value;
+  } catch {
+    /* 取不到就用兜底 */
+  }
+  return '"Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", sans-serif';
+}
+
 function createCanvas(width, height) {
   // 主线程用普通 canvas：OffscreenCanvas 的合成是异步提交的，直接 drawImage 它
   // 会读到未完成的内容，表现为字形扭曲。普通 canvas 的 2D 绘制同步生效。

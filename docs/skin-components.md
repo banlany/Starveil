@@ -85,7 +85,7 @@
 | 组件 | 选择器 | 变量 |
 | --- | --- | --- |
 | 房间外壳 | `.room-page` | `--room-bg` |
-| 顶栏（自动隐藏） | `.room-topbar` | `--media-chip` `--media-chip-hover` `--media-fg` `--media-fg-muted` `--media-text-shadow` `--media-blur` |
+| 顶栏（自动隐藏） | `.room-topbar` | `--media-chip-strong` `--media-chip-strong-hover` `--media-fg` `--media-fg-muted` `--media-text-shadow` |
 | 播放控制条 | `.player-controls` | `--media-fade-bottom` `--media-surface` `--media-line` `--media-track` `--media-fg` `--media-fg-muted` |
 | 聊天栏 | `.room-chat` `.chat-tabs` | `--room-panel` `--room-line` `--fg` `--fg-muted`；宽度 `--chat-width`（运行时） |
 | 聊天标签 | `.chat-tabs .nav-tab` | `--fg-muted` `--fg` `--accent` `--nav-underline-*` |
@@ -95,7 +95,7 @@
 | 音量浮层 | `.volume-pop` | `--media-surface` `--media-line` `--media-shadow` `--media-fg` |
 | 同屏 | `.dual-panel` | `--room-line` `--media-surface` `--media-line`；遮罩 `--mask-solid`（布局） |
 | 直播间浮层 | `.room-float` | `--room-float-bg` `--room-float-fg` `--room-float-line` `--room-float-shadow` |
-| 展开聊天区 | `.chat-expand` | `--media-chip` `--media-chip-hover` `--media-fg` `--media-blur` `--radius-md`（压在画面上，与顶栏按钮同组） |
+| 展开聊天区 | `.chat-expand` | `--media-chip-strong` `--media-chip-strong-hover` `--media-fg` `--radius-md`（压在画面上，与顶栏按钮同组） |
 
 ## 六、SC（醒目留言）
 
@@ -116,10 +116,15 @@
 亮画面暗画面都读得出来；但这一组变量全部归皮肤，浅色不透明浮层也一样做得出来，
 不需要动组件样式。改的时候记住：**底色和字色必须成对翻**。
 
+压在视频上的控件**不要用 `backdrop-filter`**：合成器每一帧都要把身后的整块视频复制出来
+模糊一遍，1920×1080 的全屏下会挤掉出帧时间，画面与弹幕一起掉帧（0.12.1 修过）。需要更实
+的底就用 `--media-chip-strong`。
+
 | 变量 | 用途 |
 | --- | --- |
 | `--media-bg` `--media-surface` `--media-surface-strong` `--media-surface-hover` | 画面上的底，以及卡片悬停时的底色 |
 | `--media-chip` `--media-chip-soft` `--media-chip-hover` `--media-chip-active` | 画面上的胶囊（返回、更多、小窗） |
+| `--media-chip-strong` `--media-chip-strong-hover` | 直接压在视频上、不带毛玻璃的胶囊（顶栏按钮、展开聊天区） |
 | `--media-fg` `--media-fg-muted` `--media-fg-dim` `--media-fg-faint` | 画面上的四级文字 |
 | `--media-line` `--media-line-strong` | 画面上的描边 |
 | `--media-topbar-bg` | 顶栏整条的底色（默认透明，只留胶囊） |
@@ -128,7 +133,7 @@
 | `--media-shadow` `--media-text-shadow` `--media-halo` | 投影与文字描影 |
 | `--media-track` | 画面上滑条的轨道 |
 | `--media-fade-top` `--media-fade-bottom` `--media-fade-side` | 上下/侧边的渐隐（填纯色即硬边条） |
-| `--media-blur` | 胶囊与卡片的毛玻璃 |
+| `--media-blur` | 聊天栏「回到底部」胶囊的毛玻璃（压在视频上的控件不用） |
 
 SC 浮卡的文字不走 `--media-*`：卡片底色是平台档位色，字色由 `--on-sc` / `--on-sc-strong` /
 `--on-sc-weak` 这一组定，同样是皮肤变量。

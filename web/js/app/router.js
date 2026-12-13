@@ -10,8 +10,8 @@ import {
   dropPage,
   dropPagesAbove,
   dropPagesWhere,
+  hasPageCache,
   keepPage,
-  keepsPages,
   setPageDispose,
   setPagePath,
   startPageSweep,
@@ -36,7 +36,7 @@ import {
   setHomeRefreshing,
   showPlatformLocked,
   syncPlatformTabs,
-} from './chrome.js';
+} from './chrome/index.js';
 
 const view = document.getElementById('view');
 
@@ -223,7 +223,7 @@ function stashPage() {
   const cacheKey = cacheKeyOf(leaving.route, leaving);
   // 直播间持有播放与弹幕连接、错误页也没有可复用的节点，都不进缓存。
   // 低内存档离开即释放，回来重新请求。
-  if (!cacheKey || !leaving.node || !keepsPages()) {
+  if (!cacheKey || !leaving.node || !hasPageCache()) {
     forgetCovers(leaving.node);
     runCleanup(leaving.cleanup);
     return null;

@@ -175,6 +175,9 @@ html[data-skin="apple"][data-theme="light"] {
   --media-chip: rgba(0, 0, 0, 0.35);
   --media-chip-soft: rgba(255, 255, 255, 0.12);
   --media-chip-hover: rgba(255, 255, 255, 0.2);
+  /* 直接压在视频上的胶囊底：这几处不用毛玻璃，底色自己压住画面。 */
+  --media-chip-strong: rgba(0, 0, 0, 0.58);
+  --media-chip-strong-hover: rgba(0, 0, 0, 0.75);
   --media-surface: rgba(28, 28, 30, 0.72);
   --media-surface-strong: rgba(0, 0, 0, 0.5);
   --media-line: rgba(255, 255, 255, 0.18);

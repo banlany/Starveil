@@ -1,10 +1,10 @@
 // 设置分区：other
-import { dropAllPages, keepTime, pageCount, pagePathLabel, sweepPages } from '../../../app/pager.js';
+import { cachedPageCount, dropAllPages, pageKeepMs, pagePathLabel, sweepPages } from '../../../app/pager.js';
 import { getSetting, showToast } from '../shared.js';
 
 export function otherSection(ctx, repaint) {
-  const ttl = Math.round(keepTime() / 60000);
-  const kept = pageCount();
+  const ttl = Math.round(pageKeepMs() / 60000);
+  const kept = cachedPageCount();
   const low = getSetting('other.memoryLevel') === 'low';
   return [
     {

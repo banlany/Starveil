@@ -155,7 +155,6 @@
   padding: 20px 26px;
   border-radius: var(--radius-lg);
   background: var(--media-surface);
-  backdrop-filter: var(--media-blur);
   color: var(--media-fg-muted);
   font-size: calc(13px * var(--font-scale, 1));
   text-align: center;
@@ -211,6 +210,9 @@
   transition: opacity var(--dur-base) var(--ease), transform var(--dur-base) var(--ease);
 }
 
+/* 压在直播画面上的控件不要加 backdrop-filter：合成器每帧都要把身后的视频复制
+   出来模糊一遍，1920×1080 的全屏下这会挤掉出帧时间，视频与弹幕一起掉帧；
+   底色改用更深一档的 --media-chip-strong 自己压住画面。 */
 .room-topbar .back-btn {
   width: 38px;
   height: 38px;
@@ -219,14 +221,13 @@
   align-items: center;
   justify-content: center;
   color: var(--media-fg);
-  background: var(--media-chip);
-  backdrop-filter: var(--media-blur);
+  background: var(--media-chip-strong);
   flex: none;
 }
 
 @media (hover: hover) {
   .room-topbar .back-btn:hover {
-    background: var(--media-chip-hover);
+    background: var(--media-chip-strong-hover);
   }
 }
 
@@ -305,15 +306,14 @@
   align-items: center;
   gap: 6px;
   color: var(--media-fg);
-  background: var(--media-chip);
-  backdrop-filter: var(--media-blur);
+  background: var(--media-chip-strong);
   font-size: calc(12.5px * var(--font-scale, 1));
   transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
 }
 
 @media (hover: hover) {
   .overlay-btn:hover {
-    background: var(--media-chip-hover);
+    background: var(--media-chip-strong-hover);
   }
 }
 

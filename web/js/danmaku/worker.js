@@ -3,11 +3,11 @@
 // 帧由主线程的 rAF tick 驱动（与 vsync 对齐）；主线程被拖住超过一个 tick 间隔时，
 // 本线程自己补帧，canvas 的出帧节拍不再跟着主线程停顿。
 
-import { createEngine } from './engine.js';
-import { createScheduler } from './scheduler.js';
+import { createEngine } from './engine/index.js';
+import { createScheduler } from './scheduler/index.js';
 import { createTextCache } from './tex.js';
 import { createBackend2D } from './backend-2d.js';
-import { createBackendWebGPU } from './backend-webgpu.js';
+import { createBackendWebGPU } from './webgpu/index.js';
 import { createFrameClock } from './clock.js';
 import { QUEUE_WAIT_DEFAULT } from './config.js';
 

@@ -1,11 +1,9 @@
-// 同屏双路：面板、小窗与布局。
+// 同屏面板：B 地址输入、时间偏移与音量表单，以及打开与提交行为。
+import { PLATFORM_META } from '../../ui/icons.js';
+import { createStepper } from '../../ui/controls/index.js';
+import { buttonHtml, escapeHtml, openModal, showToast } from '../../ui/components/index.js';
 
-import { PLATFORM_META } from '../ui/icons.js';
-import { createStepper } from '../ui/controls/index.js';
-import { state } from '../data/store/index.js';
-import { buttonHtml, escapeHtml, openModal, showToast } from '../ui/components/index.js';
-
-export function registerDualPanel(S) {
+export function registerDualPanelView(S) {
   function openDualPanel() {
     if (S.dualPanelBody) return;
     const body = document.createElement('div');
@@ -145,14 +143,14 @@ export function registerDualPanel(S) {
       // B 拖到 0 之后小窗还亮着会很奇怪，不用管画面，声音关掉就行。
     });
     for (const button of body.querySelectorAll('.dual-choice[data-pip]')) {
-      button.addEventListener('click', () => setDualPip(button.dataset.pip === 'on'));
+      button.addEventListener('click', () => S.setDualPip(button.dataset.pip === 'on'));
     }
     for (const button of body.querySelectorAll('.dual-choice[data-source]')) {
       button.addEventListener('click', () => S.switchDanmakuSource(button.dataset.source));
     }
     // 时间偏移：步进按钮 + 输入框，和「延迟播放」同一套控件。
     body.querySelector('#dual-apply')?.addEventListener('click', () => S.applyDualOffset(S.dualOffsetField.value()));
-    body.querySelector('#dual-close')?.addEventListener('click', closeDual);
+    body.querySelector('#dual-close')?.addEventListener('click', S.closeDual);
   }
   async function loadDual() {
     const value = String(S.session.dualInput || '').trim();
@@ -170,8 +168,8 @@ export function registerDualPanel(S) {
       // 默认 B 铺满、A 缩成小窗。小窗要 A 的画面，先把「只播放音频」关掉。
       S.session.dualFlip = false;
       S.session.dualPip.on = true;
-      ensureAHasVideo();
-      applyDualLayout();
+      S.ensureAHasVideo();
+      S.applyDualLayout();
       // B 用自己那份音量，不跟随 A：两路同时出声时必须能分别调。
       S.dual.setVolume(S.session.dualVolumeB);
       S.session.dualOffset = 0;
@@ -186,197 +184,6 @@ export function registerDualPanel(S) {
       renderDualPanel();
     }
   }
-  function closeDual() {
-    if (!S.dual.state.open) {
-      renderDualPanel();
-      return;
-    }
-    S.dual.close();
-    S.session.dualFlip = false;
-    applyDualLayout();
-    S.session.dualOffset = 0;
-    S.session.dualDelayA = 0;
-    S.session.dualDelayB = 0;
-    // 弹幕连在 B 上时先交回 A，关闭同屏后聊天栏仍有数据。
-    if (S.session.danmakuSource === 'b') S.switchDanmakuSource('a');
-    // 关掉同屏能不能恢复画面，取决于「只播放音频」那个开关还在不在。
-    S.syncAudioOnly();
-    renderDualPanel();
-  }
-  function applyDualLayout() {
-    const active = S.dual.state.open;
-    const pipOn = active && S.session.dualPip.on;
-    S.page.classList.toggle('is-dual', active);
-    const close = S.$('pip-close');
-    if (close) close.hidden = !pipOn;
-    for (const el of [S.video, S.videoB]) el.classList.remove('is-main', 'is-pip', 'is-hidden');
-    if (!active) {
-      clearPipStyle();
-      return;
-    }
-    S.applyScaleMode(state.settings.player.scaleMode);
-    // flip=true 是 A 主 B 小；默认反过来。
-    const mainEl = S.session.dualFlip ? S.video : S.videoB;
-    const pipEl = S.session.dualFlip ? S.videoB : S.video;
-    // 换主次时清掉小窗残留的 inline 尺寸与位置。
-    clearPipStyle();
-    mainEl.classList.add('is-main');
-    if (pipOn) {
-      pipEl.classList.add('is-pip');
-      positionDualPip();
-    } else {
-      pipEl.classList.add('is-hidden');
-    }
-  }
-  function pipBox() {
-    const rect = S.stage.getBoundingClientRect();
-    // 26% 宽在小窗口下会太窄，150px 兜底；上限 45%，别把主画面挡死。
-    const width = Math.round(Math.min(Math.max(rect.width * 0.26, 150), rect.width * 0.45));
-    const height = Math.round((width * 9) / 16);
-    const maxX = Math.max(0, rect.width - width);
-    const maxY = Math.max(0, rect.height - height);
-    const x = S.session.dualPip.x == null
-      ? Math.max(0, maxX - 12)
-      : Math.min(Math.max(0, S.session.dualPip.x * rect.width), maxX);
-    const y = S.session.dualPip.y == null
-      ? Math.max(0, maxY - 12)
-      : Math.min(Math.max(0, S.session.dualPip.y * rect.height), maxY);
-    return { rect, width, height, x, y, maxX, maxY };
-  }
-  function positionDualPip() {
-    if (!S.dual.state.open || !S.session.dualPip.on) return;
-    const el = S.session.dualFlip ? S.videoB : S.video;
-    const box = pipBox();
-    el.style.width = `${box.width}px`;
-    el.style.height = `${box.height}px`;
-    el.style.left = `${box.x}px`;
-    el.style.top = `${box.y}px`;
-    placePipClose(box.x, box.y, box.width);
-  }
-  function placePipClose(x, y, width) {
-    const close = S.$('pip-close');
-    if (!close) return;
-    close.style.left = `${x + width - 30}px`;
-    close.style.top = `${y + 6}px`;
-  }
-  function clearPipStyle() {
-    for (const el of [S.video, S.videoB]) {
-      el.style.width = '';
-      el.style.height = '';
-      el.style.left = '';
-      el.style.top = '';
-    }
-  }
-  function toggleDualFlip() {
-    if (!S.dual.state.open) return;
-    S.session.dualFlip = !S.session.dualFlip;
-    applyDualLayout();
-    renderDualPanel();
-  }
-  function setDualPip(on) {
-    const next = Boolean(on);
-    if (S.session.dualPip.on === next) return;
-    S.session.dualPip.on = next;
-    if (next) {
-      // 重新打开小窗时回到「B 主 A 小」这个默认摆法。
-      S.session.dualFlip = false;
-      ensureAHasVideo();
-    }
-    applyDualLayout();
-    renderDualPanel();
-  }
-  function ensureAHasVideo() {
-    if (!S.session.audioOnlyUser) return;
-    S.session.audioOnlyUser = false;
-    S.syncAudioOnly();
-    showToast('本房小窗需要画面，已关闭「只播放音频」', 'info', 2600);
-  }
-  function bindPipDrag(el) {
-    let drag = null;
-    let tapTimer = 0;
-    let lastTapAt = 0;
-    el.addEventListener('pointerdown', (event) => {
-      if (event.button !== 0) return;
-      if (!S.dual.state.open || !S.session.dualPip.on) return;
-      // 只有当前小窗那一方可拖；主画面上的拖动留给控制条唤醒。
-      if (el !== (S.session.dualFlip ? S.videoB : S.video)) return;
-      const box = pipBox();
-      drag = {
-        id: event.pointerId,
-        startX: event.clientX,
-        startY: event.clientY,
-        left: box.x,
-        top: box.y,
-        box,
-        moved: false,
-      };
-      el.classList.add('is-dragging');
-      try {
-        el.setPointerCapture(event.pointerId);
-      } catch {
-        /* 忽略 */
-      }
-      event.preventDefault();
-    });
-    el.addEventListener('pointermove', (event) => {
-      if (!drag || event.pointerId !== drag.id) return;
-      const dx = event.clientX - drag.startX;
-      const dy = event.clientY - drag.startY;
-      if (!drag.moved && Math.hypot(dx, dy) < 4) return;
-      drag.moved = true;
-      const x = Math.min(Math.max(0, drag.left + dx), drag.box.maxX);
-      const y = Math.min(Math.max(0, drag.top + dy), drag.box.maxY);
-      el.style.left = `${x}px`;
-      el.style.top = `${y}px`;
-      placePipClose(x, y, drag.box.width);
-    });
-    const finish = (event) => {
-      if (!drag || event.pointerId !== drag.id) return;
-      const moved = drag.moved;
-      const box = drag.box;
-      drag = null;
-      el.classList.remove('is-dragging');
-      try {
-        el.releasePointerCapture(event.pointerId);
-      } catch {
-        /* 忽略 */
-      }
-      if (!moved) {
-        const now = performance.now();
-        if (now - lastTapAt < 320) {
-          // 第二击：撤掉待定的互换，切全屏。
-          lastTapAt = 0;
-          clearTimeout(tapTimer);
-          tapTimer = 0;
-          S.toggleFullscreen();
-          return;
-        }
-        lastTapAt = now;
-        clearTimeout(tapTimer);
-        tapTimer = setTimeout(() => {
-          tapTimer = 0;
-          toggleDualFlip();
-        }, 240);
-        return;
-      }
-      S.session.dualPip.x = (parseFloat(el.style.left) || 0) / (box.rect.width || 1);
-      S.session.dualPip.y = (parseFloat(el.style.top) || 0) / (box.rect.height || 1);
-    };
-    el.addEventListener('pointerup', finish);
-    el.addEventListener('pointercancel', () => {
-      if (!drag) return;
-      drag = null;
-      el.classList.remove('is-dragging');
-    });
-  }
-  function renderDualState() {
-    if (S.dualPanelBody) renderDualPanel();
-    const error = S.dual.state.error;
-    if (error && error !== S.lastDualError) {
-      S.lastDualError = error;
-      showToast(error, 'error');
-    }
-    if (!error) S.lastDualError = '';
-  }
-  Object.assign(S, { openDualPanel, dualTip, renderDualPanel, bindDualPanel, loadDual, closeDual, applyDualLayout, pipBox, positionDualPip, placePipClose, clearPipStyle, toggleDualFlip, setDualPip, ensureAHasVideo, bindPipDrag, renderDualState });
+
+  Object.assign(S, { openDualPanel, dualTip, renderDualPanel, bindDualPanel, loadDual });
 }

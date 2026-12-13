@@ -403,6 +403,7 @@ html[data-skin="apple"][data-theme="light"] { /* 一套值 */ }
 | `--media-fg` `--media-fg-muted` `--media-fg-dim` | 画面上三级文字 | `#ffffff` / `rgba(255,255,255,.78)` / `rgba(255,255,255,.55)` | ✓ |
 | `--media-fg-faint` | 第四级文字 | `rgba(255,255,255,.38)` | 保留 |
 | `--media-chip` `--media-chip-soft` `--media-chip-hover` `--media-chip-active` | 画面上胶囊（返回、更多、小窗）四态底 | `rgba(0,0,0,.32)` … | ✓ |
+| `--media-chip-strong` `--media-chip-strong-hover` | 直接压在视频上的胶囊两态底（顶栏按钮、展开聊天区）；这几处不用毛玻璃，靠底色压住画面 | `rgba(0,0,0,.55)` / `.72` | ✓ |
 | `--media-surface` `--media-surface-strong` `--media-surface-hover` | 加载提示、音量浮层等卡片底三态 | `rgba(14,14,19,.78)` … | ✓ |
 | `--media-line` `--media-line-strong` | 画面上描边两级 | `rgba(255,255,255,.16)` / `.28` | ✓ |
 | `--media-topbar-bg` | 顶栏整条底色，缺省透明只留胶囊 | `transparent` | ✓ |
@@ -412,7 +413,7 @@ html[data-skin="apple"][data-theme="light"] { /* 一套值 */ }
 | `--media-track` | 画面上滑条轨道 | `rgba(255,255,255,.28)` | ✓ |
 | `--media-accent` `--media-on-accent` | 画面上高亮 / 实心按钮上的字色 | `var(--accent)` / `#ffffff` | ✓ |
 | `--media-shadow` `--media-halo` `--media-text-shadow` | 投影、光晕、文字描影 | `<shadow>` / `<color>` / `<shadow>` | ✓ |
-| `--media-blur` | 胶囊与卡片的毛玻璃，硬边设 `none` | `<filter>` `blur(10px)` | ✓ |
+| `--media-blur` | 聊天栏「回到底部」胶囊的毛玻璃，硬边设 `none`；压在视频上的控件不用它 | `<filter>` `blur(10px)` | ✓ |
 
 ### 7.9 直播间表面
 

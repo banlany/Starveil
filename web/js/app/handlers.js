@@ -21,20 +21,19 @@ export function setActivate(handler) {
   activate = typeof handler === 'function' ? handler : null;
 }
 
-export function homeRefreshHandler() {
+/// 取当前页面注册的顶栏刷新动作；没有页面注册时返回 null。
+export function currentHomeRefresh() {
   return homeRefresh;
 }
 
-export function pullRefreshHandler() {
+/// 取当前页面的下拉刷新动作。
+export function currentPullRefresh() {
   return pullRefresh;
 }
 
-export function followRefreshHandler() {
+/// 取关注页的「刷新开播状态」动作。
+export function currentFollowRefresh() {
   return followRefresh;
-}
-
-export function activateHandler() {
-  return activate;
 }
 
 /// 页面离开：把当前三个动作交出去，外壳随之清空。

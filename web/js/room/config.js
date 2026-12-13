@@ -41,3 +41,19 @@ export const SCALE_MODES = [
 export function objectFitFor(mode) {
   return mode === 'cover' ? 'cover' : mode === 'fill' ? 'fill' : 'contain';
 }
+
+/// 数值项的选项表；当前值不在预设里时补一项，免得下拉框显示的不是实际值。
+export function presetChoices(values, current, format = (value) => String(value)) {
+  const list = [...values];
+  const value = Number(current);
+  if (Number.isFinite(value) && !list.includes(value)) {
+    list.push(value);
+    list.sort((a, b) => a - b);
+  }
+  return list.map((item) => ({ value: item, label: format(item), selected: item === value }));
+}
+
+/// 固定档位（粗细、性能档、帧率、过滤模式）的选项表。
+export function fixedChoices(pairs, current) {
+  return pairs.map(([value, label]) => ({ value, label, selected: String(value) === String(current) }));
+}

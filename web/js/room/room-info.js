@@ -1,9 +1,13 @@
 // 房间头部、信息统计与分享。
 import { api, canonicalImage, formatOnline, roomUrl } from '../data/api/index.js';
-import { icon, PLATFORM_META } from '../ui/icons.js';
+import { icon, platformIconHtml, PLATFORM_META } from '../ui/icons.js';
 import { isFollowing, loadFollow, state, toggleFollow } from '../data/store/index.js';
 import { avatarHtml, bindImageFallback, escapeHtml, showToast } from '../ui/components/index.js';
-import { platformBadgeHtml } from './format.js';
+
+/// 房间头部平台角标：图标放在一枚小圆片上，与卡片上的平台标记同形。
+function platformBadgeHtml(platform) {
+  return `<span class="platform-badge">${platformIconHtml(platform, 15)}</span>`;
+}
 
 export function registerRoomInfo(S) {
   // 观众数据口径：B 站为累计观看，抖音/快手为实时在看。

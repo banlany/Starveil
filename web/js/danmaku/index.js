@@ -7,7 +7,7 @@
 
 import { FALLBACK_CONFIG } from './config.js';
 import { createFrameClock } from './clock.js';
-import { themeFontFamily } from './font.js';
+import { themeFontFamily } from './tex.js';
 import { createImageStore } from './images.js';
 import { intervalsJitter, percentile95, sampleSnapshot } from './metrics.js';
 import { createRuntime } from './runtime.js';

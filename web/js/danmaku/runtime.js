@@ -2,8 +2,8 @@
 // 启动、回退、切换与配置下发都在这里；渲染线程内部的调度与绘制见 engine.js。
 
 import { QUEUE_WAIT_DEFAULT } from './config.js';
-import { createEngine } from './engine.js';
-import { createScheduler } from './scheduler.js';
+import { createEngine } from './engine/index.js';
+import { createScheduler } from './scheduler/index.js';
 import { createTextCache } from './tex.js';
 import { createBackend2D } from './backend-2d.js';
 import { createBackendDom } from './backend-dom.js';

@@ -73,6 +73,8 @@
 
 /* ------------------------------------------------------------ 聊天折叠后的展开按钮 */
 
+/* 同样压在画面上，不加 backdrop-filter，底色用 --media-chip-strong
+   （原因见 room-stage.css 的顶栏按钮）。 */
 .chat-expand {
   position: absolute;
   right: 12px;
@@ -86,8 +88,7 @@
   align-items: center;
   justify-content: center;
   color: var(--media-fg);
-  background: var(--media-chip);
-  backdrop-filter: var(--media-blur);
+  background: var(--media-chip-strong);
   transition:
     opacity var(--dur-fast) var(--ease),
     color var(--dur-fast) var(--ease),
@@ -95,9 +96,9 @@
 }
 
 @media (hover: hover) {
-  /* 压在画面上的控件统一用 --media-chip：与顶栏按钮同一套质感。 */
+  /* 与顶栏按钮同一套质感。 */
   .chat-expand:hover {
-    background: var(--media-chip-hover);
+    background: var(--media-chip-strong-hover);
   }
 }
 

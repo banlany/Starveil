@@ -1,7 +1,7 @@
 // 聊天页签、设置面板与发送框：实现按职责拆在 room/chat/ 下，这里只做装配。
 import { registerChatPlaceholder } from './chat/placeholder.js';
 import { registerChatFollow } from './chat/follow.js';
-import { registerChatPanel } from './chat/panel.js';
+import { registerChatPanel } from './chat/settings/index.js';
 import { registerComposer } from './chat/composer.js';
 import { registerChatView } from './chat/view.js';
 import { createNavUnderline } from '../ui/controls/index.js';

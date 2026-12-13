@@ -1,6 +1,6 @@
 // 下拉刷新：仅在列表顶部生效，松手超过阈值触发当前页的刷新动作。
 import { currentMotion } from '../core/motion.js';
-import { pullRefreshHandler } from './handlers.js';
+import { currentPullRefresh } from './handlers.js';
 
 export function initPullRefresh(view) {
   const indicator = document.createElement('div');
@@ -26,7 +26,7 @@ export function initPullRefresh(view) {
   };
 
   view.addEventListener('touchstart', (event) => {
-    if (!pullRefreshHandler() || view.scrollTop > 0 || event.touches.length !== 1) return;
+  if (!currentPullRefresh() || view.scrollTop > 0 || event.touches.length !== 1) return;
     startX = event.touches[0].clientX;
     startY = event.touches[0].clientY;
     pulling = true;
@@ -66,7 +66,7 @@ export function initPullRefresh(view) {
     indicator.classList.remove('ready');
     indicator.style.transform = 'translate(-50%, 8px)';
     try {
-      await pullRefreshHandler()?.();
+  await currentPullRefresh()?.();
     } catch {
       /* 页面自己会把失败原因显示出来 */
     }

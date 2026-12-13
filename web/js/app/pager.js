@@ -19,17 +19,18 @@ export function setPageDispose(fn) {
   dispose = typeof fn === 'function' ? fn : null;
 }
 
-/// 保留时长。
-export function keepTime() {
+/// 一份缓存页的保留时长（毫秒）：设置页用它写「超过 N 分钟整页释放」。
+export function pageKeepMs() {
   return KEEP_MS;
 }
 
 /// 低内存档不保留：离开的页面直接销毁。
-export function keepsPages() {
+export function hasPageCache() {
   return getSetting('other.memoryLevel') !== 'low';
 }
 
-export function pageCount() {
+/// 当前留在缓存里的页面数。
+export function cachedPageCount() {
   return entries.size;
 }
 
@@ -100,7 +101,7 @@ export function dropPagesWhere(test) {
 export function sweepPages() {
   if (!entries.size) return;
   const now = Date.now();
-  const keep = keepTime();
+  const keep = pageKeepMs();
   for (const [key, entry] of [...entries]) {
     if (!entry.awayAt || now - entry.awayAt < keep) continue;
     entries.delete(key);

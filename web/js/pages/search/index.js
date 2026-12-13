@@ -1,19 +1,13 @@
-// 搜索：房间链接解析 / 纯房间号直达 / 关键词搜索。
-import { api, ALL_PLATFORMS, ENABLED_PLATFORMS } from '../data/api/index.js';
-import { icon, PLATFORM_META } from '../ui/icons.js';
-import { addSearchHistory, clearSearchHistory, state } from '../data/store/index.js';
-import {
-  avatarHtml,
-  bindImageFallback,
-  createEmptyState,
-  escapeHtml,
-  openMenu,
-  platformChipHtml,
-  createRoomGrid,
-  createSpinner,
-  showToast,
-} from '../ui/components/index.js';
-import { skeletonGrid } from '../ui/skeleton.js';
+// 搜索页：搜索框、平台选项卡与结果容器；分组渲染交给 rooms / anchors，历史交给 recent。
+import { api, ALL_PLATFORMS, ENABLED_PLATFORMS } from '../../data/api/index.js';
+import { addSearchHistory, state } from '../../data/store/index.js';
+import { icon, PLATFORM_META } from '../../ui/icons.js';
+import { createEmptyState, createRoomGrid, escapeHtml, openMenu, showToast } from '../../ui/components/index.js';
+import { skeletonGrid } from '../../ui/skeleton.js';
+import { anchorGrid, runAnchorSearch } from './anchors.js';
+import { paintRecent } from './recent.js';
+import { runRoomSearch } from './rooms.js';
+import { createGroupTitle, paintSearchFailure, paintSearchHint } from './shared.js';
 
 function isUrlLike(text) {
   return /^(https?:\/\/)?([\w-]+\.)+[a-z]{2,}(\/|$)/i.test(text.trim());
@@ -116,31 +110,29 @@ export function renderSearch(ctx, params = {}) {
     });
   });
 
+  // 请求序号：仅采用最后一次请求的结果。
+  let searchSeq = 0;
+
+  /// 结果是否还该落地：请求被后一次覆盖，或已经离开搜索页，都直接丢弃。
+  const alive = (seq) => seq === searchSeq && ctx.route() === 'search';
+
+  /// 结果区上下文：分组渲染器只认这份，页面状态与请求序号留在本文件。
+  const view = {
+    body,
+    isAlive: alive,
+    openRoom: (platform, roomId) => ctx.openRoom(platform, roomId),
+    rerun: (keyword) => runSearch(keyword),
+  };
+
   function renderIdle() {
     body.innerHTML = '';
-    if (state.search.recent.length) {
-      const head = document.createElement('div');
-      head.className = 'recent-head';
-      head.innerHTML = `<h3>最近搜索</h3><button>清空</button>`;
-      head.querySelector('button').addEventListener('click', () => {
-        clearSearchHistory();
-        renderIdle();
-      });
-      body.appendChild(head);
-      const list = document.createElement('div');
-      list.className = 'recent-list';
-      for (const keyword of state.search.recent) {
-        const item = document.createElement('button');
-        item.className = 'recent-item';
-        item.innerHTML = `${icon('history', 14)}${escapeHtml(keyword)}`;
-        item.addEventListener('click', () => {
-          input.value = keyword;
-          runSearch(keyword);
-        });
-        list.appendChild(item);
-      }
-      body.appendChild(list);
-    }
+    paintRecent(body, {
+      onPick: (keyword) => {
+        input.value = keyword;
+        runSearch(keyword);
+      },
+      onCleared: renderIdle,
+    });
     const tips = document.createElement('div');
     tips.className = 'pill-note';
     const all = searchPlatform === 'all';
@@ -210,28 +202,6 @@ export function renderSearch(ctx, params = {}) {
     runSearch(value);
   }
 
-  // 请求序号：仅采用最后一次请求的结果。
-  let searchSeq = 0;
-
-  /// 结果是否还该落地：请求被后一次覆盖，或已经离开搜索页，都直接丢弃。
-  const alive = (seq) => seq === searchSeq && ctx.route() === 'search';
-
-  /// 结果区开头的一行计数提示，正文由调用方接着挂。
-  function paintHint(html) {
-    body.innerHTML = '';
-    const head = document.createElement('div');
-    head.className = 'search-hint';
-    head.innerHTML = html;
-    body.appendChild(head);
-  }
-
-  function paintFailure(title, error, retry) {
-    body.innerHTML = '';
-    body.appendChild(
-      createEmptyState({ iconName: 'info', title, text: String(error), actionLabel: '重试', onAction: retry, compact: true })
-    );
-  }
-
   async function runSearch(keyword) {
     const seq = ++searchSeq;
     state.search.keyword = keyword;
@@ -242,72 +212,10 @@ export function renderSearch(ctx, params = {}) {
       return;
     }
     if (searchType === 'anchor') {
-      await runAnchorSearch(keyword, seq);
+      await runAnchorSearch(view, { keyword, seq });
       return;
     }
-    body.replaceChildren(skeletonGrid(10));
-    const platform = searchPlatform;
-    try {
-      const results = await api.search(platform, keyword);
-      if (!alive(seq)) return;
-      state.search.results = results;
-      paintHint(
-        `在 <strong>${escapeHtml(PLATFORM_META[platform]?.name || platform)}</strong> 搜索 <strong>${escapeHtml(keyword)}</strong> · 共 ${results.length} 个结果`
-      );
-      if (!results.length) {
-        body.appendChild(
-          createEmptyState({
-            iconName: 'search',
-            title: '没有找到相关直播',
-            text: '试试更短的关键词，或者切换平台搜索。',
-            compact: true,
-          })
-        );
-        return;
-      }
-      body.appendChild(createRoomGrid(results, { platform, onOpen: (item) => ctx.openRoom(item.platform || platform, item.room_id) }));
-    } catch (error) {
-      if (!alive(seq)) return;
-      paintFailure('搜索失败', error, () => runSearch(keyword));
-    }
-  }
-
-  /// 主播卡片网格；platform 用于接口没带平台时的兜底。
-  function anchorGrid(anchors, platform = '') {
-    const grid = document.createElement('div');
-    grid.className = 'anchor-grid';
-    for (const anchor of anchors) {
-      const card = document.createElement('article');
-      card.className = 'anchor-card';
-      card.tabIndex = 0;
-      card.innerHTML = `
-        ${avatarHtml(anchor.user_name, anchor.avatar, 54)}
-        <div class="anchor-body">
-          <div class="anchor-name" title="${escapeHtml(anchor.user_name)}">${escapeHtml(anchor.user_name || '未知主播')}</div>
-          <div class="anchor-meta">
-            ${platform ? '' : platformChipHtml(anchor.platform)}
-            <span class="follow-status${anchor.live ? ' live' : ''}">${anchor.live ? '直播中' : '未开播'}</span>
-            <span>UID ${escapeHtml(anchor.uid || '-')}</span>
-            <span>房间 ${escapeHtml(anchor.room_id)}</span>
-          </div>
-        </div>
-        <span class="anchor-enter">进入 ${icon('chevron', 15)}</span>`;
-      const enter = () => ctx.openRoom(anchor.platform || platform, anchor.room_id);
-      card.addEventListener('click', enter);
-      card.addEventListener('keydown', (event) => {
-        if (event.key === 'Enter') enter();
-      });
-      grid.appendChild(card);
-    }
-    bindImageFallback(grid);
-    return grid;
-  }
-
-  function groupTitle(text) {
-    const head = document.createElement('h3');
-    head.className = 'search-group-title';
-    head.textContent = text;
-    return head;
+    await runRoomSearch(view, { platform: searchPlatform, keyword, seq });
   }
 
   /// 全部平台：并发搜每个平台的直播间与主播，结果分两段展示。
@@ -332,7 +240,10 @@ export function renderSearch(ctx, params = {}) {
       const rooms = parts.flatMap((part) => part.rooms);
       state.search.anchors = anchors;
       state.search.results = rooms;
-      paintHint(`搜索全部平台 <strong>${escapeHtml(keyword)}</strong> · 主播 ${anchors.length} 位 / 直播间 ${rooms.length} 个`);
+      paintSearchHint(
+        body,
+        `搜索全部平台 <strong>${escapeHtml(keyword)}</strong> · 主播 ${anchors.length} 位 / 直播间 ${rooms.length} 个`
+      );
       if (!anchors.length && !rooms.length) {
         body.appendChild(
           createEmptyState({
@@ -345,47 +256,16 @@ export function renderSearch(ctx, params = {}) {
         return;
       }
       if (anchors.length) {
-        body.appendChild(groupTitle(`主播 ${anchors.length}`));
-        body.appendChild(anchorGrid(anchors));
+        body.appendChild(createGroupTitle(`主播 ${anchors.length}`));
+        body.appendChild(anchorGrid(anchors, { onOpen: view.openRoom }));
       }
       if (rooms.length) {
-        body.appendChild(groupTitle(`直播间 ${rooms.length}`));
-        body.appendChild(createRoomGrid(rooms, { showPlatform: true, onOpen: (item) => ctx.openRoom(item.platform, item.room_id) }));
+        body.appendChild(createGroupTitle(`直播间 ${rooms.length}`));
+        body.appendChild(createRoomGrid(rooms, { showPlatform: true, onOpen: (item) => view.openRoom(item.platform, item.room_id) }));
       }
     } catch (error) {
       if (!alive(seq)) return;
-      paintFailure('搜索失败', error, () => runSearch(keyword));
-    }
-  }
-
-  async function runAnchorSearch(keyword, seq = ++searchSeq) {
-    state.search.keyword = keyword;
-    addSearchHistory(keyword);
-    input.value = keyword;
-    body.replaceChildren(createSpinner('正在搜索主播…'));
-    const platform = state.platform;
-    try {
-      const anchors = (await api.searchAnchors(platform, keyword)) || [];
-      if (!alive(seq)) return;
-      state.search.anchors = anchors;
-      paintHint(
-        `在 <strong>${escapeHtml(PLATFORM_META[platform]?.name || platform)}</strong> 搜索主播 <strong>${escapeHtml(keyword)}</strong> · 共 ${anchors.length} 位`
-      );
-      if (!anchors.length) {
-        body.appendChild(
-          createEmptyState({
-            iconName: 'users',
-            title: '没有找到相关主播',
-            text: '可以输入更完整的主播昵称，或直接输入主播 ID / 直播间号。',
-            compact: true,
-          })
-        );
-        return;
-      }
-      body.appendChild(anchorGrid(anchors, platform));
-    } catch (error) {
-      if (!alive(seq)) return;
-      paintFailure('主播搜索失败', error, () => runAnchorSearch(keyword));
+      paintSearchFailure(body, '搜索失败', error, () => runSearch(keyword));
     }
   }
 

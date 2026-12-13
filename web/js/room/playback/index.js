@@ -1,22 +1,41 @@
 // 播放编排：注册线路、观看时长、计时器与全屏，再绑视频事件。
 import { buttonHtml } from '../../ui/components/index.js';
 import { state } from '../../data/store/index.js';
+import { REFRESH_INFO_INTERVAL } from '../config.js';
 import { registerStream } from './stream.js';
 import { registerWatch, initWatch } from './watch.js';
-import { registerTimers } from './timers.js';
 import { registerScreen } from './screen.js';
 
 export function registerPlayback(S) {
   registerStream(S);
   registerWatch(S);
-  registerTimers(S);
   registerScreen(S);
+
+  /// 切到后台时停掉纯界面定时器，回到前台按原间隔恢复。
+  /// 只碰「只刷新界面」的计时器：缓冲、线路与延迟的计时器由各自的模块管。
+  function pauseUiTimers() {
+    for (const name of ['clockTimer', 'scSweep', 'infoTimer', 'watchTimer']) {
+      if (!S.session[name]) continue;
+      clearInterval(S.session[name]);
+      S.session[name] = 0;
+    }
+  }
+  function resumeUiTimers() {
+    if (S.session.destroyed) return;
+    if (!S.session.clockTimer) {
+      S.updateClock();
+      S.session.clockTimer = setInterval(S.updateClock, 1000);
+    }
+    if (!S.session.scSweep) S.session.scSweep = setInterval(S.purgeExpiredSc, 1000);
+    if (!S.session.infoTimer) S.session.infoTimer = setInterval(S.refreshRoomInfo, REFRESH_INFO_INTERVAL);
+    if (!S.session.watchTimer) S.session.watchTimer = setInterval(S.tickWatchClock, 30000);
+  }
 
   /// 暂停态只由 is-paused 类表达：暂停时盖住中间的播放三角。
   function updatePlayIcon() {
     S.page.classList.toggle('is-paused', S.video.paused);
   }
-  Object.assign(S, { updatePlayIcon });
+  Object.assign(S, { pauseUiTimers, resumeUiTimers, updatePlayIcon });
 }
 
 export function initPlayback(S) {

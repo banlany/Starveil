@@ -119,3 +119,8 @@ export const PERF_MAP = Object.fromEntries(PERF_OPTIONS.map((option) => [option.
 export const RENDERER_MAP = Object.fromEntries(RENDERER_OPTIONS.map((option) => [option.value, option.label]));
 export const FPS_MAP = Object.fromEntries(FPS_OPTIONS.map((option) => [option.value, option.label]));
 export const TEX_CACHE_MAP = Object.fromEntries(TEX_CACHE_OPTIONS.map((option) => [option.value, option.label]));
+
+/// 把数值收进档位范围：设置可能来自旧版本或导入包，越界值一律夹住。
+export function clamp(value, min, max) {
+  return Math.min(max, Math.max(min, value));
+}

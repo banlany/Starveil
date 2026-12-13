@@ -12,7 +12,7 @@ import { registerRoomInfo } from './room-info.js';
 import { registerMenus } from './menus.js';
 import { registerStatsPanels } from './stats-panel.js';
 import { registerDelay, initDelay } from './delay.js';
-import { registerDualPanel } from './dual-screen.js';
+import { registerDualPanel } from './dual/index.js';
 import { registerDanmakuSource, initDanmakuSource } from './danmaku-source.js';
 import { registerBoot, initBoot } from './boot.js';
 import { registerVolume } from './volume.js';

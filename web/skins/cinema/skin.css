@@ -178,6 +178,9 @@ html[data-skin="cinema"][data-theme="light"] {
   --media-chip: rgba(12, 9, 6, 0.28);
   --media-chip-soft: rgba(245, 241, 232, 0.07);
   --media-chip-hover: rgba(12, 9, 6, 0.55);
+  /* 直接压在视频上的胶囊底：这套皮肤本就关掉毛玻璃，底色要给足。 */
+  --media-chip-strong: rgba(12, 9, 6, 0.5);
+  --media-chip-strong-hover: rgba(12, 9, 6, 0.68);
   --media-surface: rgba(10, 8, 6, 0.88);
   --media-surface-strong: rgba(6, 5, 4, 0.7);
   --media-line: rgba(245, 241, 232, 0.14);
