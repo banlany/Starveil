@@ -6,6 +6,11 @@ const TAURI = window.__TAURI__;
 const hasTauri = Boolean(TAURI?.core?.invoke);
 const invoke = hasTauri ? TAURI.core.invoke : null;
 
+/// 是否有可用的后端。浏览器里直接打开 `web/` 时没有，改走演示数据。
+export function hasBackend() {
+  return hasTauri;
+}
+
 // 斗鱼签名：脚本由后端按房间拉取，在 WebView 内用当前时间戳重新签名。
 const douyuSessions = new Map();
 const DOUYU_SESSION_LIMIT = 16;
@@ -39,23 +44,6 @@ export function signDouyuKey(key) {
   const session = douyuSessions.get(key);
   if (!session) throw new Error('斗鱼会话已失效，请重新进房');
   return signDouyu(session.script, session.roomId, session.did);
-}
-
-export function roomUrl(platform, roomId) {
-  switch (platform) {
-    case 'bilibili':
-      return `https://live.bilibili.com/${roomId}`;
-    case 'douyu':
-      return `https://www.douyu.com/${roomId}`;
-    case 'huya':
-      return `https://www.huya.com/${roomId}`;
-    case 'douyin':
-      return `https://live.douyin.com/${roomId}`;
-    case 'kuaishou':
-      return `https://live.kuaishou.com/u/${roomId}`;
-    default:
-      return '';
-  }
 }
 
 async function call(command, args = {}) {

@@ -4,7 +4,7 @@ import {
   applyImport,
   btn,
   buildBundle,
-  bundleScopeNote,
+  bundleManifestNote,
   confirmDialog,
   describeBundleContents,
   describeImport,
@@ -70,7 +70,7 @@ export function paintLan(content) {
   appendSection(content, '局域网同步', lan);
   const lanScope = document.createElement('div');
   lanScope.style.marginTop = '14px';
-  lanScope.innerHTML = bundleScopeNote();
+  lanScope.innerHTML = bundleManifestNote();
   lan.appendChild(lanScope);
 
   const lanSelf = lan.querySelector('#lan-self');

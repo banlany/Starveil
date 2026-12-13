@@ -1,5 +1,5 @@
 // 系统侧的命令：日志、同步、窗口、安卓与新开窗口登录。
-import { call } from './bridge.js';
+import { call, hasBackend } from './bridge.js';
 
 export const systemApi = {
   copyText(text) {
@@ -74,12 +74,12 @@ export const systemApi = {
   },
   /// 是否记录日志。浏览器演示模式没有后端，按开启显示。
   async logEnabled() {
-    if (!invoke) return true;
+    if (!hasBackend()) return true;
     return Boolean(await call('log_enabled'));
   },
   /// 开关日志记录；关闭后不再写入新内容，已有日志保留。
   async setLogEnabled(enabled) {
-    if (!invoke) return Boolean(enabled);
+    if (!hasBackend()) return Boolean(enabled);
     return Boolean(await call('set_log_enabled', { enabled: Boolean(enabled) }));
   },
   /// 安卓分享一段文本；桌面端由调用方改成复制到剪贴板。

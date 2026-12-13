@@ -4,7 +4,7 @@ import {
   applyImport,
   btn,
   buildBundle,
-  bundleScopeNote,
+  bundleManifestNote,
   confirmDialog,
   describeBundleContents,
   describeImport,
@@ -152,6 +152,6 @@ export function paintWebdav(content) {
 
   const syncScope = document.createElement('div');
   syncScope.style.marginTop = '10px';
-  syncScope.innerHTML = bundleScopeNote();
+  syncScope.innerHTML = bundleManifestNote();
   sync.appendChild(syncScope);
 }

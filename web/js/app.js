@@ -3,7 +3,7 @@ import { api, isPlatformEnabled, listFonts } from './data/api/index.js';
 import { ACCOUNT_PLATFORMS, applyTheme, categorySlot, loadFollow, loadLogin, loadSkinIcons, saveSettings, state } from './data/store/index.js';
 import { toast } from './ui/components.js';
 import { webdavUrl } from './pages/settings/shared.js';
-import { importData } from './sync/bundle.js';
+import { importData } from './sync/bundle/index.js';
 import { refreshFollowStatus } from './cards/follow-refresh.js';
 import { installLogForwarding } from './core/log.js';
 import { initTitlebar } from './ui/titlebar.js';

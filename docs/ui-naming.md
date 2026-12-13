@@ -119,7 +119,7 @@
 | --- | --- | --- |
 | Follow Sticky Header | 吸顶头部 | `.follow-sticky` + `.follow-sticky-sentinel` |
 | Follow Toolbar | 标签工具行 | `.follow-toolbar`：标签、计数、模式 |
-| Follow Card | 关注卡片 | `.follow-card`；卡片模式下 `.follow-status` 是主播名前的直播状态圆点（绿色直播中、灰色未开播与未确认），左上角 `.star-btn`、右上角 `.remove-btn` 常态显示 |
+| Follow Card | 关注卡片 | `followCard()`，`web/js/pages/follow/card.js`；`.follow-card`；卡片模式下 `.follow-status` 是主播名前的直播状态圆点（绿色直播中、灰色未开播与未确认），左上角 `.star-btn`、右上角 `.remove-btn` 常态显示 |
 | Tag Picker | 标签选择 | `.tag-picker-*` |
 | Tag Manager Dialog | 标签管理弹窗 | `openModal({ title: '标签管理' })` |
 | Remove Button | 取关按钮 | `.remove-btn`，先弹 Confirm Dialog |
@@ -214,9 +214,9 @@
 | Block Keywords Dialog | 关键词屏蔽弹窗 | `openBlockKeywordsDialog()` | 增删关键词列表 |
 | Tag Picker | 标签选择弹窗 | Follow Screen 内 | 勾选标签 |
 | Login Dialog | 登录弹窗 | `settings/account.js` | 扫码 / Cookie 两种方式 |
-| Room Info Dialog | 房间信息弹窗 | `menus.js` `showRoomInfo` | 信息表 |
-| Playback Stats Dialog | 播放统计弹窗 | `menus.js` `showPlaybackStats` | 每秒刷新 |
-| Danmaku Perf Float | 弹幕性能浮层 | `.perf-float` | 可拖动、可关闭，不遮遮罩层 |
+| Room Info Dialog | 房间信息弹窗 | `web/js/room/menus.js` `showRoomInfo` | 信息表 |
+| Playback Stats Dialog | 播放统计弹窗 | `web/js/room/stats-panel.js` `showPlaybackStats` | 每秒刷新 |
+| Danmaku Perf Float | 弹幕性能浮层 | `web/js/room/stats-panel.js` `showDanmakuStats`；`.perf-float` | 可拖动、可关闭，不遮遮罩层 |
 | Disclaimer Dialog | 免责声明弹窗 | `web/js/app/disclaimer.js` | 首次启动，一次性 |
 | Color Picker Dialog | 自定义主题色 | `settings.js` `自定义主题色` | 外观分区内 |
 
@@ -297,10 +297,10 @@
 | 英文名 | 中文叫法 | 实现 |
 | --- | --- | --- |
 | Room More Menu | 房间「更多」菜单 | `menus.js` 的 `openMenu` |
-| Room Settings Menu | 房间设置入口菜单 | `#ctrl-settings` 弹出的菜单 |
+| Room Settings Menu | 房间设置入口菜单 | `#ctrl-settings` 弹出的菜单（`web/js/room/menus.js`） |
 | Room Info Dialog | 房间信息 | `showRoomInfo` |
 | Playback Stats Dialog | 播放统计 | `showPlaybackStats` |
-| Danmaku Perf Float | 弹幕性能浮层 | `showDanmakuStats`，可拖动 |
+| Danmaku Perf Float | 弹幕性能浮层 | `web/js/room/stats-panel.js`，可拖动 |
 | Dual Panel | 同屏播放面板 | `.dual-block`（第二路地址、音量、偏移） |
 | Delay Panel | 延迟播放面板 | `delay.js` 的 `.dual-block` 变体 |
 | Danmaku Source Menu | 弹幕来源菜单 | `danmaku-source.js` |
@@ -383,8 +383,8 @@
 | 屏蔽名单读写 | `web/js/cards/blocked.js` |
 | 设置页版式与分组 | `web/js/pages/settings.js`（列表 / 两栏 / 单栏）、`web/js/pages/settings/sections/`（每分区一份行配置）、`web/js/pages/settings/rows.js`（行控件） |
 | 开关行 / 单选组 / 动作行 | `web/js/pages/settings/shared.js`（`switchRow()` / `radioGroup()` / `radioRow()` / `actionRow()`） |
-| 同步包与同步页 | `web/js/sync/bundle.js`、`web/js/sync/ui.js`（装配），`self` / `backup` / `scope` / `lan` / `webdav` / `notes` 各一节 |
+| 同步包与同步页 | `web/js/sync/bundle/`（`pack` 打包与清单 / `unpack` 导入）、`web/js/sync/ui.js`（装配），`self` / `backup` / `content` / `lan` / `webdav` / `notes` 各一节 |
 | 直播间骨架 | `web/js/room/frame.js` |
-| 直播间各面板 | `web/js/room/*.js` |
+| 直播间各面板 | `web/js/room/*.js`（统计与性能浮层在 `stats-panel.js`） |
 | 皮肤变量 | `web/skins/<id>/skin.css`、`web/skins/base.css` |
 | 组件吃哪些变量 | [skin-components.md](skin-components.md) |

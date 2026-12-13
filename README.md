@@ -200,14 +200,15 @@ Starveil/
 │  │  ├─ cards/             room-feed、follow-sort、follow-refresh、blocked、favorites
 │  │  ├─ player/            双播放器与缓冲
 │  │  ├─ pages/             一级页面；pages/settings/ 拆分行构建与分区（sections/）、
-│  │  │                     pages/follow/ 拆分标签管理、标签存储与导入导出
+│  │  │                     pages/follow/ 拆分卡片、标签管理、标签存储与导入导出
 │  │  ├─ room/              直播间按域拆分：frame / playback/（取流 / 时长 / 计时 / 全屏）/
 │  │  │                     chat-tabs / chat/（占位 / 关注 / 面板 / 发送框 / 页签视图）/
-│  │  │                     menus / layout / sc / danmaku / danmaku-source /
-│  │  │                     dual-screen / delay / room-info / controls / boot / config / format
+│  │  │                     menus（菜单与房间信息）/ stats-panel（播放统计、弹幕性能）/
+│  │  │                     layout / sc / danmaku / danmaku-source / dual-screen / delay /
+│  │  │                     room-info / controls / boot / config / format
 │  │  ├─ danmaku/           自研弹幕引擎：调度、位图、2D / WebGPU 后端、Worker
 │  │  ├─ theme/             皮肤注册、皮肤包、覆盖项、皮肤图标
-│  │  └─ sync/              同步包结构与「数据同步」页
+│  │  └─ sync/              同步包（bundle/：打包、清单与导入）与「数据同步」页（五节各一份）
 │  └─ vendor/               mpegts.js、hls.js、cryptojs、qrcode
 ├─ tools/                   check-skin / serve / cdp / shot / make_icon
 ├─ docs/                    前端要素命名、皮肤协议与组件变量、弹幕引擎设计、平台协议

@@ -2,7 +2,7 @@
 import { appendSection, escapeHtml, getSetting, icon, setSetting, switchRow } from '../pages/settings/shared.js';
 
 // 开关：默认随包同步的项 defaultOff 为 false。
-const SCOPE_TOGGLES = [
+const CONTENT_TOGGLES = [
   { key: 'includeFollows', label: '同步关注与书签' },
   { key: 'includeHistory', label: '同步观看记录与统计' },
   { key: 'includeDanmaku', label: '同步弹幕显示设置' },
@@ -12,7 +12,7 @@ const SCOPE_TOGGLES = [
   { key: 'includeAccounts', label: '同步登录信息（Cookie）', defaultOff: true },
 ];
 
-export function paintSyncScope(content, repaint) {
+export function paintSyncContent(content, repaint) {
   const scope = getSetting('sync', {}) || {};
 
   const card = document.createElement('div');
@@ -28,7 +28,7 @@ export function paintSyncScope(content, repaint) {
   appendSection(content, '同步内容', card);
 
   const toggles = card.querySelector('.sync-toggles');
-  for (const item of SCOPE_TOGGLES) {
+  for (const item of CONTENT_TOGGLES) {
     // 登录信息默认不随包走：泄露代价最高，要用户主动打开。
     const checked = scope[item.key] === undefined ? !item.defaultOff : Boolean(scope[item.key]);
     toggles.appendChild(

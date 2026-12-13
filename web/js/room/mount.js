@@ -10,6 +10,7 @@ import { registerLayout, initLayout } from './layout.js';
 import { registerPlayback, initPlayback } from './playback/index.js';
 import { registerRoomInfo } from './room-info.js';
 import { registerMenus } from './menus.js';
+import { registerStatsPanels } from './stats-panel.js';
 import { registerDelay, initDelay } from './delay.js';
 import { registerDualPanel } from './dual-screen.js';
 import { registerDanmakuSource, initDanmakuSource } from './danmaku-source.js';
@@ -29,6 +30,7 @@ export function renderRoom(ctx, params = {}) {
   registerPlayback(S);
   registerRoomInfo(S);
   registerMenus(S);
+  registerStatsPanels(S);
   registerDelay(S);
   registerDualPanel(S);
   registerDanmakuSource(S);

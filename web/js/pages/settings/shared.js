@@ -7,7 +7,7 @@ export { SKINS, accentForMode, skinAccents, skinAllowsAccent, skinAllowsFont, sk
 export { OVERRIDE_GROUPS, formatOverride } from '../../theme/overrides.js';
 export { addEnterClass } from '../../core/motion.js';
 export { installSkinPack, removeSkinPack, templatePack } from '../../theme/pack.js';
-export { buildBundle, bundleScope, importData } from '../../sync/bundle.js';
+export { buildBundle, bundleManifest, importData } from '../../sync/bundle/index.js';
 export { DANMAKU_PRESETS, FPS_OPTIONS, PERF_OPTIONS, RENDERER_OPTIONS, DANMAKU_SPEED_OPTIONS, TEX_CACHE_OPTIONS, PERF_MAP, RENDERER_MAP, FPS_MAP, TEX_CACHE_MAP } from '../../danmaku/config.js';
 export { BUFFER_PRESETS } from '../../player/buffer.js';
 export { IS_MOBILE } from '../../core/platform.js';
@@ -15,7 +15,7 @@ export { openFontPicker, fontLabelOf } from '../../ui/font-picker.js';
 export { avatarHtml, bindImageFallback, btn, confirmDialog, emptyState, escapeHtml, openMenu, openModal, promptDialog, roomGrid, saveJsonFile, toast, loadMore } from '../../ui/components.js';
 import { api } from '../../data/api/index.js';
 import { getSetting, loadLogin } from '../../data/store/index.js';
-import { bundleScope, importData } from '../../sync/bundle.js';
+import { bundleManifest, importData } from '../../sync/bundle/index.js';
 import { escapeHtml } from '../../ui/components.js';
 import { icon, PLATFORM_META } from '../../ui/icons.js';
 
@@ -294,9 +294,9 @@ export function formatWatchTime(ms) {
   return restMinutes ? `${hours} 小时 ${restMinutes} 分` : `${hours} 小时`;
 }
 
-/// 同步包范围说明，清单取自 bundleScope()，每次现算。
-export function bundleScopeNote() {
-  const scope = bundleScope();
+/// 同步包范围说明，清单取自 bundleManifest()，每次现算。
+export function bundleManifestNote() {
+  const scope = bundleManifest();
   const list = (items) => items.map((item) => `<li>${escapeHtml(item)}</li>`).join('');
   return `<div class="pill-note">${icon('info', 16)}<div>
     <b>同步包包含</b><ul class="bundle-scope">${list(scope.included)}</ul>

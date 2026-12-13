@@ -11,10 +11,11 @@ import {
 import { refreshFollowStatus as pullFollowStatus, isFollowRefreshing } from '../../cards/follow-refresh.js';
 import { followSorter } from '../../cards/follow-sort.js';
 import { IS_MOBILE } from '../../core/platform.js';
-import { avatarHtml, bindImageFallback, confirmDialog, emptyState, escapeHtml, loadMore, openMenu, toast } from '../../ui/components.js';
+import { bindImageFallback, confirmDialog, emptyState, escapeHtml, loadMore, openMenu, toast } from '../../ui/components.js';
 import { filterPanel, segGroup } from '../../ui/controls/index.js';
 import { dismissVeil, skeletonFollow, veil } from '../../ui/skeleton.js';
 import { icon, PLATFORM_META } from '../../ui/icons.js';
+import { followCard } from './card.js';
 import { openTagManager } from './tag-manager.js';
 import { exportFollow, importFollow } from './transfer.js';
 
@@ -182,14 +183,6 @@ export function renderFollow(ctx) {
     return Math.max(20, Number(state.settings.follow?.pageSize) || 200);
   }
 
-  /// 卡片上的标签：最多显示三个，其余合并成 +N。
-  function tagsText(item) {
-    const list = followTagsOf(item);
-    if (!list.length) return '';
-    const shown = list.slice(0, 3).join(' · ');
-    return list.length > 3 ? `${shown} +${list.length - 3}` : shown;
-  }
-
   // 刷新开播状态期间整页换成骨架：铺满一屏，刷新结束后回到最上方。
   let skeletonVeil = null;
 
@@ -266,53 +259,27 @@ export function renderFollow(ctx) {
     const gridMode = state.followView === 'grid';
     grid.className = gridMode ? 'follow-grid' : 'follow-list-view';
     for (const item of list.slice(0, shownCount)) {
-      const card = document.createElement('article');
-      card.className = 'follow-card';
-      card.tabIndex = 0;
-      const tagLabel = tagsText(item);
-      const status = followStatusOf(item);
-      const statusText = status === 'live' ? '直播中' : status === 'offline' ? '未开播' : '未确认';
-      const statusCls = `follow-status${status === 'live' ? ' live' : ''}`;
-      // 卡片模式的状态点放在名字前，列表模式仍带文字留在名字下面一行。
-      card.innerHTML = `
-        ${avatarHtml(item.user_name, item.avatar || item.cover, gridMode ? GRID_AVATAR : 44)}
-        <div class="follow-text">
-          <div class="follow-name">${
-            gridMode ? `<span class="${statusCls}" title="${statusText}" aria-label="${statusText}"></span>` : ''
-          }${escapeHtml(item.user_name || '未知主播')}</div>
-          <div class="follow-meta">
-            ${gridMode ? '' : `<span class="${statusCls}">${statusText}</span>`}
-            <span class="follow-plat">${escapeHtml(PLATFORM_META[item.platform]?.short || item.platform)}</span>
-            ${tagLabel ? `<span class="follow-tags">${escapeHtml(tagLabel)}</span>` : ''}
-          </div>
-        </div>
-        <div class="follow-actions">
-          <button class="star-btn${item.starred ? ' active' : ''}" title="${item.starred ? '取消特别关注' : '设为特别关注'}" aria-pressed="${Boolean(item.starred)}">${icon('star', 16)}</button>
-          <button class="remove-btn" title="取消关注">${icon('userMinus', 16)}</button>
-        </div>`;
-      card.addEventListener('click', () => ctx.openRoom(item.platform, item.room_id));
-      card.addEventListener('keydown', (event) => {
-        if (event.key === 'Enter') ctx.openRoom(item.platform, item.room_id);
-      });
-      card.querySelector('.star-btn').addEventListener('click', (event) => {
-        event.stopPropagation();
-        const starred = !item.starred;
-        updateFollow(item.platform, item.room_id, { starred });
-        reloadFollows();
-        toast(starred ? `已把「${item.user_name}」设为特别关注` : '已取消特别关注', 'success');
-      });
-      card.querySelector('.remove-btn').addEventListener('click', async (event) => {
-        event.stopPropagation();
-        const ok = await confirmDialog({
-          title: '取消关注',
-          text: `确定不再关注「${item.user_name}」吗？`,
-          okLabel: '取消关注',
-          danger: true,
-        });
-        if (!ok) return;
-        removeFollow(item.platform, item.room_id);
-        reloadFollows();
-        toast('已取消关注');
+      const card = followCard(item, {
+        gridMode,
+        avatar: GRID_AVATAR,
+        onOpen: () => ctx.openRoom(item.platform, item.room_id),
+        onStar: (starred) => {
+          updateFollow(item.platform, item.room_id, { starred });
+          reloadFollows();
+          toast(starred ? `已把「${item.user_name}」设为特别关注` : '已取消特别关注', 'success');
+        },
+        onRemove: async () => {
+          const ok = await confirmDialog({
+            title: '取消关注',
+            text: `确定不再关注「${item.user_name}」吗？`,
+            okLabel: '取消关注',
+            danger: true,
+          });
+          if (!ok) return;
+          removeFollow(item.platform, item.room_id);
+          reloadFollows();
+          toast('已取消关注');
+        },
       });
       grid.appendChild(card);
     }

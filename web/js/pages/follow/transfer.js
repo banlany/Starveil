@@ -2,7 +2,7 @@
 import { api } from '../../data/api/index.js';
 import { applyTheme, loadFollow, loadLogin } from '../../data/store/index.js';
 import { saveJsonFile, toast } from '../../ui/components.js';
-import { importData } from '../../sync/bundle.js';
+import { importData } from '../../sync/bundle/index.js';
 
 export async function exportFollow() {
   // 只导出关注列表：设置、观看记录与登录 Cookie 走设置页的完整备份，
