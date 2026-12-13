@@ -466,9 +466,7 @@ input[type="range"]::-webkit-slider-thumb {
 
 /* 全屏时隐藏聊天栏与折叠按钮；上下浮层由 ui-idle 控制。 */
 .room-page.is-fullscreen .room-chat,
-.room-page.is-fullscreen .chat-expand,
-.room-page:fullscreen .room-chat,
-.room-page:fullscreen .chat-expand {
+.room-page.is-fullscreen .chat-expand {
   display: none;
 }
 
@@ -476,7 +474,6 @@ input[type="range"]::-webkit-slider-thumb {
 
 /* 窗口模式只隐藏画面区域的光标，全屏才整页隐藏。 */
 .room-page.ui-idle.is-fullscreen,
-.room-page:fullscreen.ui-idle,
 html.is-theater .room-page.ui-idle {
   cursor: none;
 }

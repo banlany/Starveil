@@ -89,7 +89,8 @@ export function registerBoot(S) {
       // await 期间可能已经退出直播间，cleanup 清过的定时器不能再建回来。
       if (S.session.destroyed) return;
       if (state.settings.player.muteOnStart && !S.isMuted()) S.toggleMute();
-      if (state.settings.player.autoFullscreen) {
+      // 已经全屏时不再按设置切一次，否则等于把它关掉。
+      if (state.settings.player.autoFullscreen && !S.session.screenResumed) {
         setTimeout(S.toggleFullscreen, 300);
       }
       S.updateClock();
@@ -243,6 +244,8 @@ export function initBoot(S) {
   };
   window.addEventListener('simple-live:exit-theater', S.onExitTheater);
   document.getElementById('view').appendChild(S.page);
+  // 已经在全屏里换过来的，接上全屏标记；剧场模式同理。
+  S.session.screenResumed = S.resumePlayerScreen();
   // 插进 DOM、量得到宽度之后再把主色条摆到「聊天」下面。
   S.syncChatTabUnderline();
   requestAnimationFrame(S.onControlResize);
@@ -317,13 +320,9 @@ export function initBoot(S) {
     S.dual.destroy();
     S.session.pipObserver?.disconnect();
     S.session.pipObserver = null;
-    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-    // 离开直播间时还原安卓全屏与屏幕方向。
-    if (document.documentElement.classList.contains('is-theater')) {
-      document.documentElement.classList.remove('is-theater');
-      api.setImmersive(false).catch(() => {});
-      api.setScreenOrientation(state.settings.appearance?.orientation || 'auto').catch(() => {});
-    }
+    // 直播间换直播间时全屏跟到新页；真正退出直播间才退全屏、还原方向。
+    if (state.page === 'room') S.carryPlayerScreen();
+    else S.dropPlayerScreen();
     document.title = 'Starveil';
     state.room = null;
   };

@@ -6,9 +6,45 @@ import { toast } from '../../ui/components.js';
 import { IS_MOBILE } from '../../core/platform.js';
 import { currentMotion, motionDelay } from '../../core/motion.js';
 
+// 桌面全屏的元素：不是房间页而是页面容器，切换直播间时它不离开文档，全屏因此不中断。
+const view = document.getElementById('view');
+
+// 换房时的剧场模式意图。剧场模式是页面上的类，旧页一走就没了，
+// 新页挂上后按这份意图重新进入。
+let carriedTheater = false;
+
 export function registerScreen(S) {
   function isPlayerFullscreen() {
     return Boolean(document.fullscreenElement) || S.page.classList.contains('is-theater');
+  }
+  /// 记下剧场模式，交给下一个房间；只在下一个页面仍是直播间时调用。
+  function carryPlayerScreen() {
+    carriedTheater = S.page.classList.contains('is-theater');
+  }
+  /// 真正离开直播间：退全屏，还原沉浸与屏幕方向。
+  function dropPlayerScreen() {
+    carriedTheater = false;
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    if (document.documentElement.classList.contains('is-theater')) {
+      document.documentElement.classList.remove('is-theater');
+      api.setImmersive(false).catch(() => {});
+      api.setScreenOrientation(state.settings.appearance?.orientation || 'auto').catch(() => {});
+    }
+  }
+  /// 新房间已在全屏里时接上标记。返回是否已经全屏，是则调用方不再按「自动全屏」设置切一次。
+  function resumePlayerScreen() {
+    const theater = carriedTheater;
+    carriedTheater = false;
+    if (S.session.destroyed) return false;
+    if (theater) {
+      S.setTheater(true);
+      return true;
+    }
+    if (!document.fullscreenElement) return false;
+    S.page.classList.add('is-fullscreen');
+    S.$('ctrl-fullscreen').innerHTML = icon('fullscreenExit', 21);
+    S.$('room-back').title = '退出全屏';
+    return true;
   }
   function exitPlayerFullscreen() {
     if (document.fullscreenElement) {
@@ -83,9 +119,10 @@ export function registerScreen(S) {
       if (document.fullscreenElement) {
         await document.exitFullscreen();
       } else {
-        // 只让直播间全屏，避免把左侧导航/顶栏也带进全屏。
+        // 全屏元素用 #view：只让页面区全屏，导航与顶栏不带进去；切换直播间时它不离开文档，
+        // 全屏因此不会中断。
         try {
-          await S.page.requestFullscreen();
+          await view.requestFullscreen();
         } catch {
           await document.documentElement.requestFullscreen();
         }
@@ -158,6 +195,7 @@ export function registerScreen(S) {
   Object.assign(S, {
     isPlayerFullscreen, exitPlayerFullscreen, setTheater, rotateTransition,
     isStageControl, toggleFullscreen, togglePip, setPipMode,
+    carryPlayerScreen, dropPlayerScreen, resumePlayerScreen,
   });
   /// 双击切全屏要跳过的区域：控制条、顶栏、错误卡、SC 卡与小窗。
   S.STAGE_NO_DBLCLICK = [
