@@ -2,7 +2,7 @@
 import { api } from '../../data/api/index.js';
 import { PLATFORM_META } from '../../ui/icons.js';
 import { saveSettings, state } from '../../data/store/index.js';
-import { confirmDialog, toast } from '../../ui/components.js';
+import { confirmDialog, showToast } from '../../ui/components/index.js';
 
 export function registerComposer(S) {
   function setLocalSend(value) {
@@ -56,9 +56,9 @@ export function registerComposer(S) {
     try {
       await api.sendDanmaku(S.session.key, text);
       S.chatInput.value = '';
-      toast('弹幕已发送');
+      showToast('弹幕已发送');
     } catch (error) {
-      toast(`发送失败：${error}`);
+      showToast(`发送失败：${error}`);
     } finally {
       S.session.sendingDanmaku = false;
       S.composer.classList.remove('is-sending');

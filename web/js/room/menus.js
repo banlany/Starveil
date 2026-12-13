@@ -4,7 +4,7 @@ import { BUFFER_PRESETS } from '../player/buffer.js';
 import { PLATFORM_META } from '../ui/icons.js';
 import { IS_MOBILE } from '../core/platform.js';
 import { saveSettings, state } from '../data/store/index.js';
-import { escapeHtml, openMenu, openModal, toast } from '../ui/components.js';
+import { escapeHtml, openMenu, openModal, showToast } from '../ui/components/index.js';
 import * as cfg from './config.js';
 const { SCALE_MODES, objectFitFor } = cfg;
 
@@ -187,7 +187,7 @@ export function registerMenus(S) {
           state.settings.player.buffer = value;
           saveSettings();
           if (S.session.lines.length) S.playLine(S.session.lineIndex);
-          toast(`播放缓冲：${preset.label}`, 'info', 2000);
+          showToast(`播放缓冲：${preset.label}`, 'info', 2000);
         },
       })),
       { align: 'end', placement: 'top' }

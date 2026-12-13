@@ -1,7 +1,7 @@
 // 路由核心：页面栈与层级地址、页面挂载与缓存、唯一的返回出口。
 import { isPlatformEnabled } from '../data/api/index.js';
 import { categorySlot, homeSlot, resetSearchState, state } from '../data/store/index.js';
-import { btn, dismissOverlays, escapeHtml } from '../ui/components.js';
+import { buttonHtml, dismissOverlays, escapeHtml } from '../ui/components/index.js';
 import { icon } from '../ui/icons.js';
 import { addEnterClass } from '../core/motion.js';
 import { clearSwipeState } from '../ui/page-slide.js';
@@ -348,7 +348,7 @@ function render({ keepScroll = false, dir = 'forward', animate = true, fresh = f
     } catch (error) {
       pageFailed = true;
       console.error(error);
-      view.innerHTML = `<div class="page-error" style="margin:40px"><span>页面渲染失败：${escapeHtml(error)}</span>${btn({ label: '回到首页', small: true, id: 'render-retry' })}</div>`;
+      view.innerHTML = `<div class="page-error" style="margin:40px"><span>页面渲染失败：${escapeHtml(error)}</span>${buttonHtml({ label: '回到首页', small: true, id: 'render-retry' })}</div>`;
       view.querySelector('#render-retry')?.addEventListener('click', () => go('home'));
     }
     currentPage = {

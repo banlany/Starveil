@@ -1,5 +1,5 @@
 // 「同步内容」：局域网与 WebDAV 打包时带哪些数据。
-import { appendSection, escapeHtml, getSetting, icon, setSetting, switchRow } from '../pages/settings/shared.js';
+import { appendSection, escapeHtml, getSetting, icon, setSetting, createSwitchRow } from '../pages/settings/shared.js';
 
 // 开关：默认随包同步的项 defaultOff 为 false。
 const CONTENT_TOGGLES = [
@@ -32,7 +32,7 @@ export function paintSyncContent(content, repaint) {
     // 登录信息默认不随包走：泄露代价最高，要用户主动打开。
     const checked = scope[item.key] === undefined ? !item.defaultOff : Boolean(scope[item.key]);
     toggles.appendChild(
-      switchRow({
+      createSwitchRow({
         id: `sync-inc-${item.key.replace(/^include/, '').toLowerCase()}`,
         title: item.label,
         checked,

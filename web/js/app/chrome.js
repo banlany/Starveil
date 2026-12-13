@@ -5,7 +5,7 @@ import { resetSearchState, skinLockedMode, state, toggleTheme } from '../data/st
 import { IS_MOBILE } from '../core/platform.js';
 import { currentMotion, scrollBehavior } from '../core/motion.js';
 import { PLATFORM_META, icon } from '../ui/icons.js';
-import { escapeHtml, openModal, toast } from '../ui/components.js';
+import { escapeHtml, openModal, showToast } from '../ui/components/index.js';
 import { createNavUnderline } from '../ui/controls/index.js';
 import { FAVORITES_SLOT, createPageSlider } from '../ui/page-slide.js';
 import { bindHorizontalSwipe } from '../ui/swipe.js';
@@ -350,12 +350,12 @@ function initRail() {
       // 皮肤只有一套配色时禁用明暗切换，并给出说明。
       const locked = skinLockedMode();
       if (locked) {
-        toast(`当前皮肤只提供${locked === 'light' ? '浅色' : '深色'}主题`);
+        showToast(`当前皮肤只提供${locked === 'light' ? '浅色' : '深色'}主题`);
         return;
       }
       const mode = toggleTheme();
       themeButton.innerHTML = icon(themeIcon(mode), 20);
-      toast(mode === 'light' ? '已切换到浅色模式' : mode === 'system' ? '已跟随系统主题' : '已切换到深色模式');
+      showToast(mode === 'light' ? '已切换到浅色模式' : mode === 'system' ? '已跟随系统主题' : '已切换到深色模式');
     });
   }
   refreshThemeButton();

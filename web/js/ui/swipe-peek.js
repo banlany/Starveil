@@ -1,7 +1,7 @@
 // 整页横滑时从侧边露出的相邻页。只画骨架、不发请求：
 // 拖到一半撒手就整块丢掉，提交后由真正的 render 接管，骨架直接换成数据。
 import { icon, PLATFORM_META } from './icons.js';
-import { escapeHtml } from './components.js';
+import { escapeHtml } from './components/index.js';
 import { skeletonCategoryLines, skeletonGrid } from './skeleton.js';
 
 /// favorites 为真时画书签网格的骨架；书签页不属于任何平台。

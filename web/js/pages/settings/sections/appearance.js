@@ -1,6 +1,6 @@
 // 设置分区：appearance
 import { applyCustomTitlebar } from '../../../ui/titlebar.js';
-import { DEFAULT_SKIN_ID, IS_MOBILE, OVERRIDE_GROUPS, api, applySkin, applyTheme, confirmDialog, currentSkin, getSetting, installSkinPack, pickJsonFile, radioGroup, removeSkinPack, saveJsonFile, setSetting, skinAccents, skinAllowsAccent, skinAllowsFont, skinAllowsOverrides, skinModes, state, templatePack, toast } from '../shared.js';
+import { DEFAULT_SKIN_ID, IS_MOBILE, OVERRIDE_GROUPS, api, applySkin, applyTheme, confirmDialog, currentSkin, getSetting, installSkinPack, pickJsonFile, removeSkinPack, saveJsonFile, setSetting, skinAccents, skinAllowsAccent, skinAllowsFont, skinAllowsOverrides, skinModes, state, templatePack, showToast } from '../shared.js';
 
 export function appearanceSection(ctx, repaint) {
   const skinId = currentSkin().id;
@@ -29,14 +29,14 @@ export function appearanceSection(ctx, repaint) {
             try {
               const result = installSkinPack(JSON.parse(await file.text()));
               if (!result.ok) {
-                toast(`安装失败：${result.error}`, 'error');
+                showToast(`安装失败：${result.error}`, 'error');
                 return;
               }
               await applySkin(result.pack.id);
               repaint();
-              toast(`已安装「${result.pack.name}」`, 'success');
+              showToast(`已安装「${result.pack.name}」`, 'success');
             } catch (error) {
-              toast(`安装失败：${error?.message || error}`, 'error');
+              showToast(`安装失败：${error?.message || error}`, 'error');
             }
           }),
         },
@@ -50,7 +50,7 @@ export function appearanceSection(ctx, repaint) {
             const skin = currentSkin();
             const pack = skin.base ? skin : templatePack(skin);
             const saved = await saveJsonFile(`starveil-skin-${skin.id}.json`, pack);
-            if (saved.ok) toast(saved.where ? `已导出到 ${saved.where}` : '皮肤包已导出', 'success');
+            if (saved.ok) showToast(saved.where ? `已导出到 ${saved.where}` : '皮肤包已导出', 'success');
           },
         },
         ...(currentSkin().base
@@ -70,7 +70,7 @@ export function appearanceSection(ctx, repaint) {
               removeSkinPack(skin.id);
               await applySkin(DEFAULT_SKIN_ID);
               repaint();
-              toast('皮肤包已删除', 'success');
+              showToast('皮肤包已删除', 'success');
             },
           }]
           : []),

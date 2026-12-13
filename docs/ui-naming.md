@@ -379,12 +379,14 @@
 | 设置、外观、关注、观看记录、统计、搜索历史 | `web/js/data/store/`（`settings.js` / `theme.js` / `follow.js` / `history.js` / `stats.js` / `search.js`，`index.js` 聚合） |
 | 分页直播列表（首页 / 分区） | `web/js/cards/room-feed.js`（`createRoomFeed()`） |
 | 防抖 | `web/js/core/debounce.js`（`debounce()`，带 `cancel()` / `flush()`） |
-| 卡片、弹窗、提示、空态、菜单 | `web/js/ui/components.js` |
+| 卡片、弹窗、提示、空态、菜单 | `web/js/ui/components/`（`text` / `button` / `media` / `cards` / `feedback` / `overlay` / `file`，`index.js` 汇总） |
 | 屏蔽名单读写 | `web/js/cards/blocked.js` |
 | 设置页版式与分组 | `web/js/pages/settings.js`（列表 / 两栏 / 单栏）、`web/js/pages/settings/sections/`（每分区一份行配置）、`web/js/pages/settings/rows.js`（行控件） |
-| 开关行 / 单选组 / 动作行 | `web/js/pages/settings/shared.js`（`switchRow()` / `radioGroup()` / `radioRow()` / `actionRow()`） |
+| 开关行 / 单选组 / 动作行 | `web/js/pages/settings/shared.js`（`createSwitchRow()` / `createRadioGroup()` / `createRadioRow()` / `createActionRow()`） |
 | 同步包与同步页 | `web/js/sync/bundle/`（`pack` 打包与清单 / `unpack` 导入）、`web/js/sync/ui.js`（装配），`self` / `backup` / `content` / `lan` / `webdav` / `notes` 各一节 |
 | 直播间骨架 | `web/js/room/frame.js` |
+| 弹幕渲染路径 | `web/js/danmaku/runtime.js`（DOM / Worker / 主线程画布与回退） |
+| 代码取名约定 | [code-naming.md](code-naming.md) |
 | 直播间各面板 | `web/js/room/*.js`（统计与性能浮层在 `stats-panel.js`） |
 | 皮肤变量 | `web/skins/<id>/skin.css`、`web/skins/base.css` |
 | 组件吃哪些变量 | [skin-components.md](skin-components.md) |

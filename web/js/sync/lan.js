@@ -2,7 +2,7 @@
 import {
   appendSection,
   applyImport,
-  btn,
+  buttonHtml,
   buildBundle,
   bundleManifestNote,
   confirmDialog,
@@ -15,7 +15,7 @@ import {
 } from '../pages/settings/shared.js';
 import { api } from '../data/api/index.js';
 import { localDeviceName } from '../data/device.js';
-import { segGroup } from '../ui/controls/index.js';
+import { createSegGroup } from '../ui/controls/index.js';
 import { failureReason, paintNote } from './notes.js';
 
 // 页面级单例：进页启动、离页停掉。
@@ -64,7 +64,7 @@ export function paintLan(content) {
     <div class="lan-peers" id="lan-peers"></div>
     <div class="lan-manual">
       <input class="input" id="lan-address" placeholder="没找到？手动填对方地址，如 192.168.1.20:23244" />
-      ${btn({ label: '连接', icon: 'link', iconSize: 16, id: 'lan-connect' })}
+      ${buttonHtml({ label: '连接', icon: 'link', iconSize: 16, id: 'lan-connect' })}
     </div>
     <div id="lan-state"></div>`;
   appendSection(content, '局域网同步', lan);
@@ -80,7 +80,7 @@ export function paintLan(content) {
   // 推送形式只在本次会话里记着。
   let pushMode = 'merge';
   const modeHint = lan.querySelector('#lan-mode-hint');
-  const modeGroup = segGroup({
+  const modeGroup = createSegGroup({
     label: '推送形式',
     active: pushMode,
     items: [
@@ -134,7 +134,7 @@ export function paintLan(content) {
           }
         </div>
         <div class="lan-peer-actions">
-          ${btn({ label: '推送配置', variant: 'primary', small: true, attrs: 'data-act="push"', disabled: !compatible })}
+          ${buttonHtml({ label: '推送配置', variant: 'primary', small: true, attrs: 'data-act="push"', disabled: !compatible })}
         </div>`;
       const peerLabel = peer.name || `${peer.address}:${peer.port}`;
       row.querySelector('[data-act="push"]').addEventListener('click', async () => {

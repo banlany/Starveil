@@ -3,7 +3,7 @@
 /// `precision` 定小数位，也是输入框的步长（0 表示整数）；值与按钮都夹在 min..max 内。
 /// `onChange` 在按钮点击与输入框 change / Enter 时调用，`onSubmit` 只在 Enter 时调用。
 /// 返回 `{ el, value, set }`：`value()` 读当前值，`set()` 只改控件不回传。
-export function stepper({
+export function createStepper({
   value = 0,
   min = 0,
   max = 100,

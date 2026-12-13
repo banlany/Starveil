@@ -1,7 +1,7 @@
 // 首次启动的免责声明。
 import { api } from '../data/api/index.js';
 import { saveSettings, state } from '../data/store/index.js';
-import { openModal, toast } from '../ui/components.js';
+import { openModal, showToast } from '../ui/components/index.js';
 
 export function showDisclaimer() {
   if (state.settings.disclaimerAccepted) return;
@@ -24,7 +24,7 @@ export function showDisclaimer() {
           state.settings.disclaimerAccepted = true;
           state.settings.firstRun = false;
           saveSettings();
-          toast('欢迎使用 Starveil', 'success');
+          showToast('欢迎使用 Starveil', 'success');
         },
       },
     ],

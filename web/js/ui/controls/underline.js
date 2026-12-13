@@ -1,6 +1,6 @@
 // 导航条的下划线：以导航条为坐标系，可跨过固定在左侧的页签。
 import { debounce } from '../../core/debounce.js';
-import { textSpanOf } from '../components.js';
+import { textSpanOf } from '../components/index.js';
 
 /// 顶栏与直播间聊天栏共用，place 定位、slide 按进度插值、refresh 重新测量。
 export function createNavUnderline(bar) {

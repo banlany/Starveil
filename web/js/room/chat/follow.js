@@ -3,7 +3,7 @@ import { PLATFORM_META, icon } from '../../ui/icons.js';
 import { followStatusOf, loadFollow } from '../../data/store/index.js';
 import { followSorter } from '../../cards/follow-sort.js';
 import { refreshFollowStatus } from '../../cards/follow-refresh.js';
-import { avatarHtml, bindImageFallback, btn, escapeHtml, openModal, toast } from '../../ui/components.js';
+import { avatarHtml, bindImageFallback, buttonHtml, escapeHtml, openModal, showToast } from '../../ui/components/index.js';
 
 export function registerChatFollow(S) {
   // 关注列表的排序函数；观看统计跟着这一份缓存。
@@ -17,7 +17,7 @@ export function registerChatFollow(S) {
     try {
       await refreshFollowStatus();
     } catch (error) {
-      toast(`刷新失败：${error}`, 'error');
+      showToast(`刷新失败：${error}`, 'error');
       return;
     } finally {
       S.session.followRefreshing = false;
@@ -29,7 +29,7 @@ export function registerChatFollow(S) {
     } else if (target.isConnected) {
       repaint?.();
     }
-    toast('关注直播状态已刷新', 'success');
+    showToast('关注直播状态已刷新', 'success');
   }
   /// 关注列表：只列确认在直播的关注，排序与关注页一致。
   /// options.onPick 用于弹窗里点卡片：先关弹窗再进房间。
@@ -40,7 +40,7 @@ export function registerChatFollow(S) {
       const follows = sortFollows(all.filter((item) => followStatusOf(item) === 'live'));
       const toolbar = document.createElement('div');
       toolbar.className = 'chat-follow-toolbar';
-      toolbar.innerHTML = `<span>${follows.length} 位正在直播</span>${btn({ label: '刷新状态', small: true, nav: true, icon: 'refresh', iconSize: 13, id: 'chat-follow-refresh' })}`;
+      toolbar.innerHTML = `<span>${follows.length} 位正在直播</span>${buttonHtml({ label: '刷新状态', small: true, nav: true, icon: 'refresh', iconSize: 13, id: 'chat-follow-refresh' })}`;
       toolbar.querySelector('#chat-follow-refresh').addEventListener('click', () => refreshRoomFollowStatus(target, paint));
       target.appendChild(toolbar);
       if (!follows.length) {

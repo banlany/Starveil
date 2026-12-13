@@ -2,7 +2,7 @@
 import { api, normalizePlatform } from '../data/api/index.js';
 import { icon } from '../ui/icons.js';
 import { loadLogin, recordHistory, state, touchFollowVisit, updateFollow } from '../data/store/index.js';
-import { btn, toast } from '../ui/components.js';
+import { buttonHtml, showToast } from '../ui/components/index.js';
 import * as cfg from './config.js';
 import { initVolume } from './volume.js';
 const { QUALITY_KEY, REFRESH_INFO_INTERVAL } = cfg;
@@ -49,9 +49,9 @@ export function registerBoot(S) {
       // 未登录时平台会限制最高画质；进入房间明确提示一次。
       if (!loadLogin(detailPlatform)?.cookie) {
         if (detailPlatform === 'bilibili') {
-          toast('B 站未登录，无法开启最高画质', 'info', 5000);
+          showToast('B 站未登录，无法开启最高画质', 'info', 5000);
         } else if (detailPlatform === 'douyu') {
-          toast('斗鱼未登录，最高画质仅可体验 10 分钟', 'info', 5000);
+          showToast('斗鱼未登录，最高画质仅可体验 10 分钟', 'info', 5000);
         }
       }
       S.renderFollowState();
@@ -77,7 +77,7 @@ export function registerBoot(S) {
         S.setHint({
           // 这里只处理直播流状态，弹幕状态由横幅展示。
           text: payload.detail.live ? '当前没有可用的直播流' : '主播当前未开播，开播后可以刷新进入',
-          actions: `${btn({ label: '刷新房间', variant: 'primary', nav: true, id: 'hint-reopen' })}`,
+          actions: `${buttonHtml({ label: '刷新房间', variant: 'primary', nav: true, id: 'hint-reopen' })}`,
         });
         S.hint.querySelector('#hint-reopen')?.addEventListener('click', () => {
           S.ctx.openRoom(S.session.platform, S.session.roomId);
@@ -126,7 +126,7 @@ export function registerBoot(S) {
         if (stalledFor < threshold) return;
         S.session.lastProgressAt = now;
         if (!state.settings.player.autoRefresh) {
-          S.setHint({ text: '直播流已停止，可以刷新继续观看', actions: `${btn({ label: '刷新', variant: 'primary', nav: true, id: 'hint-retry' })}` });
+          S.setHint({ text: '直播流已停止，可以刷新继续观看', actions: `${buttonHtml({ label: '刷新', variant: 'primary', nav: true, id: 'hint-retry' })}` });
           S.bindHintActions();
           return;
         }
@@ -141,7 +141,7 @@ export function registerBoot(S) {
             text: danmakuAlive
               ? '直播流已停止（主播可能已下播），弹幕仍在接收；稍后可以刷新重试'
               : '直播流已停止（主播可能已下播），稍后可以刷新重试',
-            actions: `${btn({ label: '刷新', variant: 'primary', nav: true, id: 'hint-retry' })}`,
+            actions: `${buttonHtml({ label: '刷新', variant: 'primary', nav: true, id: 'hint-retry' })}`,
           });
           S.bindHintActions();
           return;
@@ -149,11 +149,11 @@ export function registerBoot(S) {
         // 优先换线；线路用尽后重取流。两种情况都不需要用户操作。
         if (S.session.lines.length > 1 && S.session.lineFailures < S.session.lines.length) {
           S.session.lineFailures += 1;
-          toast('直播流卡顿，正在切换线路…');
+          showToast('直播流卡顿，正在切换线路…');
           S.playLine((S.session.lineIndex + 1) % S.session.lines.length);
         } else {
           S.session.lineFailures = 0;
-          toast('直播流卡顿，正在重新连接…');
+          showToast('直播流卡顿，正在重新连接…');
           S.refreshStream();
         }
       }, 3000);
@@ -163,7 +163,7 @@ export function registerBoot(S) {
       S.session.failed = true;
       S.setHint({
         text: `打不开这个直播间：${error}`,
-        actions: `${btn({ label: '返回', nav: true, id: 'hint-back' })}${btn({ label: '在浏览器打开', id: 'hint-browser' })}${btn({ label: '重试', variant: 'primary', nav: true, id: 'hint-retry' })}`,
+        actions: `${buttonHtml({ label: '返回', nav: true, id: 'hint-back' })}${buttonHtml({ label: '在浏览器打开', id: 'hint-browser' })}${buttonHtml({ label: '重试', variant: 'primary', nav: true, id: 'hint-retry' })}`,
       });
       S.hint.querySelector('#hint-back')?.addEventListener('click', () => S.ctx.back());
       S.bindHintActions();

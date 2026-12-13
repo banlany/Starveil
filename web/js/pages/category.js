@@ -1,9 +1,9 @@
 // 分类：书签列表，或一级分区纵向排列、二级分类图标网格。
 import { api, categoryImage } from '../data/api/index.js';
-import { icon, PLATFORM_META, platformIcon } from '../ui/icons.js';
+import { icon, PLATFORM_META, platformIconHtml } from '../ui/icons.js';
 import { categorySlot, state } from '../data/store/index.js';
 import { loadCategoryFavorites, removeCategoryFavorite, setCategoryFavoritePics } from '../cards/favorites.js';
-import { confirmDialog, emptyState, escapeHtml, toast } from '../ui/components.js';
+import { confirmDialog, createEmptyState, escapeHtml, showToast } from '../ui/components/index.js';
 import { skeletonCategoryLines } from '../ui/skeleton.js';
 import { scrollBehavior } from '../core/motion.js';
 
@@ -42,7 +42,7 @@ export function renderCategory(ctx) {
     } catch (error) {
       slot.error = String(error);
       body.replaceChildren(
-        emptyState({
+        createEmptyState({
           iconName: 'category',
           title: '分类加载失败',
           text: String(error),
@@ -59,7 +59,7 @@ export function renderCategory(ctx) {
   function renderTree() {
     body.innerHTML = '';
     if (!slot.tree.length) {
-      body.appendChild(emptyState({ iconName: 'category', title: '这个平台暂时没有分类', text: '试试切换其他平台。' }));
+      body.appendChild(createEmptyState({ iconName: 'category', title: '这个平台暂时没有分类', text: '试试切换其他平台。' }));
       return;
     }
     for (const [index, parent] of slot.tree.entries()) {
@@ -138,7 +138,7 @@ export function renderCategory(ctx) {
       body.replaceChildren();
       if (!favorites.length) {
         body.appendChild(
-          emptyState({
+          createEmptyState({
             iconName: 'bookmark',
             title: '还没有书签',
             text: '进入某个平台的分类，点分区页右上角的书签图标，常用的分区会集中在这里。',
@@ -163,7 +163,7 @@ export function renderCategory(ctx) {
         card.innerHTML = `
           <div class="fav-main">
             <div class="fav-name">${escapeHtml(item.name)}</div>
-            <div class="fav-meta">${platformIcon(item.platform, 13)}<span>${escapeHtml(platformName)}${item.parentName ? ` · ${escapeHtml(item.parentName)}` : ''}</span></div>
+            <div class="fav-meta">${platformIconHtml(item.platform, 13)}<span>${escapeHtml(platformName)}${item.parentName ? ` · ${escapeHtml(item.parentName)}` : ''}</span></div>
             <button class="fav-remove">取消书签</button>
           </div>
           <span class="fav-icon">${pic ? `<img src="${escapeHtml(pic)}" alt="" loading="lazy" referrerpolicy="no-referrer" />` : escapeHtml(initial)}</span>`;
@@ -199,7 +199,7 @@ export function renderCategory(ctx) {
           if (!ok) return;
           favorites = removeCategoryFavorite(item.platform, item.subId);
           paint();
-          toast('已取消书签');
+          showToast('已取消书签');
         });
         grid.appendChild(card);
       }

@@ -1,5 +1,5 @@
 // 播放编排：注册线路、观看时长、计时器与全屏，再绑视频事件。
-import { btn } from '../../ui/components.js';
+import { buttonHtml } from '../../ui/components/index.js';
 import { state } from '../../data/store/index.js';
 import { registerStream } from './stream.js';
 import { registerWatch, initWatch } from './watch.js';
@@ -78,7 +78,7 @@ export function initPlayback(S) {
     }
     S.setHint({
       text: '直播流已结束，可以刷新看看，或者换一条线路。',
-      actions: `${btn({ label: '刷新', variant: 'primary', id: 'hint-retry' })}`,
+      actions: `${buttonHtml({ label: '刷新', variant: 'primary', id: 'hint-retry' })}`,
     });
     S.bindHintActions();
   });
@@ -90,7 +90,7 @@ export function initPlayback(S) {
   S.video.addEventListener('error', () => {
     if (S.session.destroyed) return;
     S.stopWatchClock();
-    S.setHint({ text: '视频播放出错，请尝试刷新或换线', actions: `${btn({ label: '刷新', id: 'hint-retry' })}` });
+    S.setHint({ text: '视频播放出错，请尝试刷新或换线', actions: `${buttonHtml({ label: '刷新', id: 'hint-retry' })}` });
     S.bindHintActions();
   });
   // 直播不提供暂停：单击唤出控制条，双击切全屏。双击挂在舞台上以覆盖所有画面元素。

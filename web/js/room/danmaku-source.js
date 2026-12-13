@@ -3,14 +3,14 @@ import { api, roomUrl } from '../data/api/index.js';
 import { signDouyinDanmaku } from '../data/douyin-sign-bridge.js';
 import { seekInBuffer } from '../player/dual-player.js';
 import { state } from '../data/store/index.js';
-import { toast } from '../ui/components.js';
+import { showToast } from '../ui/components/index.js';
 
 export function registerDanmakuSource(S) {
   async function switchDanmakuSource(source, { force = false } = {}) {
     const next = source === 'b' ? 'b' : 'a';
     if (next === S.session.danmakuSource && !force) return;
     if (next === 'b' && !danmakuTarget('b')) {
-      toast('B 没有可用的弹幕');
+      showToast('B 没有可用的弹幕');
       return;
     }
     // 换路时清空旧消息：两路不属于同一个聊天频道。
@@ -31,7 +31,7 @@ export function registerDanmakuSource(S) {
   /// 时间偏移：正数让 B 慢，负数让 A 慢；按差值相对 seek 并记录实际位移。
   function applyDualOffset(next) {
     if (!S.dual.state.open) {
-      toast('先载入 B');
+      showToast('先载入 B');
       return;
     }
     const target = Math.max(
@@ -50,9 +50,9 @@ export function registerDanmakuSource(S) {
     S.session.dualOffset = target;
     const achieved = Math.max(S.session.dualDelayA, S.session.dualDelayB);
     if (Math.abs(achieved - Math.abs(target)) > 0.8) {
-      toast(`缓冲不够，只对齐到 ${achieved.toFixed(1)} 秒`, 'info', 3200);
+      showToast(`缓冲不够，只对齐到 ${achieved.toFixed(1)} 秒`, 'info', 3200);
     } else {
-      toast(`已按 ${target.toFixed(1)} 秒对齐`, 'info', 1600);
+      showToast(`已按 ${target.toFixed(1)} 秒对齐`, 'info', 1600);
     }
     S.renderDualPanel();
   }

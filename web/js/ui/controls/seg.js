@@ -1,10 +1,10 @@
 // 分段组：容器淡底描边，选中段用淡主题色滑块。
-import { escapeHtml } from '../components.js';
+import { escapeHtml } from '../components/index.js';
 import { asList } from './list.js';
 
 /// items 为 [{ value, label, count, icon }]，项数固定，不折叠、不省略，放不下时整条折行。
 /// 多选（`multi`）：`active` 传数组，点段切换选中，`value === 'all'` 清空其余。
-export function segGroup({ items, active, onPick, label = '', small = false, className = '', multi = false }) {
+export function createSegGroup({ items, active, onPick, label = '', small = false, className = '', multi = false }) {
   const bar = document.createElement('div');
   bar.className = `seg${small ? ' small' : ''}${className ? ` ${className}` : ''}`;
   bar.setAttribute('role', 'group');

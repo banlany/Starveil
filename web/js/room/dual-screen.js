@@ -1,9 +1,9 @@
 // 同屏双路：面板、小窗与布局。
 
 import { PLATFORM_META } from '../ui/icons.js';
-import { stepper } from '../ui/controls/index.js';
+import { createStepper } from '../ui/controls/index.js';
 import { state } from '../data/store/index.js';
-import { btn, escapeHtml, openModal, toast } from '../ui/components.js';
+import { buttonHtml, escapeHtml, openModal, showToast } from '../ui/components/index.js';
 
 export function registerDualPanel(S) {
   function openDualPanel() {
@@ -48,7 +48,7 @@ export function registerDualPanel(S) {
         <div class="dual-input-row">
           <input class="dual-input" id="dual-input" placeholder="直播间链接、房间号或流地址"
             value="${escapeHtml(S.session.dualInput || '')}" />
-          ${btn({ label: current.open ? '切换' : '载入', variant: 'primary', small: true, id: 'dual-load', disabled: current.loading })}
+          ${buttonHtml({ label: current.open ? '切换' : '载入', variant: 'primary', small: true, id: 'dual-load', disabled: current.loading })}
         </div>
         <p class="dual-tip${current.error ? ' is-error' : ''}">${escapeHtml(dualTip())}</p>
       </div>
@@ -94,13 +94,13 @@ export function registerDualPanel(S) {
         <span class="dual-row-label">时间偏移</span>
         <div id="dual-offset-slot"></div>
         <div class="dual-row">
-          ${btn({ label: '应用', small: true, id: 'dual-apply', disabled: !current.open })}
+          ${buttonHtml({ label: '应用', small: true, id: 'dual-apply', disabled: !current.open })}
           <span class="dual-row-hint">正数让同屏变慢，负数让本房变慢；只能调到已缓冲的范围内，最多 ${S.DUAL_OFFSET_MAX} 秒</span>
         </div>
       </div>
-      ${current.open ? btn({ label: '关闭同屏，恢复本房画面', className: 'dual-close', id: 'dual-close' }) : ''}`;
+      ${current.open ? buttonHtml({ label: '关闭同屏，恢复本房画面', className: 'dual-close', id: 'dual-close' }) : ''}`;
     // 时间偏移与「延迟播放」共用步进输入。
-    const offsetField = stepper({
+    const offsetField = createStepper({
       value: offset,
       min: -S.DUAL_OFFSET_MAX,
       max: S.DUAL_OFFSET_MAX,
@@ -157,7 +157,7 @@ export function registerDualPanel(S) {
   async function loadDual() {
     const value = String(S.session.dualInput || '').trim();
     if (!value) {
-      toast('先填写 B 的链接或地址');
+      showToast('先填写 B 的链接或地址');
       return;
     }
     try {
@@ -182,7 +182,7 @@ export function registerDualPanel(S) {
       // 弹幕正连在 B 上时换了房间，重新连到新的 key。
       if (S.session.danmakuSource === 'b') await S.switchDanmakuSource('b', { force: true });
     } catch (error) {
-      toast(`载入 B 失败：${error}`, 'error');
+      showToast(`载入 B 失败：${error}`, 'error');
       renderDualPanel();
     }
   }
@@ -289,7 +289,7 @@ export function registerDualPanel(S) {
     if (!S.session.audioOnlyUser) return;
     S.session.audioOnlyUser = false;
     S.syncAudioOnly();
-    toast('本房小窗需要画面，已关闭「只播放音频」', 'info', 2600);
+    showToast('本房小窗需要画面，已关闭「只播放音频」', 'info', 2600);
   }
   function bindPipDrag(el) {
     let drag = null;
@@ -374,7 +374,7 @@ export function registerDualPanel(S) {
     const error = S.dual.state.error;
     if (error && error !== S.lastDualError) {
       S.lastDualError = error;
-      toast(error, 'error');
+      showToast(error, 'error');
     }
     if (!error) S.lastDualError = '';
   }

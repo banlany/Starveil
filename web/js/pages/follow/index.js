@@ -11,8 +11,8 @@ import {
 import { refreshFollowStatus as pullFollowStatus, isFollowRefreshing } from '../../cards/follow-refresh.js';
 import { followSorter } from '../../cards/follow-sort.js';
 import { IS_MOBILE } from '../../core/platform.js';
-import { bindImageFallback, confirmDialog, emptyState, escapeHtml, loadMore, openMenu, toast } from '../../ui/components.js';
-import { filterPanel, segGroup } from '../../ui/controls/index.js';
+import { bindImageFallback, confirmDialog, createEmptyState, escapeHtml, createLoadMore, openMenu, showToast } from '../../ui/components/index.js';
+import { filterPanel, createSegGroup } from '../../ui/controls/index.js';
 import { dismissVeil, skeletonFollow, veil } from '../../ui/skeleton.js';
 import { icon, PLATFORM_META } from '../../ui/icons.js';
 import { followCard } from './card.js';
@@ -111,7 +111,7 @@ export function renderFollow(ctx) {
 
   function renderFilters() {
     filtersBox.replaceChildren(
-      segGroup({
+      createSegGroup({
         label: '直播状态',
         active: state.followFilter.status,
         items: [
@@ -218,7 +218,7 @@ export function renderFollow(ctx) {
     const mount = (...nodes) => body.replaceChildren(...nodes, ...(skeletonVeil ? [skeletonVeil] : []));
     if (!follows.length) {
       mount(
-        emptyState({
+        createEmptyState({
           iconName: 'follow',
           title: '还没有关注的主播',
           text: '进入任意直播间，点一下关注；关注的主播会出现在这里，支持按平台和标签整理。',
@@ -234,7 +234,7 @@ export function renderFollow(ctx) {
       const keyword = String(state.followFilter.keyword || '').trim();
       mount(
         keyword
-          ? emptyState({
+          ? createEmptyState({
               iconName: 'search',
               title: '没有找到匹配的主播',
               text: `关注列表里没有包含「${keyword}」的主播，换个关键词试试，或清除搜索条件查看全部。`,
@@ -245,7 +245,7 @@ export function renderFollow(ctx) {
               },
               compact: true,
             })
-          : emptyState({
+          : createEmptyState({
               iconName: 'filter',
               title: '没有符合条件的主播',
               text: '换一个标签或筛选条件试试。',
@@ -266,7 +266,7 @@ export function renderFollow(ctx) {
         onStar: (starred) => {
           updateFollow(item.platform, item.room_id, { starred });
           reloadFollows();
-          toast(starred ? `已把「${item.user_name}」设为特别关注` : '已取消特别关注', 'success');
+          showToast(starred ? `已把「${item.user_name}」设为特别关注` : '已取消特别关注', 'success');
         },
         onRemove: async () => {
           const ok = await confirmDialog({
@@ -278,7 +278,7 @@ export function renderFollow(ctx) {
           if (!ok) return;
           removeFollow(item.platform, item.room_id);
           reloadFollows();
-          toast('已取消关注');
+          showToast('已取消关注');
         },
       });
       grid.appendChild(card);
@@ -286,7 +286,7 @@ export function renderFollow(ctx) {
     mount(grid);
     bindImageFallback(grid);
     if (shownCount < list.length) {
-      const more = loadMore(`加载更多（还有 ${list.length - shownCount} 位）`);
+      const more = createLoadMore(`加载更多（还有 ${list.length - shownCount} 位）`);
       more.addEventListener('click', showMore);
       if (skeletonVeil) body.insertBefore(more, skeletonVeil);
       else body.appendChild(more);
@@ -372,7 +372,7 @@ export function renderFollow(ctx) {
           if (!ok) return;
           localStorage.removeItem('simple-live.follow.v2');
           ctx.go('follow');
-          toast('已清空关注列表');
+          showToast('已清空关注列表');
         },
       },
     ]);
@@ -385,7 +385,7 @@ export function renderFollow(ctx) {
   async function refreshFollowStatus({ silent = false } = {}) {
     if (refreshing) return;
     if (!loadFollow().length) {
-      if (!silent) toast('还没有关注的主播');
+      if (!silent) showToast('还没有关注的主播');
       return;
     }
     refreshing = true;
@@ -404,7 +404,7 @@ export function renderFollow(ctx) {
         if (scrollView) scrollView.scrollTop = 0;
       }
     }
-    if (alive && !silent) toast('关注直播状态已刷新', 'success');
+    if (alive && !silent) showToast('关注直播状态已刷新', 'success');
   }
 
   page.querySelector('#follow-refresh').addEventListener('click', () => refreshFollowStatus());

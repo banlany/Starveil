@@ -4,7 +4,7 @@ import { icon } from '../ui/icons.js';
 import { state } from '../data/store/index.js';
 import { isCategoryFavorite, toggleCategoryFavorite } from '../cards/favorites.js';
 import { createRoomFeed } from '../cards/room-feed.js';
-import { toast } from '../ui/components.js';
+import { showToast } from '../ui/components/index.js';
 import { skeletonGrid } from '../ui/skeleton.js';
 
 export function renderCategoryRooms(ctx, params) {
@@ -56,7 +56,7 @@ export function renderCategoryRooms(ctx, params) {
     favButton.addEventListener('click', () => {
       const on = toggleCategoryFavorite(context);
       paintFavorite();
-      toast(on ? `已把「${context.name}」加入书签` : '已取消书签', 'success');
+      showToast(on ? `已把「${context.name}」加入书签` : '已取消书签', 'success');
     });
   }
 
@@ -97,7 +97,7 @@ export function renderCategoryRooms(ctx, params) {
   }
 
   async function refresh() {
-    toast('正在刷新分类直播…');
+    showToast('正在刷新分类直播…');
     setSpinning(true);
     try {
       await feed.load(true);

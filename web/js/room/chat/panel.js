@@ -4,7 +4,7 @@ import { icon } from '../../ui/icons.js';
 import { IS_MOBILE } from '../../core/platform.js';
 import { fontLabelOf, openFontPicker } from '../../ui/font-picker.js';
 import { saveSettings, state } from '../../data/store/index.js';
-import { btn, confirmDialog, escapeHtml, openMenu } from '../../ui/components.js';
+import { confirmDialog, escapeHtml, openMenu } from '../../ui/components/index.js';
 import { fixedChoices, presetChoices } from '../format.js';
 import { blockKeywordsOf, openBlockKeywordsDialog } from '../../ui/block-keywords.js';
 import { applyRepeatSwitch } from '../../danmaku/repeat.js';

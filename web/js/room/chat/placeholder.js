@@ -1,7 +1,7 @@
 // 聊天区的占位说明与骨架：没消息时显示连接状态。
 import { icon } from '../../ui/icons.js';
 import { state } from '../../data/store/index.js';
-import { escapeHtml } from '../../ui/components.js';
+import { escapeHtml } from '../../ui/components/index.js';
 import { skeletonChat } from '../../ui/skeleton.js';
 
 export function registerChatPlaceholder(S) {

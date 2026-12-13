@@ -1,5 +1,5 @@
 // 关注卡片：卡片模式与列表模式同一棵结构，只有头像尺寸与状态点的位置不同。
-import { avatarHtml, escapeHtml } from '../../ui/components.js';
+import { avatarHtml, escapeHtml } from '../../ui/components/index.js';
 import { icon, PLATFORM_META } from '../../ui/icons.js';
 import { followStatusOf, followTagsOf } from '../../data/store/index.js';
 

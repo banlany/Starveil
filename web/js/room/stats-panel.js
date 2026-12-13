@@ -1,6 +1,6 @@
 // 播放统计弹窗与弹幕性能浮层。
 import { icon } from '../ui/icons.js';
-import { escapeHtml, openModal, toast } from '../ui/components.js';
+import { escapeHtml, openModal, showToast } from '../ui/components/index.js';
 
 /// 弹幕渲染后端的显示名；后端上报的是短标识。
 const BACKEND_LABELS = { dom: 'DOM 合成', webgpu: 'WebGPU', '2d': 'Canvas 2D' };
@@ -111,7 +111,7 @@ export function registerStatsPanels(S) {
   /// 跨线程投递节拍类指标只作参考，不参与判级。
   function showDanmakuStats() {
     if (!S.danmaku) {
-      toast('弹幕还没有初始化', 'info');
+      showToast('弹幕还没有初始化', 'info');
       return;
     }
     closeDanmakuStats();

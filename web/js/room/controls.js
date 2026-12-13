@@ -54,7 +54,7 @@ export function registerControls(S) {
   }
   function onGestureStart(event) {
     if (!state.settings.live.gesture || event.touches.length !== 1) return;
-    if (event.target.closest('.player-controls, .room-topbar, .stage-hint, .pip-close, .sc-float-layer')) {
+    if (event.target.closest('.player-controls, .room-topbar, .stage-hint, .pip-close, .superchat-float-layer')) {
       return;
     }
     const touch = event.touches[0];

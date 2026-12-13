@@ -28,7 +28,7 @@ export function initFrame(S) {
         <div class="gesture-dim" id="gesture-dim"></div>
         <div class="gesture-hud" id="gesture-hud"><span></span></div>
         <div class="danmaku-layer" id="danmaku-layer"></div>
-        <div class="sc-float-layer" id="sc-float-layer"></div>
+        <div class="superchat-float-layer" id="superchat-float-layer"></div>
         <div class="stage-hint" id="stage-hint"><span class="big-spinner"></span><span>正在读取直播间…</span></div>
         <div class="room-topbar" id="room-topbar">
           <button class="back-btn" id="room-back" title="返回">${icon('back', 21)}</button>
@@ -85,7 +85,7 @@ export function initFrame(S) {
         </div>
         <div class="chat-tabs" id="chat-tabs">
           <button class="nav-tab active" data-tab="chat">聊天</button>
-          <button class="nav-tab" data-tab="sc">SC<em id="sc-count">0</em></button>
+          <button class="nav-tab" data-tab="sc">SC<em id="superchat-count">0</em></button>
           <button class="nav-tab" data-tab="follow">关注</button>
           <button class="nav-tab" data-tab="settings">设置</button>
           <span class="tab-underline" aria-hidden="true"></span>

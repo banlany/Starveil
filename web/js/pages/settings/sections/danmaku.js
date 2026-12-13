@@ -1,6 +1,6 @@
 // 设置分区：danmaku
 import { blockKeywordsOf, openBlockKeywordsDialog } from '../../../ui/block-keywords.js';
-import { DANMAKU_PRESETS, DANMAKU_SPEED_OPTIONS, FPS_MAP, IS_MOBILE, PERF_MAP, RENDERER_MAP, TEX_CACHE_MAP, getSetting, presetRow } from '../shared.js';
+import { DANMAKU_PRESETS, DANMAKU_SPEED_OPTIONS, FPS_MAP, IS_MOBILE, PERF_MAP, RENDERER_MAP, TEX_CACHE_MAP, getSetting, createPresetRow } from '../shared.js';
 
 export function danmakuSection(ctx, repaint) {
   const groups = [
@@ -26,20 +26,20 @@ export function danmakuSection(ctx, repaint) {
       label: '弹幕显示',
       rows: [
         { type: 'switch', key: 'danmaku.enabled', title: '默认开启弹幕' },
-        presetRow('danmaku.area', '显示区域', DANMAKU_PRESETS.area, (value) => `${value}%`, '弹幕占据播放器顶部的高度比例'),
-        presetRow('danmaku.lines', '显示几行', DANMAKU_PRESETS.lines, (value) => `${value} 行`, '按区域优先，超出可用高度时自动收紧'),
+        createPresetRow('danmaku.area', '显示区域', DANMAKU_PRESETS.area, (value) => `${value}%`, '弹幕占据播放器顶部的高度比例'),
+        createPresetRow('danmaku.lines', '显示几行', DANMAKU_PRESETS.lines, (value) => `${value} 行`, '按区域优先，超出可用高度时自动收紧'),
         { type: 'switch', key: 'danmaku.emoji', title: '显示弹幕表情', desc: '关闭后按带中括号的表情代码显示；Unicode emoji 不受影响' },
-        presetRow('danmaku.bigEmojiLines', '大表情大小', DANMAKU_PRESETS.bigEmoji, (value) => `${value} 行`, '只能单独发送的大表情占几行高；占几行就预留几条弹幕轨道，旁边的弹幕会自动让开'),
+        createPresetRow('danmaku.bigEmojiLines', '大表情大小', DANMAKU_PRESETS.bigEmoji, (value) => `${value} 行`, '只能单独发送的大表情占几行高；占几行就预留几条弹幕轨道，旁边的弹幕会自动让开'),
         { type: 'select', key: 'danmaku.speed', title: '滚动速度', desc: '固定像素速度，不随屏幕大小变化', numeric: false, valueMap: Object.fromEntries(DANMAKU_SPEED_OPTIONS.map(({ value, label }) => [value, label])) },
-        presetRow('danmaku.opacity', '不透明度', DANMAKU_PRESETS.opacity, (value) => `${value}%`),
-        presetRow('danmaku.font', '字体大小', DANMAKU_PRESETS.font, (value) => `${value} px`),
+        createPresetRow('danmaku.opacity', '不透明度', DANMAKU_PRESETS.opacity, (value) => `${value}%`),
+        createPresetRow('danmaku.font', '字体大小', DANMAKU_PRESETS.font, (value) => `${value} px`),
         ...(IS_MOBILE ? [] : [{ type: 'font', key: 'danmaku.fontFamily', title: '字体', desc: '作用于弹幕画布与右侧聊天列表', followLabel: '跟随界面' }]),
         { type: 'select', key: 'danmaku.weight', title: '字体粗细', numeric: true, valueMap: { 300: '极细', 400: '很细', 500: '正常', 600: '小粗', 700: '偏粗', 800: '很粗', 900: '极粗' } },
         { type: 'switch', key: 'danmaku.stroke', title: '弹幕描边' },
-        presetRow('danmaku.strokeWidth', '描边宽度', DANMAKU_PRESETS.strokeWidth, (value) => `${value} px`),
+        createPresetRow('danmaku.strokeWidth', '描边宽度', DANMAKU_PRESETS.strokeWidth, (value) => `${value} px`),
         { type: 'select', key: 'danmaku.fps', title: '帧率上限', desc: '限制弹幕层的重绘频率，越低越省电', numeric: true, valueMap: FPS_MAP },
-        presetRow('danmaku.safeTop', '顶部安全边距', DANMAKU_PRESETS.safe, (value) => `${value} px`, '相对画面顶端；0 表示贴着顶端'),
-        presetRow('danmaku.safeBottom', '底部安全边距', DANMAKU_PRESETS.safe, (value) => `${value} px`),
+        createPresetRow('danmaku.safeTop', '顶部安全边距', DANMAKU_PRESETS.safe, (value) => `${value} px`, '相对画面顶端；0 表示贴着顶端'),
+        createPresetRow('danmaku.safeBottom', '底部安全边距', DANMAKU_PRESETS.safe, (value) => `${value} px`),
       ],
     },
     {
@@ -68,7 +68,7 @@ export function danmakuSection(ctx, repaint) {
           desc: '弹幕密集时卡顿就往下调：流畅档降低画布精度，极速档再关描边、缩小弹幕间隔并收紧位图缓存',
           valueMap: PERF_MAP,
         },
-        presetRow('danmaku.queueWait', '排队等待上限', DANMAKU_PRESETS.queueWait, (value) => `${(value / 1000).toFixed(1)} 秒`, '轨道全满时弹幕最多等这么久，超时的直接丢弃；调小更跟手，调大保留更多'),
+        createPresetRow('danmaku.queueWait', '排队等待上限', DANMAKU_PRESETS.queueWait, (value) => `${(value / 1000).toFixed(1)} 秒`, '轨道全满时弹幕最多等这么久，超时的直接丢弃；调小更跟手，调大保留更多'),
         {
           type: 'select',
           key: 'danmaku.renderer',
@@ -124,8 +124,8 @@ export function danmakuSection(ctx, repaint) {
           valueMap: { content: '按内容', user: '按用户' },
           disabled: getSetting('danmaku.merge'),
         },
-        { ...presetRow('danmaku.dedupeWindow', '判定窗口', DANMAKU_PRESETS.dedupeWindow, (value) => `${value} 秒`, '重复判定的时间范围，超出后重新计数'), disabled: getSetting('danmaku.merge') },
-        { ...presetRow('danmaku.dedupeStep', '过滤步长', DANMAKU_PRESETS.dedupeStep, (value) => `${value}`, '窗口内重复到第几条开始丢，2 表示第二条就丢，后面的也一起丢'), disabled: getSetting('danmaku.merge') },
+        { ...createPresetRow('danmaku.dedupeWindow', '判定窗口', DANMAKU_PRESETS.dedupeWindow, (value) => `${value} 秒`, '重复判定的时间范围，超出后重新计数'), disabled: getSetting('danmaku.merge') },
+        { ...createPresetRow('danmaku.dedupeStep', '过滤步长', DANMAKU_PRESETS.dedupeStep, (value) => `${value}`, '窗口内重复到第几条开始丢，2 表示第二条就丢，后面的也一起丢'), disabled: getSetting('danmaku.merge') },
       ],
     },
     { label: '提示', rows: [{ type: 'info', title: '即时生效', desc: '修改会立即保存，并在当前/下一个直播间生效', value: '已保存到本机' }] },

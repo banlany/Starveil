@@ -1,4 +1,4 @@
-import { api, btn, icon, IS_MOBILE, confirmDialog, openMenu, openModal, toast } from './shared.js';
+import { api, buttonHtml, icon, IS_MOBILE, confirmDialog, openMenu, openModal, showToast } from './shared.js';
 
 export function openLogPanel() {
   const body = document.createElement('div');
@@ -9,9 +9,9 @@ export function openLogPanel() {
       <span class="log-path"></span>
       <div class="log-actions">
         <button class="select-btn small log-level" aria-haspopup="menu" aria-label="日志级别"><span class="log-level-value">信息</span>${icon('chevronDown', 14)}</button>
-        ${btn({ label: '复制', variant: 'ghost', small: true, className: 'log-copy' })}
-        ${btn({ label: IS_MOBILE ? '分享' : '打开目录', variant: 'ghost', small: true, className: 'log-export' })}
-        ${btn({ label: '清空', variant: 'ghost', small: true, danger: true, className: 'log-clear' })}
+        ${buttonHtml({ label: '复制', variant: 'ghost', small: true, className: 'log-copy' })}
+        ${buttonHtml({ label: IS_MOBILE ? '分享' : '打开目录', variant: 'ghost', small: true, className: 'log-export' })}
+        ${buttonHtml({ label: '清空', variant: 'ghost', small: true, danger: true, className: 'log-clear' })}
       </div>
     </div>
     <pre class="log-view"></pre>`;
@@ -58,10 +58,10 @@ export function openLogPanel() {
     const next = !enabled;
     try {
       paintEnabled(await api.setLogEnabled(next));
-      toast(next ? '已开启记录日志' : '已停止记录日志', 'success');
+      showToast(next ? '已开启记录日志' : '已停止记录日志', 'success');
       reload();
     } catch (error) {
-      toast(String(error), 'error');
+      showToast(String(error), 'error');
     }
   });
   // 级别用自绘菜单，与二级页的 select 行同一套（菜单会挂进弹窗，不受遮罩影响）。
@@ -84,10 +84,10 @@ export function openLogPanel() {
           if (value === levelValue) return;
           try {
             paintLevel(await api.setLogLevel(value));
-            toast(`日志级别：${LEVELS[levelValue]}`, 'success');
+            showToast(`日志级别：${LEVELS[levelValue]}`, 'success');
             reload();
           } catch (error) {
-            toast(String(error), 'error');
+            showToast(String(error), 'error');
           }
         },
       }))
@@ -97,9 +97,9 @@ export function openLogPanel() {
   body.querySelector('.log-copy').addEventListener('click', async () => {
     try {
       await api.copyText(text);
-      toast('日志已复制', 'success');
+      showToast('日志已复制', 'success');
     } catch (error) {
-      toast(String(error), 'error');
+      showToast(String(error), 'error');
     }
   });
 
@@ -108,10 +108,10 @@ export function openLogPanel() {
       if (IS_MOBILE) {
         await api.shareLogText(text);
       } else {
-        toast(`已打开：${await api.openLogDir()}`, 'success');
+        showToast(`已打开：${await api.openLogDir()}`, 'success');
       }
     } catch (error) {
-      toast(String(error), 'error');
+      showToast(String(error), 'error');
     }
   });
 
@@ -126,9 +126,9 @@ export function openLogPanel() {
     try {
       await api.clearLog();
       reload();
-      toast('日志已清空', 'success');
+      showToast('日志已清空', 'success');
     } catch (error) {
-      toast(String(error), 'error');
+      showToast(String(error), 'error');
     }
   });
 

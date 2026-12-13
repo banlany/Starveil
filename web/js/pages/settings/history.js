@@ -10,17 +10,17 @@ import {
   addEnterClass,
   avatarHtml,
   bindImageFallback,
-  btn,
+  buttonHtml,
   confirmDialog,
-  emptyState,
+  createEmptyState,
   escapeHtml,
-  roomGrid,
-  loadMore,
+  createRoomGrid,
+  createLoadMore,
   formatWatchTime,
   statsDevices,
   appendSection,
 } from './shared.js';
-import { filterPanel, segGroup } from '../../ui/controls/index.js';
+import { filterPanel, createSegGroup } from '../../ui/controls/index.js';
 
 export function paintHistory(content, ctx) {
   // 观看记录页两个视图：原始记录与统计，共用同一份数据源。
@@ -36,7 +36,7 @@ export function paintHistory(content, ctx) {
     const toolbar = document.createElement('div');
     toolbar.className = 'history-toolbar';
     toolbar.appendChild(
-      segGroup({
+      createSegGroup({
         label: '观看视图',
         active: view,
         items: [
@@ -67,13 +67,13 @@ export function paintHistory(content, ctx) {
       appendSection(
         content,
         '观看记录',
-        emptyState({ iconName: 'history', title: '还没有观看记录', text: '打开一个直播间后，这里会按时间倒序保留最近的记录。', actionLabel: '去首页看看', onAction: () => ctx.go('home') })
+        createEmptyState({ iconName: 'history', title: '还没有观看记录', text: '打开一个直播间后，这里会按时间倒序保留最近的记录。', actionLabel: '去首页看看', onAction: () => ctx.go('home') })
       );
       return;
     }
     const actions = document.createElement('div');
     actions.className = 'history-actions';
-    actions.innerHTML = `${btn({ label: '清空观看记录', variant: 'ghost', small: true, danger: true, icon: 'close', iconSize: 15 })}`;
+    actions.innerHTML = `${buttonHtml({ label: '清空观看记录', variant: 'ghost', small: true, danger: true, icon: 'close', iconSize: 15 })}`;
     actions.querySelector('button').addEventListener('click', async () => {
       if (!state.history.length) return;
       const ok = await confirmDialog({ title: '清空观看记录', text: '只会删除本机记录，不影响平台账号。', okLabel: '清空', danger: true });
@@ -83,13 +83,13 @@ export function paintHistory(content, ctx) {
     });
     toolbar.appendChild(actions);
     const pageItems = state.history.slice(0, shown);
-    const grid = roomGrid(
+    const grid = createRoomGrid(
       pageItems.map((item) => ({ ...item, live: true })),
       { onOpen: (room) => ctx.openRoom(room.platform, room.room_id), className: 'history-grid' }
     );
     appendSection(content, `观看记录（${state.history.length} 条）`, grid);
     if (shown < state.history.length) {
-      const more = loadMore(`加载更多（还有 ${state.history.length - shown} 条）`);
+      const more = createLoadMore(`加载更多（还有 ${state.history.length - shown} 条）`);
       more.addEventListener('click', () => {
         shown += 120;
         paintRecords(toolbar);
@@ -125,7 +125,7 @@ export function paintHistory(content, ctx) {
     if (data.rooms.length) {
       const actions = document.createElement('div');
       actions.className = 'history-actions';
-      actions.innerHTML = `${btn({ label: '清空统计', variant: 'ghost', small: true, danger: true, icon: 'close', iconSize: 15 })}`;
+      actions.innerHTML = `${buttonHtml({ label: '清空统计', variant: 'ghost', small: true, danger: true, icon: 'close', iconSize: 15 })}`;
       actions.querySelector('button').addEventListener('click', async () => {
         const ok = await confirmDialog({ title: '清空观看统计', text: '时长与次数会一起清掉，观看记录不受影响。', okLabel: '清空', danger: true });
         if (!ok) return;
@@ -138,7 +138,7 @@ export function paintHistory(content, ctx) {
     const filters = document.createElement('div');
     filters.className = 'history-filters';
     filters.appendChild(
-      segGroup({
+      createSegGroup({
         label: '统计范围',
         active: range,
         items: STATS_RANGES.map((item) => ({ value: item.value, label: item.label })),
@@ -175,7 +175,7 @@ export function paintHistory(content, ctx) {
       appendSection(
         box,
         '统计总览',
-        emptyState({
+        createEmptyState({
           iconName: 'timer',
           title: '这个时间段还没有观看数据',
           text: '统计只累计真正在播的时长，挂着不动不会计数。换个时间范围看看，或者先去一个直播间。',

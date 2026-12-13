@@ -7,14 +7,14 @@ import {
   PLATFORM_META,
   platformAsset,
   avatarHtml,
-  btn,
+  buttonHtml,
   confirmDialog,
   escapeHtml,
   openModal,
-  toast,
+  showToast,
   appendSection,
 } from './shared.js';
-import { segGroup } from '../../ui/controls/index.js';
+import { createSegGroup } from '../../ui/controls/index.js';
 
 export function paintAccount(content, ctx) {
   const repaint = () => {
@@ -63,7 +63,7 @@ export function paintAccount(content, ctx) {
           : `<img class="platform-img" src="assets/${platformAsset(platform)}.png" width="28" height="28" alt="" />`
       }</span>
       <div class="setting-info"><div class="setting-title">${escapeHtml(PLATFORM_META[platform].name)}</div><div class="setting-desc">${escapeHtml(subtitle)}</div></div>
-      ${btn({ label: logged ? '退出登录' : '登录', variant: logged ? 'ghost' : 'primary', small: true, disabled: !entry.canLogin })}`;
+      ${buttonHtml({ label: logged ? '退出登录' : '登录', variant: logged ? 'ghost' : 'primary', small: true, disabled: !entry.canLogin })}`;
     const button = row.querySelector('button');
     if (logged) {
       button.addEventListener('click', async () => {
@@ -76,7 +76,7 @@ export function paintAccount(content, ctx) {
         if (!ok) return;
         clearLogin(platform);
         await api.clearCookie(platform).catch(() => {});
-        toast(`已退出${PLATFORM_META[platform].name}`, 'success');
+        showToast(`已退出${PLATFORM_META[platform].name}`, 'success');
         repaint();
       });
     } else if (entry.canLogin) {
@@ -102,12 +102,12 @@ function openBiliLogin(onDone) {
     <div class="login-panel" data-panel="qr">
       <div class="login-qr-box" id="bili-qr-box"><span class="spinner"></span></div>
       <div class="login-status" id="bili-qr-status">正在生成二维码…</div>
-      ${btn({ label: '刷新二维码', variant: 'ghost', small: true, icon: 'refresh', iconSize: 14, id: 'bili-qr-refresh' })}
+      ${buttonHtml({ label: '刷新二维码', variant: 'ghost', small: true, icon: 'refresh', iconSize: 14, id: 'bili-qr-refresh' })}
     </div>
     <div class="login-panel hidden" data-panel="cookie">
       <p class="login-hint">在浏览器登录 bilibili.com，从开发者工具 Application → Cookies 复制完整 Cookie，至少包含 SESSDATA、bili_jct、DedeUserID。</p>
       <textarea class="input login-cookie" id="bili-cookie-input" placeholder="SESSDATA=...; bili_jct=...; DedeUserID=..."></textarea>
-      <div class="login-actions">${btn({ label: '验证并登录', variant: 'primary', id: 'bili-cookie-save' })}</div>
+      <div class="login-actions">${buttonHtml({ label: '验证并登录', variant: 'primary', id: 'bili-cookie-save' })}</div>
     </div>`;
 
   const modal = openModal({
@@ -138,7 +138,7 @@ function openBiliLogin(onDone) {
     api
       .setCookie('bilibili', cookie)
       .then(() => {
-        toast(`已登录：${user?.name || 'B 站用户'}`, 'success');
+        showToast(`已登录：${user?.name || 'B 站用户'}`, 'success');
         modal.close();
         onDone();
       })
@@ -189,7 +189,7 @@ function openBiliLogin(onDone) {
 
   refresh.addEventListener('click', loadQr);
   body.querySelector('#login-tabs').appendChild(
-    segGroup({
+    createSegGroup({
       small: true,
       label: '登录方式',
       active: 'qr',
@@ -207,18 +207,18 @@ function openBiliLogin(onDone) {
   body.querySelector('#bili-cookie-save').addEventListener('click', async () => {
     const cookie = body.querySelector('#bili-cookie-input').value.trim();
     if (!cookie) {
-      toast('请先粘贴 Cookie', 'error');
+      showToast('请先粘贴 Cookie', 'error');
       return;
     }
     try {
       const user = await api.loginStatus('bilibili', cookie);
       if (!user.logged_in) {
-        toast(user.message || 'Cookie 无效', 'error');
+        showToast(user.message || 'Cookie 无效', 'error');
         return;
       }
       finish(cookie, user);
     } catch (error) {
-      toast(`验证失败：${error}`, 'error');
+      showToast(`验证失败：${error}`, 'error');
     }
   });
   loadQr();
@@ -231,8 +231,8 @@ function openDouyuLogin(onDone) {
     <p class="login-hint">先用浏览器打开斗鱼并登录，然后从开发者工具 Application → Cookies 复制 <strong>www.douyu.com</strong> 的完整 Cookie（含 acf_auth、acf_uid、acf_did 等），粘贴到这里。登录态只保存在本机，并会用于取流。</p>
     <textarea class="input login-cookie" id="douyu-cookie-input" placeholder="acf_auth=...; acf_uid=...; acf_did=..."></textarea>
     <div class="login-actions">
-      ${btn({ label: '打开斗鱼网页', variant: 'ghost', small: true, id: 'douyu-open-web' })}
-      ${btn({ label: '保存并登录', variant: 'primary', id: 'douyu-cookie-save' })}
+      ${buttonHtml({ label: '打开斗鱼网页', variant: 'ghost', small: true, id: 'douyu-open-web' })}
+      ${buttonHtml({ label: '保存并登录', variant: 'primary', id: 'douyu-cookie-save' })}
     </div>`;
   const modal = openModal({
     title: '斗鱼登录',
@@ -245,22 +245,22 @@ function openDouyuLogin(onDone) {
   body.querySelector('#douyu-cookie-save').addEventListener('click', async () => {
     const cookie = body.querySelector('#douyu-cookie-input').value.trim();
     if (!cookie) {
-      toast('请先粘贴 Cookie', 'error');
+      showToast('请先粘贴 Cookie', 'error');
       return;
     }
     try {
       const user = await api.loginStatus('douyu', cookie);
       if (!user.logged_in) {
-        toast(user.message || 'Cookie 无效', 'error');
+        showToast(user.message || 'Cookie 无效', 'error');
         return;
       }
       await api.setCookie('douyu', cookie);
       saveLogin('douyu', { cookie, name: '斗鱼账号' });
-      toast('斗鱼登录态已保存', 'success');
+      showToast('斗鱼登录态已保存', 'success');
       modal.close();
       onDone();
     } catch (error) {
-      toast(`保存失败：${error}`, 'error');
+      showToast(`保存失败：${error}`, 'error');
     }
   });
 }
@@ -279,8 +279,8 @@ function openWebLogin(platform, onDone) {
     <p class="login-hint">点「打开登录窗口」会弹出一个独立窗口，在窗口里扫码或输入账号登录 ${escapeHtml(meta.name)}。
       登录完成后回到这里点「读取登录状态」，客户端会直接从窗口里取出 Cookie，不需要手动复制。</p>
     <div class="login-actions">
-      ${btn({ label: '打开登录窗口', variant: 'primary', id: 'web-login-open' })}
-      ${btn({ label: '读取登录状态', id: 'web-login-capture' })}
+      ${buttonHtml({ label: '打开登录窗口', variant: 'primary', id: 'web-login-open' })}
+      ${buttonHtml({ label: '读取登录状态', id: 'web-login-capture' })}
     </div>
     <div class="login-status" id="web-login-status">还没有读取登录状态</div>`;
   const modal = openModal({
@@ -326,7 +326,7 @@ function openWebLogin(platform, onDone) {
         uid: user.uid || '',
       });
       status.textContent = user.message || '已登录';
-      toast(`已登录：${user.name || meta.name}`, 'success');
+      showToast(`已登录：${user.name || meta.name}`, 'success');
       modal.close();
       onDone();
     } catch (error) {

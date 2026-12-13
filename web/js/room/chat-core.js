@@ -45,7 +45,7 @@ export function registerChatCore(S) {
     if (entry.sc) {
       S.session.scMessages.push(entry);
       if (S.session.scMessages.length > 100) S.session.scMessages.shift();
-      const counter = S.$('sc-count');
+      const counter = S.$('superchat-count');
       if (counter) counter.textContent = String(S.session.scMessages.length);
       S.scheduleScRemoval(entry);
       S.addScFloat(entry);
@@ -142,7 +142,7 @@ export function registerChatCore(S) {
     if (!message.system) {
       if (message.sc) {
         const tag = document.createElement('span');
-        tag.className = 'sc-tag';
+        tag.className = 'superchat-tag';
         tag.textContent = `SC ¥${message.sc.price}`;
         const who = document.createElement('span');
         who.className = 'who';

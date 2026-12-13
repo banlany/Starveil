@@ -2,7 +2,7 @@
 import {
   appendSection,
   applyImport,
-  btn,
+  buttonHtml,
   collectAccounts,
   describeImport,
   icon,
@@ -12,7 +12,7 @@ import {
   pickJsonFile,
   saveJsonFile,
   state,
-  toast,
+  showToast,
 } from '../pages/settings/shared.js';
 import { loadBlocked } from '../cards/blocked.js';
 import { failureReason, paintNote } from './notes.js';
@@ -24,8 +24,8 @@ export function paintBackup(content) {
     <p>导出设置、关注列表、分类书签、屏蔽主播、观看记录、搜索历史、观看统计和登录信息为一个 JSON 文件；
        换机器或重装时可以再导入回来。</p>
     <div class="tool-actions">
-      ${btn({ label: '导出备份', variant: 'primary', icon: 'upload', iconSize: 16, id: 'sync-export' })}
-      ${btn({ label: '导入备份', icon: 'download', iconSize: 16, id: 'sync-import' })}
+      ${buttonHtml({ label: '导出备份', variant: 'primary', icon: 'upload', iconSize: 16, id: 'sync-export' })}
+      ${buttonHtml({ label: '导入备份', icon: 'download', iconSize: 16, id: 'sync-import' })}
     </div>
     <div id="import-report"></div>`;
   const backupNote = document.createElement('div');
@@ -55,7 +55,7 @@ export function paintBackup(content) {
     };
     const filename = `starveil-backup-${new Date().toISOString().slice(0, 10)}.json`;
     const saved = await saveJsonFile(filename, payload);
-    if (saved.ok) toast(saved.where ? `备份已导出到 ${saved.where}` : '备份已导出', 'success');
+    if (saved.ok) showToast(saved.where ? `备份已导出到 ${saved.where}` : '备份已导出', 'success');
   });
   backup.querySelector('#sync-import').addEventListener('click', () => pickJsonFile(runImport));
 

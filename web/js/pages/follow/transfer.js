@@ -1,7 +1,7 @@
 // 关注列表的单独导入导出：只有关注，不含设置、记录与 Cookie。
 import { api } from '../../data/api/index.js';
 import { applyTheme, loadFollow, loadLogin } from '../../data/store/index.js';
-import { saveJsonFile, toast } from '../../ui/components.js';
+import { saveJsonFile, showToast } from '../../ui/components/index.js';
 import { importData } from '../../sync/bundle/index.js';
 
 export async function exportFollow() {
@@ -14,7 +14,7 @@ export async function exportFollow() {
   };
   const filename = `starveil-follows-${new Date().toISOString().slice(0, 10)}.json`;
   const saved = await saveJsonFile(filename, data);
-  if (saved.ok) toast(saved.where ? `已导出到 ${saved.where}` : '已导出关注列表', 'success');
+  if (saved.ok) showToast(saved.where ? `已导出到 ${saved.where}` : '已导出关注列表', 'success');
 }
 
 export function importFollow(after) {
@@ -36,10 +36,10 @@ export function importFollow(after) {
       const parts = [`关注 ${summary.follows} 个`];
       if (summary.history) parts.push(`记录 ${summary.history} 条`);
       if (summary.accounts?.length) parts.push(`${summary.accounts.length} 个平台登录`);
-      toast(`导入完成：${parts.join('，')}`, 'success');
+      showToast(`导入完成：${parts.join('，')}`, 'success');
       after?.();
     } catch (error) {
-      toast(`导入失败：${error?.message || error}`, 'error');
+      showToast(`导入失败：${error?.message || error}`, 'error');
     }
   });
   input.click();

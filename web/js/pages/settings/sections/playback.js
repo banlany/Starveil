@@ -1,6 +1,6 @@
 // 设置分区：playback
 import { SCALE_MODES, objectFitFor } from '../../../room/config.js';
-import { BUFFER_PRESETS, IS_MOBILE, api, toast } from '../shared.js';
+import { BUFFER_PRESETS, IS_MOBILE, api, showToast } from '../shared.js';
 
 // 当前 WebView 实际使用的 GPU：ANGLE 字符串里取设备名。
 function currentRendererName() {
@@ -46,8 +46,8 @@ export function playbackSection(ctx, repaint) {
                 },
                 onChange: (mode) => {
                   api.setGpuMode(mode)
-                    .then(() => toast('重启后生效', 'success'))
-                    .catch((error) => toast(String(error), 'error'));
+                    .then(() => showToast('重启后生效', 'success'))
+                    .catch((error) => showToast(String(error), 'error'));
                 },
               },
               { type: 'info', title: '当前渲染器', value: currentRendererName() || '未知' },
@@ -72,7 +72,7 @@ export function playbackSection(ctx, repaint) {
             for (const key of Object.keys(localStorage)) {
               if (key.startsWith('simple-live.quality.')) localStorage.removeItem(key);
             }
-            toast('默认清晰度已更新，进入直播间时生效');
+            showToast('默认清晰度已更新，进入直播间时生效');
           },
         },
         {
@@ -81,7 +81,7 @@ export function playbackSection(ctx, repaint) {
           title: '播放缓冲',
           desc: '觉得画面比弹幕慢好几秒就选低延迟；网络一般时保持标准。改完重新进直播间生效。',
           valueMap: Object.fromEntries(Object.entries(BUFFER_PRESETS).map(([key, preset]) => [key, preset.label])),
-          onChange: (value) => toast(`已切到「${BUFFER_PRESETS[value]?.label || value}」，重新进入直播间生效`),
+          onChange: (value) => showToast(`已切到「${BUFFER_PRESETS[value]?.label || value}」，重新进入直播间生效`),
         },
         { type: 'switch', key: 'player.autoSwitchLine', title: '播放失败自动换线', desc: '当前线路连续失败时自动尝试下一条' },
         { type: 'switch', key: 'player.autoRefresh', title: '直播流自动刷新', desc: '长时间播放后重新获取直链，避免地址过期' },

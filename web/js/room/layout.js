@@ -2,7 +2,7 @@
 
 import { IS_MOBILE } from '../core/platform.js';
 import { state } from '../data/store/index.js';
-import { escapeHtml, openMenu, toast } from '../ui/components.js';
+import { escapeHtml, openMenu, showToast } from '../ui/components/index.js';
 import * as cfg from './config.js';
 const { QUALITY_KEY } = cfg;
 
@@ -157,7 +157,7 @@ export function registerLayout(S) {
   }
   function showLineMenu(anchor = S.$('ctrl-line'), placement = 'top') {
     if (S.session.lines.length <= 1) {
-      toast('当前只有一条线路');
+      showToast('当前只有一条线路');
       return;
     }
     openMenu(anchor, S.session.lines.map((line, index) => ({

@@ -9,14 +9,14 @@ import {
   IS_MOBILE,
   confirmDialog,
   escapeHtml,
-  toast,
+  showToast,
   FALLBACK_VERSION,
   PROJECT_REPO,
   REFERENCE_REPO,
   LICENSE_UPSTREAM,
   LICENSE_LIBS,
   openSection,
-  actionRow,
+  createActionRow,
   appendSection,
 } from './shared.js';
 import { openLogPanel } from './log.js';
@@ -42,7 +42,7 @@ export function paintAbout(content, ctx) {
     lastTap = now;
     if (taps < 7) {
       // 点到第 4 下才开始给提示，正常浏览版本号的人不会误触发。
-      if (taps >= 4) toast(`再点 ${7 - taps} 次…`, 'success');
+      if (taps >= 4) showToast(`再点 ${7 - taps} 次…`, 'success');
       return;
     }
     taps = 0;
@@ -59,7 +59,7 @@ export function paintAbout(content, ctx) {
     setSetting('danmaku.sendUnlocked', !unlocked);
     // 关掉实验功能时一并关掉发送开关。
     if (unlocked) setSetting('danmaku.sendEnabled', false);
-    toast(
+    showToast(
       unlocked ? '已关闭实验功能' : '已解锁：到「弹幕与聊天区设置」里打开「允许发送弹幕」',
       'success',
     );
@@ -98,7 +98,7 @@ export function paintAbout(content, ctx) {
     { icon: 'shield', title: '许可与致谢', desc: '协议层来源、第三方开源库与素材署名', onClick: (ctx) => openSection('licenses', ctx) },
     { icon: 'shield', title: '免责声明', desc: '数据来源、使用范围与责任边界', onClick: (ctx) => openSection('disclaimer', ctx) },
   ]) {
-    links.appendChild(actionRow(config, ctx));
+    links.appendChild(createActionRow(config, ctx));
   }
   appendSection(content, '源码与文档', links);
 
@@ -119,12 +119,12 @@ export function paintAbout(content, ctx) {
         // GPU 模式存在数据目录里，重置设置时一并回到自动。
         if (!IS_MOBILE) api.setGpuMode('auto').catch(() => {});
         applyTheme();
-        toast('已恢复默认设置', 'success');
+        showToast('已恢复默认设置', 'success');
         ctx.go('settings', {}, { replace: true });
       },
     },
   ]) {
-    maintenance.appendChild(actionRow(config, ctx));
+    maintenance.appendChild(createActionRow(config, ctx));
   }
   appendSection(content, '维护', maintenance);
 }
@@ -142,7 +142,7 @@ export function paintLicenses(content, ctx) {
 
   const readmeGroup = document.createElement('div');
   readmeGroup.className = 'settings-group';
-  readmeGroup.appendChild(actionRow({
+  readmeGroup.appendChild(createActionRow({
     icon: 'github',
     title: 'THANKS.md',
     desc: '仓库根目录的完整声明，含素材与免责说明',
@@ -203,7 +203,7 @@ export function paintDisclaimer(content, ctx, repaint) {
 
   const group = document.createElement('div');
   group.className = 'settings-group';
-  group.appendChild(actionRow({
+  group.appendChild(createActionRow({
     icon: state.settings.disclaimerAccepted ? 'check' : 'info',
     title: state.settings.disclaimerAccepted ? '已阅读并同意' : '尚未确认',
     desc: '首次启动时会弹出确认窗口；点右侧图标重新记录同意状态',
@@ -212,7 +212,7 @@ export function paintDisclaimer(content, ctx, repaint) {
       state.settings.disclaimerAccepted = true;
       state.settings.firstRun = false;
       localStorage.setItem('simple-live.settings.v2', JSON.stringify(state.settings));
-      toast('已记录同意状态', 'success');
+      showToast('已记录同意状态', 'success');
       repaint();
     },
   }, ctx, repaint));

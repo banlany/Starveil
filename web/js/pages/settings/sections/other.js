@@ -1,6 +1,6 @@
 // 设置分区：other
 import { dropAllPages, keepTime, pageCount, pagePathLabel, sweepPages } from '../../../app/pager.js';
-import { getSetting, radioGroup, toast } from '../shared.js';
+import { getSetting, showToast } from '../shared.js';
 
 export function otherSection(ctx, repaint) {
   const ttl = Math.round(keepTime() / 60000);
@@ -48,7 +48,7 @@ export function otherSection(ctx, repaint) {
           onClick: (_, repaint) => {
             dropAllPages();
             repaint();
-            toast('已释放保留的页面');
+            showToast('已释放保留的页面');
           },
         },
       ],

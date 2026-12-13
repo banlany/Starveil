@@ -5,14 +5,14 @@ import { addSearchHistory, clearSearchHistory, state } from '../data/store/index
 import {
   avatarHtml,
   bindImageFallback,
-  emptyState,
+  createEmptyState,
   escapeHtml,
   openMenu,
-  platformChip,
-  roomGrid,
-  spinner,
-  toast,
-} from '../ui/components.js';
+  platformChipHtml,
+  createRoomGrid,
+  createSpinner,
+  showToast,
+} from '../ui/components/index.js';
 import { skeletonGrid } from '../ui/skeleton.js';
 
 function isUrlLike(text) {
@@ -153,7 +153,7 @@ export function renderSearch(ctx, params = {}) {
     const empty = document.createElement('div');
     empty.className = 'search-empty';
     empty.appendChild(
-      emptyState({
+      createEmptyState({
         iconName: 'search',
         title: all ? '搜索直播间、主播或链接' : searchType === 'anchor' ? '搜索主播吧' : '搜点什么吧',
         text: all
@@ -183,7 +183,7 @@ export function renderSearch(ctx, params = {}) {
       try {
         const result = await api.resolveInput(state.platform, value);
         if (result?.is_short_link) {
-          toast('短链接需要先展开，请粘贴完整直播间地址。', 'error');
+          showToast('短链接需要先展开，请粘贴完整直播间地址。', 'error');
           return;
         }
         if (result?.platform && result?.room_id) {
@@ -191,7 +191,7 @@ export function renderSearch(ctx, params = {}) {
           return;
         }
       } catch (error) {
-        toast(`链接解析失败：${error}`, 'error');
+        showToast(`链接解析失败：${error}`, 'error');
         return;
       }
     }
@@ -201,7 +201,7 @@ export function renderSearch(ctx, params = {}) {
     if (looksLikeRoomId) {
       // 房间号要带平台才直达；全部平台时只能靠链接识别。
       if (all) {
-        toast('搜索全部平台时无法用房间号直达，请先选平台或粘贴直播间链接');
+        showToast('搜索全部平台时无法用房间号直达，请先选平台或粘贴直播间链接');
         return;
       }
       ctx.openRoom(searchPlatform, value);
@@ -228,7 +228,7 @@ export function renderSearch(ctx, params = {}) {
   function paintFailure(title, error, retry) {
     body.innerHTML = '';
     body.appendChild(
-      emptyState({ iconName: 'info', title, text: String(error), actionLabel: '重试', onAction: retry, compact: true })
+      createEmptyState({ iconName: 'info', title, text: String(error), actionLabel: '重试', onAction: retry, compact: true })
     );
   }
 
@@ -256,7 +256,7 @@ export function renderSearch(ctx, params = {}) {
       );
       if (!results.length) {
         body.appendChild(
-          emptyState({
+          createEmptyState({
             iconName: 'search',
             title: '没有找到相关直播',
             text: '试试更短的关键词，或者切换平台搜索。',
@@ -265,7 +265,7 @@ export function renderSearch(ctx, params = {}) {
         );
         return;
       }
-      body.appendChild(roomGrid(results, { platform, onOpen: (item) => ctx.openRoom(item.platform || platform, item.room_id) }));
+      body.appendChild(createRoomGrid(results, { platform, onOpen: (item) => ctx.openRoom(item.platform || platform, item.room_id) }));
     } catch (error) {
       if (!alive(seq)) return;
       paintFailure('搜索失败', error, () => runSearch(keyword));
@@ -285,7 +285,7 @@ export function renderSearch(ctx, params = {}) {
         <div class="anchor-body">
           <div class="anchor-name" title="${escapeHtml(anchor.user_name)}">${escapeHtml(anchor.user_name || '未知主播')}</div>
           <div class="anchor-meta">
-            ${platform ? '' : platformChip(anchor.platform)}
+            ${platform ? '' : platformChipHtml(anchor.platform)}
             <span class="follow-status${anchor.live ? ' live' : ''}">${anchor.live ? '直播中' : '未开播'}</span>
             <span>UID ${escapeHtml(anchor.uid || '-')}</span>
             <span>房间 ${escapeHtml(anchor.room_id)}</span>
@@ -335,7 +335,7 @@ export function renderSearch(ctx, params = {}) {
       paintHint(`搜索全部平台 <strong>${escapeHtml(keyword)}</strong> · 主播 ${anchors.length} 位 / 直播间 ${rooms.length} 个`);
       if (!anchors.length && !rooms.length) {
         body.appendChild(
-          emptyState({
+          createEmptyState({
             iconName: 'search',
             title: '没有找到相关内容',
             text: '试试更短的关键词，或者选一个平台单独搜索。',
@@ -350,7 +350,7 @@ export function renderSearch(ctx, params = {}) {
       }
       if (rooms.length) {
         body.appendChild(groupTitle(`直播间 ${rooms.length}`));
-        body.appendChild(roomGrid(rooms, { showPlatform: true, onOpen: (item) => ctx.openRoom(item.platform, item.room_id) }));
+        body.appendChild(createRoomGrid(rooms, { showPlatform: true, onOpen: (item) => ctx.openRoom(item.platform, item.room_id) }));
       }
     } catch (error) {
       if (!alive(seq)) return;
@@ -362,7 +362,7 @@ export function renderSearch(ctx, params = {}) {
     state.search.keyword = keyword;
     addSearchHistory(keyword);
     input.value = keyword;
-    body.replaceChildren(spinner('正在搜索主播…'));
+    body.replaceChildren(createSpinner('正在搜索主播…'));
     const platform = state.platform;
     try {
       const anchors = (await api.searchAnchors(platform, keyword)) || [];
@@ -373,7 +373,7 @@ export function renderSearch(ctx, params = {}) {
       );
       if (!anchors.length) {
         body.appendChild(
-          emptyState({
+          createEmptyState({
             iconName: 'users',
             title: '没有找到相关主播',
             text: '可以输入更完整的主播昵称，或直接输入主播 ID / 直播间号。',

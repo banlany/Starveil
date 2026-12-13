@@ -2,7 +2,7 @@
 import {
   appendSection,
   applyImport,
-  btn,
+  buttonHtml,
   buildBundle,
   bundleManifestNote,
   confirmDialog,
@@ -12,7 +12,7 @@ import {
   icon,
   setSetting,
   state,
-  switchRow,
+  createSwitchRow,
   webdavUrl,
 } from '../pages/settings/shared.js';
 import { api } from '../data/api/index.js';
@@ -37,9 +37,9 @@ export function paintWebdav(content) {
       <div class="sync-toggles" id="dav-toggles"></div>
     </div>
     <div class="tool-actions">
-      ${btn({ label: '测试连接', icon: 'link', iconSize: 16, id: 'dav-test' })}
-      ${btn({ label: '上传覆盖云端', variant: 'primary', icon: 'upload', iconSize: 16, id: 'dav-upload' })}
-      ${btn({ label: '下载覆盖本机', icon: 'download', iconSize: 16, id: 'dav-download' })}
+      ${buttonHtml({ label: '测试连接', icon: 'link', iconSize: 16, id: 'dav-test' })}
+      ${buttonHtml({ label: '上传覆盖云端', variant: 'primary', icon: 'upload', iconSize: 16, id: 'dav-upload' })}
+      ${buttonHtml({ label: '下载覆盖本机', icon: 'download', iconSize: 16, id: 'dav-download' })}
     </div>
     <div id="dav-state"></div>`;
   appendSection(content, 'WebDAV 同步', sync);
@@ -65,7 +65,7 @@ export function paintWebdav(content) {
     ['dav-autopull', '启动时自动拉取远端', 'autoPull'],
   ]) {
     davToggles.appendChild(
-      switchRow({ id, title: label, checked: Boolean(config[key]), onToggle: () => readForm() })
+      createSwitchRow({ id, title: label, checked: Boolean(config[key]), onToggle: () => readForm() })
     );
   }
   for (const id of ['#dav-url', '#dav-path', '#dav-user', '#dav-pass']) {

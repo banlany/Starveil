@@ -1,5 +1,5 @@
 // 多选筛选面板：触发器里按可用宽度排已选标记，放不下的收成「+N」。
-import { escapeHtml } from '../components.js';
+import { escapeHtml } from '../components/index.js';
 import { icon } from '../icons.js';
 import { asList } from './list.js';
 

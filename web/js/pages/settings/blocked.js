@@ -3,12 +3,12 @@ import {
   PLATFORM_META,
   avatarHtml,
   bindImageFallback,
-  btn,
+  buttonHtml,
   confirmDialog,
-  emptyState,
+  createEmptyState,
   escapeHtml,
   icon,
-  toast,
+  showToast,
   appendSection,
 } from './shared.js';
 import { clearBlocked, loadBlocked, removeBlocked } from '../../cards/blocked.js';
@@ -29,7 +29,7 @@ export function paintBlocked(content, ctx) {
   appendSection(content, '屏蔽规则', intro);
 
   if (!list.length) {
-    appendSection(content, '已屏蔽的主播', emptyState({
+    appendSection(content, '已屏蔽的主播', createEmptyState({
       iconName: 'ban',
       title: '还没有屏蔽的主播',
       text: '在主页或分区直播的卡片右上角点一下屏蔽图标，不想再看到的主播就不会出现在这些列表里。',
@@ -51,10 +51,10 @@ export function paintBlocked(content, ctx) {
     row.innerHTML = `
       <span class="row-avatar">${avatarHtml(name, item.avatar || item.cover, 32)}</span>
       <div class="setting-info"><div class="setting-title">${escapeHtml(name)}</div><div class="setting-desc">${escapeHtml(platform)}${date ? ` · 屏蔽于 ${date}` : ''}</div></div>
-      ${btn({ label: '解除屏蔽', variant: 'ghost', small: true })}`;
+      ${buttonHtml({ label: '解除屏蔽', variant: 'ghost', small: true })}`;
     row.querySelector('button').addEventListener('click', () => {
       removeBlocked(item.key);
-      toast(`已解除对「${name}」的屏蔽`, 'success');
+      showToast(`已解除对「${name}」的屏蔽`, 'success');
       repaint();
     });
     group.appendChild(row);
@@ -68,7 +68,7 @@ export function paintBlocked(content, ctx) {
     <div class="setting-row">
       <span class="row-icon">${icon('ban', 20)}</span>
       <div class="setting-info"><div class="setting-title">解除全部屏蔽</div><div class="setting-desc">清空这份列表，被屏蔽的主播会重新出现在主页与分区直播。</div></div>
-      ${btn({ label: '全部解除', variant: 'ghost', small: true, danger: true })}
+      ${buttonHtml({ label: '全部解除', variant: 'ghost', small: true, danger: true })}
     </div>`;
   footer.querySelector('button').addEventListener('click', async () => {
     const ok = await confirmDialog({
@@ -80,7 +80,7 @@ export function paintBlocked(content, ctx) {
     if (!ok) return;
     clearBlocked();
     repaint();
-    toast('已解除全部屏蔽', 'success');
+    showToast('已解除全部屏蔽', 'success');
   });
   appendSection(content, '批量操作', footer);
 }

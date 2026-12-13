@@ -2,8 +2,8 @@
 import { api, canonicalImage, formatOnline, roomUrl } from '../data/api/index.js';
 import { icon, PLATFORM_META } from '../ui/icons.js';
 import { isFollowing, loadFollow, state, toggleFollow } from '../data/store/index.js';
-import { avatarHtml, bindImageFallback, escapeHtml, toast } from '../ui/components.js';
-import { platformBadge } from './format.js';
+import { avatarHtml, bindImageFallback, escapeHtml, showToast } from '../ui/components/index.js';
+import { platformBadgeHtml } from './format.js';
 
 export function registerRoomInfo(S) {
   // 观众数据口径：B 站为累计观看，抖音/快手为实时在看。
@@ -44,7 +44,7 @@ export function registerRoomInfo(S) {
     const detail = S.session.detail;
     if (!detail) return;
     S.$('chat-meta').innerHTML =
-      `${platformBadge(S.session.platform)}<span>${detail.live ? '直播中' : '未开播'}</span>`;
+      `${platformBadgeHtml(S.session.platform)}<span>${detail.live ? '直播中' : '未开播'}</span>`;
     renderChatStats();
   }
   function renderChatStats() {
@@ -82,7 +82,7 @@ export function registerRoomInfo(S) {
     if (!others.length) return false;
     // 同平台优先：跨平台会把主题色、弹幕源一起换掉，尽量少动。
     const next = others.find((item) => item.platform === S.session.platform) || others[0];
-    toast('这个直播间已下播，正在切到下一个关注', 'info', 4000);
+    showToast('这个直播间已下播，正在切到下一个关注', 'info', 4000);
     S.ctx.openRoom(next.platform, next.room_id);
     return true;
   }
@@ -132,21 +132,21 @@ export function registerRoomInfo(S) {
     const following = toggleFollow(room);
     S.session.follow = following;
     renderFollowState();
-    toast(following ? '已关注，主播开播时可以在关注页找到' : '已取消关注', following ? 'success' : 'info');
+    showToast(following ? '已关注，主播开播时可以在关注页找到' : '已取消关注', following ? 'success' : 'info');
   }
   async function copyText(text, successMessage) {
     try {
       await api.copyText(text);
-      toast(successMessage, 'success');
+      showToast(successMessage, 'success');
     } catch (error) {
-      toast(`复制失败：${error}`, 'error');
+      showToast(`复制失败：${error}`, 'error');
     }
   }
   async function openExternal(url) {
     try {
       await api.openUrl(url);
     } catch (error) {
-      toast(`打开失败：${error}`, 'error');
+      showToast(`打开失败：${error}`, 'error');
     }
   }
   function copyRoomLink() {
@@ -155,7 +155,7 @@ export function registerRoomInfo(S) {
   async function copyStream() {
     const current = S.session.lines[S.session.lineIndex]?.url;
     if (!current) {
-      toast('还没有取到直播流地址');
+      showToast('还没有取到直播流地址');
       return;
     }
     if (!S.session.audioOnly) {

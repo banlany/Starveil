@@ -1,5 +1,5 @@
 // 本机设备名：观看记录、统计与局域网广播都用它。
-import { appendSection, btn, escapeHtml } from '../pages/settings/shared.js';
+import { appendSection, buttonHtml, escapeHtml } from '../pages/settings/shared.js';
 import { api } from '../data/api/index.js';
 import { DEVICE_NAME_LIMIT, localDeviceName, setLocalDeviceName } from '../data/device.js';
 import { paintNote } from './notes.js';
@@ -15,7 +15,7 @@ export function paintDevice(content) {
         <input class="input" id="device-name" maxlength="${DEVICE_NAME_LIMIT}" placeholder="例如：宿舍台式、客厅平板" value="${escapeHtml(typedName)}" /></label>
     </div>
     <div class="tool-actions">
-      ${btn({ label: '保存设备名', variant: typedName ? '' : 'primary', icon: 'check', iconSize: 16, id: 'device-save' })}
+      ${buttonHtml({ label: '保存设备名', variant: typedName ? '' : 'primary', icon: 'check', iconSize: 16, id: 'device-save' })}
     </div>
     <div id="device-state"></div>`;
   appendSection(content, '本机设备', card);

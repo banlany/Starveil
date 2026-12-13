@@ -1,33 +1,33 @@
 // 延迟播放、只播放音频与立即同步。
 import { api } from '../data/api/index.js';
-import { stepper } from '../ui/controls/index.js';
+import { createStepper } from '../ui/controls/index.js';
 import { seekInBuffer } from '../player/dual-player.js';
 import { state } from '../data/store/index.js';
-import { btn, openModal, toast } from '../ui/components.js';
+import { buttonHtml, openModal, showToast } from '../ui/components/index.js';
 
 export function registerDelay(S) {
   function syncToLiveEdge() {
     if (!S.session.playerReady) {
-      toast('还没有开始播放', 'info', 2000);
+      showToast('还没有开始播放', 'info', 2000);
       return;
     }
     if (Number(S.session.delaySec) > 0) {
-      toast('正在延迟播放，先关掉延迟再同步', 'info', 2400);
+      showToast('正在延迟播放，先关掉延迟再同步', 'info', 2400);
       return;
     }
     const ahead = bufferedAhead();
     if (ahead <= S.SYNC_TARGET + 0.2) {
-      toast(`已经在直播进度上，落后约 ${ahead.toFixed(1)} 秒`, 'info', 2000);
+      showToast(`已经在直播进度上，落后约 ${ahead.toFixed(1)} 秒`, 'info', 2000);
       return;
     }
     const target = bufferedEnd() - S.SYNC_TARGET;
     if (!(target > S.video.currentTime)) {
-      toast('当前线路缓冲不足，暂时无法前跳', 'info', 2400);
+      showToast('当前线路缓冲不足，暂时无法前跳', 'info', 2400);
       return;
     }
     S.video.currentTime = target;
     S.playNow();
-    toast(`已同步到直播，落后约 ${S.SYNC_TARGET} 秒`, 'info', 2000);
+    showToast(`已同步到直播，落后约 ${S.SYNC_TARGET} 秒`, 'info', 2000);
   }
   function setAudioOnlyByUser(on) {
     const next = Boolean(on);
@@ -35,7 +35,7 @@ export function registerDelay(S) {
     S.session.audioOnlyUser = next;
     syncAudioOnly();
     if (S.dualPanelBody) S.renderDualPanel();
-    toast(next ? '只播放音频，点画面上的标记可恢复' : '已恢复画面', 'info', 2000);
+    showToast(next ? '只播放音频，点画面上的标记可恢复' : '已恢复画面', 'info', 2000);
   }
   /// 本次进房是否需要视频；切换时换代理分支并重取流。
   function syncAudioOnly() {
@@ -119,7 +119,7 @@ export function registerDelay(S) {
     const previous = Number(S.session.delaySec) || 0;
     S.session.delaySec = target;
     if (!S.session.lines.length) {
-      toast(`延迟 ${target.toFixed(1)} 秒，取到流后生效`, 'info', 2200);
+      showToast(`延迟 ${target.toFixed(1)} 秒，取到流后生效`, 'info', 2200);
       return;
     }
     if (target <= 0) {
@@ -129,19 +129,19 @@ export function registerDelay(S) {
       const ahead = bufferedAhead();
       if (ahead > 1.2) seekInBuffer(S.video, ahead - 0.8);
       if (S.video.paused) S.playNow();
-      toast('已关闭延迟播放', 'info', 1600);
+      showToast('已关闭延迟播放', 'info', 1600);
       return;
     }
     if (target > previous + 0.05) {
       holdForDelay(target);
-      toast(`延迟 ${target.toFixed(1)} 秒`, 'info', 1600);
+      showToast(`延迟 ${target.toFixed(1)} 秒`, 'info', 1600);
       return;
     }
     if (target < previous - 0.05) {
       const ahead = bufferedAhead();
       if (ahead > target + 1) seekInBuffer(S.video, ahead - target);
       watchDelay(target);
-      toast(`延迟 ${target.toFixed(1)} 秒`, 'info', 1600);
+      showToast(`延迟 ${target.toFixed(1)} 秒`, 'info', 1600);
     }
   }
   function openDelayPanel() {
@@ -169,11 +169,11 @@ export function registerDelay(S) {
         <p class="dual-tip">0 表示不延迟。设成 N 秒后，画面会比直播慢 N 秒，网络抖动先吃掉这 N 秒缓冲，不会立刻卡。</p>
       </div>
       <div class="dual-row">
-        ${btn({ label: '应用', variant: 'primary', small: true, id: 'delay-apply' })}
-        ${btn({ label: '关闭延迟', small: true, id: 'delay-off' })}
+        ${buttonHtml({ label: '应用', variant: 'primary', small: true, id: 'delay-apply' })}
+        ${buttonHtml({ label: '关闭延迟', small: true, id: 'delay-off' })}
       </div>
       <p class="dual-note">延迟靠「先攒够再开播」实现，所以刚打开（或调大）时会先黑屏缓冲一会儿；调小会往前跳过一段画面——直播没有快进。只作用于本直播间，同屏房间不受影响。</p>`;
-    const field = stepper({
+    const field = createStepper({
       value: Number(S.session.delaySec) || 0,
       min: 0,
       max: S.DELAY_MAX,

@@ -2,7 +2,7 @@
 import { api } from '../../data/api/index.js';
 import { state } from '../../data/store/index.js';
 import { icon } from '../../ui/icons.js';
-import { toast } from '../../ui/components.js';
+import { showToast } from '../../ui/components/index.js';
 import { IS_MOBILE } from '../../core/platform.js';
 import { currentMotion, motionDelay } from '../../core/motion.js';
 
@@ -128,7 +128,7 @@ export function registerScreen(S) {
         }
       }
     } catch (error) {
-      toast(`全屏失败：${error}`);
+      showToast(`全屏失败：${error}`);
     }
     // 进出全屏都唤出控制条，退出时清掉全屏期间的隐藏状态。
     S.page.classList.remove('ui-idle');
@@ -144,18 +144,18 @@ export function registerScreen(S) {
           // 小窗里视频要接着放：系统暂停过一次的话这里补一次 play。
           S.video.play().catch(() => {});
           if (S.page.classList.contains('is-dual')) S.videoB.play().catch(() => {});
-          toast('已进入小窗，返回键可退出', 'info', 3000);
+          showToast('已进入小窗，返回键可退出', 'info', 3000);
         } else {
-          toast('当前系统不支持小窗播放（需要 Android 8.0 及以上）');
+          showToast('当前系统不支持小窗播放（需要 Android 8.0 及以上）');
         }
       } catch (error) {
-        toast(`小窗播放失败：${error}`);
+        showToast(`小窗播放失败：${error}`);
       }
       return;
     }
     // 只播放音频时没有视频轨，小窗里会是一片黑。
     if (S.page.classList.contains('is-audio-only')) {
-      toast('只播放音频时没有画面，小窗里也是黑的');
+      showToast('只播放音频时没有画面，小窗里也是黑的');
       return;
     }
     // 小窗显示当前铺满的主画面。
@@ -169,7 +169,7 @@ export function registerScreen(S) {
         await pipVideo.requestPictureInPicture();
       }
     } catch {
-      toast('当前画面不支持画中画');
+      showToast('当前画面不支持画中画');
     }
   }
   function setPipMode(active) {
@@ -202,7 +202,7 @@ export function registerScreen(S) {
     '.player-controls',
     '.room-topbar',
     '.stage-hint',
-    '.sc-float-card',
+    '.superchat-float-card',
     '.pip-close',
     '.audio-only-badge',
     '.is-pip',

@@ -173,7 +173,7 @@ export function platformAsset(platform) {
   return platform === 'bilibili' ? 'bilibili_2' : platform;
 }
 
-export function platformIcon(platform, size = 22) {
+export function platformIconHtml(platform, size = 22) {
   return `<img class="platform-img" src="assets/${platformAsset(platform)}.png" width="${size}" height="${size}" alt="" draggable="false" />`;
 }
 

@@ -2,7 +2,7 @@
 // host：{ list() 取当前关注, reload() 重读数据并重画本页 }
 import { allFollowTags, followTagsOf, updateFollow } from '../../data/store/index.js';
 import { icon, PLATFORM_META } from '../../ui/icons.js';
-import { confirmDialog, escapeHtml, openMenu, openModal, promptDialog, toast } from '../../ui/components.js';
+import { confirmDialog, escapeHtml, openMenu, openModal, promptDialog, showToast } from '../../ui/components/index.js';
 import { addTag, deleteTag, mergeTag, renameTag, roomKeyOf } from './tag-store.js';
 
 /// 把关注多选地归到某个标签：勾选即属于，取消即移除。
@@ -70,7 +70,7 @@ export function openTagPicker(tag, host) {
           }
           host.reload();
           host.after?.();
-          toast('标签已更新', 'success');
+          showToast('标签已更新', 'success');
         },
       },
     ],
@@ -92,7 +92,7 @@ export function openTagMerge(from, others, host) {
       host.reload();
       host.after?.();
       modal.close();
-      toast(`已合并到「${name}」`, 'success');
+      showToast(`已合并到「${name}」`, 'success');
     });
     body.appendChild(row);
   }
@@ -121,7 +121,7 @@ export function openTagManager(host) {
       });
       if (name === null) return;
       if (!addTag(name)) {
-        toast('标签名不能为空或已存在', 'error');
+        showToast('标签名不能为空或已存在', 'error');
         return;
       }
       host.reload();
@@ -162,7 +162,7 @@ export function openTagManager(host) {
               });
               if (next === null) return;
               if (!renameTag(tag, next)) {
-                toast('新名字不能为空或与原名相同', 'error');
+                showToast('新名字不能为空或与原名相同', 'error');
                 return;
               }
               host.reload();
@@ -174,7 +174,7 @@ export function openTagManager(host) {
             icon: 'route',
             onClick: () => {
               if (!others.length) {
-                toast('没有其他标签可合并');
+                showToast('没有其他标签可合并');
                 return;
               }
               openTagMerge(tag, others, { ...host, after: paint });
@@ -195,7 +195,7 @@ export function openTagManager(host) {
               deleteTag(tag);
               host.reload();
               paint();
-              toast('已删除标签');
+              showToast('已删除标签');
             },
           },
         ];

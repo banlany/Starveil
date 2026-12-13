@@ -1,7 +1,7 @@
 // 分页直播列表：首页与二级分类共用。
 // 只追加卡片、不重建网格；屏蔽只影响展示，数据槽里保留原条目。
 import { filterBlocked } from './blocked.js';
-import { btn, emptyState, escapeHtml, loadMore, roomCard, spinner } from '../ui/components.js';
+import { buttonHtml, createEmptyState, escapeHtml, createLoadMore, createRoomCard, createSpinner } from '../ui/components/index.js';
 import { dismissVeil, skeletonGrid, veil } from '../ui/skeleton.js';
 
 /// slot 由调用方持有（缓存页各一份），含 items / page / loading / done / error。
@@ -63,7 +63,7 @@ export function createRoomFeed({
     if (!visible.length) return;
     const fragment = document.createDocumentFragment();
     for (const room of visible) {
-      const card = roomCard(room, { onOpen, block: true });
+      const card = createRoomCard(room, { onOpen, block: true });
       // 同一批同一时刻淡入，播完摘掉标记，缓存页挂回时不重播。
       if (animate) {
         card.classList.add('cards-in');
@@ -83,7 +83,7 @@ export function createRoomFeed({
     tail.replaceChildren();
     onPaint?.();
     if (slot.loading) {
-      tail.appendChild(spinner(slot.page ? texts.loadingMore : texts.loadingFirst));
+      tail.appendChild(createSpinner(slot.page ? texts.loadingMore : texts.loadingFirst));
       return;
     }
     if (slot.error) {
@@ -91,17 +91,17 @@ export function createRoomFeed({
       if (!errorInTail) return;
       const box = document.createElement('div');
       box.className = 'page-error';
-      box.innerHTML = `<span>${escapeHtml(slot.error)}</span>${btn({ label: '重试', small: true })}`;
+      box.innerHTML = `<span>${escapeHtml(slot.error)}</span>${buttonHtml({ label: '重试', small: true })}`;
       box.querySelector('button').addEventListener('click', () => load(true));
       tail.appendChild(box);
       return;
     }
     if (!slot.items.length) {
-      if (texts.empty) tail.appendChild(emptyState(texts.empty));
+      if (texts.empty) tail.appendChild(createEmptyState(texts.empty));
       return;
     }
     if (!shownCount()) {
-      tail.appendChild(emptyState(texts.blocked));
+      tail.appendChild(createEmptyState(texts.blocked));
       return;
     }
     if (isDone()) {
@@ -111,7 +111,7 @@ export function createRoomFeed({
       tail.appendChild(end);
       return;
     }
-    const more = loadMore(texts.more || '加载更多');
+    const more = createLoadMore(texts.more || '加载更多');
     more.addEventListener('click', () => load(false));
     tail.appendChild(more);
   }

@@ -12,11 +12,11 @@ export { DANMAKU_PRESETS, FPS_OPTIONS, PERF_OPTIONS, RENDERER_OPTIONS, DANMAKU_S
 export { BUFFER_PRESETS } from '../../player/buffer.js';
 export { IS_MOBILE } from '../../core/platform.js';
 export { openFontPicker, fontLabelOf } from '../../ui/font-picker.js';
-export { avatarHtml, bindImageFallback, btn, confirmDialog, emptyState, escapeHtml, openMenu, openModal, promptDialog, roomGrid, saveJsonFile, toast, loadMore } from '../../ui/components.js';
+export { avatarHtml, bindImageFallback, buttonHtml, confirmDialog, createEmptyState, escapeHtml, openMenu, openModal, promptDialog, createRoomGrid, saveJsonFile, showToast, createLoadMore } from '../../ui/components/index.js';
 import { api } from '../../data/api/index.js';
 import { getSetting, loadLogin } from '../../data/store/index.js';
 import { bundleManifest, importData } from '../../sync/bundle/index.js';
-import { escapeHtml } from '../../ui/components.js';
+import { escapeHtml } from '../../ui/components/index.js';
 import { icon, PLATFORM_META } from '../../ui/icons.js';
 
 // 兜底版本号，与 tauri.conf.json 一致；运行时优先用 app.getVersion()。
@@ -38,7 +38,7 @@ function presetMap(key, values, format) {
 }
 
 /// 弹幕数值项统一用预设下拉，与直播间「设置」页签共用 DANMAKU_PRESETS。
-export function presetRow(key, title, values, format, desc = '') {
+export function createPresetRow(key, title, values, format, desc = '') {
   return { type: 'select', key, title, desc, numeric: true, valueMap: presetMap(key, values, format) };
 }
 export const SETTINGS_GROUPS = [
@@ -150,7 +150,7 @@ export function bindActionRow(row, control, config, ctx, repaint, value) {
 }
 
 /// 只有标题、描述与一个动作的行，关于页这类区块直接用它。
-export function actionRow(config, ctx, repaint) {
+export function createActionRow(config, ctx, repaint) {
   const row = document.createElement('div');
   row.className = 'setting-row';
   row.innerHTML = `<div class="setting-info">
@@ -166,7 +166,7 @@ export function actionRow(config, ctx, repaint) {
 
 /// 开关按钮：全应用唯一的开关 DOM（role=switch + aria-checked）。
 /// 点击先翻转状态再交给 `onToggle`；它返回 false 表示作废（取消确认），状态回滚。
-export function switchButton({ id = '', checked = false, disabled = false, onToggle }) {
+export function createSwitchButton({ id = '', checked = false, disabled = false, onToggle }) {
   const button = document.createElement('button');
   button.type = 'button';
   button.className = 'switch';
@@ -183,7 +183,7 @@ export function switchButton({ id = '', checked = false, disabled = false, onTog
 }
 
 /// 开关行：标题（可带描述）在左、开关在右。设置页与数据同步页共用同一份 DOM。
-export function switchRow({ id = '', title, desc = '', icon: iconName = '', tag = '', checked = false, disabled = false, onToggle }) {
+export function createSwitchRow({ id = '', title, desc = '', icon: iconName = '', tag = '', checked = false, disabled = false, onToggle }) {
   const row = document.createElement('div');
   row.className = `setting-row${disabled ? ' is-disabled' : ''}`;
   row.innerHTML = `<div class="setting-info">
@@ -192,15 +192,15 @@ export function switchRow({ id = '', title, desc = '', icon: iconName = '', tag 
   </div>`;
   const control = document.createElement('div');
   control.className = 'setting-control';
-  control.appendChild(switchButton({ id, checked, disabled, onToggle }));
+  control.appendChild(createSwitchButton({ id, checked, disabled, onToggle }));
   row.appendChild(control);
   return row;
 }
 
 /// 单选行：标题（可带色点、描述与补充说明）在左、圆形标记在右。
 /// `locked` 为真时只做展示，不响应点击；`dot` 是标题前的标记 HTML（如皮肤的色点）。
-/// 选项行由 `radioGroup()` 产出，一般不单独使用：选项更矮、左侧缩进、彼此不画分隔线。
-export function radioRow({ title, desc = '', meta = '', dot = '', checked = false, locked = false, onPick }) {
+/// 选项行由 `createRadioGroup()` 产出，一般不单独使用：选项更矮、左侧缩进、彼此不画分隔线。
+export function createRadioRow({ title, desc = '', meta = '', dot = '', checked = false, locked = false, onPick }) {
   const row = document.createElement('div');
   row.className = `setting-row is-option${locked ? '' : ' clickable'}`;
   row.setAttribute('role', 'radio');
@@ -244,7 +244,7 @@ export function appendSection(content, label, node) {
 /// 单选组：父行显示当前取值，全部选项在父行下面展开。
 /// 父行相当于一个设置行，选项是它的子行；组名仍由分区在卡片外给出。
 /// `options` 每项为 `{ label, desc?, meta?, dot?, checked?, onPick? }`，`locked` 为真时整组只做展示。
-export function radioGroup({ title, value = '', locked = false, options = [] }) {
+export function createRadioGroup({ title, value = '', locked = false, options = [] }) {
   const fragment = document.createDocumentFragment();
   const parent = document.createElement('div');
   parent.className = 'setting-row is-radio-parent';
@@ -259,7 +259,7 @@ export function radioGroup({ title, value = '', locked = false, options = [] }) 
   fragment.appendChild(parent);
   for (const option of options) {
     fragment.appendChild(
-      radioRow({
+      createRadioRow({
         title: option.label,
         desc: option.desc || '',
         meta: option.meta || '',

@@ -2,7 +2,7 @@
 
 import { icon } from '../ui/icons.js';
 import { state } from '../data/store/index.js';
-import { avatarHtml, bindImageFallback, escapeHtml } from '../ui/components.js';
+import { avatarHtml, bindImageFallback, escapeHtml } from '../ui/components/index.js';
 import * as cfg from './config.js';
 const { SC_FLOAT_MIN_MS, SC_PRICE_FULL, SC_FLOAT_MAX_DEFAULT } = cfg;
 
@@ -39,7 +39,7 @@ export function registerSc(S) {
     S.session.scMessages = S.session.scMessages.filter((item) => item !== entry);
     S.session.scHistory.unshift({ ...entry, endedAt: Date.now(), reason });
     if (S.session.scHistory.length > 200) S.session.scHistory.pop();
-    const counter = S.$('sc-count');
+    const counter = S.$('superchat-count');
     if (counter) counter.textContent = String(S.session.scMessages.length);
     renderScOverlay();
     if (S.session.tab === 'sc') {
@@ -122,7 +122,7 @@ export function registerSc(S) {
     }
   }
   function renderScOverlay() {
-    const layer = S.$('sc-float-layer');
+    const layer = S.$('superchat-float-layer');
     if (!layer) return;
     layer.innerHTML = '';
     const enabled = Boolean(state.settings.player.superChatOverlay);
@@ -141,20 +141,20 @@ export function registerSc(S) {
       const card = document.createElement('div');
       // 手动切换过的听 `scOpen`，没动过的跟随默认状态（改设置时屏上的卡会立刻跟着变）。
       const expanded = entry.scOpen === undefined ? !foldByDefault : Boolean(entry.scOpen);
-      card.className = `sc-float-card${expanded ? ' expanded' : ''}`;
+      card.className = `superchat-float-card${expanded ? ' expanded' : ''}`;
       card.dataset.end = String(entry.sc.end_time ?? '');
       card.style.backgroundColor = top;
       card.innerHTML = `
-        <div class="sc-float-head" role="button" tabindex="0" title="展开 / 收起" aria-expanded="${expanded ? 'true' : 'false'}">
+        <div class="superchat-float-head" role="button" tabindex="0" title="展开 / 收起" aria-expanded="${expanded ? 'true' : 'false'}">
           ${avatarHtml(entry.user, entry.sc.avatar, 28)}
           <b>${escapeHtml(entry.user || 'B 站用户')}</b>
           <span>¥${Number(entry.sc.price) || 0}</span>
-          <i class="sc-caret">${icon('chevronDown', 11)}</i>
-          <button class="sc-delete" title="从浮动层撤下（SC 页签仍保留）">${icon('close', 12)}</button>
+          <i class="superchat-caret">${icon('chevronDown', 11)}</i>
+          <button class="superchat-delete" title="从浮动层撤下（SC 页签仍保留）">${icon('close', 12)}</button>
         </div>
-        <div class="sc-float-text">${escapeHtml(entry.text)}</div>`;
-      card.querySelector('.sc-float-text').style.backgroundColor = bottom;
-      const head = card.querySelector('.sc-float-head');
+        <div class="superchat-float-text">${escapeHtml(entry.text)}</div>`;
+      card.querySelector('.superchat-float-text').style.backgroundColor = bottom;
+      const head = card.querySelector('.superchat-float-head');
       // 展开状态记在 entry 上：新 SC 进来会整层重画，不记的话已经展开的会又缩回去。
       const toggle = () => {
         entry.scOpen = !card.classList.contains('expanded');
@@ -167,7 +167,7 @@ export function registerSc(S) {
         event.preventDefault();
         toggle();
       });
-      card.querySelector('.sc-delete').addEventListener('click', (event) => {
+      card.querySelector('.superchat-delete').addEventListener('click', (event) => {
         event.stopPropagation();
         // 只撤浮动层：SC 页签那条要用户自己点 × 才进历史。
         dismissScFloat(entry);

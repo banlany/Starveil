@@ -1,7 +1,7 @@
 // 应用入口：装配外壳与路由，启动时的一次性任务都在这里。
 import { api, isPlatformEnabled, listFonts } from './data/api/index.js';
 import { ACCOUNT_PLATFORMS, applyTheme, categorySlot, loadFollow, loadLogin, loadSkinIcons, saveSettings, state } from './data/store/index.js';
-import { toast } from './ui/components.js';
+import { showToast } from './ui/components/index.js';
 import { webdavUrl } from './pages/settings/shared.js';
 import { importData } from './sync/bundle/index.js';
 import { refreshFollowStatus } from './cards/follow-refresh.js';
@@ -37,7 +37,7 @@ async function autoPullSync() {
     }
     state.settings.sync.lastSyncAt = Date.now();
     saveSettings();
-    toast('已从云端同步数据', 'success');
+    showToast('已从云端同步数据', 'success');
     render({ keepScroll: true, fresh: true });
   } catch (error) {
     console.warn('自动拉取云端同步失败', error);

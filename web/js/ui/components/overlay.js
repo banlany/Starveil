@@ -1,0 +1,220 @@
+// 浮层：弹窗、确认框、输入框、下拉菜单。
+// 挂载点在 `#overlay-root`；全屏时改挂全屏元素，否则浮层看不见。
+
+import { icon } from '../icons.js';
+import { motionDelay, showOnNextFrame } from '../../core/motion.js';
+import { escapeHtml } from './text.js';
+
+function portalRoot() {
+  const fullscreen = document.fullscreenElement;
+  if (fullscreen && fullscreen !== document.documentElement) return fullscreen;
+  return document.getElementById('overlay-root');
+}
+
+/// 菜单挂载点：有弹窗时挂进最上层弹窗，避免被遮罩覆盖。
+function menuRoot() {
+  const modals = document.querySelectorAll('.modal-overlay');
+  return modals.length ? modals[modals.length - 1] : portalRoot();
+}
+
+export function openModal({ title = '', subtitle = '', body, actions = [], width = 460, className = '', onClose }) {
+  const root = portalRoot();
+  const overlay = document.createElement('div');
+  overlay.className = 'modal-overlay';
+  const panel = document.createElement('div');
+  panel.className = `modal ${className}`.trim();
+  panel.style.maxWidth = `${width}px`;
+  panel.innerHTML = `
+    <div class="modal-head">
+      <div><h2>${escapeHtml(title)}</h2>${subtitle ? `<p>${escapeHtml(subtitle)}</p>` : ''}</div>
+      <button class="icon-btn modal-close" aria-label="关闭">${icon('close', 18)}</button>
+    </div>
+    <div class="modal-body"></div>
+    <div class="modal-actions"></div>`;
+  const bodyNode = panel.querySelector('.modal-body');
+  if (typeof body === 'string') bodyNode.innerHTML = body;
+  else if (body) bodyNode.appendChild(body);
+  const actionNode = panel.querySelector('.modal-actions');
+  const close = () => {
+    overlay.classList.remove('show');
+    const exit = motionDelay(110);
+    if (exit) setTimeout(() => overlay.remove(), exit);
+    else overlay.remove();
+    document.removeEventListener('keydown', onKey);
+    onClose?.();
+  };
+  for (const action of actions) {
+    const button = document.createElement('button');
+    button.className = `btn ${action.kind || 'ghost'}`;
+    button.textContent = action.label;
+    button.addEventListener('click', () => {
+      if (action.onClick) {
+        const result = action.onClick(close);
+        if (result === false) return;
+      }
+      if (action.close !== false) close();
+    });
+    actionNode.appendChild(button);
+  }
+  panel.querySelector('.modal-close').addEventListener('click', close);
+  overlay.addEventListener('mousedown', (event) => {
+    if (event.target === overlay) close();
+  });
+  const onKey = (event) => {
+    if (event.key === 'Escape') {
+      event.stopPropagation();
+      close();
+    }
+  };
+  document.addEventListener('keydown', onKey);
+  overlay.appendChild(panel);
+  root.appendChild(overlay);
+  showOnNextFrame(overlay);
+  return { close, panel };
+}
+
+export function confirmDialog({ title = '确认', text = '', okLabel = '确定', cancelLabel = '取消', danger = false } = {}) {
+  return new Promise((resolve) => {
+    openModal({
+      title,
+      width: 400,
+      body: `<p class="modal-text">${escapeHtml(text)}</p>`,
+      actions: [
+        { label: cancelLabel, kind: 'ghost nav', onClick: () => resolve(false) },
+        { label: okLabel, kind: danger ? 'danger' : 'primary', onClick: () => resolve(true) },
+      ],
+      onClose: () => resolve(false),
+    });
+  });
+}
+
+export function promptDialog({ title = '输入', text = '', placeholder = '', value = '', okLabel = '确定' } = {}) {
+  return new Promise((resolve) => {
+    let resolved = false;
+    const body = document.createElement('div');
+    body.innerHTML = `${text ? `<p class="modal-text">${escapeHtml(text)}</p>` : ''}<input class="input modal-input" type="text" placeholder="${escapeHtml(placeholder)}" value="${escapeHtml(value)}" />`;
+    const modal = openModal({
+      title,
+      width: 420,
+      body,
+      actions: [
+        { label: '取消', kind: 'ghost nav', onClick: () => { resolved = true; resolve(null); } },
+        {
+          label: okLabel,
+          kind: 'primary',
+          onClick: () => {
+            resolved = true;
+            resolve(body.querySelector('input').value.trim());
+          },
+        },
+      ],
+      onClose: () => {
+        if (!resolved) resolve(null);
+      },
+    });
+    const input = body.querySelector('input');
+    setTimeout(() => input.focus(), 50);
+    input.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        modal.panel.querySelector('.modal-actions .primary')?.click();
+      }
+    });
+  });
+}
+
+/// 关掉当前所有浮层。走各自的关闭流程，否则节点被摘掉后，挂在 document 上的监听不会解绑。
+export function dismissOverlays() {
+  for (const modal of document.querySelectorAll('.modal-overlay')) {
+    modal.querySelector('.modal-close')?.click();
+  }
+  for (const menu of document.querySelectorAll('.menu-overlay:not(.closing)')) {
+    menu.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+  }
+}
+
+export function openMenu(anchor, items, { align = 'end', placement = 'bottom', gap = 6 } = {}) {
+  const rect = anchor.getBoundingClientRect();
+  // 下拉箭头：收起朝下，展开朝上。只认 chevron / chevronDown，其他图标不动。
+  const arrow = anchor.querySelector('.ico[data-icon="chevron"], .ico[data-icon="chevronDown"]');
+  const arrowSize = arrow ? Number(arrow.getAttribute('width')) || 14 : 0;
+  if (arrow) arrow.outerHTML = icon('chevronUp', arrowSize);
+  // 弹窗里的下拉要挂进弹窗，否则会被弹窗遮罩盖住（见 menuRoot）。
+  const root = menuRoot();
+  const overlay = document.createElement('div');
+  overlay.className = 'menu-overlay';
+  const menu = document.createElement('div');
+  menu.className = `menu ${align === 'start' ? 'align-start' : ''}`;
+  if (placement === 'top') {
+    menu.style.bottom = `${Math.max(12, window.innerHeight - rect.top + gap)}px`;
+  } else {
+    menu.style.top = `${Math.min(rect.bottom + gap, window.innerHeight - 40)}px`;
+  }
+  if (align === 'start') {
+    // 左对齐菜单，避免窄按钮的菜单向左溢出容器/窗口。
+    menu.style.left = `${Math.max(12, Math.min(rect.left, window.innerWidth - 190))}px`;
+  } else {
+    menu.style.right = `${Math.max(12, window.innerWidth - rect.right)}px`;
+  }
+  for (const item of items) {
+    if (item.separator) {
+      menu.insertAdjacentHTML('beforeend', '<div class="menu-sep"></div>');
+      continue;
+    }
+    const button = document.createElement('button');
+    button.className = `menu-item${item.active ? ' active' : ''}`;
+    button.innerHTML = `${item.icon ? icon(item.icon, 17) : ''}<span>${escapeHtml(item.label)}</span>${item.value ? `<em>${escapeHtml(item.value)}</em>` : item.active ? icon('check', 16) : ''}`;
+    button.addEventListener('click', () => {
+      close();
+      item.onClick?.();
+    });
+    menu.appendChild(button);
+  }
+  let closed = false;
+  const close = () => {
+    if (closed) return;
+    closed = true;
+    document.removeEventListener('mousedown', outside, true);
+    document.removeEventListener('keydown', onKey);
+    // 先播退场再摘节点；closing 期间该 overlay 不计入「有菜单打开」。
+    overlay.classList.add('closing');
+    const exit = motionDelay(110);
+    if (exit) setTimeout(() => overlay.remove(), exit);
+    else overlay.remove();
+    if (arrowSize) {
+      const open = anchor.querySelector('.ico[data-icon="chevronUp"]');
+      if (open) open.outerHTML = icon('chevronDown', arrowSize);
+    }
+  };
+  const outside = (event) => {
+    if (!menu.contains(event.target)) close();
+  };
+  const onKey = (event) => {
+    if (event.key === 'Escape') close();
+  };
+  overlay.appendChild(menu);
+  root.appendChild(overlay);
+  // 渲染后测高，超出视口时改贴另一边，仍放不下则由 max-height 限制。
+  const pad = 8;
+  const box = menu.getBoundingClientRect();
+  if (box.top < pad) {
+    menu.style.top = `${pad}px`;
+    menu.style.bottom = 'auto';
+  } else if (box.bottom > window.innerHeight - pad) {
+    menu.style.bottom = `${pad}px`;
+    menu.style.top = 'auto';
+  }
+  // 横向同理：右对齐的按钮贴着左边缘时，菜单会整块跑到屏幕外。
+  if (box.left < pad) {
+    menu.style.left = `${pad}px`;
+    menu.style.right = 'auto';
+  } else if (box.right > window.innerWidth - pad) {
+    menu.style.right = `${pad}px`;
+    menu.style.left = 'auto';
+  }
+  setTimeout(() => {
+    document.addEventListener('mousedown', outside, true);
+    document.addEventListener('keydown', onKey);
+  }, 0);
+  return close;
+}

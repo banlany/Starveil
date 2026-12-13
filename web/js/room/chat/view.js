@@ -1,7 +1,7 @@
 // 聊天区的四个页签：绘制、翻页滑动与回到底部。
 import { icon } from '../../ui/icons.js';
-import { avatarHtml, bindImageFallback, escapeHtml } from '../../ui/components.js';
-import { segGroup } from '../../ui/controls/index.js';
+import { avatarHtml, bindImageFallback, escapeHtml } from '../../ui/components/index.js';
+import { createSegGroup } from '../../ui/controls/index.js';
 import { currentMotion, motionDelay } from '../../core/motion.js';
 
 export function registerChatView(S) {
@@ -55,9 +55,9 @@ export function registerChatView(S) {
     } else if (tab === 'sc') {
       // 一次只渲染一个 SC 列表。
       const nav = document.createElement('div');
-      nav.className = 'sc-view-nav';
+      nav.className = 'superchat-view-nav';
       nav.appendChild(
-        segGroup({
+        createSegGroup({
           small: true,
           label: 'SC 视图',
           active: S.session.scView,
@@ -79,15 +79,15 @@ export function registerChatView(S) {
         } else {
           for (const message of S.session.scHistory) {
             const row = document.createElement('div');
-            row.className = 'sc-history-item';
+            row.className = 'superchat-history-item';
             const ended = new Date(message.endedAt);
             const clock = `${String(ended.getHours()).padStart(2, '0')}:${String(ended.getMinutes()).padStart(2, '0')}`;
             row.innerHTML = `
-            <span class="sc-history-time" title="${message.reason === 'manual' ? '手动结束' : '到期自动结束'}">${clock}</span>
-            <span class="sc-history-main">
+            <span class="superchat-history-time" title="${message.reason === 'manual' ? '手动结束' : '到期自动结束'}">${clock}</span>
+            <span class="superchat-history-main">
               <b>${escapeHtml(message.user || 'B 站用户')}</b>
               <em>¥${Number(message.sc?.price) || 0}</em>
-              <span class="sc-history-text">${escapeHtml(message.text)}</span>
+              <span class="superchat-history-text">${escapeHtml(message.text)}</span>
             </span>`;
             target.appendChild(row);
           }
@@ -97,20 +97,20 @@ export function registerChatView(S) {
       } else {
         for (const message of S.session.scMessages.slice().reverse()) {
           const card = document.createElement('div');
-          card.className = 'sc-card';
+          card.className = 'superchat-card';
           card.dataset.end = String(message.sc.end_time ?? '');
           const { top, bottom } = S.scTierColors(message.sc);
           card.style.backgroundColor = top;
           card.innerHTML = `
-          <div class="sc-card-head">
+          <div class="superchat-card-head">
             ${avatarHtml(message.user, message.sc.avatar, 32)}
             <b>${escapeHtml(message.user || 'B 站用户')}</b>
-            <span class="sc-price">¥${Number(message.sc.price) || 0}</span>
-            <button class="sc-card-close" title="结束这条 SC">${icon('close', 13)}</button>
+            <span class="superchat-price">¥${Number(message.sc.price) || 0}</span>
+            <button class="superchat-card-close" title="结束这条 SC">${icon('close', 13)}</button>
           </div>
-          <div class="sc-card-text">${escapeHtml(message.text)}</div>`;
-          card.querySelector('.sc-card-text').style.backgroundColor = bottom;
-          card.querySelector('.sc-card-close').addEventListener('click', () => S.removeScMessage(message, 'manual'));
+          <div class="superchat-card-text">${escapeHtml(message.text)}</div>`;
+          card.querySelector('.superchat-card-text').style.backgroundColor = bottom;
+          card.querySelector('.superchat-card-close').addEventListener('click', () => S.removeScMessage(message, 'manual'));
           target.appendChild(card);
         }
         bindImageFallback(target);

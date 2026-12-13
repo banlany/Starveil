@@ -1,5 +1,5 @@
 // 设置：一级列表 + 二级详情。分区内容在 settings/ 与 sync/ui.js。
-import { DETAIL_TITLES, IS_MOBILE, SECTION_PARENT, SETTINGS_GROUPS, actionRow, escapeHtml, icon, openSection, setWideSectionSelector } from './settings/shared.js';
+import { DETAIL_TITLES, IS_MOBILE, SECTION_PARENT, SETTINGS_GROUPS, createActionRow, escapeHtml, icon, openSection, setWideSectionSelector } from './settings/shared.js';
 import { paintHistory } from './settings/history.js';
 import { paintBlocked } from './settings/blocked.js';
 import { paintLink } from './settings/link.js';
@@ -58,7 +58,7 @@ function renderSettingsList(ctx) {
     box.className = 'settings-group';
     for (const item of group.items) {
       box.appendChild(
-        actionRow({ icon: item.icon, title: item.label, onClick: () => openSection(item.key, ctx) }, ctx, () => {})
+        createActionRow({ icon: item.icon, title: item.label, onClick: () => openSection(item.key, ctx) }, ctx, () => {})
       );
     }
     list.appendChild(box);

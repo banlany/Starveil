@@ -1,6 +1,6 @@
 // 设置行的构建：按 config.type 生成开关、单选组、滑块、下拉、字体、操作与颜色块。
-import { SKINS, accentForMode, applySkin, bindActionRow, confirmDialog, currentAccentValue, currentSkin, escapeHtml, fontLabelOf, formatOverride, getSetting, icon, listFonts, normalizeHex, openFontPicker, openMenu, promptDialog, radioGroup, setAccent, setOverride, setSetting, skinAccentValue, skinAccents, skinModes, switchRow, toast } from './shared.js';
-import { stepper } from '../../ui/controls/index.js';
+import { SKINS, accentForMode, applySkin, bindActionRow, confirmDialog, currentAccentValue, currentSkin, escapeHtml, fontLabelOf, formatOverride, getSetting, icon, listFonts, normalizeHex, openFontPicker, openMenu, promptDialog, createRadioGroup, setAccent, setOverride, setSetting, skinAccentValue, skinAccents, skinModes, createSwitchRow, showToast } from './shared.js';
+import { createStepper } from '../../ui/controls/index.js';
 import { REPEAT_KEYS, applyRepeatSwitch } from '../../danmaku/repeat.js';
 /// 当前生效的明暗档，读 <html data-theme>。
 function currentMode() {
@@ -48,7 +48,7 @@ export function buildRow(config, repaint, ctx) {
         },
       };
     });
-    const fragment = radioGroup({ title: '当前皮肤', value: currentSkin().name, options });
+    const fragment = createRadioGroup({ title: '当前皮肤', value: currentSkin().name, options });
     if (SKINS.length < 2) {
       const note = document.createElement('p');
       note.className = 'skin-picker-note';
@@ -59,7 +59,7 @@ export function buildRow(config, repaint, ctx) {
   }
 
   if (config.type === 'switch') {
-    return switchRow({
+    return createSwitchRow({
       title: config.title,
       desc: config.desc,
       icon: config.icon,
@@ -82,7 +82,7 @@ export function buildRow(config, repaint, ctx) {
     // 皮肤只支持一档时，这一组只做展示：点击会覆盖用户存着的明暗偏好。
     const locked = Boolean(config.lockedValue);
     const current = locked ? config.lockedValue : getSetting(config.key);
-    return radioGroup({
+    return createRadioGroup({
       title: config.title || '当前取值',
       value: config.options.find((option) => option.value === current)?.label || '',
       locked,
@@ -146,7 +146,7 @@ export function buildRow(config, repaint, ctx) {
     control.appendChild(wrap);
   } else if (config.type === 'stepInput') {
     control.appendChild(
-      stepper({
+      createStepper({
         value: getSetting(config.key, config.min ?? 0),
         min: config.min ?? 0,
         max: config.max ?? 100,
@@ -274,7 +274,7 @@ export function buildRow(config, repaint, ctx) {
       if (input === null) return;
       const color = normalizeHex(input);
       if (!color) {
-        toast('色值格式不对，需要 3 位或 6 位十六进制，比如 #7C4DFF');
+        showToast('色值格式不对，需要 3 位或 6 位十六进制，比如 #7C4DFF');
         return;
       }
       setAccent(color);
