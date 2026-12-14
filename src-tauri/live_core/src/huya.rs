@@ -233,6 +233,25 @@ impl HuyaSite {
     }
 }
 
+/// 分类的 gid。接口给数字，单机 / 手游 / 娱乐三条业务线返回浮点（`2165.0`），
+/// 旧形态是 `{ value: "1,2" }`。统一取成整数文本：`gameId` 只认整数，
+/// 带小数点的取值拿不到分类下的房间。
+fn sub_category_id(item: &Value) -> String {
+    let raw = match item.get("gid") {
+        Some(Value::Object(_)) => text(item, "gid.value").unwrap_or_default(),
+        _ => text(item, "gid").unwrap_or_default(),
+    };
+    let first = raw.split(',').next().unwrap_or_default().trim();
+    if let Ok(number) = first.parse::<f64>() {
+        let id = number as u64;
+        if id > 0 {
+            return id.to_string();
+        }
+        return String::new();
+    }
+    first.to_string()
+}
+
 impl LiveSite for HuyaSite {
     fn platform(&self) -> Platform {
         Platform::Huya
@@ -317,12 +336,7 @@ impl LiveSite for HuyaSite {
                 .map(Vec::as_slice)
                 .unwrap_or_default()
             {
-                let gid = match item.get("gid") {
-                    Some(Value::Object(_)) => text(item, "gid.value")
-                        .and_then(|value| value.split(',').next().map(str::to_string))
-                        .unwrap_or_default(),
-                    _ => text(item, "gid").unwrap_or_default(),
-                };
+                let gid = sub_category_id(item);
                 if gid.is_empty() {
                     continue;
                 }
@@ -595,6 +609,18 @@ fn scan_object(text: &str, start: usize) -> Option<usize> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn 分类的gid按整数取() {
+        let float: Value = serde_json::json!({"gid": 2165.0});
+        assert_eq!(sub_category_id(&float), "2165");
+        let int: Value = serde_json::json!({"gid": 1});
+        assert_eq!(sub_category_id(&int), "1");
+        let legacy: Value = serde_json::json!({"gid": {"value": "5937,2"}});
+        assert_eq!(sub_category_id(&legacy), "5937");
+        let missing: Value = serde_json::json!({"gameFullName": "x"});
+        assert_eq!(sub_category_id(&missing), "");
+    }
 
     #[test]
     fn 括号扫描跳过字符串里的花括号() {

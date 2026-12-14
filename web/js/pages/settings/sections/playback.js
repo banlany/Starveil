@@ -117,7 +117,7 @@ export function playbackSection(ctx, repaint) {
     },
     {
       label: '提示',
-      rows: [{ type: 'info', title: '平台差异', desc: '虎牙不提供贡献榜；抖音、快手已支持观看与账号登录，弹幕暂未接入，快手搜索暂不可用', value: '五站可选' }],
+      rows: [{ type: 'info', title: '平台差异', desc: '虎牙不提供贡献榜；抖音、快手已支持观看与账号登录，快手弹幕只取评论，快手搜索暂不可用', value: '五站可选' }],
     },
   ];
 }
