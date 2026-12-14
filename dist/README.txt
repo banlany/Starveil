@@ -14,10 +14,10 @@ Starveil
 
 数据位置
 --------
-本压缩包是便携版：exe 同级有 portable.txt，程序把设置、关注、观看记录与登录 Cookie
+本压缩包是便携版：exe 同级有 portable.dat，程序把设置、关注、观看记录与登录 Cookie
 写在同级的 data 目录，不写入用户目录；整个文件夹可以拷到 U 盘或另一台机器继续用。
 删除 data 目录会同时清除本机设置、记录与登录态。
-把 exe 单独移出（同级没有 portable.txt），或该目录不可写（如放在 Program Files），
+把 exe 单独移出（同级没有 portable.dat），或该目录不可写（如放在 Program Files），
 数据回到 %LOCALAPPDATA%\Starveil\WebView2。
 「设置 → 数据同步」可以导出 JSON 备份，换机后导入即可恢复；登录 Cookie 默认不含，导出时可勾选。
 

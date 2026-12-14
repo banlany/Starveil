@@ -76,7 +76,7 @@ jobs:
             echo "重命名：$f -> starveil-${VERSION}-x64-setup.exe"
           done
 
-      # 便携版：zip 里带 `portable.txt`，exe 同级存在该标记时程序把数据写在同级的 `data`
+      # 便携版：zip 里带 `portable.dat`，exe 同级存在该标记时程序把数据写在同级的 `data`
       # 目录，不写 `%LOCALAPPDATA%`。安装包不带标记，仍用系统目录。
       - name: 打包便携版
         shell: bash
@@ -86,7 +86,7 @@ jobs:
           mkdir -p portable
           cp src-tauri/target/release/starveil.exe portable/
           cp dist/README.txt portable/ 2>/dev/null || true
-          printf 'portable\n' > portable/portable.txt
+          printf 'portable\n' > portable/portable.dat
           7z a -tzip "starveil-${VERSION}-portable.zip" ./portable/* > /dev/null
 
       - name: 创建 Release 并上传

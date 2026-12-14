@@ -7,7 +7,7 @@
 <p align="center"><strong>把喜欢的直播，放在同一幕</strong></p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-0.12.1-blue" alt="版本">
+  <img src="https://img.shields.io/badge/version-0.12.2-blue" alt="版本">
   <img src="https://img.shields.io/badge/platform-Windows%20%7C%20Android-green" alt="平台">
   <img src="https://img.shields.io/badge/license-GPL--3.0-orange" alt="许可">
   <img src="https://img.shields.io/badge/Tauri-2-red" alt="Tauri">
@@ -164,7 +164,7 @@ CDP_PORT=9225 node tools/cdp.mjs shot shot.png
 `cargo tauri android build --features devtools --target aarch64 --apk`）。
 
 **数据位置**：桌面端存在 `%LOCALAPPDATA%\Starveil\WebView2`，删除该目录会同时清掉设置与登录态。
-exe 同级存在 `portable.txt` 时按便携模式运行，数据与日志改存同级的 `data` 目录；
+exe 同级存在 `portable.dat` 时按便携模式运行，数据与日志改存同级的 `data` 目录；
 该目录不可写时仍用系统目录。Android 在应用私有目录 `/data/data/com.banlany.starveil`，卸载即清空。
 
 ## 目录结构

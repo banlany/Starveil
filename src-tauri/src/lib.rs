@@ -1691,9 +1691,9 @@ fn merge_bili_cookies(url: &str, headers: &reqwest::header::HeaderMap) -> Result
 
 // ---------------------------------------------------------------- 窗口与托盘
 
-/// 便携版标记：与 exe 同级的 `portable.txt`。存在时数据写在 exe 同级的 `data` 目录。
+/// 便携版标记：与 exe 同级的 `portable.dat`。存在时数据写在 exe 同级的 `data` 目录。
 #[cfg(windows)]
-const PORTABLE_MARKER: &str = "portable.txt";
+const PORTABLE_MARKER: &str = "portable.dat";
 
 /// 数据根目录（设置与登录态所在的 WebView2 目录、日志、GPU 标记都在其下），进程内只判定一次。
 #[cfg(windows)]
