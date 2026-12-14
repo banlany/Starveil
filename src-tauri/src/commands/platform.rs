@@ -62,18 +62,27 @@ pub(crate) fn in_picture_in_picture(app: AppHandle) -> bool {
     }
 }
 
-/// 系统栏配色与图标明暗（安卓），由前端在切主题时推送。
+/// 系统栏配色与图标明暗（安卓），由前端在切主题、进出直播间时推送。
+/// `light` 管导航栏，`status_light` 单独管状态栏。
 #[tauri::command]
-pub(crate) fn set_system_bar(app: AppHandle, color: String, light: bool) -> Result<bool, String> {
+pub(crate) fn set_system_bar(
+    app: AppHandle,
+    color: String,
+    light: bool,
+    status_light: bool,
+) -> Result<bool, String> {
     #[cfg(target_os = "android")]
     {
         let argb = parse_argb(&color)?;
         let light = i32::from(light);
-        run_on_main_activity(&app, move || call_activity_static("setSystemBar", &[argb, light]))
+        let status_light = i32::from(status_light);
+        run_on_main_activity(&app, move || {
+            call_activity_static("setSystemBar", &[argb, light, status_light])
+        })
     }
     #[cfg(not(target_os = "android"))]
     {
-        let _ = (app, color, light);
+        let _ = (app, color, light, status_light);
         Ok(false)
     }
 }

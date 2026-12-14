@@ -220,7 +220,9 @@ export function applyTheme() {
   const bg = readVar('--bg');
   const meta = document.querySelector('meta[name="theme-color"]');
   if (bg && meta) meta.setAttribute('content', bg);
-  if (bg) syncSystemBar(effective, bg);
+  barTheme = effective;
+  barColor = bg;
+  syncSystemBar();
   rememberBootPaint(effective, skin, { ...overrides, '--font-scale': fontScale }, root.dataset.motion);
   window.dispatchEvent(new CustomEvent('simple-live:theme'));
 }
@@ -243,15 +245,28 @@ function readVar(name) {
   return value || '';
 }
 
-/// 安卓系统栏跟随 --bg；仅移动端调用。
+/// 安卓系统栏配色：常态跟随 --bg，直播间换成 --room-status-bar（深色档）。
 let lastSystemBar = '';
+let barTheme = 'dark';
+let barColor = '';
+let roomBar = false;
 
-function syncSystemBar(effective, color) {
-  if (!IS_MOBILE) return;
-  const key = `${effective}:${color}`;
+/// 外壳在进出直播间时调用：顶部那条始终是深色底，图标用浅色。
+export function setRoomSystemBar(on) {
+  if (roomBar === on) return;
+  roomBar = on;
+  syncSystemBar();
+}
+
+function syncSystemBar() {
+  if (!IS_MOBILE || !barColor) return;
+  const light = barTheme === 'light';
+  const color = roomBar ? readVar('--room-status-bar') || barColor : barColor;
+  const statusLight = roomBar ? false : light;
+  const key = `${color}:${light}:${statusLight}`;
   if (key === lastSystemBar) return;
   lastSystemBar = key;
-  api.setSystemBar(color, effective === 'light').catch(() => {});
+  api.setSystemBar(color, light, statusLight).catch(() => {});
 }
 
 /// 首帧预涂缓存（theme / 基底皮肤 / 皮肤包 CSS / overrides / motion），不参与备份与同步。

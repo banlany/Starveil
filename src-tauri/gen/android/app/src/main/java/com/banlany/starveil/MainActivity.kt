@@ -333,13 +333,14 @@ class MainActivity : TauriActivity() {
         /**
          * 系统栏配色跟随前端主题。
          *
-         * `color` 是 ARGB int，`light` 为 1 表示背景是浅色、状态栏图标要用深色。
+         * `color` 是 ARGB int，`light` 为 1 表示背景是浅色、导航栏图标用深色；
+         * `statusLight` 单独给状态栏：直播间顶部是黑色画面，浅色主题下状态栏也要浅色图标。
          * 系统栏本身透明，状态栏那条由窗口底色与页面底色铺；窗口底色也换成主题色，
          * 首帧和系统栏动画期间不会闪出 Material 默认的纯黑。
          */
         @Suppress("DEPRECATION")
         @JvmStatic
-        fun setSystemBar(color: Int, light: Int): Boolean {
+        fun setSystemBar(color: Int, light: Int, statusLight: Int): Boolean {
             val activity = instance ?: return false
             activity.runOnUiThread {
                 val window = activity.window ?: return@runOnUiThread
@@ -352,7 +353,7 @@ class MainActivity : TauriActivity() {
                     window.isNavigationBarContrastEnforced = false
                 }
                 val controller = WindowCompat.getInsetsController(window, window.decorView)
-                controller.isAppearanceLightStatusBars = light != 0
+                controller.isAppearanceLightStatusBars = statusLight != 0
                 controller.isAppearanceLightNavigationBars = light != 0
                 activity.pushSafeInsets()
             }

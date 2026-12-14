@@ -1,6 +1,6 @@
 // 外壳：导航栏图标、主题按钮、顶栏刷新与搜索、平台锁定提示。
 
-import { state, skinLockedMode, toggleTheme } from '../../data/store/index.js';
+import { setRoomSystemBar, state, skinLockedMode, toggleTheme } from '../../data/store/index.js';
 import { IS_MOBILE } from '../../core/platform.js';
 import { scrollBehavior } from '../../core/motion.js';
 import { PLATFORM_META, icon } from '../../ui/icons.js';
@@ -41,6 +41,10 @@ export function renderChrome() {
   if (refreshButton) refreshButton.hidden = state.page !== 'home';
   topbar.classList.toggle('has-refresh', state.page === 'home');
   view.className = `view ${config.className || ''}`.trim();
+  // 直播间顶部是黑色画面，状态栏那条跟着换深色底（安卓）。
+  const room = config.className === 'is-room';
+  document.documentElement.classList.toggle('is-room', room);
+  setRoomSystemBar(room);
   // 分类房间与搜索属于首页这一支，导航高亮停在首页。
   const activeRail = state.page === 'categoryRooms' || state.page === 'search' ? 'home' : state.page;
   for (const button of rail.querySelectorAll('.rail-btn[data-nav]')) {

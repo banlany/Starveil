@@ -19,6 +19,12 @@ html.is-mobile .main {
   padding-top: var(--safe-top);
 }
 
+/* 直播间顶部是黑色画面：状态栏那条留白按深色档铺，浅色主题下不露亮色带。
+   图标明暗由 applyTheme 推给原生，见 setRoomSystemBar。 */
+html.is-mobile.is-room .main {
+  background: var(--room-status-bar);
+}
+
 /* ------------------------------------------------------------ 桌面专属的窗口装饰 */
 
 html.is-mobile .titlebar,

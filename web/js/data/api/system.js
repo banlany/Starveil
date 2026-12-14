@@ -105,9 +105,10 @@ export const systemApi = {
   setScreenOrientation(mode) {
     return call('set_screen_orientation', { mode });
   },
-  /// 安卓系统栏配色：`color` 为 `#RRGGBB`，`light` 表示背景浅、图标用深色。桌面端空实现。
-  setSystemBar(color, light) {
-    return call('set_system_bar', { color, light });
+  /// 安卓系统栏配色：`color` 为 `#RRGGBB`，`light` 表示背景浅、导航栏图标用深色，
+  /// `statusLight` 单独给状态栏。桌面端空实现。
+  setSystemBar(color, light, statusLight = light) {
+    return call('set_system_bar', { color, light, statusLight });
   },
   /// 安卓沉浸式全屏：藏起/恢复系统栏。桌面端空实现（用浏览器 Fullscreen API）。
   setImmersive(enabled) {
