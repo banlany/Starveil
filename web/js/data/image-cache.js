@@ -55,9 +55,17 @@ function release(img) {
 /// 把一页裁到保留范围以内：由远及近释放，正在显示的封面不动。
 function trimPage(root) {
   const set = pages.get(root);
-  if (!set) return;
+  if (!set || !set.size) return;
   const maxDist = window.innerHeight * KEEP_SCREENS;
-  const far = [...set].filter(([img]) => !inView(img)).sort((a, b) => b[1] - a[1]);
+  const over = set.size > MAX_KEPT;
+  // 先筛出确实要处理的：超过保留数，或已落在保留距离之外。
+  const far = [];
+  for (const [img, dist] of set) {
+    if (inView(img)) continue;
+    if (over || dist > maxDist) far.push([img, dist]);
+  }
+  if (!far.length) return;
+  if (over) far.sort((a, b) => b[1] - a[1]);
   for (const [img, dist] of far) {
     if (set.size <= MAX_KEPT && dist <= maxDist) break;
     set.delete(img);
@@ -99,9 +107,11 @@ function pump() {
     img.addEventListener(
       'error',
       () => {
-        // 失败的不再重试，卡片自己显示占位标题。
+        // 失败的不再重试，卡片自己显示占位标题；同时退出登记，后续扫描不再重复量它。
         img.dataset.done = 'error';
         delete img.dataset.src;
+        registry.delete(img);
+        pages.get(pageRootOf(img))?.delete(img);
         finish();
       },
       { once: true }
@@ -114,7 +124,8 @@ function pump() {
 function scan() {
   const limit = window.innerHeight + AHEAD;
   const roots = new Set();
-  for (const img of [...registry]) {
+  // scan 自身不改 registry（释放都在循环之后的 trimPage 里），可以直接迭代。
+  for (const img of registry) {
     if (!img.isConnected) continue;
     const root = pageRootOf(img);
     roots.add(root);

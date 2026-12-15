@@ -17,6 +17,7 @@ export function registerChatWindow(S) {
     if (cut <= 0) return;
     S.session.messages.splice(0, cut);
     S.rowHeights.splice(0, cut);
+    S.rowOffsetsDirty = true;
     S.windowStart = Math.max(0, S.windowStart - cut);
     S.windowEnd = Math.max(0, S.windowEnd - cut);
   }
@@ -24,24 +25,48 @@ export function registerChatWindow(S) {
     const height = S.rowHeights[index];
     return height > 0 ? height : S.rowEstimate;
   }
+  /// 前缀和表：滚动与刷屏时每帧要问好几次偏移，逐次从头累加是 O(n)。
+  /// 行高实测或行数变化时置脏，下次查询整表重建；只在末尾追加新消息时就地接着累加。
+  function ensureRowOffsets() {
+    const total = S.session.messages.length;
+    let offsets = S.rowOffsets;
+    if (S.rowOffsetsDirty || !offsets || offsets.length > total + 1) {
+      offsets = new Array(total + 1);
+      offsets[0] = 0;
+      for (let i = 0; i < total; i += 1) offsets[i + 1] = offsets[i] + rowHeightAt(i);
+      S.rowOffsets = offsets;
+      S.rowOffsetsDirty = false;
+      return offsets;
+    }
+    for (let i = offsets.length; i <= total; i += 1) {
+      offsets.push(offsets[i - 1] + rowHeightAt(i - 1));
+    }
+    return offsets;
+  }
   function offsetAt(index) {
-    let sum = 0;
-    const end = Math.min(index, S.session.messages.length);
-    for (let i = 0; i < end; i += 1) sum += rowHeightAt(i);
-    return sum;
+    const offsets = ensureRowOffsets();
+    const end = Math.max(0, Math.min(index, offsets.length - 1));
+    return offsets[end];
   }
   function indexAtOffset(offset) {
-    let sum = 0;
-    const total = S.session.messages.length;
-    for (let i = 0; i < total; i += 1) {
-      const height = rowHeightAt(i);
-      if (sum + height > offset) return i;
-      sum += height;
+    const offsets = ensureRowOffsets();
+    const total = offsets.length - 1;
+    if (!(offset > 0)) return 0;
+    if (offset >= offsets[total]) return total;
+    // 找第一行「行尾在本偏移之后」的行；行高恒为正，前缀和单调递增。
+    let lo = 0;
+    let hi = total;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (offsets[mid + 1] > offset) hi = mid;
+      else lo = mid + 1;
     }
-    return total;
+    return lo;
   }
   function resetChatWindow() {
     S.rowHeights = [];
+    S.rowOffsets = null;
+    S.rowOffsetsDirty = true;
     S.windowStart = 0;
     S.windowEnd = 0;
     S.topSpacer = null;
@@ -59,6 +84,8 @@ export function registerChatWindow(S) {
       sum += height;
     }
     S.rowEstimate = Math.max(14, Math.min(160, sum / nodes.length));
+    // 实测行高与估算基准都变了，前缀和整表作废。
+    S.rowOffsetsDirty = true;
   }
   function paintChatWindow({ top = null, bottom = false } = {}) {
     const total = S.session.messages.length;
@@ -186,6 +213,8 @@ export function initChatWindow(S) {
 
   /// 每条消息实测的占用高度（含间距）；没渲染过的按 rowEstimate 估。
   S.rowHeights = [];
+  S.rowOffsets = null;
+  S.rowOffsetsDirty = true;
   S.rowEstimate = 26;
   S.windowStart = 0;
   S.windowEnd = 0;

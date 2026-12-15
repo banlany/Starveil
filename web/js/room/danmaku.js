@@ -11,6 +11,19 @@ const DEDUPE_PRUNE_INTERVAL = 1000;
 const DEDUPE_HARD_LIMIT = 700;
 const DEDUPE_TRIM_TO = 500;
 
+/// 屏蔽词按原始文本缓存解析结果：每条弹幕都 split/map/filter 太浪费。
+let keywordSource = null;
+let keywordList = [];
+
+function blockKeywords() {
+  const raw = String(state.settings.danmaku.blockKeywords || '');
+  if (raw !== keywordSource) {
+    keywordSource = raw;
+    keywordList = raw.split('\n').map((item) => item.trim()).filter(Boolean);
+  }
+  return keywordList;
+}
+
 export function registerDanmaku(S) {
   function initDanmaku() {
     if (S.danmaku) return;
@@ -61,7 +74,8 @@ export function registerDanmaku(S) {
   function blocked(message) {
     const config = state.settings.danmaku;
     if (!config.block) return false;
-    const keywords = String(config.blockKeywords || '').split('\n').map((item) => item.trim()).filter(Boolean);
+    const keywords = blockKeywords();
+    if (!keywords.length) return false;
     return keywords.some((keyword) => message.text.includes(keyword));
   }
   /// 重复过滤用的键：content 只看内容；user 只看昵称（昵称在本机唯一）。

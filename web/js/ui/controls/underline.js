@@ -9,6 +9,11 @@ export function createNavUnderline(bar) {
   let ready = false;
   let sliding = false;
   let needsRefresh = false;
+  // 一次滑动过程中两端页签位置不变，只在第一帧量一次，后面按进度插值。
+  let slideFrom = null;
+  let slideTo = null;
+  let slideFromBox = null;
+  let slideToBox = null;
 
   const boxOf = (tab, base) => {
     const tabBox = tab.getBoundingClientRect();
@@ -37,6 +42,10 @@ export function createNavUnderline(bar) {
   }
 
   function place(tab, ms) {
+    slideFrom = null;
+    slideTo = null;
+    slideFromBox = null;
+    slideToBox = null;
     // 导航条还没进布局（切页瞬间 display: none）：保持原样，等尺寸恢复后重新定位。
     const base = bar.getBoundingClientRect();
     if (!base.width) return;
@@ -62,15 +71,25 @@ export function createNavUnderline(bar) {
   function slide(progress, from, to, ms) {
     if (!from || !to) return;
     sliding = true;
-    const base = bar.getBoundingClientRect();
-    if (!base.width) return;
-    const a = boxOf(from, base);
-    const b = boxOf(to, base);
+    if (from !== slideFrom || to !== slideTo || !slideFromBox || !slideToBox) {
+      const base = bar.getBoundingClientRect();
+      if (!base.width) return;
+      slideFrom = from;
+      slideTo = to;
+      slideFromBox = boxOf(from, base);
+      slideToBox = boxOf(to, base);
+    }
+    const a = slideFromBox;
+    const b = slideToBox;
     apply(a.left + (b.left - a.left) * progress, a.width + (b.width - a.width) * progress, ms);
   }
 
   function release() {
     sliding = false;
+    slideFrom = null;
+    slideTo = null;
+    slideFromBox = null;
+    slideToBox = null;
     underline.style.transition = '';
     // 滑动途中被切页打断时，尺寸变化攒下的重新测量在这里补上。
     if (needsRefresh) refresh();

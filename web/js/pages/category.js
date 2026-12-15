@@ -112,8 +112,9 @@ export function renderCategory(ctx) {
           slot.expanded[parent.id] = !expanded;
           renderTree();
           if (!expanded) {
-            // 展开后把这一节滚到可见区域
-            setTimeout(() => title.scrollIntoView({ block: 'start', behavior: scrollBehavior() }), 20);
+            // 重画后旧标题节点已脱离文档，取新树里同位的那节标题再滚到可见区域。
+            const nextTitle = body.querySelectorAll('.category-title')[index];
+            setTimeout(() => nextTitle?.scrollIntoView({ block: 'start', behavior: scrollBehavior() }), 20);
           }
         });
         grid.appendChild(more);

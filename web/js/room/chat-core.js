@@ -6,6 +6,23 @@ import { state } from '../data/store/index.js';
 import * as cfg from './config.js';
 const { messageLimit, SC_BACKFILL_MIN_MS } = cfg;
 
+/// 表情 key 自带 `[` `]`，拼进正则前先转义。
+function escapeRegExp(text) {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+/// 同一套表情 key 的匹配正则复用，不逐条消息新建。
+const emojiPatterns = new Map();
+function emojiPattern(keys) {
+  const signature = JSON.stringify(keys);
+  let pattern = emojiPatterns.get(signature);
+  if (!pattern) {
+    if (emojiPatterns.size >= 64) emojiPatterns.clear();
+    pattern = new RegExp(keys.map(escapeRegExp).join('|'), 'g');
+    emojiPatterns.set(signature, pattern);
+  }
+  return pattern;
+}
+
 export function registerChatCore(S) {
   function pushMessage(message, platform = S.session.platform) {
     // 房间实时数据包没有正文，只更新头部与信息面板。
@@ -91,9 +108,6 @@ export function registerChatCore(S) {
     for (const item of pending) pushMessage({ ...item, historical: true });
   }
   /// 表情 key 自带 `[` `]`，拼进正则前先转义。
-  function escapeRegExp(text) {
-    return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  }
   function chatEmojiImage(key, url, big = false) {
     const image = document.createElement('img');
     // 大表情按设置的行数绘制，高度由 CSS 变量 --big-emoji-lines 决定；小表情跟行高。
@@ -112,9 +126,13 @@ export function registerChatCore(S) {
       node.textContent = plainEmoticonText(message);
       return;
     }
+    if (!list || !list.length) {
+      node.textContent = text;
+      return;
+    }
     // 同一个 key 可能对应不同的图（每个房间都有自己那套 `[热]`），按出现顺序取第一个。
     const entryByKey = new Map();
-    for (const emoticon of list || []) {
+    for (const emoticon of list) {
       const key = typeof emoticon?.key === 'string' ? emoticon.key : '';
       const url = typeof emoticon?.url === 'string' ? emoticon.url : '';
       if (key && url && !entryByKey.has(key)) entryByKey.set(key, { url, big: Boolean(emoticon.big) });
@@ -125,7 +143,7 @@ export function registerChatCore(S) {
     }
     // 一次扫描再切片，重复表情全部替换，长 key 优先匹配。
     const keys = [...entryByKey.keys()].sort((a, b) => b.length - a.length);
-    const pattern = new RegExp(keys.map(escapeRegExp).join('|'), 'g');
+    const pattern = emojiPattern(keys);
     let cursor = 0;
     for (const match of text.matchAll(pattern)) {
       const at = match.index ?? 0;

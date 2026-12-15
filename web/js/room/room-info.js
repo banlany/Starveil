@@ -97,8 +97,8 @@ export function registerRoomInfo(S) {
       if (S.session.destroyed) return;
       const wasLive = S.session.detail?.live === true;
       S.session.detail = payload.detail;
-      if (wasLive && !payload.detail.live && state.settings.live.autoSwitchNext) {
-        switchToNextRoom();
+      // 切到下一个关注成功才提前收工；没人可切时照常把停播状态画到头部。
+      if (wasLive && !payload.detail.live && state.settings.live.autoSwitchNext && switchToNextRoom()) {
         return;
       }
       if (payload.qualities?.length) {

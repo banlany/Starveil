@@ -35,7 +35,11 @@ export function openModal({ title = '', subtitle = '', body, actions = [], width
   if (typeof body === 'string') bodyNode.innerHTML = body;
   else if (body) bodyNode.appendChild(body);
   const actionNode = panel.querySelector('.modal-actions');
+  let closed = false;
   const close = () => {
+    // 退场动画期间节点还在文档里，重复触发（双击关闭、动作里先关再自动关）只算一次。
+    if (closed) return;
+    closed = true;
     overlay.classList.remove('show');
     const exit = motionDelay(110);
     if (exit) setTimeout(() => overlay.remove(), exit);

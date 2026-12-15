@@ -90,8 +90,11 @@ export function registerBoot(S) {
       if (S.session.destroyed) return;
       if (state.settings.player.muteOnStart && !S.isMuted()) S.toggleMute();
       // 已经全屏时不再按设置切一次，否则等于把它关掉。
+      // 延迟期间可能已经退出直播间，回调里再确认一次，别把别的页面切进全屏。
       if (state.settings.player.autoFullscreen && !S.session.screenResumed) {
-        setTimeout(S.toggleFullscreen, 300);
+        setTimeout(() => {
+          if (!S.session.destroyed) S.toggleFullscreen();
+        }, 300);
       }
       S.updateClock();
       if (!S.session.clockTimer) S.session.clockTimer = setInterval(S.updateClock, 1000);

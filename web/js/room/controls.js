@@ -22,6 +22,17 @@ export function registerControls(S) {
     if (S.video.paused && !S.isPlayerFullscreen()) return false;
     return true;
   }
+  /// 空闲倒计时到点：期间若有过操作，按剩余时长补排一次，不必每次事件都重设定时器。
+  function onIdleTick() {
+    S.session.idleTimer = 0;
+    if (S.session.destroyed) return;
+    const left = S.IDLE_DELAY - (Date.now() - S.lastActivityAt);
+    if (left > 0) {
+      S.session.idleTimer = setTimeout(onIdleTick, left);
+      return;
+    }
+    if (canAutoHide()) S.page.classList.add('ui-idle');
+  }
   /// 记一次操作：立刻恢复上下控件，并重排空闲定时器。
   function wake(fromPress = false) {
     if (fromPress && S.page.classList.contains('ui-idle')) {
@@ -30,12 +41,11 @@ export function registerControls(S) {
       // 按下后没有 click（滑动手势）时别把下一次点击也挡掉。
       S.wakeClickTimer = setTimeout(() => { S.wakeClickGuard = false; }, 400);
     }
-    S.page.classList.remove('ui-idle');
-    clearTimeout(S.session.idleTimer);
+    S.lastActivityAt = Date.now();
+    if (S.page.classList.contains('ui-idle')) S.page.classList.remove('ui-idle');
     if (S.session.destroyed) return;
-    S.session.idleTimer = setTimeout(() => {
-      if (canAutoHide()) S.page.classList.add('ui-idle');
-    }, S.IDLE_DELAY);
+    // 鼠标移动每秒几十次：已有倒计时就只记时间，到点由 onIdleTick 决定补排还是收起。
+    if (!S.session.idleTimer) S.session.idleTimer = setTimeout(onIdleTick, S.IDLE_DELAY);
   }
   function setBrightness(value) {
     S.brightness = Math.min(1, Math.max(0.15, value));
@@ -196,6 +206,7 @@ export function initControls(S) {
   S.composer.addEventListener('submit', S.submitDanmaku);
   S.updateComposer();
   S.IDLE_DELAY = 2800;
+  S.lastActivityAt = 0;
   // 自动收起后的第一次按下只唤出控件，这次 click 不能落到刚恢复的按钮上。
   S.wakeClickGuard = false;
   S.wakeClickTimer = 0;
