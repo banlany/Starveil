@@ -40,9 +40,11 @@ export function registerLayout(S) {
   function relayoutPlayer() {
     applyStageSize();
     S.applyControlDensity();
+    S.renderScOverlay?.();
   }
   function setChatCollapsed(collapsed) {
     S.session.chatCollapsed = collapsed;
+    if (collapsed) S.closeScSheet?.();
     S.chat.classList.toggle('hidden', collapsed);
     S.page.classList.toggle('chat-folded', collapsed);
     S.$('chat-expand').classList.toggle('hidden', !collapsed);

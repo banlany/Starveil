@@ -76,10 +76,10 @@ export const DEFAULT_SETTINGS = {
     superChatAutoRemove: true,
     // 悬浮层新卡的初始折叠状态。
     superChatFold: true,
-    // 浮动卡停留时长按金额落在 [8s, superChatMax]，与平台到期时间无关。
+    // 浮动卡停留时长按金额落在 [12s, superChatMax]，与平台到期时间无关。
     superChatBalance: true,
-    // 均衡化时的上限（秒）。只有 15 / 20 两档。
-    superChatMax: 20,
+    // 均衡化时的上限（秒），档位 15 / 20 / 30 / 60。
+    superChatMax: 30,
   },
   live: {
     // 进入直播间自动全屏。

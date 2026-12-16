@@ -5,6 +5,12 @@ import { icon } from '../icons.js';
 import { motionDelay, showOnNextFrame } from '../../core/motion.js';
 import { escapeHtml } from './text.js';
 
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+const INPUT_SELECTOR = 'input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled])';
+
+/// 输入框按函数取当前值，菜单展开期间可按需刷新。
+const itemValue = (item) => (typeof item.value === 'function' ? String(item.value() ?? '') : item.value || '');
+
 function portalRoot() {
   const fullscreen = document.fullscreenElement;
   if (fullscreen && fullscreen !== document.documentElement) return fullscreen;
@@ -19,6 +25,7 @@ function menuRoot() {
 
 export function openModal({ title = '', subtitle = '', body, actions = [], width = 460, className = '', onClose }) {
   const root = portalRoot();
+  const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   const overlay = document.createElement('div');
   overlay.className = 'modal-overlay';
   const panel = document.createElement('div');
@@ -45,6 +52,10 @@ export function openModal({ title = '', subtitle = '', body, actions = [], width
     if (exit) setTimeout(() => overlay.remove(), exit);
     else overlay.remove();
     document.removeEventListener('keydown', onKey);
+    const activeEl = document.activeElement;
+    if (previousFocus?.isConnected && (!activeEl || activeEl === document.body || panel.contains(activeEl))) {
+      previousFocus.focus({ preventScroll: true });
+    }
     onClose?.();
   };
   for (const action of actions) {
@@ -64,16 +75,44 @@ export function openModal({ title = '', subtitle = '', body, actions = [], width
   overlay.addEventListener('mousedown', (event) => {
     if (event.target === overlay) close();
   });
+  const isTopOverlay = () => {
+    const all = document.querySelectorAll('.modal-overlay');
+    return all[all.length - 1] === overlay;
+  };
   const onKey = (event) => {
+    if (!isTopOverlay()) return;
     if (event.key === 'Escape') {
       event.stopPropagation();
       close();
+      return;
+    }
+    if (event.key !== 'Tab') return;
+    const focusables = [...panel.querySelectorAll(FOCUSABLE)].filter((el) => !el.closest('[hidden]'));
+    if (!focusables.length) {
+      event.preventDefault();
+      panel.querySelector('.modal-close')?.focus({ preventScroll: true });
+      return;
+    }
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    const activeEl = document.activeElement;
+    if (!panel.contains(activeEl)) {
+      event.preventDefault();
+      (event.shiftKey ? last : first).focus({ preventScroll: true });
+    } else if (event.shiftKey && activeEl === first) {
+      event.preventDefault();
+      last.focus({ preventScroll: true });
+    } else if (!event.shiftKey && activeEl === last) {
+      event.preventDefault();
+      first.focus({ preventScroll: true });
     }
   };
   document.addEventListener('keydown', onKey);
   overlay.appendChild(panel);
   root.appendChild(overlay);
   showOnNextFrame(overlay);
+  // 首个输入控件直接可输入；没有输入项的弹窗把焦点落在关闭按钮上。
+  (panel.querySelector(INPUT_SELECTOR) || panel.querySelector('.modal-close'))?.focus({ preventScroll: true });
   return { close, panel };
 }
 
@@ -117,7 +156,6 @@ export function promptDialog({ title = '输入', text = '', placeholder = '', va
       },
     });
     const input = body.querySelector('input');
-    setTimeout(() => input.focus(), 50);
     input.addEventListener('keydown', (event) => {
       if (event.key === 'Enter') {
         event.preventDefault();
@@ -137,7 +175,7 @@ export function dismissOverlays() {
   }
 }
 
-export function openMenu(anchor, items, { align = 'end', placement = 'bottom', gap = 6 } = {}) {
+export function openMenu(anchor, items, { align = 'end', placement = 'bottom', gap = 6, live = false } = {}) {
   const rect = anchor.getBoundingClientRect();
   // 下拉箭头：收起朝下，展开朝上。只认 chevron / chevronDown，其他图标不动。
   const arrow = anchor.querySelector('.ico[data-icon="chevron"], .ico[data-icon="chevronDown"]');
@@ -160,6 +198,7 @@ export function openMenu(anchor, items, { align = 'end', placement = 'bottom', g
   } else {
     menu.style.right = `${Math.max(12, window.innerWidth - rect.right)}px`;
   }
+  const liveBindings = [];
   for (const item of items) {
     if (item.separator) {
       menu.insertAdjacentHTML('beforeend', '<div class="menu-sep"></div>');
@@ -167,7 +206,13 @@ export function openMenu(anchor, items, { align = 'end', placement = 'bottom', g
     }
     const button = document.createElement('button');
     button.className = `menu-item${item.active ? ' active' : ''}`;
-    button.innerHTML = `${item.icon ? icon(item.icon, 17) : ''}<span>${escapeHtml(item.label)}</span>${item.value ? `<em>${escapeHtml(item.value)}</em>` : item.active ? icon('check', 16) : ''}`;
+    const liveValue = live && typeof item.value === 'function';
+    const value = itemValue(item);
+    button.innerHTML = `${item.icon ? icon(item.icon, 17) : ''}<span>${escapeHtml(item.label)}</span>${liveValue || value ? `<em>${escapeHtml(value)}</em>` : item.active ? icon('check', 16) : ''}`;
+    if (liveValue) {
+      const em = button.querySelector('em');
+      if (em) liveBindings.push({ read: item.value, node: em });
+    }
     button.addEventListener('click', () => {
       close();
       item.onClick?.();
@@ -175,9 +220,12 @@ export function openMenu(anchor, items, { align = 'end', placement = 'bottom', g
     menu.appendChild(button);
   }
   let closed = false;
+  let liveTimer = 0;
   const close = () => {
     if (closed) return;
     closed = true;
+    clearInterval(liveTimer);
+    liveTimer = 0;
     document.removeEventListener('mousedown', outside, true);
     document.removeEventListener('keydown', onKey);
     // 先播退场再摘节点；closing 期间该 overlay 不计入「有菜单打开」。
@@ -220,5 +268,13 @@ export function openMenu(anchor, items, { align = 'end', placement = 'bottom', g
     document.addEventListener('mousedown', outside, true);
     document.addEventListener('keydown', onKey);
   }, 0);
+  if (liveBindings.length) {
+    liveTimer = setInterval(() => {
+      for (const binding of liveBindings) {
+        const next = String(binding.read() ?? '');
+        if (binding.node.textContent !== next) binding.node.textContent = next;
+      }
+    }, 400);
+  }
   return close;
 }

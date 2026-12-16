@@ -76,11 +76,12 @@ export function registerDualPanelView(S) {
         <div class="dual-card-row">
           <div class="dual-card-head">
             <span class="dual-card-label">本房小窗</span>
-            <div class="dual-card-control" id="dual-pip-slot"></div>
+            <div class="dual-card-control">
+              <div id="dual-pip-slot"></div>
+              ${buttonHtml({ label: '互换主次画面', small: true, id: 'dual-swap' })}
+            </div>
           </div>
-          <p class="dual-card-hint">${
-            S.session.dualFlip ? '本房在主画面，同屏房间在小窗' : '拖动可移动，点一下和主画面互换'
-          }</p>
+          <p class="dual-card-hint">${S.session.dualFlip ? '本房在主画面，同屏房间在小窗' : '同屏房间在主画面，本房在小窗'}</p>
         </div>
         <div class="dual-card-row">
           <div class="dual-card-head">
@@ -178,6 +179,7 @@ export function registerDualPanelView(S) {
     body.querySelector('#dual-apply')?.addEventListener('click', () =>
       S.applyDualOffset(S.dualOffsetField ? S.dualOffsetField.value() : 0)
     );
+    body.querySelector('#dual-swap')?.addEventListener('click', S.toggleDualFlip);
     body.querySelector('#dual-close')?.addEventListener('click', S.closeDual);
   }
   async function loadDual() {

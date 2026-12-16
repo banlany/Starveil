@@ -69,6 +69,7 @@ export function initFrame(S) {
           </div>
         </div>
       </div>
+      <div class="superchat-row" id="superchat-row" hidden></div>
       <aside class="room-chat" id="room-chat">
         <div class="chat-resizer" id="chat-resizer" title="拖动调整聊天区宽度"></div>
         <div class="chat-head">
@@ -98,6 +99,8 @@ export function initFrame(S) {
           <button class="chat-send" type="submit" title="发送">${icon('send', 17)}</button>
         </form>
         <button class="chat-to-bottom" id="chat-to-bottom" title="回到底部">${icon('chevronDown', 15)}<span>回到底部</span></button>
+        <div class="sc-sheet-mask" id="sc-sheet-mask" hidden></div>
+        <div class="sc-sheet" id="sc-sheet" role="dialog" aria-modal="true" aria-label="醒目留言" hidden></div>
       </aside>
     </div>
     <button class="chat-expand hidden" id="chat-expand" title="展开聊天区"><span class="dir-landscape">${icon('back', 18)}</span><span class="dir-portrait">${icon('chevronUp', 16)}</span><span class="ce-label">聊天</span></button>`;

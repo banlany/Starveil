@@ -102,6 +102,13 @@ html[data-skin="cinema"][data-theme="light"] {
   --sc-border-w: 1px;
   --sc-shade: rgba(0, 0, 0, 0.55);
   --sc-chat-fg: var(--on-sc-strong);
+  --sc-chat-strong-w: 17%;
+  --sc-chat-top-w: 0%;
+  --sc-chat-base-w: 83%;
+  --sc-chat-base: var(--room-panel);
+  --sc-chat-tag-mix-w: 55%;
+  --sc-chat-tag-base: #ffffff;
+  --sc-chat-who: rgba(255, 255, 255, 0.72);
 
   /* -------------------------------------------------- 开关 */
   --switch-w: 40px;

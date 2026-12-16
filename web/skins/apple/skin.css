@@ -37,8 +37,8 @@ html[data-skin="apple"][data-theme="light"] {
   --fg: #1d1d1f;
   --fg-muted: #48484a;
   --fg-subtle: #6e6e73;
-  --muted: #86868b;
-  --dim: #a1a1a6;
+  --muted: #77777c;
+  --dim: #86868b;
 
   /* -------------------------------------------------- 状态
      系统色本身：橙 #ff9500、红 #ff3b30；成功色取主题色的浅色档。 */
@@ -223,6 +223,13 @@ html[data-skin="apple"][data-theme="light"] {
   --sc-border-w: 1px;
   --sc-shade: transparent;
   --sc-chat-fg: var(--on-sc);
+  --sc-chat-strong-w: 0%;
+  --sc-chat-top-w: 100%;
+  --sc-chat-base-w: 0%;
+  --sc-chat-base: transparent;
+  --sc-chat-tag-mix-w: 78%;
+  --sc-chat-tag-base: #000000;
+  --sc-chat-who: color-mix(in srgb, var(--on-sc) 68%, transparent);
 
   /* -------------------------------------------------- 封面与头像 */
   --cover-bg-a: #e8e8ed;

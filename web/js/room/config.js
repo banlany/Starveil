@@ -20,12 +20,12 @@ export const REFRESH_INFO_INTERVAL = 5 * 60 * 1000;
 export const SC_BACKFILL_MIN_MS = 10_000;
 
 // 浮动卡「时长均衡化」的最短停留时间。
-export const SC_FLOAT_MIN_MS = 8_000;
+export const SC_FLOAT_MIN_MS = 12_000;
 // 均衡化按金额取停留时长，到这个金额就停到上限。
 export const SC_PRICE_FULL = 500;
-// 均衡化停留上限档位，默认 20 秒。
-export const SC_FLOAT_MAX_CHOICES = [[15, '15 秒'], [20, '20 秒']];
-export const SC_FLOAT_MAX_DEFAULT = 20;
+// 均衡化停留上限档位，默认 30 秒。
+export const SC_FLOAT_MAX_CHOICES = [[15, '15 秒'], [20, '20 秒'], [30, '30 秒'], [60, '60 秒']];
+export const SC_FLOAT_MAX_DEFAULT = 30;
 
 // 直播间「设置」页签的数值项用下拉选择，档位与弹幕层共用 DANMAKU_PRESETS。
 export const CS_PRESETS = DANMAKU_PRESETS;

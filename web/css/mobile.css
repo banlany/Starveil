@@ -212,6 +212,46 @@ html.is-mobile .icon-btn {
   height: 44px;
 }
 
+/* 触屏控件热区：分段与步进这类 30px 级别的按钮在手指下偏小，提到 36–40px。 */
+html.is-mobile .btn.small {
+  min-height: 36px;
+  padding-left: 14px;
+  padding-right: 14px;
+}
+
+html.is-mobile .seg,
+html.is-mobile .seg.small {
+  height: 36px;
+}
+
+html.is-mobile .seg-item {
+  min-height: 36px;
+  padding-left: 12px;
+  padding-right: 12px;
+}
+
+html.is-mobile .stepper {
+  height: 38px;
+}
+
+html.is-mobile .stepper-btn {
+  width: 32px;
+  height: 32px;
+}
+
+html.is-mobile .stepper-btn.wide {
+  width: 38px;
+  height: 38px;
+}
+
+html.is-mobile .stepper-field {
+  height: 30px;
+}
+
+html.is-mobile .dual-input-row .dual-input {
+  height: 40px;
+}
+
 /* ------------------------------------------------------------ 列表与卡片 */
 
 /* 搜索页：返回与搜索按钮在框外，两侧只留窄边。 */
@@ -399,6 +439,15 @@ html.is-mobile .chat-resizer {
   html.is-mobile .room-main {
     flex-direction: column;
     background: var(--media-bg);
+  }
+
+  /* 竖屏 SC 独立一行放在舞台与聊天区之间，不压画面。 */
+  html.is-mobile .superchat-row {
+    display: block;
+  }
+
+  html.is-mobile .room-main:has(.superchat-row:not([hidden])) .room-chat {
+    border-top: 0;
   }
 
   html.is-mobile .stage {
@@ -596,7 +645,8 @@ html.is-pip .room-chat,
 html.is-pip .room-topbar,
 html.is-pip .player-controls,
 html.is-pip .chat-expand,
-html.is-pip .stage-hint {
+html.is-pip .stage-hint,
+html.is-pip .superchat-row {
   display: none !important;
 }
 
@@ -629,7 +679,8 @@ html.is-mobile.is-theater {
 /* 顶部浮层保留，与底部控制条共用 ui-idle。 */
 html.is-theater .rail,
 html.is-theater .room-chat,
-html.is-theater .chat-expand {
+html.is-theater .chat-expand,
+html.is-theater .superchat-row {
   display: none !important;
 }
 

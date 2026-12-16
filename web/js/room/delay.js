@@ -1,12 +1,13 @@
 // 延迟播放、只播放音频与立即同步。
 import { api } from '../data/api/index.js';
-import { createStepper } from '../ui/controls/index.js';
+import { createSegGroup, createStepper } from '../ui/controls/index.js';
 import { icon } from '../ui/icons.js';
 import { seekInBuffer } from '../player/dual-player.js';
 import { state } from '../data/store/index.js';
 import { buttonHtml, openModal, showToast } from '../ui/components/index.js';
 
 export function registerDelay(S) {
+  const DELAY_QUICK = [3, 5, 10, 20];
   function syncToLiveEdge() {
     if (!S.session.playerReady) {
       showToast('还没有开始播放', 'info', 2000);
@@ -152,6 +153,21 @@ export function registerDelay(S) {
     }
     repaint();
   }
+  function delayLagText() {
+    if (!S.session.playerReady || !S.session.lines.length) return '未播放';
+    if (S.video.paused || S.video.ended) return '已暂停';
+    return `${S.bufferedAhead().toFixed(1)} 秒`;
+  }
+  function paintDelayLag() {
+    const node = S.delayPanelBody?.querySelector('#delay-lag');
+    if (!node) return;
+    const text = delayLagText();
+    if (node.textContent !== text) node.textContent = text;
+  }
+  function stopDelayPanelTimer() {
+    clearInterval(S.delayPanelTimer);
+    S.delayPanelTimer = 0;
+  }
   function openDelayPanel() {
     if (S.delayPanelBody) return;
     const body = document.createElement('div');
@@ -163,10 +179,13 @@ export function registerDelay(S) {
       width: 470,
       body,
       onClose: () => {
+        stopDelayPanelTimer();
         S.delayPanelBody = null;
       },
     });
     renderDelayPanel();
+    stopDelayPanelTimer();
+    S.delayPanelTimer = setInterval(paintDelayLag, 500);
   }
   function renderDelayPanel() {
     const body = S.delayPanelBody;
@@ -180,11 +199,21 @@ export function registerDelay(S) {
             <span class="dual-card-label">当前延迟</span>
             <span class="dual-card-value${active ? ' is-on' : ''}">${active ? `${current.toFixed(1)} 秒` : '未开启'}</span>
           </div>
+          <div class="dual-card-head">
+            <span class="dual-card-label">实际落后</span>
+            <span class="dual-card-meta" id="delay-lag">${delayLagText()}</span>
+          </div>
         </div>
         <div class="dual-card-row">
           <div class="dual-card-head">
             <span class="dual-card-label">延迟秒数</span>
             <div class="dual-card-control" id="delay-stepper-slot"></div>
+          </div>
+        </div>
+        <div class="dual-card-row">
+          <div class="dual-card-head">
+            <span class="dual-card-label">快捷选择</span>
+            <div class="dual-card-control" id="delay-quick-slot"></div>
           </div>
         </div>
         <div class="dual-card-foot">
@@ -212,6 +241,14 @@ export function registerDelay(S) {
     });
     S.delayStepper = field;
     body.querySelector('#delay-stepper-slot')?.replaceWith(field.el);
+    const quick = createSegGroup({
+      small: true,
+      label: '快捷延迟秒数',
+      active: DELAY_QUICK.includes(current) ? String(current) : '',
+      items: DELAY_QUICK.map((sec) => ({ value: String(sec), label: `${sec} 秒` })),
+      onPick: (value) => applyDelay(Number(value)),
+    });
+    body.querySelector('#delay-quick-slot')?.replaceWith(quick);
     offButton = body.querySelector('#delay-off');
     if (offButton) offButton.disabled = !active && field.value() === 0;
     bindDelayPanel();
@@ -245,6 +282,7 @@ export function initDelay(S) {
 
   S.delayPanelBody = null;
   S.delayStepper = null;
+  S.delayPanelTimer = 0;
 
   // ------------------------------------------------------------ 同屏播放
   // 默认 B 铺满、A 为可拖动小窗，两路各有独立音量；小窗可关闭，只留 B 的画面与 A 的声音。

@@ -110,9 +110,9 @@ export function chatHistoryGroupHtml(pickers) {
 export function superChatGroupHtml(pickers) {
   return settingGroupHtml('SC 设置', [
     settingRowHtml({ title: '到期自动消失', control: `<button class="switch" id="cs-sc-auto" aria-checked="${state.settings.player.superChatAutoRemove}"></button>` }),
-    settingRowHtml({ title: '左下角浮动显示', desc: '画面上的 × 只撤下那张卡；SC 页签里的 × 会同时撤下并归档。', control: `<button class="switch" id="cs-sc-float" aria-checked="${state.settings.player.superChatOverlay}"></button>` }),
-    settingRowHtml({ title: '浮动卡默认折叠', desc: '只决定新卡的初始状态，两种状态下都能点头部来回切。', control: `<button class="switch" id="cs-sc-fold" aria-checked="${state.settings.player.superChatFold !== false}"></button>` }),
-    settingRowHtml({ title: '浮动时长均衡', desc: '开启时按金额独立计时（8 秒～上限，金额越高越久），SC 页签归档不影响它；关掉则跟随平台到期时间。', control: `<button class="switch" id="cs-sc-balance" aria-checked="${state.settings.player.superChatBalance !== false}"></button>` }),
+    settingRowHtml({ title: 'SC 浮动显示', desc: '横屏与桌面浮在画面左下角，手机竖屏在画面与聊天区之间单独占一行。行上的 × 只撤下那条；SC 页签里的 × 会同时撤下并归档。', control: `<button class="switch" id="cs-sc-float" aria-checked="${state.settings.player.superChatOverlay}"></button>` }),
+    settingRowHtml({ title: '浮动卡默认折叠', desc: '横屏与桌面浮动卡的初始状态，两种状态下都能点头部来回切。', control: `<button class="switch" id="cs-sc-fold" aria-checked="${state.settings.player.superChatFold !== false}"></button>` }),
+    settingRowHtml({ title: '浮动时长均衡', desc: '开启时按金额独立计时（12 秒～上限，金额越高越久），SC 页签归档不影响它；关掉则跟随平台到期时间。', control: `<button class="switch" id="cs-sc-balance" aria-checked="${state.settings.player.superChatBalance !== false}"></button>` }),
     settingRowHtml({ title: '最长停留', desc: '均衡开启时的计时上限，金额最高的卡也停到这里为止。', control: settingPickerHtml(pickers, 'cs-sc-max', 'superChatMax', fixedChoices(SC_FLOAT_MAX_CHOICES, state.settings.player.superChatMax || SC_FLOAT_MAX_DEFAULT), true, 'player') }),
   ]);
 }

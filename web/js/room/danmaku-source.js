@@ -3,9 +3,70 @@ import { api, roomUrl } from '../data/api/index.js';
 import { signDouyinDanmaku } from '../data/douyin-sign-bridge.js';
 import { seekInBuffer } from '../player/dual-player.js';
 import { state } from '../data/store/index.js';
+import { motionDelay } from '../core/motion.js';
 import { showToast } from '../ui/components/index.js';
 
+const STATUS_STATES = ['connecting', 'connected', 'failed', 'unsupported'];
+
 export function registerDanmakuSource(S) {
+  let statusParts = null;
+  function ensureStatusParts(bar) {
+    if (statusParts?.bar === bar) return statusParts;
+    const dot = document.createElement('span');
+    dot.className = 'chat-status-dot';
+    const text = document.createElement('span');
+    text.className = 'chat-status-text';
+    const retry = document.createElement('button');
+    retry.className = 'chat-status-action';
+    retry.textContent = '重试';
+    retry.hidden = true;
+    retry.addEventListener('click', () => {
+      S.session.danmakuStatus = { state: 'connecting', reason: '正在重新连接弹幕服务器…' };
+      renderDanmakuStatus();
+      startDanmaku();
+    });
+    const external = document.createElement('button');
+    external.className = 'chat-status-action';
+    external.textContent = '看网页弹幕';
+    external.hidden = true;
+    external.addEventListener('click', () => {
+      S.openExternal(S.session.detail?.url || roomUrl(S.session.platform, S.session.roomId));
+    });
+    bar.replaceChildren(dot, text, retry, external);
+    bar.addEventListener('animationend', () => bar.classList.remove('is-entering'));
+    statusParts = { bar, dot, text, retry, external };
+    return statusParts;
+  }
+  function showStatusBar(bar) {
+    clearTimeout(S.statusFadeTimer);
+    S.statusFadeTimer = 0;
+    const wasHidden = bar.hidden;
+    bar.hidden = false;
+    bar.classList.remove('is-leaving');
+    if (!wasHidden) return;
+    bar.classList.remove('is-entering');
+    bar.classList.add('is-entering');
+  }
+  function hideStatusBar(bar, immediate = false) {
+    if (bar.hidden) return;
+    clearTimeout(S.statusFadeTimer);
+    S.statusFadeTimer = 0;
+    if (immediate) {
+      bar.hidden = true;
+      bar.classList.remove('is-leaving', 'is-entering');
+      return;
+    }
+    bar.classList.add('is-leaving');
+    const finish = () => {
+      S.statusFadeTimer = 0;
+      if (!bar.classList.contains('is-leaving')) return;
+      bar.hidden = true;
+      bar.classList.remove('is-leaving');
+    };
+    const exit = motionDelay(100);
+    if (exit) S.statusFadeTimer = setTimeout(finish, exit);
+    else finish();
+  }
   async function switchDanmakuSource(source, { force = false } = {}) {
     const next = source === 'b' ? 'b' : 'a';
     if (next === S.session.danmakuSource && !force) return;
@@ -61,42 +122,25 @@ export function registerDanmakuSource(S) {
     if (!bar) return;
     const status = S.session.danmakuStatus;
     if (!status) {
-      bar.hidden = true;
+      if (S.statusHideTimer) {
+        clearTimeout(S.statusHideTimer);
+        S.statusHideTimer = 0;
+      }
+      hideStatusBar(bar, true);
       bar.className = 'chat-status';
       bar.replaceChildren();
+      statusParts = null;
       return;
     }
     const state = String(status.state || '');
     const reason = String(status.reason || '');
-    bar.hidden = false;
-    bar.className = `chat-status is-${state}`;
-    bar.replaceChildren();
-
-    const dot = document.createElement('span');
-    dot.className = 'chat-status-dot';
-    const text = document.createElement('span');
-    text.className = 'chat-status-text';
-    text.textContent = reason || '弹幕连接状态未知';
-    bar.append(dot, text);
-
-    if (state === 'failed') {
-      const retry = document.createElement('button');
-      retry.className = 'chat-status-action';
-      retry.textContent = '重试';
-      retry.addEventListener('click', () => {
-        S.session.danmakuStatus = { state: 'connecting', reason: '正在重新连接弹幕服务器…' };
-        renderDanmakuStatus();
-        startDanmaku();
-      });
-      bar.appendChild(retry);
-    } else if (state === 'unsupported') {
-      // 平台不支持时给个出口，别让用户对着空白聊天框猜。
-      const open = document.createElement('button');
-      open.className = 'chat-status-action';
-      open.textContent = '看网页弹幕';
-      open.addEventListener('click', () => S.openExternal(S.session.detail?.url || roomUrl(S.session.platform, S.session.roomId)));
-      bar.appendChild(open);
-    }
+    const parts = ensureStatusParts(bar);
+    showStatusBar(bar);
+    for (const name of STATUS_STATES) bar.classList.toggle(`is-${name}`, name === state);
+    const label = reason || '弹幕连接状态未知';
+    if (parts.text.textContent !== label) parts.text.textContent = label;
+    parts.retry.hidden = state !== 'failed';
+    parts.external.hidden = state !== 'unsupported';
 
     if (S.statusHideTimer) {
       clearTimeout(S.statusHideTimer);
@@ -104,8 +148,9 @@ export function registerDanmakuSource(S) {
     }
     if (state === 'connected') {
       S.statusHideTimer = setTimeout(() => {
+        S.statusHideTimer = 0;
         if (S.session.destroyed || S.session.danmakuStatus?.state !== 'connected') return;
-        bar.hidden = true;
+        hideStatusBar(bar);
       }, 4000);
     }
     // 占位文案需接住「已连接」状态。
@@ -191,6 +236,7 @@ export function initDanmakuSource(S) {
 
   /// 聊天栏顶部的弹幕连接状态横幅。
   S.statusHideTimer = 0;
+  S.statusFadeTimer = 0;
 
   // 监听注册是异步的，连续切源时只让最后一次落地。
   S.danmakuRequest = 0;

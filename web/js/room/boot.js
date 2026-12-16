@@ -291,6 +291,9 @@ export function initBoot(S) {
     S.session.scTimers.clear();
     for (const timer of S.session.scFloatTimers.values()) clearTimeout(timer);
     S.session.scFloatTimers.clear();
+    S.disposeScOverlay?.();
+    clearInterval(S.delayPanelTimer);
+    S.delayPanelTimer = 0;
     clearInterval(S.session.scSweep);
     if (S.session.pipWatch) {
       clearInterval(S.session.pipWatch);
@@ -316,6 +319,10 @@ export function initBoot(S) {
     if (S.statusHideTimer) {
       clearTimeout(S.statusHideTimer);
       S.statusHideTimer = 0;
+    }
+    if (S.statusFadeTimer) {
+      clearTimeout(S.statusFadeTimer);
+      S.statusFadeTimer = 0;
     }
     api.leaveRoom(S.session.key || '').catch(() => {});
     S.destroyPlayer();

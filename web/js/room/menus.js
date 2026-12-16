@@ -111,43 +111,43 @@ export function registerMenus(S) {
       {
         label: '画面尺寸',
         icon: 'player',
-        value: SCALE_MODES.find(([value]) => value === state.settings.player.scaleMode)?.[1] || '适应',
+        value: () => SCALE_MODES.find(([value]) => value === state.settings.player.scaleMode)?.[1] || '适应',
         onClick: showScaleMenu,
       },
       {
         label: '播放缓冲',
         icon: 'buffer',
-        value: BUFFER_PRESETS[state.settings.player.buffer]?.label || '标准',
+        value: () => BUFFER_PRESETS[state.settings.player.buffer]?.label || '标准',
         onClick: showBufferMenu,
       },
       {
         label: '立即同步',
         icon: 'sync',
-        value: S.session.playerReady ? `落后 ${S.bufferedAhead().toFixed(1)} 秒` : '未播放',
+        value: () => (S.session.playerReady ? `落后 ${S.bufferedAhead().toFixed(1)} 秒` : '未播放'),
         onClick: S.syncToLiveEdge,
       },
       {
         label: '只播放音频',
         icon: 'volume',
         // 同屏时 A 只有声音，这一项保留，菜单长度不随状态变化。
-        value: S.session.audioOnlyUser ? '开启' : '关闭',
+        value: () => (S.session.audioOnlyUser ? '开启' : '关闭'),
         active: S.session.audioOnlyUser,
         onClick: () => S.setAudioOnlyByUser(!S.session.audioOnlyUser),
       },
       {
         label: '延迟播放',
         icon: 'delay',
-        value: Number(S.session.delaySec) > 0 ? `${Number(S.session.delaySec).toFixed(1)} 秒` : '关闭',
+        value: () => (Number(S.session.delaySec) > 0 ? `${Number(S.session.delaySec).toFixed(1)} 秒` : '关闭'),
         onClick: S.openDelayPanel,
       },
       {
         label: '同屏播放',
         icon: 'dual',
         // B 的名字做值：一眼看出现在台前是谁，不用再点进去确认。
-        value: S.dual.state.open ? shortDualTitle(S.dual.state.title) : '关闭',
+        value: () => (S.dual.state.open ? shortDualTitle(S.dual.state.title) : '关闭'),
         onClick: S.openDualPanel,
       },
-    ], { align: 'end', placement: 'top' });
+    ], { align: 'end', placement: 'top', live: true });
   }
   function shortDualTitle(title) {
     const text = String(title || '已开启');
