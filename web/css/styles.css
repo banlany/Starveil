@@ -568,13 +568,18 @@ textarea.input {
 }
 
 @media (hover: hover) {
-  .seg-item:hover {
+  .seg-item:not(:disabled):hover {
     color: var(--fg);
   }
 
-  .seg-item:hover:not(.active) {
+  .seg-item:not(:disabled):hover:not(.active) {
     background: var(--seg-hover-bg);
   }
+}
+
+.seg-item:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
 }
 
 .seg-item.active {

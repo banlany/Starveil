@@ -1,6 +1,7 @@
 // 延迟播放、只播放音频与立即同步。
 import { api } from '../data/api/index.js';
 import { createStepper } from '../ui/controls/index.js';
+import { icon } from '../ui/icons.js';
 import { seekInBuffer } from '../player/dual-player.js';
 import { state } from '../data/store/index.js';
 import { buttonHtml, openModal, showToast } from '../ui/components/index.js';
@@ -118,8 +119,12 @@ export function registerDelay(S) {
     const target = Math.max(0, Math.min(S.DELAY_MAX, Math.round((Number(next) || 0) * 10) / 10));
     const previous = Number(S.session.delaySec) || 0;
     S.session.delaySec = target;
+    const repaint = () => {
+      if (S.delayPanelBody) S.renderDelayPanel();
+    };
     if (!S.session.lines.length) {
       showToast(`延迟 ${target.toFixed(1)} 秒，取到流后生效`, 'info', 2200);
+      repaint();
       return;
     }
     if (target <= 0) {
@@ -130,11 +135,13 @@ export function registerDelay(S) {
       if (ahead > 1.2) seekInBuffer(S.video, ahead - 0.8);
       if (S.video.paused) S.playNow();
       showToast('已关闭延迟播放', 'info', 1600);
+      repaint();
       return;
     }
     if (target > previous + 0.05) {
       holdForDelay(target);
       showToast(`延迟 ${target.toFixed(1)} 秒`, 'info', 1600);
+      repaint();
       return;
     }
     if (target < previous - 0.05) {
@@ -143,6 +150,7 @@ export function registerDelay(S) {
       watchDelay(target);
       showToast(`延迟 ${target.toFixed(1)} 秒`, 'info', 1600);
     }
+    repaint();
   }
   function openDelayPanel() {
     if (S.delayPanelBody) return;
@@ -163,28 +171,49 @@ export function registerDelay(S) {
   function renderDelayPanel() {
     const body = S.delayPanelBody;
     if (!body) return;
+    const current = Math.max(0, Number(S.session.delaySec) || 0);
+    const active = current > 0;
     body.innerHTML = `
-      <div class="dual-block">
-        <div id="delay-stepper-slot"></div>
-        <p class="dual-tip">0 表示不延迟。设成 N 秒后，画面会比直播慢 N 秒，网络抖动先吃掉这 N 秒缓冲，不会立刻卡。</p>
+      <div class="dual-card">
+        <div class="dual-card-row">
+          <div class="dual-card-head">
+            <span class="dual-card-label">当前延迟</span>
+            <span class="dual-card-value${active ? ' is-on' : ''}">${active ? `${current.toFixed(1)} 秒` : '未开启'}</span>
+          </div>
+        </div>
+        <div class="dual-card-row">
+          <div class="dual-card-head">
+            <span class="dual-card-label">延迟秒数</span>
+            <div class="dual-card-control" id="delay-stepper-slot"></div>
+          </div>
+        </div>
+        <div class="dual-card-foot">
+          <span class="dual-card-hint">0 表示不延迟，最大 ${S.DELAY_MAX} 秒</span>
+          <div class="dual-card-actions">
+            ${buttonHtml({ label: '关闭延迟', small: true, id: 'delay-off', disabled: !active })}
+            ${buttonHtml({ label: '应用', variant: 'primary', small: true, id: 'delay-apply' })}
+          </div>
+        </div>
       </div>
-      <div class="dual-row">
-        ${buttonHtml({ label: '应用', variant: 'primary', small: true, id: 'delay-apply' })}
-        ${buttonHtml({ label: '关闭延迟', small: true, id: 'delay-off' })}
-      </div>
-      <p class="dual-note">延迟靠「先攒够再开播」实现，所以刚打开（或调大）时会先黑屏缓冲一会儿；调小会往前跳过一段画面——直播没有快进。只作用于本直播间，同屏房间不受影响。</p>`;
+      <div class="pill-note">${icon('info', 16)}<div>调大延迟会先攒够缓冲再开播，画面短暂停住；调小会跳过一段画面。只作用于本直播间，同屏房间不受影响。</div></div>`;
+    let offButton = null;
     const field = createStepper({
-      value: Number(S.session.delaySec) || 0,
+      value: current,
       min: 0,
       max: S.DELAY_MAX,
       steps: [-1, -0.1, 0.1, 1],
       precision: 1,
       unit: '秒',
       label: '延迟秒数',
+      onChange: () => {
+        if (offButton) offButton.disabled = !active && field.value() === 0;
+      },
       onSubmit: () => applyDelay(field.value()),
     });
     S.delayStepper = field;
-    body.querySelector('#delay-stepper-slot').replaceWith(field.el);
+    body.querySelector('#delay-stepper-slot')?.replaceWith(field.el);
+    offButton = body.querySelector('#delay-off');
+    if (offButton) offButton.disabled = !active && field.value() === 0;
     bindDelayPanel();
   }
   function bindDelayPanel() {

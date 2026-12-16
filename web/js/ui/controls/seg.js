@@ -21,9 +21,11 @@ export function createSegGroup({ items, active, onPick, label = '', small = fals
     button.type = 'button';
     button.className = 'seg-item';
     button.dataset.value = String(item.value);
+    button.disabled = Boolean(item.disabled);
     const count = item.count === undefined || item.count === null ? '' : `<span class="seg-count">${item.count}</span>`;
     button.innerHTML = `${item.icon || ''}<span>${escapeHtml(item.label)}</span>${count}`;
     button.addEventListener('click', () => {
+      if (item.disabled) return;
       if (!multi) {
         if (current === item.value) return;
         current = item.value;

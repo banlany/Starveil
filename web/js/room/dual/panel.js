@@ -1,6 +1,6 @@
 // 同屏面板：B 地址输入、时间偏移与音量表单，以及打开与提交行为。
 import { PLATFORM_META } from '../../ui/icons.js';
-import { createStepper } from '../../ui/controls/index.js';
+import { createSegGroup, createStepper } from '../../ui/controls/index.js';
 import { buttonHtml, escapeHtml, openModal, showToast } from '../../ui/components/index.js';
 
 export function registerDualPanelView(S) {
@@ -36,23 +36,30 @@ export function registerDualPanelView(S) {
     const current = S.dual.state;
     const source = S.session.danmakuSource;
     const canUseB = Boolean(current.key && current.detail?.live);
+    const inputValue = S.session.dualInput || '';
     const offset = (Number(S.session.dualOffset) || 0).toFixed(1);
     // 滑块显示静音前的幅度；静音只体现在图标上，不再单列静音按钮。
     const volA = Math.round(S.volumeLevel() * 100);
     const volB = Math.round((S.videoB.muted ? 0 : S.videoB.volume) * 100);
     const pipOn = S.session.dualPip.on;
+    const tipState = current.error ? ' is-error' : current.loading ? '' : current.open ? ' is-on' : '';
     body.innerHTML = `
-      <div class="dual-block">
+      <div class="dual-source">
         <div class="dual-input-row">
           <input class="dual-input" id="dual-input" placeholder="直播间链接、房间号或流地址"
-            value="${escapeHtml(S.session.dualInput || '')}" />
-          ${buttonHtml({ label: current.open ? '切换' : '载入', variant: 'primary', small: true, id: 'dual-load', disabled: current.loading })}
+            value="${escapeHtml(inputValue)}" />
+          ${buttonHtml({ label: current.open ? '切换' : '载入', variant: 'primary', small: true, id: 'dual-load', disabled: current.loading || !inputValue.trim() })}
         </div>
-        <p class="dual-tip${current.error ? ' is-error' : ''}">${escapeHtml(dualTip())}</p>
+        <p class="dual-tip${tipState}">${escapeHtml(dualTip())}</p>
       </div>
-      <div class="dual-block">
-        <span class="dual-row-label">声音</span>
-        <div class="dual-volumes">
+      ${
+        current.open
+          ? `<div class="dual-card">
+        <div class="dual-card-row">
+          <div class="dual-card-head">
+            <span class="dual-card-label">声音</span>
+            <span class="dual-card-meta">两路分别调节</span>
+          </div>
           <div class="dual-volume">
             <span class="dual-vol-tag">本房</span>
             <input type="range" class="dual-range" id="dual-vol-a" min="0" max="100" step="1"
@@ -62,69 +69,96 @@ export function registerDualPanelView(S) {
           <div class="dual-volume">
             <span class="dual-vol-tag">同屏</span>
             <input type="range" class="dual-range" id="dual-vol-b" min="0" max="100" step="1"
-              value="${volB}" aria-label="同屏房间的音量"${current.open ? '' : ' disabled'} />
-            <span class="dual-vol-num" id="dual-vol-b-num">${current.open ? volB : '—'}</span>
+              value="${volB}" aria-label="同屏房间的音量"${canUseB ? '' : ' disabled'} />
+            <span class="dual-vol-num" id="dual-vol-b-num">${canUseB ? volB : '—'}</span>
           </div>
         </div>
-        <span class="dual-row-hint">「本房」就是底部控制条的音量，「同屏」单独调节</span>
-      </div>
-      <div class="dual-row">
-        <span class="dual-row-label">本房小窗</span>
-        <div class="dual-choices">
-          <button class="dual-choice" data-pip="on" aria-pressed="${pipOn}"${current.open ? '' : ' disabled'}>开启</button>
-          <button class="dual-choice" data-pip="off" aria-pressed="${!pipOn}"${current.open ? '' : ' disabled'}>关闭</button>
+        <div class="dual-card-row">
+          <div class="dual-card-head">
+            <span class="dual-card-label">本房小窗</span>
+            <div class="dual-card-control" id="dual-pip-slot"></div>
+          </div>
+          <p class="dual-card-hint">${
+            S.session.dualFlip ? '本房在主画面，同屏房间在小窗' : '拖动可移动，点一下和主画面互换'
+          }</p>
         </div>
-        <span class="dual-row-hint">${
-          current.open
-            ? (S.session.dualFlip ? '本房在主画面，同屏房间在小窗' : '拖动可移动，点一下和主画面互换')
-            : '载入同屏房间后可用'
-        }</span>
-      </div>
-      <div class="dual-row">
-        <span class="dual-row-label">弹幕</span>
-        <div class="dual-choices">
-          <button class="dual-choice" data-source="a" aria-pressed="${source === 'a'}">只看本房</button>
-          <button class="dual-choice" data-source="b" aria-pressed="${source === 'b'}"${canUseB ? '' : ' disabled'}>只看同屏</button>
+        <div class="dual-card-row">
+          <div class="dual-card-head">
+            <span class="dual-card-label">弹幕来源</span>
+            <div class="dual-card-control" id="dual-source-slot"></div>
+          </div>
+          <p class="dual-card-hint">${canUseB ? '同一时刻只连一路，切换会重连' : '同屏房间没有可用的弹幕'}</p>
         </div>
-        <span class="dual-row-hint">${canUseB ? '同一时刻只连一路，切换会重连' : '同屏房间没有可用的弹幕'}</span>
-      </div>
-      <div class="dual-block">
-        <span class="dual-row-label">时间偏移</span>
-        <div id="dual-offset-slot"></div>
-        <div class="dual-row">
-          ${buttonHtml({ label: '应用', small: true, id: 'dual-apply', disabled: !current.open })}
-          <span class="dual-row-hint">正数让同屏变慢，负数让本房变慢；只能调到已缓冲的范围内，最多 ${S.DUAL_OFFSET_MAX} 秒</span>
+        <div class="dual-card-row">
+          <div class="dual-card-head">
+            <span class="dual-card-label">时间偏移</span>
+            <div class="dual-card-control">
+              <div id="dual-offset-slot"></div>
+              ${buttonHtml({ label: '应用', small: true, id: 'dual-apply' })}
+            </div>
+          </div>
+          <p class="dual-card-hint">正数让同屏变慢，负数让本房变慢；只能调到已缓冲的范围内，最多 ${S.DUAL_OFFSET_MAX} 秒</p>
         </div>
-      </div>
+      </div>`
+          : ''
+      }
       ${current.open ? buttonHtml({ label: '关闭同屏，恢复本房画面', className: 'dual-close', id: 'dual-close' }) : ''}`;
-    // 时间偏移与「延迟播放」共用步进输入。
-    const offsetField = createStepper({
-      value: offset,
-      min: -S.DUAL_OFFSET_MAX,
-      max: S.DUAL_OFFSET_MAX,
-      steps: [-1, -0.1, 0.1, 1],
-      precision: 1,
-      unit: '秒',
-      label: '时间偏移秒数',
-      onSubmit: () => S.applyDualOffset(offsetField.value()),
-    });
-    S.dualOffsetField = offsetField;
-    body.querySelector('#dual-offset-slot').replaceWith(offsetField.el);
+    if (current.open) {
+      const pipSeg = createSegGroup({
+        small: true,
+        label: '本房小窗',
+        active: pipOn ? 'on' : 'off',
+        items: [
+          { value: 'on', label: '开启' },
+          { value: 'off', label: '关闭' },
+        ],
+        onPick: (value) => S.setDualPip(value === 'on'),
+      });
+      body.querySelector('#dual-pip-slot')?.replaceWith(pipSeg);
+      const sourceSeg = createSegGroup({
+        small: true,
+        label: '弹幕来源',
+        active: source === 'b' ? 'b' : 'a',
+        items: [
+          { value: 'a', label: '只看本房' },
+          { value: 'b', label: '只看同屏', disabled: !canUseB },
+        ],
+        onPick: (value) => S.switchDanmakuSource(value),
+      });
+      body.querySelector('#dual-source-slot')?.replaceWith(sourceSeg);
+      // 时间偏移与「延迟播放」共用步进输入。
+      const offsetField = createStepper({
+        value: offset,
+        min: -S.DUAL_OFFSET_MAX,
+        max: S.DUAL_OFFSET_MAX,
+        steps: [-1, -0.1, 0.1, 1],
+        precision: 1,
+        unit: '秒',
+        label: '时间偏移秒数',
+        onSubmit: () => S.applyDualOffset(offsetField.value()),
+      });
+      S.dualOffsetField = offsetField;
+      body.querySelector('#dual-offset-slot')?.replaceWith(offsetField.el);
+    } else {
+      S.dualOffsetField = null;
+    }
     bindDualPanel();
   }
   function bindDualPanel() {
     const body = S.dualPanelBody;
     if (!body) return;
     const input = body.querySelector('#dual-input');
+    const loadButton = body.querySelector('#dual-load');
     input?.addEventListener('input', () => {
       S.session.dualInput = input.value;
+      if (loadButton) loadButton.disabled = S.dual.state.loading || !input.value.trim();
     });
     input?.addEventListener('keydown', (event) => {
       if (event.key !== 'Enter') return;
       event.preventDefault();
       loadDual();
     });
-    body.querySelector('#dual-load')?.addEventListener('click', loadDual);
+    loadButton?.addEventListener('click', loadDual);
     // 音量滑块：A 走 setVolume，B 走 dual.setVolume。
     const volA = body.querySelector('#dual-vol-a');
     volA?.addEventListener('input', () => {
@@ -140,16 +174,10 @@ export function registerDualPanelView(S) {
       S.dual.setVolume(value);
       const num = body.querySelector('#dual-vol-b-num');
       if (num) num.textContent = String(Math.round(value * 100));
-      // B 拖到 0 之后小窗还亮着会很奇怪，不用管画面，声音关掉就行。
     });
-    for (const button of body.querySelectorAll('.dual-choice[data-pip]')) {
-      button.addEventListener('click', () => S.setDualPip(button.dataset.pip === 'on'));
-    }
-    for (const button of body.querySelectorAll('.dual-choice[data-source]')) {
-      button.addEventListener('click', () => S.switchDanmakuSource(button.dataset.source));
-    }
-    // 时间偏移：步进按钮 + 输入框，和「延迟播放」同一套控件。
-    body.querySelector('#dual-apply')?.addEventListener('click', () => S.applyDualOffset(S.dualOffsetField.value()));
+    body.querySelector('#dual-apply')?.addEventListener('click', () =>
+      S.applyDualOffset(S.dualOffsetField ? S.dualOffsetField.value() : 0)
+    );
     body.querySelector('#dual-close')?.addEventListener('click', S.closeDual);
   }
   async function loadDual() {
