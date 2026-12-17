@@ -2,27 +2,14 @@
 // 拖到一半撒手就整块丢掉，提交后由真正的 render 接管，骨架直接换成数据。
 import { icon, PLATFORM_META } from './icons.js';
 import { escapeHtml } from './components/index.js';
-import { skeletonCategoryLines, skeletonGrid } from './skeleton.js';
+import { skeletonCategoryLines, skeletonFavorites, skeletonGrid } from './skeleton.js';
 
 /// favorites 为真时画书签网格的骨架；书签页不属于任何平台。
 export function buildSwipePeek(route, slot, favorites = false) {
   const page = document.createElement('section');
   if (route === 'category' && favorites) {
     page.className = 'category-page';
-    const grid = document.createElement('div');
-    grid.className = 'fav-grid';
-    for (let index = 0; index < 8; index += 1) {
-      const card = document.createElement('div');
-      card.className = 'fav-card';
-      card.innerHTML = `
-        <div class="fav-main">
-          <div class="skeleton skeleton-line" style="width:64%;height:14px"></div>
-          <div class="skeleton skeleton-line" style="width:40%;height:10px"></div>
-        </div>
-        <span class="fav-icon skeleton"></span>`;
-      grid.appendChild(card);
-    }
-    page.appendChild(grid);
+    page.appendChild(skeletonFavorites(8));
     return page;
   }
   if (route === 'category') {

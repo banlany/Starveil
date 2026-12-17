@@ -3,7 +3,7 @@ import { api, ALL_PLATFORMS, ENABLED_PLATFORMS } from '../../data/api/index.js';
 import { addSearchHistory, state } from '../../data/store/index.js';
 import { icon, PLATFORM_META } from '../../ui/icons.js';
 import { createEmptyState, createRoomGrid, escapeHtml, openMenu, showToast } from '../../ui/components/index.js';
-import { skeletonGrid } from '../../ui/skeleton.js';
+import { fitSkeletons, skeletonGrid } from '../../ui/skeleton.js';
 import { anchorGrid, runAnchorSearch } from './anchors.js';
 import { paintRecent } from './recent.js';
 import { runRoomSearch } from './rooms.js';
@@ -220,7 +220,9 @@ export function renderSearch(ctx, params = {}) {
 
   /// 全部平台：并发搜每个平台的直播间与主播，结果分两段展示。
   async function runAllSearch(keyword, seq) {
-    body.replaceChildren(skeletonGrid(10));
+    const skeleton = skeletonGrid(10);
+    body.replaceChildren(skeleton);
+    fitSkeletons(skeleton);
     try {
       const parts = await Promise.all(
         ENABLED_PLATFORMS.map(async (platform) => {

@@ -26,7 +26,6 @@ export function initChatTabs(S) {
 
   // 四个页签的固定顺序，决定横滑方向与相邻页。
   S.CHAT_TABS = ['chat', 'sc', 'follow', 'settings'];
-  S.CHAT_SETTLE_MS = 220;
   S.chatSlide = null;
 
   // 标签下方的主色条：与顶栏共用一套测量，挂在聊天栏上。

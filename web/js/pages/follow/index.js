@@ -3,7 +3,7 @@ import { allFollowTags, loadFollow, state } from '../../data/store/index.js';
 import { isFollowRefreshing, refreshFollowStatus as pullFollowStatus } from '../../cards/follow-refresh.js';
 import { IS_MOBILE } from '../../core/platform.js';
 import { showToast } from '../../ui/components/index.js';
-import { dismissVeil, skeletonFollow, veil } from '../../ui/skeleton.js';
+import { dismissVeil, fitSkeletons, skeletonFollow, veil } from '../../ui/skeleton.js';
 import { createFollowFilters } from './filters.js';
 import { createFollowList } from './list.js';
 import { followToolbarHtml, initFollowToolbar } from './toolbar.js';
@@ -40,22 +40,13 @@ export function renderFollow(ctx) {
   // 刷新开播状态期间整页换成骨架：铺满一屏，刷新结束后回到最上方。
   let skeletonVeil = null;
 
-  /// 按视口估骨架数量：卡片按列宽与约 200px 的行高，列表按 80px 一行。
-  function skeletonCount(listMode) {
-    const width = body.clientWidth || window.innerWidth || 1200;
-    const height = window.innerHeight || 800;
-    if (listMode) return Math.ceil(height / 80) + 1;
-    const tile = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--tile-min')) || 212;
-    const cols = Math.max(1, Math.floor(width / tile));
-    const rows = Math.ceil(height / (tile * 0.56 + 78)) + 1;
-    return cols * rows;
-  }
-
   function showSkeleton() {
     if (skeletonVeil) return;
     const listMode = state.followView !== 'grid';
-    skeletonVeil = veil(skeletonFollow(skeletonCount(listMode), { list: listMode, avatar: GRID_AVATAR }));
+    skeletonVeil = veil(skeletonFollow(6, { list: listMode, avatar: GRID_AVATAR }));
     body.replaceChildren(skeletonVeil);
+    // 挂载后按真实列数、行长与视口余高补满骨架。
+    fitSkeletons(skeletonVeil);
   }
 
   function dropSkeleton() {

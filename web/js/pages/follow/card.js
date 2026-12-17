@@ -19,7 +19,7 @@ export function followCard(item, { gridMode = true, avatar = 44, onOpen, onStar,
   const tagLabel = followTagsText(item);
   const status = followStatusOf(item);
   const statusText = status === 'live' ? '直播中' : status === 'offline' ? '未开播' : '未确认';
-  const statusCls = `follow-status${status === 'live' ? ' live' : ''}`;
+  const statusCls = `follow-status${status === 'live' ? ' live' : status === 'unknown' ? ' unknown' : ''}`;
   // 卡片模式的状态点放在名字前，列表模式仍带文字留在名字下面一行。
   card.innerHTML = `
     ${avatarHtml(item.user_name, item.avatar || item.cover, gridMode ? avatar : 44)}

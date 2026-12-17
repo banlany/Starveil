@@ -1,13 +1,14 @@
 // 整页横滑的动画层：当前页跟手拖动，目标平台的骨架页从外侧跟进。
 // 手势拖动与点击平台标签共用这一层，点击时不开拖动、一次滑到位。
 import { motionDelay } from '../core/motion.js';
+import { settleTransform, swipeSettleMs } from './swipe.js';
 import { buildSwipePeek } from './swipe-peek.js';
+import { fitSkeletons } from './skeleton.js';
 
 // 标签条上的槽位：除平台外，分类页最左边多一个「书签」，不归属任何平台。
 export const FAVORITES_SLOT = 'favorites';
 
-// 抬手指后的收尾时长；点击滑动的时长随位移加长，宽屏不会一闪而过。
-const SETTLE_MS = 220;
+// 点击滑动的时长随位移加长，宽屏不会一闪而过。
 const GLIDE_MIN_MS = 180;
 const GLIDE_MAX_MS = 360;
 
@@ -31,20 +32,26 @@ export function clearSwipeState(node) {
 /// hooks.onFinish()：滑动层收起，供调用方清掉跟随进度的样式。
 export function createPageSlider(view, hooks = {}) {
   let session = null;
+  let cancelSettle = null;
 
   const apply = (dx, ms) => {
     const { page, peek, width, sign, slot } = session;
-    page.style.transition = ms ? `transform ${ms}ms var(--ease)` : 'none';
-    peek.style.transition = ms ? `transform ${ms}ms var(--ease)` : 'none';
-    page.style.transform = `translateX(${dx}px)`;
+    const transition = ms ? `transform ${ms}ms var(--ease)` : 'none';
+    page.style.transition = transition;
+    peek.style.transition = transition;
+    // translate3d 固定走合成层，拖动中不触发重排。
+    page.style.transform = `translate3d(${dx}px, 0, 0)`;
     // 预览层始终贴在当前页的外侧：左划时从右边进来，右划时从左边。
-    peek.style.transform = `translateX(${sign * width + dx}px)`;
-    const progress = width ? Math.min(1, Math.abs(dx) / width) : 0;
-    hooks.onProgress?.(progress, ms, slot);
+    peek.style.transform = `translate3d(${sign * width + dx}px, 0, 0)`;
+    session.dx = dx;
+    session.progress = width ? Math.min(1, Math.abs(dx) / width) : 0;
+    hooks.onProgress?.(session.progress, ms, slot);
   };
 
   const release = () => {
     if (!session) return;
+    cancelSettle?.();
+    cancelSettle = null;
     const { page, peek } = session;
     clearSwipeState(page);
     peek.remove();
@@ -72,6 +79,8 @@ export function createPageSlider(view, hooks = {}) {
     for (const card of content.querySelectorAll('.cards-in')) card.classList.remove('cards-in');
     peek.appendChild(content);
     view.insertBefore(peek, page);
+    // 新画的骨架按实际网格列数补满视口。
+    if (!cached?.node) fitSkeletons(peek);
     // 复用缓存页时把它原来的滚动位置对回来，滑动中看到的就是切过去的样子。
     if (cached?.scroll) peek.scrollTop = cached.scroll;
     session = {
@@ -80,6 +89,8 @@ export function createPageSlider(view, hooks = {}) {
       slot,
       width: view.clientWidth,
       sign: direction === 'left' ? 1 : -1,
+      dx: 0,
+      progress: 0,
     };
     page.style.willChange = 'transform';
     // 绝对定位的预览层会盖在普通流之上，拖动期间把当前页提到它上面。
@@ -90,28 +101,29 @@ export function createPageSlider(view, hooks = {}) {
   };
 
   const move = (dx) => {
-    if (!session) return;
-    // 拖过整屏后加阻尼，手指继续走、画面走得慢。
+    if (!session || cancelSettle) return;
+    // 到边界即停，拖过整屏不再跟手。
     const { width } = session;
-    const clamped = Math.abs(dx) <= width ? dx : Math.sign(dx) * (width + (Math.abs(dx) - width) * 0.35);
+    const clamped = Math.max(-width, Math.min(width, dx));
     // 预览层跟着滚动位置走，拖动中列表还能上下滚。
     session.peek.style.top = `${view.scrollTop}px`;
     apply(clamped, 0);
   };
 
   /// 收尾：commit 时滑到整屏并交出目标槽位，否则弹回原位。
-  const settle = (commit, onCommit, ms) => {
-    if (!session) return;
-    const { width, sign, slot } = session;
-    const duration = motionDelay(ms ?? SETTLE_MS);
+  /// 过渡真正结束才收层，避免定时器先到把半程位移截断；velocity 单位 px/ms。
+  const settle = (commit, onCommit, ms, velocity = 0) => {
+    if (!session || cancelSettle) return;
+    const { page, peek, width, sign, slot, progress } = session;
+    const duration = motionDelay(ms ?? swipeSettleMs(commit, progress, velocity));
     apply(commit ? -sign * width : 0, duration);
-    const done = () => {
+    const cancel = settleTransform(peek, duration, () => {
+      cancelSettle = null;
       if (!session) return;
       release();
       if (commit) onCommit?.(slot);
-    };
-    if (duration) setTimeout(done, duration);
-    else done();
+    });
+    if (session) cancelSettle = cancel;
   };
 
   /// 点击平台标签：不开拖动，直接滑到目标页。

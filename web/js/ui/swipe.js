@@ -34,6 +34,47 @@ function canTrack(event, target) {
   return !startsInScrollableX(event.target, target);
 }
 
+// 松手收尾时长：剩余行程越短越快，快速甩动再缩一档。
+const SETTLE_MIN_MS = 110;
+const SETTLE_MAX_MS = 240;
+
+export function swipeSettleMs(commit, progress, velocity = 0) {
+  const remain = commit ? 1 - progress : progress;
+  const base = SETTLE_MIN_MS + remain * (SETTLE_MAX_MS - SETTLE_MIN_MS);
+  const flick = Math.min(50, Math.abs(velocity) * 110);
+  return Math.round(Math.max(90, base - flick));
+}
+
+/// 等 node 自己的 transform 过渡结束后执行 done，返回取消函数。
+/// 无时长时同步执行；超时兜底，避免过渡没触发时卡在半途。
+export function settleTransform(node, ms, done) {
+  if (!ms) {
+    done();
+    return () => {};
+  }
+  let finished = false;
+  let timer = 0;
+  const finish = () => {
+    if (finished) return;
+    finished = true;
+    node.removeEventListener('transitionend', onEnd);
+    clearTimeout(timer);
+    done();
+  };
+  const onEnd = (event) => {
+    if (event.target !== node || event.propertyName !== 'transform') return;
+    finish();
+  };
+  node.addEventListener('transitionend', onEnd);
+  timer = setTimeout(finish, ms + 90);
+  return () => {
+    if (finished) return;
+    finished = true;
+    node.removeEventListener('transitionend', onEnd);
+    clearTimeout(timer);
+  };
+}
+
 /// 抬手指后才判一次，`handler('left' | 'right')`：left = 手指左划（下一页）。
 export function bindHorizontalSwipe(target, handler) {
   if (typeof handler !== 'function') return bindDragSwipe(target, handler || {});
@@ -187,7 +228,7 @@ function bindDragSwipe(target, hooks) {
     // 甩得够快也算提交，但方向要和位移一致（先往回甩再放开不算）。
     const flick = Math.abs(velocity) > FLICK_VELOCITY && Math.sign(velocity) === Math.sign(dx);
     const commit = flick || Math.abs(dx) > Math.min(COMMIT_MIN, width * COMMIT_RATIO);
-    hooks.onEnd?.(dx, commit);
+    hooks.onEnd?.(dx, commit, velocity);
   };
 
   const onCancel = () => {

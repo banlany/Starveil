@@ -7,10 +7,11 @@ import { motionDelay } from '../core/motion.js';
 import { avatarHtml, bindImageFallback, escapeHtml } from '../ui/components/index.js';
 import * as cfg from './config.js';
 const { SC_FLOAT_MIN_MS, SC_PRICE_FULL, SC_FLOAT_MAX_DEFAULT } = cfg;
+// 竖屏 SC 胶囊：新到的一条展开这么久，之后折叠成胶囊。
+const SC_CAPSULE_OPEN_MS = 1000;
 
 export function registerSc(S) {
   let sheetEntry = null;
-  let sheetTimer = 0;
   let sheetHideTimer = 0;
   let sheetKeyHandler = null;
 
@@ -76,12 +77,35 @@ export function registerSc(S) {
     S.session.scFloatTimers.delete(entry);
   }
   /// 新 SC 进屏：浮动层自己一份，退出不依赖 SC 面板里的那条。
+  function clearScCapsuleTimer(entry) {
+    if (entry.capsuleTimer) clearTimeout(entry.capsuleTimer);
+    entry.capsuleTimer = 0;
+  }
+  function collapseScCapsule(entry) {
+    clearScCapsuleTimer(entry);
+    entry.capsuleExpanded = false;
+  }
+  /// 新 SC 进来展开 1 秒；前一条仍在展开时立刻折叠，让位给新的一条。
+  function expandScCapsule(entry) {
+    for (const other of S.session.scFloats) {
+      if (other !== entry && other.capsuleExpanded) collapseScCapsule(other);
+    }
+    clearScCapsuleTimer(entry);
+    entry.capsuleExpanded = true;
+    entry.capsuleTimer = setTimeout(() => {
+      entry.capsuleTimer = 0;
+      entry.capsuleExpanded = false;
+      if (!S.session.destroyed && useScRow()) renderScOverlay();
+    }, SC_CAPSULE_OPEN_MS);
+  }
   function addScFloat(entry) {
     if (!entry.sc || entry.historical || entry.floatDismissed) return;
     if (!S.session.scFloats.includes(entry)) S.session.scFloats.push(entry);
+    expandScCapsule(entry);
   }
   function dropScFloat(entry) {
     clearScFloatTimer(entry);
+    collapseScCapsule(entry);
     const index = S.session.scFloats.indexOf(entry);
     if (index >= 0) S.session.scFloats.splice(index, 1);
   }
@@ -93,6 +117,7 @@ export function registerSc(S) {
   /// 到时撤下屏上的卡：只动浮动层，SC 面板那条不受影响。
   function expireScFloat(entry) {
     S.session.scFloatTimers.delete(entry);
+    collapseScCapsule(entry);
     const index = S.session.scFloats.indexOf(entry);
     if (index >= 0) S.session.scFloats.splice(index, 1);
     renderScOverlay();
@@ -115,7 +140,6 @@ export function registerSc(S) {
     const end = (Number(entry.sc?.end_time) || 0) * 1000;
     const now = Date.now();
     const deadline = lifetime ? now + lifetime : end;
-    entry.floatStart = now;
     entry.floatUntil = deadline;
     if (!deadline) return;
     const delay = deadline - now;
@@ -209,12 +233,12 @@ export function registerSc(S) {
       return;
     }
     row.hidden = false;
-    if (active.length === 1) {
-      const entry = active[0];
-      if (row._mode !== 'strip' || row._entry !== entry) {
-        row.replaceChildren(buildScStrip(entry));
+    const open = active.find((entry) => entry.capsuleExpanded);
+    if (open) {
+      if (row._mode !== 'strip' || row._entry !== open) {
+        row.replaceChildren(buildScStrip(open));
         row._mode = 'strip';
-        row._entry = entry;
+        row._entry = open;
       }
       return;
     }
@@ -308,34 +332,6 @@ export function registerSc(S) {
   function sheetNodes() {
     return { sheet: S.$('sc-sheet'), mask: S.$('sc-sheet-mask') };
   }
-  function stopSheetTick() {
-    clearInterval(sheetTimer);
-    sheetTimer = 0;
-  }
-  function paintSheetCountdown() {
-    if (!sheetEntry) return;
-    const { sheet } = sheetNodes();
-    if (!sheet) return;
-    const bar = sheet.querySelector('.sc-sheet-bar > i');
-    const left = sheet.querySelector('.sc-sheet-left');
-    const until = Number(sheetEntry.floatUntil) || 0;
-    if (!until) {
-      if (bar) bar.style.width = '0%';
-      if (left) left.textContent = '跟随平台到期';
-      return;
-    }
-    const start = Number(sheetEntry.floatStart) || until;
-    const total = Math.max(1, until - start);
-    const remain = Math.max(0, until - Date.now());
-    const ratio = Math.max(0, Math.min(1, remain / total));
-    if (bar) bar.style.width = `${(ratio * 100).toFixed(1)}%`;
-    if (left) left.textContent = `${Math.ceil(remain / 1000)} 秒后收起`;
-  }
-  function startSheetTick() {
-    stopSheetTick();
-    paintSheetCountdown();
-    sheetTimer = setInterval(paintSheetCountdown, 250);
-  }
   function openScSheet(entry) {
     const { sheet, mask } = sheetNodes();
     if (!sheet || !mask || !useScRow()) return;
@@ -353,8 +349,6 @@ export function registerSc(S) {
       <div class="sc-sheet-body">${escapeHtml(entry.text || '')}</div>
       <div class="sc-sheet-foot">
         <button type="button" class="sc-sheet-dismiss">撤下这条</button>
-        <div class="sc-sheet-bar"><i></i></div>
-        <span class="sc-sheet-left"></span>
       </div>`;
     bindImageFallback(sheet);
     sheet.querySelector('.sc-sheet-close').addEventListener('click', closeScSheet);
@@ -382,7 +376,6 @@ export function registerSc(S) {
       };
       document.addEventListener('keydown', sheetKeyHandler, true);
     }
-    startSheetTick();
     syncScRowActive();
     sheet.querySelector('.sc-sheet-close')?.focus({ preventScroll: true });
   }
@@ -390,7 +383,6 @@ export function registerSc(S) {
     if (!sheetEntry) return;
     const { sheet, mask } = sheetNodes();
     sheetEntry = null;
-    stopSheetTick();
     clearTimeout(sheetHideTimer);
     sheetHideTimer = 0;
     mask?.classList.remove('show');
@@ -431,13 +423,13 @@ export function registerSc(S) {
     renderScFloatLayer(layer, active);
   }
   function disposeScOverlay() {
-    stopSheetTick();
     clearTimeout(sheetHideTimer);
     sheetHideTimer = 0;
     if (sheetKeyHandler) {
       document.removeEventListener('keydown', sheetKeyHandler, true);
       sheetKeyHandler = null;
     }
+    for (const entry of S.session.scFloats) collapseScCapsule(entry);
     sheetEntry = null;
   }
   Object.assign(S, {

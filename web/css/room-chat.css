@@ -463,8 +463,8 @@ body.is-resizing-chat .room-chat {
   padding: 0 4px 0 8px;
   border: 1px solid var(--sc-line);
   border-radius: var(--radius-md);
-  background-color: var(--sc-bg, var(--surface-2));
-  color: var(--on-sc);
+  background-color: var(--sc-bg-strong, var(--accent));
+  color: var(--on-sc-strong);
   box-shadow: var(--shadow-1);
   cursor: pointer;
   user-select: none;
@@ -493,7 +493,7 @@ body.is-resizing-chat .room-chat {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: calc(11px * var(--font-scale, 1));
-  color: color-mix(in srgb, var(--on-sc) 78%, transparent);
+  color: color-mix(in srgb, var(--on-sc-strong) 82%, transparent);
 }
 
 .sc-strip-price {
@@ -511,21 +511,27 @@ body.is-resizing-chat .room-chat {
   align-items: center;
   justify-content: center;
   border-radius: var(--radius-pill);
-  color: var(--on-sc-weak);
+  color: color-mix(in srgb, var(--on-sc-strong) 68%, transparent);
 }
 
 @media (hover: hover) {
   .sc-strip-close:hover {
-    color: var(--on-sc);
-    background: var(--on-sc-hover);
+    color: var(--on-sc-strong);
+    background: color-mix(in srgb, var(--on-sc-strong) 16%, transparent);
   }
 }
 
 .sc-strip-close:active,
-.sc-chip:active,
-.sc-sheet-close:active,
-.sc-sheet-dismiss:active {
+.sc-chip:active {
+  background: color-mix(in srgb, var(--on-sc-strong) 16%, transparent);
+}
+
+.sc-sheet-close:active {
   background: var(--on-sc-hover);
+}
+
+.sc-sheet-dismiss:active {
+  background: color-mix(in srgb, var(--on-sc-strong) 24%, transparent);
 }
 
 .sc-chips {
@@ -554,8 +560,8 @@ body.is-resizing-chat .room-chat {
   padding: 0 9px 0 4px;
   border: 1px solid var(--sc-line);
   border-radius: var(--radius-md);
-  background-color: var(--sc-bg, var(--surface-2));
-  color: var(--on-sc);
+  background-color: var(--sc-bg-strong, var(--accent));
+  color: var(--on-sc-strong);
   box-shadow: var(--shadow-1);
   font-size: calc(11.5px * var(--font-scale, 1));
   font-weight: 800;
@@ -701,30 +707,6 @@ body.is-resizing-chat .room-chat {
   background: color-mix(in srgb, var(--on-sc-strong) 14%, transparent);
   color: inherit;
   font-size: calc(11px * var(--font-scale, 1));
-}
-
-.sc-sheet-bar {
-  flex: 1;
-  min-width: 0;
-  height: 3px;
-  border-radius: var(--radius-pill);
-  background: color-mix(in srgb, var(--on-sc-strong) 26%, transparent);
-  overflow: hidden;
-}
-
-.sc-sheet-bar i {
-  display: block;
-  width: 100%;
-  height: 100%;
-  background: var(--on-sc-strong);
-  transition: width var(--dur-fast) linear;
-}
-
-.sc-sheet-left {
-  flex: none;
-  font-variant-numeric: tabular-nums;
-  opacity: 0.85;
-  white-space: nowrap;
 }
 
 .chat-follow-toolbar {
@@ -1044,6 +1026,14 @@ body.is-resizing-chat .room-chat {
   display: none;
 }
 
+/* 横滑进聊天页时发送框先脱离布局，当前页列表高度不跟着跳。 */
+.chat-composer.is-sliding {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+}
+
 .chat-input {
   flex: 1;
   min-width: 0;
@@ -1189,24 +1179,17 @@ body.is-resizing-chat .room-chat {
   font-size: calc(11.5px * var(--font-scale, 1));
 }
 
-/* 聊天区 SC：底色与左侧档位色条取自 --sc-bg / --sc-bg-strong，明暗由皮肤权重控制。 */
+/* 聊天区 SC 胶囊：整条用平台原配色的下方颜色实底，白字与普通聊天行区分。 */
 .chat-line.sc {
   padding: var(--sc-msg-pad-y) var(--sc-msg-pad-x);
   margin: 4px 0;
   border-radius: var(--sc-msg-radius);
-  background-color: color-mix(
-    in srgb,
-    var(--sc-bg-strong, var(--accent)) var(--sc-chat-strong-w, 17%),
-    var(--sc-bg, var(--surface-2)) var(--sc-chat-top-w, 0%),
-    var(--sc-chat-base, var(--room-panel)) var(--sc-chat-base-w, 83%)
-  );
+  background-color: var(--sc-bg-strong, var(--accent));
   border: var(--sc-border-w) solid var(--sc-line);
-  box-shadow: inset 3px 0 0 var(--sc-bg-strong, var(--accent));
-  color: var(--sc-chat-fg);
-  text-shadow: none;
+  color: var(--on-sc-strong);
+  text-shadow: 0 1px 1px var(--on-sc-shadow);
 }
 
-/* SC 内文字颜色由 room.js 按底色写入。 */
 .chat-line.sc .who,
 .chat-line.sc .text,
 .chat-line.sc .superchat-tag {
@@ -1214,11 +1197,7 @@ body.is-resizing-chat .room-chat {
 }
 
 .chat-line.sc .who {
-  color: var(--sc-chat-who, inherit);
-}
-
-.chat-line.sc .superchat-tag {
-  color: color-mix(in srgb, var(--sc-bg-strong, var(--accent)) var(--sc-chat-tag-mix-w, 55%), var(--sc-chat-tag-base, var(--on-sc-strong)));
+  color: color-mix(in srgb, var(--on-sc-strong) 78%, transparent);
 }
 
 .chat-placeholder {

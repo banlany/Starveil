@@ -3,6 +3,7 @@ import { icon } from '../../ui/icons.js';
 import { avatarHtml, bindImageFallback, escapeHtml } from '../../ui/components/index.js';
 import { createSegGroup } from '../../ui/controls/index.js';
 import { currentMotion, motionDelay } from '../../core/motion.js';
+import { settleTransform, swipeSettleMs } from '../../ui/swipe.js';
 
 export function registerChatView(S) {
   /// 翻页预览用的聊天快照：只画末尾一屏，不改主层、窗口状态与滚动位置。
@@ -157,16 +158,37 @@ export function registerChatView(S) {
     return S.CHAT_TABS[index + (direction === 'left' ? 1 : -1)] || '';
   }
   function chatSlideApply(dx, ms) {
-    const { peek, width, sign } = S.chatSlide;
+    const slide = S.chatSlide;
+    const { peek, width, sign } = slide;
     const transition = ms ? `transform ${ms}ms var(--ease)` : 'none';
     S.chatPane.style.transition = transition;
     peek.style.transition = transition;
-    S.chatPane.style.transform = `translateX(${dx}px)`;
+    S.chatPane.style.transform = `translate3d(${dx}px, 0, 0)`;
     // 预览层贴在当前层的外侧：左划从右边进来，右划从左边。
-    peek.style.transform = `translateX(${sign * width + dx}px)`;
+    peek.style.transform = `translate3d(${sign * width + dx}px, 0, 0)`;
+    slide.progress = width ? Math.min(1, Math.abs(dx) / width) : 0;
+    // 发送框与回到底部按钮属于聊天页，跟着聊天内容同向滑入滑出。
+    if (slide.composer) {
+      S.composer.style.transition = transition;
+      S.composer.style.transform = `translate3d(${slide.composerBase + dx}px, 0, 0)`;
+    }
+    S.chatToBottom.style.transition = ms ? `translate ${ms}ms var(--ease)` : 'none';
+    S.chatToBottom.style.translate = `${dx}px 0`;
+  }
+  function resetSlideComposer() {
+    // 先按当前页签恢复显隐，再撤掉脱离布局与位移。
+    S.updateComposer();
+    S.composer.classList.remove('is-sliding');
+    S.composer.style.transition = 'none';
+    S.composer.style.transform = '';
+    void S.composer.offsetWidth;
+    S.composer.style.transition = '';
   }
   function chatSlideRelease() {
-    const { peek } = S.chatSlide;
+    const slide = S.chatSlide;
+    if (!slide) return;
+    slide.cancel?.();
+    const { peek } = slide;
     // 先锁住过渡再复位，主层不要从上一格滑回来。
     S.chatPane.style.transition = 'none';
     S.chatPane.style.transform = '';
@@ -174,14 +196,31 @@ export function registerChatView(S) {
     void S.chatPane.offsetWidth;
     S.chatPane.style.transition = '';
     S.chatPane.style.willChange = '';
+    if (slide.composer) {
+      resetSlideComposer();
+      // 滑入聊天页时发送框之前在布局外，恢复后列表变矮，重新贴底。
+      if (S.session.tab === 'chat' && slide.composerBase !== 0) S.paintChatWindow({ bottom: true });
+    }
+    S.chatToBottom.style.transition = 'none';
+    S.chatToBottom.style.translate = '';
+    void S.chatToBottom.offsetWidth;
+    S.chatToBottom.style.transition = '';
     S.chatSlide = null;
   }
   function chatSlideBegin(tab, direction) {
     if (S.chatSlide) return false;
     const width = S.chatList.clientWidth;
     if (!width) return false;
+    const sign = direction === 'left' ? 1 : -1;
+    const from = S.session.tab;
+    const composer = S.composerVisible('chat') && (from === 'chat' || tab === 'chat');
     const peek = document.createElement('div');
     peek.className = 'chat-peek';
+    // 目标是聊天页时发送框当前隐藏：先显示并脱离布局，当前页的列表高度不变。
+    if (composer && from !== 'chat') {
+      S.composer.classList.add('is-sliding');
+      S.composer.classList.remove('hidden');
+    }
     peek.style.height = `${S.chatList.clientHeight}px`;
     peek.style.top = `${S.chatList.scrollTop}px`;
     const inner = document.createElement('div');
@@ -190,49 +229,56 @@ export function registerChatView(S) {
     renderChatTab(inner, tab, { scroll: false });
     S.chatList.appendChild(peek);
     S.chatPane.style.willChange = 'transform';
-    S.chatSlide = { peek, inner, tab, width, sign: direction === 'left' ? 1 : -1 };
+    S.chatSlide = {
+      peek, tab, width, sign, progress: 0, cancel: null, settling: false,
+      composer,
+      composerBase: from === 'chat' ? 0 : sign * width,
+    };
     chatSlideApply(0, 0);
     S.chatNav?.slide(0, chatTabElement(S.session.tab), chatTabElement(tab), 0);
     return true;
   }
   function chatSlideMove(dx) {
-    if (!S.chatSlide) return;
+    if (!S.chatSlide || S.chatSlide.settling) return;
     const { width, tab } = S.chatSlide;
-    const clamped = Math.abs(dx) <= width ? dx : Math.sign(dx) * (width + (Math.abs(dx) - width) * 0.35);
+    // 到边界即停，拖过整屏不再跟手。
+    const clamped = Math.max(-width, Math.min(width, dx));
     S.chatSlide.peek.style.top = `${S.chatList.scrollTop}px`;
     chatSlideApply(clamped, 0);
     // 下划线与顶栏一致，跟着手势走；夹在 0–1 之间。
-    S.chatNav?.slide(Math.min(1, Math.abs(dx) / width), chatTabElement(S.session.tab), chatTabElement(tab), 0);
+    S.chatNav?.slide(Math.min(1, Math.abs(clamped) / width), chatTabElement(S.session.tab), chatTabElement(tab), 0);
   }
-  function chatSlideSettle(commit) {
-    if (!S.chatSlide) return;
-    const { sign, width, inner, tab } = S.chatSlide;
-    const ms = motionDelay(S.CHAT_SETTLE_MS);
+  function chatSlideSettle(commit, velocity = 0) {
+    const slide = S.chatSlide;
+    if (!slide || slide.settling) return;
+    slide.settling = true;
+    const { sign, width, tab } = slide;
+    const ms = motionDelay(swipeSettleMs(commit, slide.progress, velocity));
     chatSlideApply(commit ? -sign * width : 0, ms);
     S.chatNav?.slide(commit ? 1 : 0, chatTabElement(S.session.tab), chatTabElement(tab), ms);
     S.chatNav?.stop();
-    const done = () => {
-      if (!S.chatSlide) return;
+    const cancel = settleTransform(slide.peek, ms, () => {
+      slide.cancel = null;
+      if (S.chatSlide !== slide) return;
       if (!commit) {
         chatSlideRelease();
         syncChatTabUnderline();
         return;
       }
       // 先把目标页签的内容画进主层，再撤预览层：否则主层先复位，
-      // 会露出上一页一帧再换成新页。
+      // 会露出上一页一帧再换成新页。其余页签直接画进 chatPane，
+      // 事件闭包里的 target 才不会指向预览层的临时容器。
       applyChatTab(tab);
       if (tab === 'chat') {
         S.paintChatWindow({ bottom: true });
       } else {
-        // 内容已经在预览层里画好，直接搬进来，不重画也不会闪。
-        S.chatPane.replaceChildren(...inner.childNodes);
+        renderChatTab(S.chatPane, tab, { scroll: false });
       }
       S.chatList.scrollTop = tab === 'chat' ? S.chatList.scrollHeight : 0;
       S.updateChatToBottom();
       chatSlideRelease();
-    };
-    if (ms) setTimeout(done, ms);
-    else done();
+    });
+    if (S.chatSlide === slide) slide.cancel = cancel;
   }
   /// options.slide：点标签时走一次滑动；横滑手势自己开层。
   function applyChatTab(tab) {

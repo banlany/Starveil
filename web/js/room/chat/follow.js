@@ -3,7 +3,11 @@ import { PLATFORM_META, icon } from '../../ui/icons.js';
 import { followStatusOf, loadFollow } from '../../data/store/index.js';
 import { followSorter } from '../../cards/follow-sort.js';
 import { refreshFollowStatus } from '../../cards/follow-refresh.js';
+import { motionDelay } from '../../core/motion.js';
 import { avatarHtml, bindImageFallback, buttonHtml, escapeHtml, openModal, showToast } from '../../ui/components/index.js';
+
+// 请求很快返回时也让箭头转够一圈，点击有可感知的反馈。
+const SPIN_MIN_MS = 360;
 
 export function registerChatFollow(S) {
   // 关注列表的排序函数；观看统计跟着这一份缓存。
@@ -13,6 +17,7 @@ export function registerChatFollow(S) {
     if (S.session.followRefreshing || !loadFollow().length) return;
     S.session.followRefreshing = true;
     const button = target.querySelector('#chat-follow-refresh');
+    const startedAt = performance.now();
     button?.classList.add('is-loading');
     try {
       await refreshFollowStatus();
@@ -21,6 +26,8 @@ export function registerChatFollow(S) {
       return;
     } finally {
       S.session.followRefreshing = false;
+      const remain = motionDelay(SPIN_MIN_MS) - (performance.now() - startedAt);
+      if (remain > 0) await new Promise((resolve) => setTimeout(resolve, remain));
       button?.classList.remove('is-loading');
     }
     // 聊天区的列表跟着页签走；弹窗里的只在还开着时重画。

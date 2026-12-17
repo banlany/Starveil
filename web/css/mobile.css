@@ -35,12 +35,18 @@ html.is-mobile .resize-handle {
 /* 移动端不需要「无边框窗口」那套 margin/padding 补偿。 */
 html.is-mobile body {
   overflow: hidden;
-  overscroll-behavior: none;
   -webkit-tap-highlight-color: transparent;
   /* 触屏设备没有 hover，去掉悬停时的背景残留。 */
   text-size-adjust: 100%;
   /* 窗口已铺满整屏、不再为键盘让位，键盘高度由原生化成 --ime-bottom，整页上提一段。 */
   padding-bottom: var(--ime-bottom, 0px);
+}
+
+/* 横向手势交给 JS 跟手拖动，纵向滚动仍由原生接管。 */
+html.is-mobile .view,
+html.is-mobile .chat-list,
+html.is-mobile .chat-pane {
+  touch-action: pan-y;
 }
 
 /* 触屏没有「拖滚动条」的操作，滚动条只会碍事：任何方向都不显示。 */
@@ -219,13 +225,13 @@ html.is-mobile .btn.small {
   padding-right: 14px;
 }
 
-html.is-mobile .seg,
-html.is-mobile .seg.small {
-  height: 36px;
+/* 分段段高提到 36px，外框随内容撑开；筛选触发器按同一组变量取高，保持同族等高。 */
+html.is-mobile {
+  --seg-h: 36px;
+  --seg-small-h: 36px;
 }
 
 html.is-mobile .seg-item {
-  min-height: 36px;
   padding-left: 12px;
   padding-right: 12px;
 }
@@ -307,6 +313,19 @@ html.is-mobile .room-meta {
   html.is-mobile .fav-grid {
     grid-template-columns: repeat(auto-fill, minmax(clamp(136px, 24vw, 200px), 1fr));
     gap: 10px;
+  }
+
+  html.is-mobile .category-grid {
+    grid-template-columns: repeat(auto-fill, minmax(clamp(76px, 21vw, 112px), 1fr));
+    gap: 10px 8px;
+  }
+
+  html.is-mobile .category-icon {
+    font-size: calc(17px * var(--font-scale, 1));
+  }
+
+  html.is-mobile .category-name {
+    font-size: calc(12px * var(--font-scale, 1));
   }
 }
 
@@ -625,6 +644,7 @@ html.is-mobile .chat-resizer {
 
   html.is-mobile .category-grid {
     grid-template-columns: repeat(auto-fill, minmax(clamp(80px, 6.5vw, 110px), 1fr));
+    gap: 10px 8px;
   }
 }
 
@@ -647,6 +667,16 @@ html.is-pip .player-controls,
 html.is-pip .chat-expand,
 html.is-pip .stage-hint,
 html.is-pip .superchat-row {
+  display: none !important;
+}
+
+/* 小窗放不下弹窗、提示与浮层，小窗期间不显示。 */
+html.is-pip .modal-overlay,
+html.is-pip .menu-overlay,
+html.is-pip .font-picker-overlay,
+html.is-pip .filter-panel,
+html.is-pip .toast-root,
+html.is-pip .app-tip {
   display: none !important;
 }
 

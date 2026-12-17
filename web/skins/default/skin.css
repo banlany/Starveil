@@ -116,14 +116,6 @@ html[data-skin="default"] {
   --sc-msg-pad-x: 10px;
   --sc-border-w: 1px;
   --sc-shade: rgba(0, 0, 0, 0.42);
-  --sc-chat-fg: var(--on-sc-strong);
-  --sc-chat-strong-w: 17%;
-  --sc-chat-top-w: 0%;
-  --sc-chat-base-w: 83%;
-  --sc-chat-base: var(--room-panel);
-  --sc-chat-tag-mix-w: 55%;
-  --sc-chat-tag-base: #ffffff;
-  --sc-chat-who: rgba(255, 255, 255, 0.72);
 
   /* -------------------------------------------------- 开关
      --switch-travel 为滑块行程，由尺寸变量算出。 */
@@ -273,8 +265,7 @@ html[data-skin="default"] {
   /* 头像占位/图片底 */
   --img-placeholder: #222222;
 
-  /* -------------------------------------------------- 骨架屏 */
-  --shimmer: rgba(255, 255, 255, 0.055);
+  /* -------------------------------------------------- 滚动条 */
   --scrollbar-thumb: #34343d;
 
   /* -------------------------------------------------- 自绘标题栏
@@ -389,14 +380,6 @@ html[data-skin="default"][data-theme="light"] {
 
   /* SC：浅色下直接用平台给的浅档底色，不加遮罩，配深字 */
   --sc-shade: transparent;
-  --sc-chat-fg: var(--on-sc);
-  --sc-chat-strong-w: 0%;
-  --sc-chat-top-w: 100%;
-  --sc-chat-base-w: 0%;
-  --sc-chat-base: transparent;
-  --sc-chat-tag-mix-w: 78%;
-  --sc-chat-tag-base: #000000;
-  --sc-chat-who: color-mix(in srgb, var(--on-sc) 68%, transparent);
 
   --toast-bg: rgba(255, 255, 255, 0.98);
   --toast-fg: #1b1b21;
@@ -435,7 +418,6 @@ html[data-skin="default"][data-theme="light"] {
   --avatar-light: 42%;
   --img-placeholder: #dcdce5;
 
-  --shimmer: rgba(0, 0, 0, 0.04);
   --scrollbar-thumb: #c9c9d2;
 
   color-scheme: light;

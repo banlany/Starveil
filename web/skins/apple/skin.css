@@ -210,7 +210,7 @@ html[data-skin="apple"][data-theme="light"] {
   /* -------------------------------------------------- SC 卡片
      SC 底色是平台给的浅档，浅色下不需要遮罩，直接配深字。 */
   --on-sc: #1d1d1f;
-  --on-sc-strong: #000000;
+  --on-sc-strong: #ffffff;
   --on-sc-weak: rgba(0, 0, 0, 0.45);
   --on-sc-hover: rgba(0, 0, 0, 0.1);
   --on-sc-ring: rgba(255, 255, 255, 0.6);
@@ -222,14 +222,6 @@ html[data-skin="apple"][data-theme="light"] {
   --sc-msg-pad-x: 11px;
   --sc-border-w: 1px;
   --sc-shade: transparent;
-  --sc-chat-fg: var(--on-sc);
-  --sc-chat-strong-w: 0%;
-  --sc-chat-top-w: 100%;
-  --sc-chat-base-w: 0%;
-  --sc-chat-base: transparent;
-  --sc-chat-tag-mix-w: 78%;
-  --sc-chat-tag-base: #000000;
-  --sc-chat-who: color-mix(in srgb, var(--on-sc) 68%, transparent);
 
   /* -------------------------------------------------- 封面与头像 */
   --cover-bg-a: #e8e8ed;
@@ -247,8 +239,7 @@ html[data-skin="apple"][data-theme="light"] {
   --avatar-light: 52%;
   --img-placeholder: #e8e8ed;
 
-  /* -------------------------------------------------- 骨架屏 */
-  --shimmer: rgba(0, 0, 0, 0.045);
+  /* -------------------------------------------------- 滚动条 */
   --scrollbar-thumb: #c7c7cc;
 
   /* -------------------------------------------------- 自绘标题栏：与画布同色（引用变量） */

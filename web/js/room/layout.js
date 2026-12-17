@@ -164,7 +164,8 @@ export function registerLayout(S) {
     }
     openMenu(anchor, S.session.lines.map((line, index) => ({
       label: line.protocol === 'hls' ? `线路 ${index + 1} · HLS` : `线路 ${index + 1}`,
-      value: line.url.includes('127.0.0.1') ? '' : shortHost(line.url),
+      // HLS 地址是平台 CDN 节点，对用户没有区分意义，不再列在右侧。
+      value: line.protocol === 'hls' || line.url.includes('127.0.0.1') ? '' : shortHost(line.url),
       active: index === S.session.lineIndex,
       onClick: () => S.playLine(index),
     })), { align: 'end', placement });

@@ -4,7 +4,7 @@ import { icon, PLATFORM_META, platformIconHtml } from '../ui/icons.js';
 import { categorySlot, state } from '../data/store/index.js';
 import { loadCategoryFavorites, removeCategoryFavorite, setCategoryFavoritePics } from '../cards/favorites.js';
 import { confirmDialog, createEmptyState, escapeHtml, showToast } from '../ui/components/index.js';
-import { skeletonCategoryLines } from '../ui/skeleton.js';
+import { fitSkeletons, skeletonCategoryLines } from '../ui/skeleton.js';
 import { scrollBehavior } from '../core/motion.js';
 
 const COLLAPSED_COUNT = 15;
@@ -32,7 +32,9 @@ export function renderCategory(ctx) {
   async function load() {
     slot.loading = true;
     slot.error = '';
-    body.replaceChildren(skeletonCategoryLines());
+    const skeleton = skeletonCategoryLines();
+    body.replaceChildren(skeleton);
+    fitSkeletons(skeleton);
     const platform = slot.platform;
     try {
       const tree = await api.categories(platform);

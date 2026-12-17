@@ -144,7 +144,6 @@ export function registerScreen(S) {
           // 小窗里视频要接着放：系统暂停过一次的话这里补一次 play。
           S.video.play().catch(() => {});
           if (S.page.classList.contains('is-dual')) S.videoB.play().catch(() => {});
-          showToast('已进入小窗，返回键可退出', 'info', 3000);
         } else {
           showToast('当前系统不支持小窗播放（需要 Android 8.0 及以上）');
         }
@@ -177,7 +176,11 @@ export function registerScreen(S) {
     S.page.classList.toggle('is-pip', active);
     clearInterval(S.session.pipWatch);
     S.session.pipWatch = 0;
-    if (!active) return;
+    if (!active) {
+      // 退出小窗时控制条重新可见，按恢复后的宽度重排一次。
+      requestAnimationFrame(() => S.relayoutPlayer?.());
+      return;
+    }
     S.session.pipWatch = setInterval(async () => {
       if (S.session.destroyed) {
         clearInterval(S.session.pipWatch);

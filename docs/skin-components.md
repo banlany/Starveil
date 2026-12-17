@@ -101,7 +101,7 @@
 
 | 组件 | 选择器 | 变量 |
 | --- | --- | --- |
-| 聊天里的 SC 条 | `.chat-line.sc` | `--sc-msg-radius` `--sc-msg-pad-y` `--sc-msg-pad-x` `--sc-border-w` `--sc-shade` `--sc-chat-fg` `--sc-line`；底色 `--sc-bg`（运行时，平台档位色） |
+| 聊天里的 SC 条 | `.chat-line.sc` | `--sc-msg-radius` `--sc-msg-pad-y` `--sc-msg-pad-x` `--sc-border-w` `--sc-line` `--on-sc-strong` `--on-sc-shadow`；底色 `--sc-bg-strong`（运行时，平台档位色下方色） |
 | SC 大卡 | `.sc-card` | `--sc-radius` `--shadow-1` `--on-sc` `--on-sc-strong` `--on-sc-weak` `--on-sc-ring` `--on-sc-hover` `--on-sc-shadow` |
 | 正在显示 / 历史 | `.sc-view-nav .seg`（`.seg.small`） | `--seg-*`（紧凑档） |
 | 历史条目 | `.sc-history-item` | `--card-*` `--fg-subtle` |

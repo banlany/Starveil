@@ -3,13 +3,15 @@ import { api } from '../../data/api/index.js';
 import { state } from '../../data/store/index.js';
 import { PLATFORM_META } from '../../ui/icons.js';
 import { createEmptyState, createRoomGrid, escapeHtml } from '../../ui/components/index.js';
-import { skeletonGrid } from '../../ui/skeleton.js';
+import { fitSkeletons, skeletonGrid } from '../../ui/skeleton.js';
 import { paintSearchFailure, paintSearchHint } from './shared.js';
 
 /// 单平台直播间搜索：骨架先铺，结果落地再换成计数提示与网格。
 /// `view` 是页面入口给的共用上下文（结果容器、存活判定、进房与重试）。
 export async function runRoomSearch(view, { platform, keyword, seq }) {
-  view.body.replaceChildren(skeletonGrid(10));
+  const skeleton = skeletonGrid(10);
+  view.body.replaceChildren(skeleton);
+  fitSkeletons(skeleton);
   try {
     const results = await api.search(platform, keyword);
     if (!view.isAlive(seq)) return;

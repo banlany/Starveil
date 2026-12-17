@@ -55,6 +55,15 @@ class MainActivity : TauriActivity() {
     }
 
     /**
+     * 固定 WebView 文字缩放：系统字体大小会单独放大网页文字而不放大卡片与控件，
+     * 导致固定高度处溢出。界面字号由应用内的「界面字号」设置缩放全部文字。
+     */
+    override fun onWebViewCreate(webView: WebView) {
+        super.onWebViewCreate(webView)
+        webView.settings.textZoom = 100
+    }
+
+    /**
      * 把系统栏与键盘的高度写成 CSS 变量，前端据此留白。
      *
      * 窗口不再让出系统栏的位置，顶部留白由 `.main` 统一承担；键盘也不会再替窗口重排，

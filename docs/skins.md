@@ -438,7 +438,6 @@ html[data-skin="apple"][data-theme="light"] { /* 一套值 */ }
 | `--sc-radius` `--sc-msg-radius` | 大卡 / 聊天里 SC 条圆角 | `var(--radius-md)` / `var(--radius-sm)` | ✓ |
 | `--sc-msg-pad-y` `--sc-msg-pad-x` `--sc-border-w` | SC 条内距与边宽 | `8px` / `10px` / `1px` | ✓ |
 | `--sc-shade` | 压在平台档位色上的遮罩：深色压暗、浅色 `transparent` | `rgba(0,0,0,.42)` | ✓ |
-| `--sc-chat-fg` | 聊天区 SC 条文字色 | `var(--on-sc-strong)` / `var(--on-sc)` | ✓ |
 
 ### 7.11 封面、头像与固定白底
 
@@ -500,7 +499,7 @@ html[data-skin="apple"][data-theme="light"] { /* 一套值 */ }
 | `--media-*` ↔ `--media-accent` | 底色换了，画面高亮要换成能读的颜色；要跟随主题色就写 `var(--accent)` |
 | `--card-bg` ↔ `--card-border` ↔ `--card-radius` ↔ `--card-shadow` | 卡片四件套一起决定「卡片还是列表」 |
 | `--seg-small-*` ↔ `--seg-*` | 紧凑档三件套按同一比例收，两处并排才不跳高度 |
-| `--on-sc*` ↔ `--sc-shade` ↔ `--sc-chat-fg` | SC 底色是平台给的，文字与遮罩按明暗配套 |
+| `--on-sc*` ↔ `--sc-shade` | SC 底色是平台给的，文字与遮罩按明暗配套 |
 | `--bg` ↔ `--fg*` | 标题栏 meta、系统栏、canvas 弹幕字体都从这里取 |
 
 ---

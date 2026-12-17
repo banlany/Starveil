@@ -17,9 +17,13 @@ export function registerComposer(S) {
     if (config.sendEnabled && S.session.platform === 'bilibili') return 'platform';
     return config.localSend ? 'local' : 'off';
   }
+  /// 发送框只在指定页签（默认当前）且发送功能开启时显示。
+  function composerVisible(tab = S.session.tab) {
+    return composerMode() !== 'off' && tab === 'chat';
+  }
   function updateComposer() {
     const mode = composerMode();
-    const visible = mode !== 'off' && S.session.tab === 'chat';
+    const visible = composerVisible();
     S.composer.classList.toggle('hidden', !visible);
     // 平台发送与本地弹幕共用一条输入框，靠提示条与占位文案区分，避免误发到平台。
     const platform = mode === 'platform';
@@ -66,5 +70,5 @@ export function registerComposer(S) {
     }
   }
 
-  Object.assign(S, { setLocalSend, composerMode, updateComposer, submitDanmaku });
+  Object.assign(S, { setLocalSend, composerMode, composerVisible, updateComposer, submitDanmaku });
 }

@@ -2,7 +2,7 @@
 // 只追加卡片、不重建网格；屏蔽只影响展示，数据槽里保留原条目。
 import { filterBlocked } from './blocked.js';
 import { buttonHtml, createEmptyState, escapeHtml, createLoadMore, createRoomCard, createSpinner } from '../ui/components/index.js';
-import { dismissVeil, skeletonGrid, veil } from '../ui/skeleton.js';
+import { dismissVeil, fitSkeletons, skeletonGrid, veil } from '../ui/skeleton.js';
 
 /// slot 由调用方持有（缓存页各一份），含 items / page / loading / done / error。
 /// texts：{ loadingFirst, loadingMore, empty, blocked, done, more }；
@@ -37,6 +37,7 @@ export function createRoomFeed({
   function showSkeleton() {
     skeletonVeil = veil(skeleton());
     body.replaceChildren(skeletonVeil, tail);
+    fitSkeletons(skeletonVeil);
   }
 
   /// 正片已经挂好，骨架淡出后移除；淡出期间它仍盖着正片。

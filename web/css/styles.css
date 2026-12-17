@@ -29,6 +29,31 @@ body {
   overflow: hidden;
 }
 
+/* 触屏滑到边界不拉伸回弹，也不把滚动链传给外层，只列真正可滚的容器：
+   给 overflow: hidden 的卡片加会吞掉滚轮，滚不动外层列表。 */
+html,
+body,
+.view,
+.chat-list,
+.modal-body,
+.menu,
+.filter-panel,
+.log-view,
+.block-list,
+.font-picker-list,
+.settings-side,
+.settings-pane,
+.room-settings-modal,
+.perf-float .info-table,
+.tag-manager,
+.tag-picker-list,
+.sc-chips,
+.sc-sheet-body,
+.search-tabs,
+html.is-mobile .platform-tabs {
+  overscroll-behavior: none;
+}
+
 body {
   /* 标题栏 + 主体纵向排布；无边框窗口下标题栏自己占一行。 */
   display: flex;
@@ -379,11 +404,6 @@ img {
   overflow: hidden;
   pointer-events: none;
   will-change: transform;
-}
-
-/* 拖动中的当前页浮起来，和相邻页之间有一道浅影，层次才分得开。 */
-.view > .is-swiping {
-  box-shadow: 0 0 24px rgba(var(--shadow-rgb), var(--shadow-a1)); /* skin:allow 阴影色由皮肤变量组成 */
 }
 
 /* ------------------------------------------------------------ 通用控件 */
@@ -883,6 +903,7 @@ textarea.input {
 
 /* 带 is-loading 的按钮图标旋转。 */
 .is-loading .ico {
+  transform-origin: center;
   animation: spin calc(var(--dur-base) * 5) linear infinite;
 }
 
@@ -1198,21 +1219,6 @@ textarea.input {
   background: var(--surface);
 }
 
-.skeleton::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(90deg, transparent, var(--shimmer), transparent);
-  transform: translateX(-100%);
-  animation: shimmer calc(var(--dur-base) * 7) infinite;
-}
-
-@keyframes shimmer {
-  to {
-    transform: translateX(100%);
-  }
-}
-
 /* 骨架块比卡片底色高一档：卡片本身已用 --card-bg 打底，同色会看不见。 */
 .skeleton-card .skeleton {
   background: color-mix(in srgb, var(--fg) 8%, var(--card-bg));
@@ -1237,16 +1243,9 @@ textarea.input {
   height: 10px;
 }
 
-/* 关注卡片的 meta 行是 flex 容器，条块作为弹性项不产生行盒：
-   按行高给高度，整行与真实文字行同高。 */
-.skeleton-card .follow-meta .skeleton-bar {
-  height: 1.3em;
-}
-
-.skeleton-line {
-  height: 14px;
-  border-radius: var(--radius-2xs);
-  margin: 9px 12px 0;
+/* 书签骨架的「取消书签」按钮占位：显形但要融进骨架块。 */
+.fav-remove.skeleton {
+  border-color: transparent;
 }
 
 /* 骨架覆盖层：父容器 position: relative，骨架垫在正片上方淡出。 */
@@ -1264,31 +1263,28 @@ textarea.input {
   background: var(--bg);
 }
 
-/* 聊天区骨架：昵称条 + 内容条，与聊天行的字号同高。 */
+/* 聊天区骨架：每行沿用 .chat-line 的字号、行高与内边距，容器间距同 .chat-pane。 */
 .chat-skeleton {
   display: flex;
   flex-direction: column;
-  gap: 11px;
-  padding: 10px 12px;
+  gap: 2px;
 }
 
 .chat-skeleton-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: 12px;
+  pointer-events: none;
+}
+
+.chat-skeleton-name,
+.chat-skeleton-text {
+  display: inline-block;
+  height: 0.8em;
+  border-radius: var(--radius-2xs);
+  vertical-align: middle;
 }
 
 .chat-skeleton-name {
   width: 42px;
-  height: 10px;
-  flex: none;
-  border-radius: var(--radius-2xs);
-}
-
-.chat-skeleton-text {
-  height: 10px;
-  border-radius: var(--radius-2xs);
+  margin-right: 8px;
 }
 
 /* ------------------------------------------------------------ 空态/加载 */
@@ -1580,7 +1576,6 @@ textarea.input {
   /* 菜单限高并内部滚动，避免超出视口无法触达。 */
   max-height: calc(100vh - 16px);
   overflow-y: auto;
-  overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
   padding: 6px;
   border-radius: var(--radius);
@@ -1729,7 +1724,6 @@ textarea.input {
   min-height: 0;
   margin-top: 10px;
   overflow-y: auto;
-  overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
   gap: 2px;

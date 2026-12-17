@@ -6,8 +6,9 @@ import { state } from '../data/store/index.js';
 
 export function registerControls(S) {
   function applyControlDensity() {
-    for (const [cls] of S.CONTROL_FADE) S.page.classList.remove(cls);
+    // 小窗期间控制条隐藏（宽度为 0），保留原收起状态，退出小窗后重新量。
     if (!IS_MOBILE || !S.pcMid.clientWidth) return;
+    for (const [cls] of S.CONTROL_FADE) S.page.classList.remove(cls);
     // 每收一项重新量一次，放得下就停。
     for (const [cls] of S.CONTROL_FADE) {
       if (S.pcMid.scrollWidth <= S.pcMid.clientWidth + 1) break;
@@ -198,7 +199,7 @@ export function initControls(S) {
         return S.chatSlideBegin(tab, direction);
       },
       onMove: (dx) => S.chatSlideMove(dx),
-      onEnd: (_, commit) => S.chatSlideSettle(commit),
+      onEnd: (_, commit, velocity) => S.chatSlideSettle(commit, velocity),
       onCancel: () => S.chatSlideSettle(false),
     });
   }

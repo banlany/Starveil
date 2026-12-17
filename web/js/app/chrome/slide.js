@@ -103,7 +103,7 @@ export function initPageSlider({ onApplySlot, onProgress, onFinish } = {}) {
       return slider.begin(state.page, slot, direction, cachedPageOf(state.page, slot));
     },
     onMove: (dx) => slider.move(dx),
-    onEnd: (_, commit) => slider.settle(commit, (slot) => applySlot(slot)),
+    onEnd: (_, commit, velocity) => slider.settle(commit, (slot) => applySlot(slot), undefined, velocity),
     onCancel: () => slider.settle(false),
   });
 }
