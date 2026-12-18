@@ -740,17 +740,20 @@ fn merged_stats(existing: Stats, incoming: &Value, replace: bool, local_id: &str
     (merged, touched)
 }
 
+fn valid_stats(incoming: &Value) -> bool {
+    incoming
+        .as_object()
+        .and_then(|object| object.get("rooms"))
+        .is_some_and(Value::is_object)
+}
+
 /// 导入/同步观看统计：`replace` 为 true 时以空表为底，等于用包里的统计整份替换本机那份。
 pub(crate) fn merge_stats(
     incoming: &Value,
     replace: bool,
     local_id: &str,
 ) -> Result<u64, String> {
-    let valid = incoming
-        .as_object()
-        .and_then(|object| object.get("rooms"))
-        .is_some_and(Value::is_object);
-    if !valid {
+    if !valid_stats(incoming) {
         return Ok(0);
     }
     let _guard = store_lock();
@@ -758,6 +761,55 @@ pub(crate) fn merge_stats(
     let now = now_ms();
     save_unlocked(&mut merged, now)?;
     Ok(touched)
+}
+
+/// 把没有分设备格子的旧日桶归到指定设备：互同步传输前调用，避免对端把它们算到自己名下。
+pub(crate) fn bind_legacy_device(stats: &mut Stats, device_id: &str) {
+    if device_id.is_empty() {
+        return;
+    }
+    for room in stats.rooms.values_mut() {
+        for day in room.daily.values_mut() {
+            if day.dev.is_none() {
+                day.dev = Some(HashMap::from([(
+                    device_id.to_string(),
+                    DevCell {
+                        ms: day.ms,
+                        visits: day.visits,
+                    },
+                )]));
+            }
+        }
+    }
+}
+
+/// 局域网互同步：把对端统计并入本机，返回合并后的完整统计与本机主播数（供对端再并回去）。
+/// 对端统计里缺分设备格子的旧日桶按对端设备 `remote_device_id` 记。
+pub(crate) fn merge_incoming(
+    incoming: &Value,
+    remote_device_id: &str,
+) -> Result<(Stats, usize), String> {
+    if !valid_stats(incoming) {
+        return Err("观看统计缺少 rooms 对象".to_string());
+    }
+    let _guard = store_lock();
+    let (mut merged, _) = merged_stats(load_unlocked(), incoming, false, remote_device_id);
+    let now = now_ms();
+    save_unlocked(&mut merged, now)?;
+    let rooms = merged.rooms.len();
+    Ok((merged, rooms))
+}
+
+/// 把对端互同步返回的统计并回本机，返回合并后本机的主播总数。
+pub(crate) fn merge_back(incoming: &Value, local_id: &str) -> Result<usize, String> {
+    if !valid_stats(incoming) {
+        return Err("观看统计缺少 rooms 对象".to_string());
+    }
+    let _guard = store_lock();
+    let (mut merged, _) = merged_stats(load_unlocked(), incoming, false, local_id);
+    let now = now_ms();
+    save_unlocked(&mut merged, now)?;
+    Ok(merged.rooms.len())
 }
 
 #[cfg(test)]
@@ -1020,5 +1072,93 @@ mod tests {
         assert_eq!(first.minutes, 10);
         assert!((first.score - 4.0f64.ln_1p()).abs() < 1e-9);
         assert!(!map.contains_key("bilibili:2"));
+    }
+
+    #[test]
+    fn bind_legacy_device_fills_missing_cells_only() {
+        let mut stats = Stats::default();
+        stats.rooms.insert(
+            "bilibili:1".to_string(),
+            room(
+                "bilibili",
+                "1",
+                1,
+                &[
+                    ("2026-12-17", DayStats { ms: 5000, visits: 2, dev: None }),
+                    ("2026-12-18", day(9000, 3, &[("dev-local", 6000, 2), ("dev-other", 3000, 1)])),
+                ],
+            ),
+        );
+        bind_legacy_device(&mut stats, "dev-local");
+        let entry = stats.rooms.get("bilibili:1").unwrap();
+        let legacy = entry.daily.get("2026-12-17").unwrap().dev.as_ref().unwrap();
+        assert_eq!(legacy.len(), 1);
+        assert_eq!(legacy["dev-local"].ms, 5000);
+        assert_eq!(legacy["dev-local"].visits, 2);
+        let modern = entry.daily.get("2026-12-18").unwrap().dev.as_ref().unwrap();
+        assert_eq!(modern.len(), 2);
+        assert_eq!(modern["dev-other"].ms, 3000);
+        // 空设备 id 不改动旧数据。
+        let mut untouched = Stats::default();
+        untouched.rooms.insert(
+            "bilibili:1".to_string(),
+            room("bilibili", "1", 1, &[("2026-12-17", DayStats { ms: 5000, visits: 2, dev: None })]),
+        );
+        bind_legacy_device(&mut untouched, "");
+        assert!(untouched.rooms["bilibili:1"].daily["2026-12-17"].dev.is_none());
+    }
+
+    #[test]
+    fn mutual_merge_keeps_both_devices_on_both_sides() {
+        let day_a = json!({
+            "v": 2,
+            "rooms": {
+                "bilibili:1": {
+                    "platform": "bilibili", "room_id": "1", "user_name": "主播1", "cover": "",
+                    "total_ms": 60000, "visits": 2, "last_at": 100,
+                    "daily": { "2026-12-18": { "ms": 60000, "visits": 2, "dev": { "dev-a": { "ms": 60000, "visits": 2 } } } }
+                },
+                "bilibili:2": {
+                    "platform": "bilibili", "room_id": "2", "user_name": "主播2", "cover": "",
+                    "total_ms": 30000, "visits": 1, "last_at": 90,
+                    "daily": { "2026-12-18": { "ms": 30000, "visits": 1, "dev": { "dev-a": { "ms": 30000, "visits": 1 } } } }
+                }
+            }
+        });
+        let day_b = json!({
+            "v": 2,
+            "rooms": {
+                "bilibili:1": {
+                    "platform": "bilibili", "room_id": "1", "user_name": "主播1", "cover": "",
+                    "total_ms": 120000, "visits": 3, "last_at": 200,
+                    "daily": { "2026-12-18": { "ms": 120000, "visits": 3, "dev": { "dev-b": { "ms": 120000, "visits": 3 } } } }
+                },
+                "douyu:3": {
+                    "platform": "douyu", "room_id": "3", "user_name": "主播3", "cover": "",
+                    "total_ms": 50000, "visits": 1, "last_at": 80,
+                    "daily": { "2026-12-18": { "ms": 50000, "visits": 1, "dev": { "dev-b": { "ms": 50000, "visits": 1 } } } }
+                }
+            }
+        });
+        let existing_a: Stats = serde_json::from_value(day_a.clone()).unwrap();
+        let existing_b: Stats = serde_json::from_value(day_b.clone()).unwrap();
+        // 对端（B）先并入 A 的统计，再把合并结果发回 A 并回。
+        let (merged_b, _) = merged_stats(existing_b, &day_a, false, "dev-a");
+        let reply = serde_json::to_value(&merged_b).unwrap();
+        let (merged_a, _) = merged_stats(existing_a, &reply, false, "dev-a");
+        for merged in [&merged_b, &merged_a] {
+            assert_eq!(merged.rooms.len(), 3);
+            assert!(merged.rooms.contains_key("bilibili:2"));
+            assert!(merged.rooms.contains_key("douyu:3"));
+            let shared = merged.rooms.get("bilibili:1").unwrap();
+            let bucket = shared.daily.get("2026-12-18").unwrap();
+            let dev = bucket.dev.as_ref().unwrap();
+            assert_eq!(dev["dev-a"].ms, 60000);
+            assert_eq!(dev["dev-a"].visits, 2);
+            assert_eq!(dev["dev-b"].ms, 120000);
+            assert_eq!(dev["dev-b"].visits, 3);
+            assert_eq!(bucket.ms, 180000);
+            assert_eq!(bucket.visits, 5);
+        }
     }
 }

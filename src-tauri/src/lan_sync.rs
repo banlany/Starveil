@@ -1,5 +1,5 @@
-//! 局域网同步：UDP 23245 广播发现 + 本机 HTTP 23244 交换配置包。
-//! Rust 只搬运 JSON 文本，打包与合并由前端完成。
+//! 局域网同步：UDP 23245 广播发现 + 本机 HTTP 23244 交换配置包与观看统计。
+//! 配置包的打包与合并由前端完成；观看统计的合并由 stats 模块完成。
 
 use std::collections::hash_map::DefaultHasher;
 use std::collections::HashMap;
@@ -102,12 +102,22 @@ pub struct PushResult {
     pub bytes: usize,
 }
 
-/// 局域网同步页一次轮询的结果：状态、设备清单与尚未取走的收件箱。
+/// 观看统计互同步结果：合并后本机的主播数，以及对端的统计设备标识与名字。
+#[derive(Debug, Serialize)]
+pub struct StatsSyncResult {
+    pub rooms: usize,
+    pub peer_device_id: String,
+    pub peer_device_name: String,
+}
+
+/// 局域网同步页一次轮询的结果：状态、设备清单、尚未取走的收件箱与学到的设备名。
 #[derive(Debug, Serialize)]
 pub struct Snapshot {
     pub status: Status,
     pub peers: Vec<Peer>,
     pub inbox: Vec<InboxItem>,
+    /// 观看统计互同步时收到的对端设备名（设备 id → 名字），前端补进本机设备表。
+    pub devices: HashMap<String, String>,
 }
 
 struct Bundle {
@@ -122,12 +132,16 @@ struct Inner {
     /// 收到还没被前端取走的包。
     inbox: Vec<InboxItem>,
     peers: HashMap<String, Peer>,
+    /// 观看统计互同步时学到的对端设备名（设备 id → 名字）。
+    devices: HashMap<String, String>,
 }
 
 pub struct LanSync {
     device: DeviceInfo,
     /// 显示给对端的设备名：默认取 `device.name`，用户改名后以这里为准。
     name: Mutex<String>,
+    /// 本机观看统计用的设备 id（前端 localStorage 的 `dev-...`），统计互同步时随响应告诉对端。
+    stats_device: Mutex<String>,
     inner: Mutex<Inner>,
     running: AtomicBool,
     active: AtomicUsize,
@@ -179,6 +193,7 @@ impl LanSync {
                 protocol: SYNC_PROTOCOL,
                 token: new_token(),
             },
+            stats_device: Mutex::new(String::new()),
             inner: Mutex::new(Inner::default()),
             running: AtomicBool::new(false),
             active: AtomicUsize::new(0),
@@ -188,11 +203,25 @@ impl LanSync {
     }
 
     /// 当前对外展示的设备名字：用户改过就用改过的。
-    fn display_name(&self) -> String {
+    pub fn display_name(&self) -> String {
         match self.name.lock() {
             Ok(value) => value.clone(),
             Err(_) => self.device.name.clone(),
         }
+    }
+
+    /// 登记本机统计设备 id：统计互同步的响应里带给对端，方便对端标出设备名。
+    pub fn set_stats_device(&self, id: String) {
+        if let Ok(mut value) = self.stats_device.lock() {
+            *value = id.trim().to_string();
+        }
+    }
+
+    fn stats_device(&self) -> String {
+        self.stats_device
+            .lock()
+            .map(|value| value.clone())
+            .unwrap_or_default()
     }
 
     /// 对外展示的完整设备信息：名字换成用户设置的那份。
@@ -298,10 +327,12 @@ impl LanSync {
 
     /// 同步页轮询快照。
     pub fn snapshot(&self) -> Snapshot {
+        let devices = self.inner.lock().unwrap().devices.clone();
         Snapshot {
             status: self.status(),
             peers: self.peers(),
             inbox: self.peek_inbox(),
+            devices,
         }
     }
 
@@ -459,6 +490,71 @@ impl LanSync {
                     &json!({ "status": true, "bytes": size }).to_string(),
                     origin,
                 );
+            }
+            ("POST", "/sync/stats") => {
+                if !self.token_matches(request.token.as_deref()) {
+                    respond(&mut stream, 401, "Unauthorized", &unauthorized(), origin);
+                    return;
+                }
+                if !protocol_matches(request.protocol.as_deref()) {
+                    respond(&mut stream, 426, "Upgrade Required", &protocol_mismatch(), origin);
+                    return;
+                }
+                let value: Value = match serde_json::from_slice(&request.body) {
+                    Ok(value) => value,
+                    Err(_) => {
+                        respond(
+                            &mut stream,
+                            400,
+                            "Bad Request",
+                            r#"{"status":false,"message":"统计同步内容不是合法 JSON"}"#,
+                            origin,
+                        );
+                        return;
+                    }
+                };
+                let Some(stats) = value
+                    .get("stats")
+                    .filter(|stats| stats.get("rooms").is_some_and(Value::is_object))
+                else {
+                    respond(
+                        &mut stream,
+                        400,
+                        "Bad Request",
+                        r#"{"status":false,"message":"没有收到观看统计"}"#,
+                        origin,
+                    );
+                    return;
+                };
+                let remote_id = value["deviceId"].as_str().unwrap_or("").trim().to_string();
+                let remote_name = value["deviceName"].as_str().unwrap_or("").trim().to_string();
+                let local_stats_id = self.stats_device();
+                let (mut merged, rooms) = match crate::stats::merge_incoming(stats, &remote_id) {
+                    Ok(result) => result,
+                    Err(error) => {
+                        respond(
+                            &mut stream,
+                            500,
+                            "Internal Server Error",
+                            &json!({ "status": false, "message": error }).to_string(),
+                            origin,
+                        );
+                        return;
+                    }
+                };
+                if !remote_id.is_empty() && !remote_name.is_empty() && remote_id != local_stats_id {
+                    self.inner.lock().unwrap().devices.insert(remote_id, remote_name);
+                }
+                crate::stats::bind_legacy_device(&mut merged, &local_stats_id);
+                let body = json!({
+                    "status": true,
+                    "rooms": rooms,
+                    "stats": merged,
+                    "deviceId": local_stats_id,
+                    "deviceName": self.display_name(),
+                })
+                .to_string();
+                respond(&mut stream, 200, "OK", &body, origin);
             }
             _ => respond(
                 &mut stream,
@@ -870,6 +966,61 @@ pub fn push(address: &str, port: u16, token: &str, content: &str) -> Result<Push
     })
 }
 
+/// 把本机统计推给对端互相同步：对端合并后返回它合并后的统计与设备信息，
+/// 由调用方再把返回的统计并回本机。
+pub fn push_stats(address: &str, port: u16, token: &str, content: &str) -> Result<Value, String> {
+    let base = base_url(address, port);
+    if base.is_empty() {
+        return Err("地址不能为空".to_string());
+    }
+    if content.len() > MAX_BODY {
+        return Err(format!(
+            "统计同步内容 {} 超过上限 {}，已停止发送",
+            content.len(),
+            MAX_BODY
+        ));
+    }
+    let url = format!("{base}/sync/stats");
+    let client = build_client()?;
+    let response = client
+        .post(&url)
+        .header("Content-Type", "application/json; charset=utf-8")
+        .header("X-Starveil-Token", token)
+        .header("X-Starveil-Protocol", SYNC_PROTOCOL.to_string())
+        .body(content.to_string())
+        .send()
+        .map_err(|error| explain(error, &url))?;
+    let status = response.status().as_u16();
+    let text = response.text().map_err(|error| format!("读取响应失败：{error}"))?;
+    if status == 401 {
+        return Err("对方不认这个配对令牌：请重新搜索设备后再试".to_string());
+    }
+    if status == 404 {
+        return Err("对方版本不支持观看统计互同步，请把两台设备升级到同一版本".to_string());
+    }
+    if status == 413 {
+        return Err("对方拒收：统计文件超过 16MB".to_string());
+    }
+    if status == 426 {
+        return Err("两端的同步协议不一致，请把两台设备升级到同一版本".to_string());
+    }
+    if status == 403 {
+        return Err("对方拒绝了请求（403）：检查对端是否被代理或防火墙拦截".to_string());
+    }
+    if !(200..300).contains(&status) {
+        return Err(format!("对方拒绝了这次同步（{status}）：{text}"));
+    }
+    let value: Value =
+        serde_json::from_str(&text).map_err(|_| "对方返回的统计同步结果不是合法 JSON".to_string())?;
+    let valid = value
+        .get("stats")
+        .is_some_and(|stats| stats.get("rooms").is_some_and(Value::is_object));
+    if !valid {
+        return Err("对方返回的统计同步结果缺少观看统计".to_string());
+    }
+    Ok(value)
+}
+
 /// 手动填地址时先问一句「你是谁」，确认对方真的是 Starveil。
 pub fn probe(address: &str, port: u16) -> Result<Peer, String> {
     let base = base_url(address, port);
@@ -1144,5 +1295,35 @@ mod tests {
         let response =
             reqwest::blocking::get(format!("http://127.0.0.1:{port}/info?t=1")).expect("请求失败");
         assert_eq!(response.status().as_u16(), 200);
+    }
+
+    #[test]
+    fn stats_endpoint_checks_token_protocol_and_payload() {
+        let sync = new_sync();
+        let token = sync.device.token.clone();
+        for (token_header, protocol_header, body, expect) in [
+            (None, Some("1"), r#"{"stats":{"rooms":{}}}"#, 401),
+            (Some("wrong"), Some("1"), r#"{"stats":{"rooms":{}}}"#, 401),
+            (Some(token.as_str()), Some("2"), r#"{"stats":{"rooms":{}}}"#, 426),
+            (Some(token.as_str()), Some("1"), "not json", 400),
+            (Some(token.as_str()), Some("1"), r#"{"stats":{}}"#, 400),
+        ] {
+            let port = serve_once(&sync);
+            let mut request = reqwest::blocking::Client::new()
+                .post(format!("http://127.0.0.1:{port}/sync/stats"))
+                .body(body);
+            if let Some(token_header) = token_header {
+                request = request.header("X-Starveil-Token", token_header);
+            }
+            if let Some(protocol_header) = protocol_header {
+                request = request.header("X-Starveil-Protocol", protocol_header);
+            }
+            assert_eq!(
+                request.send().expect("请求失败").status().as_u16(),
+                expect
+            );
+        }
+        // 没有成功合并时不会登记设备名。
+        assert!(sync.snapshot().devices.is_empty());
     }
 }

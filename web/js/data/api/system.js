@@ -15,7 +15,7 @@ export const systemApi = {
   webdavDownload(url, username, password, allowInsecureTls = false) {
     return call('webdav_download', { url, username, password, allowInsecureTls });
   },
-  // 局域网同步：HTTP 23244 + UDP 23245 发现；Rust 只中转，打包与合并由 importer 负责。
+  // 局域网同步：HTTP 23244 + UDP 23245 发现；Rust 负责传输与观看统计合并，配置包打包与合并由 importer 负责。
   lanSyncStart() {
     return call('lan_sync_start');
   },
@@ -24,6 +24,10 @@ export const systemApi = {
   },
   lanSyncSetName(name) {
     return call('lan_sync_set_device_name', { name });
+  },
+  /// 登记本机观看统计的设备 id；统计互同步时随响应告诉对端。
+  lanSyncSetStatsDevice(deviceId) {
+    return call('lan_sync_set_stats_device', { deviceId });
   },
   /// 同步页一次轮询：服务状态、设备清单与尚未取走的收件箱。
   lanSyncSnapshot() {
@@ -35,6 +39,10 @@ export const systemApi = {
   },
   lanSyncPush(address, port, token, bundle, applyMode) {
     return call('lan_sync_push', { address, port, token, bundle, applyMode });
+  },
+  /// 与对端互相合并观看统计：本机统计推给对端，对端合并后返回结果，再由后端并回本机。
+  lanSyncStats(address, port, token, localDeviceId) {
+    return call('lan_sync_stats', { address, port, token, localDeviceId });
   },
   lanSyncProbe(address, port) {
     return call('lan_sync_probe', { address, port });

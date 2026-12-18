@@ -340,12 +340,14 @@ pub fn run() {
             stats_merge,
             lan_sync_start,
             lan_sync_set_device_name,
+            lan_sync_set_stats_device,
             lan_sync_stop,
             lan_sync_snapshot,
             lan_sync_publish,
             lan_sync_inbox,
             lan_sync_pull,
             lan_sync_push,
+            lan_sync_stats,
             lan_sync_probe
         ])
         .build(tauri::generate_context!())

@@ -18,7 +18,7 @@ export function paintSyncContent(content, repaint) {
   const card = document.createElement('div');
   card.className = 'tool-card';
   card.innerHTML = `
-    <p>决定「局域网同步」和「WebDAV 同步」打包时带哪些数据。本机备份是导出到自己磁盘上的文件，
+    <p>决定「局域网同步」推送配置与「WebDAV 同步」打包时带哪些数据。本机备份是导出到自己磁盘上的文件，
        始终包含全部内容，不受这里影响。</p>
     <div class="sync-form">
       <div class="sync-toggles"></div>
