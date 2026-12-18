@@ -97,10 +97,18 @@ export function paintLan(content) {
 
   /// 本机的同步协议版本，取自 lanSyncStatus；旧版本没有这个字段时按 1 处理。
   let localProtocol = 1;
-  /// 收到配置包时置位，避免 2 秒轮询在确认框上叠出第二个。
-  let busy = false;
+  /// 一轮轮询尚未结束时跳过下一轮，避免慢请求与确认框叠出两份。
+  let ticking = false;
   /// 手动填地址连上的设备：广播发现不到它，但要能对它推送。
   let manualPeers = [];
+  /// 列表内容的摘要：轮询结果没变就不重建节点，按钮焦点与悬停不闪。
+  let peersDigest = '';
+  let selfHtml = '';
+
+  const paintPeersNotice = (html) => {
+    peersDigest = '';
+    lanPeers.innerHTML = html;
+  };
 
   const renderPeers = (peers) => {
     // 手动填地址连上的设备不在广播列表里，单独补进来，否则连完看不到按钮。
@@ -111,9 +119,18 @@ export function paintLan(content) {
       }
     }
     if (!merged.length) {
-      lanPeers.innerHTML = `<div class="lan-empty">正在搜索同一局域网内的设备…</div>`;
+      if (peersDigest !== 'empty') {
+        peersDigest = 'empty';
+        lanPeers.innerHTML = `<div class="lan-empty">正在搜索同一局域网内的设备…</div>`;
+      }
       return;
     }
+    const digest = JSON.stringify([
+      localProtocol,
+      merged.map((peer) => [peer.address, peer.port, peer.name, peer.platform, peer.version, Number(peer.protocol) || 1]),
+    ]);
+    if (digest === peersDigest) return;
+    peersDigest = digest;
     lanPeers.innerHTML = '';
     for (const peer of merged) {
       const row = document.createElement('div');
@@ -172,31 +189,38 @@ export function paintLan(content) {
   // 本机地址要在「一个设备都没发现」时也显示——那正是对方需要手填地址的场景。
   const renderSelf = (status) => {
     if (!status?.running) {
+      selfHtml = '';
       lanSelf.innerHTML = '';
       return;
     }
     const addresses = status.addresses?.length
       ? status.addresses.map((ip) => `${ip}:${status.http_port}`).join(' 或 ')
       : '（没拿到局域网地址）';
-    lanSelf.innerHTML = `<div class="lan-self-line">${icon('wifi', 14)} 本机：${escapeHtml(
+    const html = `<div class="lan-self-line">${icon('wifi', 14)} 本机：${escapeHtml(
       status.device?.name || '未知设备'
     )} · ${escapeHtml(addresses)}</div>`;
+    if (html === selfHtml) return;
+    selfHtml = html;
+    lanSelf.innerHTML = html;
   };
 
   const tick = async () => {
-    if (!alive()) return;
+    if (!alive() || ticking) return;
+    ticking = true;
     try {
       const status = await api.lanSyncStatus();
       if (!alive()) return;
       if (!status) {
+        selfHtml = '';
         lanSelf.innerHTML = '';
-        lanPeers.innerHTML = `<div class="lan-empty">浏览器预览模式没有局域网服务，请在应用内使用。</div>`;
+        paintPeersNotice(`<div class="lan-empty">浏览器预览模式没有局域网服务，请在应用内使用。</div>`);
         return;
       }
       if (!status.running) {
-        lanPeers.innerHTML = `<div class="lan-empty">${
+        paintPeersNotice(`<div class="lan-empty">${
           status.error ? escapeHtml(status.error) : '同步服务未启动'
-        }</div>`;
+        }</div>`);
+        selfHtml = '';
         lanSelf.innerHTML = '';
         return;
       }
@@ -206,17 +230,14 @@ export function paintLan(content) {
       if (!alive()) return;
       renderSelf(status);
       renderPeers(peers);
-      if (busy) return;
       const inbox = (await api.lanSyncInbox()) || [];
       if (!alive() || !inbox.length) return;
-      busy = true;
       const item = inbox[inbox.length - 1];
-      // 先解包：解析失败要在这里就露出来，别卡在 busy=true 上让轮询再也不继续。
+      // 先解包：解析失败要在这里就露出来，别让这一轮停在异常上。
       let incoming;
       try {
         incoming = JSON.parse(item.payload);
       } catch {
-        busy = false;
         paintNote(lanState, '收到的配置包内容不是 JSON，已丢弃', 'error');
         return;
       }
@@ -234,7 +255,6 @@ export function paintLan(content) {
         okLabel: '应用',
         danger: true,
       });
-      busy = false;
       if (!alive() || !ok) {
         if (alive()) paintNote(lanState, '已忽略这次收到的配置');
         return;
@@ -244,13 +264,17 @@ export function paintLan(content) {
         if (!alive()) return;
         setSetting('sync.lastSyncAt', Date.now());
         paintNote(lanState, `已应用对端配置：${describeImport(summary)}，正在重新载入…`, 'success');
-        setTimeout(() => location.reload(), 900);
+        setTimeout(() => {
+          if (alive()) location.reload();
+        }, 900);
       } catch (error) {
         paintNote(lanState, `应用失败：${failureReason(error)}`, 'error');
       }
     } catch (error) {
       if (!alive()) return;
-      lanPeers.innerHTML = `<div class="lan-empty">${escapeHtml(failureReason(error))}</div>`;
+      paintPeersNotice(`<div class="lan-empty">${escapeHtml(failureReason(error))}</div>`);
+    } finally {
+      ticking = false;
     }
   };
 

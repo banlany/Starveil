@@ -81,13 +81,18 @@ export function loadStats() {
   return emptyStats();
 }
 
+/// 日键是本地时区的 YYYY-MM-DD，字典序与日期先后一致，比较日期不必逐条解析。
+const DAY_KEY = /^\d{4}-\d{2}-\d{2}$/;
+function dayBefore(day, cutoffDay) {
+  return !DAY_KEY.test(day) || day < cutoffDay;
+}
+
 /// 裁剪：先按天保留窗口，再按主播数上限淘汰最久没看的。
 function trimStats(stats) {
-  const cutoff = Date.now() - STATS_DAY_LIMIT * 86400000;
+  const cutoffDay = dayKey(Date.now() - STATS_DAY_LIMIT * 86400000);
   for (const entry of Object.values(stats.rooms)) {
     for (const day of Object.keys(entry.daily || {})) {
-      const timestamp = Date.parse(`${day}T00:00:00`);
-      if (Number.isNaN(timestamp) || timestamp < cutoff) delete entry.daily[day];
+      if (dayBefore(day, cutoffDay)) delete entry.daily[day];
     }
   }
   const keys = Object.keys(stats.rooms);
@@ -207,6 +212,7 @@ function statsRangeStart(range, now = Date.now()) {
 export function aggregateStats(range = 'all', now = Date.now(), deviceIds = []) {
   const stats = loadStats();
   const start = statsRangeStart(range, now);
+  const startDay = start ? dayKey(start) : '';
   const picked = new Set(Array.isArray(deviceIds) ? deviceIds : []);
   const activeDays = new Set();
   const rooms = [];
@@ -216,8 +222,7 @@ export function aggregateStats(range = 'all', now = Date.now(), deviceIds = []) 
     let ms = 0;
     let visits = 0;
     for (const [day, bucket] of Object.entries(entry.daily || {})) {
-      const timestamp = Date.parse(`${day}T00:00:00`);
-      if (Number.isNaN(timestamp) || timestamp < start) continue;
+      if (start && dayBefore(day, startDay)) continue;
       const { ms: dayMs, visits: dayVisits } = dayTotals(bucket, picked);
       if (!dayMs && !dayVisits) continue;
       ms += dayMs;
@@ -247,6 +252,7 @@ export function aggregateStats(range = 'all', now = Date.now(), deviceIds = []) 
 export function statsDevices(range = 'all', now = Date.now()) {
   const stats = loadStats();
   const start = statsRangeStart(range, now);
+  const startDay = start ? dayKey(start) : '';
   const found = new Map();
   const bump = (id, ms, visits) => {
     const cell = found.get(id) || { ms: 0, visits: 0 };
@@ -256,8 +262,7 @@ export function statsDevices(range = 'all', now = Date.now()) {
   };
   for (const entry of Object.values(stats.rooms)) {
     for (const [day, bucket] of Object.entries(entry.daily || {})) {
-      const timestamp = Date.parse(`${day}T00:00:00`);
-      if (Number.isNaN(timestamp) || timestamp < start) continue;
+      if (start && dayBefore(day, startDay)) continue;
       const dev = bucket?.dev;
       if (!dev || typeof dev !== 'object') {
         bump(localDeviceId(), Number(bucket?.ms) || 0, Number(bucket?.visits) || 0);
@@ -288,6 +293,7 @@ function followScore(visits, ms) {
 export function followActivity(days = 7, now = Date.now()) {
   const windowDays = Math.floor(Number(days) || 0);
   const cutoff = windowDays > 0 ? now - windowDays * 86400000 : 0;
+  const cutoffDay = cutoff ? dayKey(cutoff) : '';
   const picked = new Set([localDeviceId()]);
   const result = new Map();
   const stats = loadStats();
@@ -295,10 +301,8 @@ export function followActivity(days = 7, now = Date.now()) {
     let visits = 0;
     let ms = 0;
     for (const [day, bucket] of Object.entries(entry.daily || {})) {
-      const timestamp = Date.parse(`${day}T00:00:00`);
       // 按「日」存的数据：cutoff 当天整天计入，否则近 N 天会少一天。
-      if (Number.isNaN(timestamp)) continue;
-      if (cutoff && timestamp + 86400000 <= cutoff) continue;
+      if (cutoff && dayBefore(day, cutoffDay)) continue;
       const totals = dayTotals(bucket, picked);
       visits += totals.visits;
       ms += totals.ms;

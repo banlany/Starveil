@@ -265,15 +265,16 @@ export function initBoot(S) {
     document.removeEventListener('visibilitychange', S.onVisibilityChange);
     document.removeEventListener('visibilitychange', S.onVolumeHide);
     window.removeEventListener('pagehide', S.onVolumePageHide);
-    // 聊天标签色条的尺寸监听同样随房间撤掉。
-    window.removeEventListener('resize', S.onChatUnderlineResize);
-    window.removeEventListener('orientationchange', S.onChatUnderlineResize);
-    S.chatTabsObserver?.disconnect();
+    // 聊天页签色条的窗口监听与列表尺寸观察器随房间一并销毁。
+    S.chatNav?.destroy();
+    S.chatNav = null;
     S.chatResizeObserver.disconnect();
     if (S.chatResizeHandle) cancelAnimationFrame(S.chatResizeHandle);
-    clearTimeout(S.chatUnderlineTimer);
     clearTimeout(S.session.idleTimer);
+    clearTimeout(S.wakeClickTimer);
+    S.wakeClickGuard = false;
     clearTimeout(S.hudTimer);
+    S.stopDelayGate?.();
     S.stage.removeEventListener('touchstart', S.onGestureStart);
     S.stage.removeEventListener('touchmove', S.onGestureMove);
     S.stage.removeEventListener('touchend', S.onGestureEnd);

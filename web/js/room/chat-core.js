@@ -107,7 +107,6 @@ export function registerChatCore(S) {
       .sort((a, b) => (Number(a?.sc?.start_time) || 0) - (Number(b?.sc?.start_time) || 0));
     for (const item of pending) pushMessage({ ...item, historical: true });
   }
-  /// 表情 key 自带 `[` `]`，拼进正则前先转义。
   function chatEmojiImage(key, url, big = false) {
     const image = document.createElement('img');
     // 大表情按设置的行数绘制，高度由 CSS 变量 --big-emoji-lines 决定；小表情跟行高。

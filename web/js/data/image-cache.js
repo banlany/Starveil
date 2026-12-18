@@ -18,6 +18,7 @@ const pageOf = new WeakMap();
 
 let viewObserver = null;
 let keepObserver = null;
+let keepMargin = 0;
 
 const inView = (img) => img.isConnected && img.dataset.inView === '1';
 
@@ -177,16 +178,23 @@ function disconnectObservers() {
 
 function buildObservers() {
   disconnectObservers();
+  keepMargin = Math.round(window.innerHeight * KEEP_SCREENS);
   viewObserver = new IntersectionObserver(onViewChange, {
     rootMargin: `${AHEAD}px 0px ${AHEAD}px 0px`,
   });
-  const keepMargin = Math.round(window.innerHeight * KEEP_SCREENS);
   keepObserver = new IntersectionObserver(onKeepChange, {
     rootMargin: `${keepMargin}px 0px ${keepMargin}px 0px`,
   });
   for (const host of hostImages.keys()) {
     viewObserver.observe(host);
     keepObserver.observe(host);
+  }
+}
+
+/// 只在保留边距随窗口高度变化时重建，拉宽窗口不必重挂全部观察目标。
+function syncObservers() {
+  if (!viewObserver || !keepObserver || keepMargin !== Math.round(window.innerHeight * KEEP_SCREENS)) {
+    buildObservers();
   }
 }
 
@@ -223,14 +231,13 @@ function unregister(img) {
   }
 }
 
-let resizeQueued = false;
+let resizeTimer = 0;
 window.addEventListener('resize', () => {
-  if (resizeQueued) return;
-  resizeQueued = true;
-  requestAnimationFrame(() => {
-    resizeQueued = false;
-    buildObservers();
-  });
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => {
+    resizeTimer = 0;
+    syncObservers();
+  }, 120);
 });
 
 /// 登记新渲染的卡片：`data-src` 的图片进入视口才加载。

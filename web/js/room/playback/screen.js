@@ -89,9 +89,11 @@ export function registerScreen(S) {
     html.dataset.rotateTo = direction;
     html.classList.add('is-rotating');
     let done = false;
+    let lateTimer = 0;
     const reveal = () => {
       if (done) return;
       done = true;
+      clearTimeout(lateTimer);
       S.portraitQuery.removeEventListener('change', onFlip);
       html.classList.remove('is-rotating');
       delete html.dataset.rotateTo;
@@ -99,12 +101,17 @@ export function registerScreen(S) {
     // 新布局落位后再淡回，一帧之内 WebView 还在按旧尺寸排版。
     const onFlip = () => requestAnimationFrame(() => requestAnimationFrame(reveal));
     setTimeout(() => {
+      // 延迟期间已离开直播间：只收掉转场遮罩，不再切方向或调系统接口。
+      if (S.session.destroyed) {
+        reveal();
+        return;
+      }
       // 先挂监听再切方向：媒体查询可能在 apply 的同一帧就翻过去。
       S.portraitQuery.addEventListener('change', onFlip);
       apply();
       if (S.portraitQuery.matches !== before) onFlip();
       // 方向到头来没变（个别机型转屏被系统拦下）：别一直暗着。
-      setTimeout(reveal, 700);
+      lateTimer = setTimeout(reveal, 700);
     }, motionDelay(140));
   }
   function isStageControl(target) {
