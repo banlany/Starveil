@@ -1,6 +1,17 @@
 // 平台信息与窗口/屏幕方向。
 use crate::*;
 
+use serde::Serialize;
+
+/// 前端要知道自己跑在哪：桌面用自绘标题栏与可拖拽窗口，移动端没有这些概念。
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct PlatformInfo {
+    /// `windows` / `macos` / `linux` / `android` / `ios`
+    os: &'static str,
+    mobile: bool,
+}
+
 #[tauri::command]
 pub(crate) fn quit_app(app: AppHandle) {
     shutdown_all(&app);

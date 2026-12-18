@@ -101,7 +101,7 @@ export function bundleManifest() {
 
 /// 参与同步与导出的本机数据（中立格式，驼峰字段）。
 /// `history` / `accounts` 由同步内容开关决定，关闭时整段不写。
-export function buildBundle() {
+export async function buildBundle() {
   // 同步通道本身只属于本机：WebDAV 地址、账号、口令与内容开关留在本机，
   // 带过去会让对端拿自己的口令去连另一台设备填的服务器。
   const settings = clone(state.settings ?? {});
@@ -207,7 +207,7 @@ export function buildBundle() {
 
   // 关闭时整段不写，导入侧据此保持本机原样。
   if (includeHistory) {
-    bundle.stats = loadStats();
+    bundle.stats = await loadStats();
     bundle.history = loadHistory().map((item) => ({
       platform: item.platform,
       roomId: String(item.room_id ?? ''),

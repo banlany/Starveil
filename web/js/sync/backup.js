@@ -47,7 +47,7 @@ export function paintBackup(content) {
       history: state.history,
       // 备份与同步包都带上这两项，否则换机后统计面板为空。
       search: loadSearchHistory(),
-      stats: loadStats(),
+      stats: await loadStats(),
       // 本机备份始终是完整的一份：屏蔽名单不受「同步内容」开关影响。
       blocked: loadBlocked(),
       // 登录信息（Cookie）一并导出，换机后导入即可恢复登录态。

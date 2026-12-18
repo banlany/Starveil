@@ -95,7 +95,7 @@ export function paintLan(content) {
   lan.querySelector('.lan-mode').appendChild(modeGroup);
   modeHint.textContent = MODE_HINTS[pushMode];
 
-  /// 本机的同步协议版本，取自 lanSyncStatus；旧版本没有这个字段时按 1 处理。
+  /// 本机的同步协议版本，取自 lanSyncSnapshot；旧版本没有这个字段时按 1 处理。
   let localProtocol = 1;
   /// 一轮轮询尚未结束时跳过下一轮，避免慢请求与确认框叠出两份。
   let ticking = false;
@@ -155,7 +155,7 @@ export function paintLan(content) {
         </div>`;
       const peerLabel = peer.name || `${peer.address}:${peer.port}`;
       row.querySelector('[data-act="push"]').addEventListener('click', async () => {
-        const outgoing = buildBundle();
+        const outgoing = await buildBundle();
         const replace = pushMode === 'replace';
         const ok = await confirmDialog({
           title: replace ? '覆盖对方的数据' : '合并到对方',
@@ -174,7 +174,8 @@ export function paintLan(content) {
             peer.address,
             peer.port,
             peer.token,
-            JSON.stringify({ ...outgoing, applyMode: pushMode })
+            outgoing,
+            pushMode
           );
           setSetting('sync.lastSyncAt', Date.now());
           paintNote(lanState, `已推送，对端收到 ${formatBytes(size?.bytes)}`, 'success');
@@ -208,8 +209,9 @@ export function paintLan(content) {
     if (!alive() || ticking) return;
     ticking = true;
     try {
-      const status = await api.lanSyncStatus();
+      const snapshot = await api.lanSyncSnapshot();
       if (!alive()) return;
+      const status = snapshot?.status;
       if (!status) {
         selfHtml = '';
         lanSelf.innerHTML = '';
@@ -226,18 +228,17 @@ export function paintLan(content) {
       }
       // 设备清单与自身地址每 2 秒刷新；本机数据只在推送时打包，不再周期性交给后端。
       localProtocol = Number(status.device?.protocol) || 1;
-      const peers = (await api.lanSyncPeers()) || [];
-      if (!alive()) return;
       renderSelf(status);
-      renderPeers(peers);
-      const inbox = (await api.lanSyncInbox()) || [];
-      if (!alive() || !inbox.length) return;
+      renderPeers(snapshot.peers || []);
+      const inbox = snapshot.inbox || [];
+      if (!inbox.length) return;
       const item = inbox[inbox.length - 1];
       // 先解包：解析失败要在这里就露出来，别让这一轮停在异常上。
       let incoming;
       try {
         incoming = JSON.parse(item.payload);
       } catch {
+        await api.lanSyncInbox().catch(() => {});
         paintNote(lanState, '收到的配置包内容不是 JSON，已丢弃', 'error');
         return;
       }
@@ -255,8 +256,12 @@ export function paintLan(content) {
         okLabel: '应用',
         danger: true,
       });
-      if (!alive() || !ok) {
-        if (alive()) paintNote(lanState, '已忽略这次收到的配置');
+      // 确认框开着时离开页面或重画：不取走收件箱，下次进来再提示。
+      if (!alive()) return;
+      // 用户给出决定后才取走，离页或刷新不会把收到的配置丢掉。
+      await api.lanSyncInbox().catch(() => {});
+      if (!ok) {
+        paintNote(lanState, '已忽略这次收到的配置');
         return;
       }
       try {

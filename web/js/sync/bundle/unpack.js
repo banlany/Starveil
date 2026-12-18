@@ -60,7 +60,7 @@ function detectFormat(data) {
  *            search:number, stats:number, favorites:number, blocked:number,
  *            accounts:string[], skipped:Object<string,number>, truncated:number}}
  */
-export function importData(data, mode = 'merge') {
+export async function importData(data, mode = 'merge') {
   const format = detectFormat(data);
   if (!format) throw new Error('无法识别的文件格式');
   if (format === 'starveil-backup') {
@@ -104,7 +104,7 @@ function unionKeywords(local, incoming) {
   return lines.join('\n');
 }
 
-function importBundle(data, options = {}) {
+async function importBundle(data, options = {}) {
   const skipped = {};
   // 多条目数据的落地方式：合并取并集，覆盖用包里的整份替换本机那份。
   const replace = options.mode === 'replace';
@@ -304,7 +304,7 @@ function importBundle(data, options = {}) {
   }
   let statsCount = 0;
   if (data.stats && typeof data.stats === 'object') {
-    statsCount = mergeStats(data.stats, { replace });
+    statsCount = await mergeStats(data.stats, { replace });
   }
   // 设备表：只补缺的名字，同名以本机为准。
   if (data.devices) mergeDeviceNames(data.devices);

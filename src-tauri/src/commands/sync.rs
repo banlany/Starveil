@@ -78,14 +78,11 @@ pub(crate) fn lan_sync_set_device_name(state: State<'_, AppState>, name: String)
     state.lan.set_name(name)
 }
 
+/// 局域网同步页的一次轮询：状态、设备清单与待处理收件箱一次取回。
+/// 收件箱只读不取，前端确认仍在页面后再调 `lan_sync_inbox` 取走。
 #[tauri::command]
-pub(crate) fn lan_sync_status(state: State<'_, AppState>) -> lan_sync::Status {
-    state.lan.status()
-}
-
-#[tauri::command]
-pub(crate) fn lan_sync_peers(state: State<'_, AppState>) -> Vec<lan_sync::Peer> {
-    state.lan.peers()
+pub(crate) fn lan_sync_snapshot(state: State<'_, AppState>) -> lan_sync::Snapshot {
+    state.lan.snapshot()
 }
 
 /// 把前端打好的同步包交给后端缓存，别的设备来拉时拿到的就是它。
@@ -110,20 +107,36 @@ pub(crate) async fn lan_sync_pull(address: String, port: u16, token: String) -> 
     traced(&tag, result.and_then(std::convert::identity))
 }
 
+/// 推送同步包：前端传解析好的对象与推送形式，由后端补上 `applyMode` 后序列化发送。
 #[tauri::command]
 pub(crate) async fn lan_sync_push(
     address: String,
     port: u16,
     token: String,
-    content: String,
+    bundle: Value,
+    apply_mode: Option<String>,
 ) -> Result<lan_sync::PushResult, String> {
     let tag = format!("lan_sync_push {address}:{port}");
+    let content = attach_push_mode(bundle, apply_mode.as_deref())?;
     let result = tauri::async_runtime::spawn_blocking(move || {
         lan_sync::push(&address, port, &token, &content)
     })
     .await
     .map_err(|error| format!("同步任务异常：{error}"));
     traced(&tag, result.and_then(std::convert::identity))
+}
+
+fn attach_push_mode(mut bundle: Value, apply_mode: Option<&str>) -> Result<String, String> {
+    let Some(object) = bundle.as_object_mut() else {
+        return Err("同步包必须是 JSON 对象".to_string());
+    };
+    let mode = if apply_mode == Some("replace") {
+        "replace"
+    } else {
+        "merge"
+    };
+    object.insert("applyMode".to_string(), Value::String(mode.to_string()));
+    serde_json::to_string(&bundle).map_err(|error| format!("同步包序列化失败：{error}"))
 }
 
 #[tauri::command]
@@ -133,4 +146,39 @@ pub(crate) async fn lan_sync_probe(address: String, port: u16) -> Result<lan_syn
         .await
         .map_err(|error| format!("同步任务异常：{error}"));
     traced(&tag, result.and_then(std::convert::identity))
+}
+
+/// 设备名：显示给对端的那一串。Windows 用计算机名（家里有两台就靠它区分），
+/// 安卓用机型（`Build.MODEL`，走 MainActivity 的静态桥接）。
+pub(crate) fn lan_device_name() -> String {
+    #[cfg(target_os = "android")]
+    {
+        if let Some(name) = call_activity_static_string("deviceName") {
+            let name = name.trim().to_string();
+            if !name.is_empty() {
+                return name;
+            }
+        }
+        "Android 设备".to_string()
+    }
+    #[cfg(windows)]
+    {
+        if let Ok(name) = std::env::var("COMPUTERNAME") {
+            let name = name.trim().to_string();
+            if !name.is_empty() {
+                return name;
+            }
+        }
+        if let Ok(name) = std::env::var("USERNAME") {
+            let name = name.trim().to_string();
+            if !name.is_empty() {
+                return name;
+            }
+        }
+        "Windows 电脑".to_string()
+    }
+    #[cfg(not(any(windows, target_os = "android")))]
+    {
+        std::env::var("HOSTNAME").unwrap_or_else(|_| "Starveil".to_string())
+    }
 }

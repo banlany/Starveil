@@ -97,7 +97,7 @@ export function paintWebdav(content) {
     const cfg = readForm();
     paintNote(davState, '正在上传…', 'pending');
     try {
-      const bundle = buildBundle();
+      const bundle = await buildBundle();
       await withBusy(event.currentTarget, '上传中…', () =>
         api.webdavUpload(target(), cfg.username, cfg.password, JSON.stringify(bundle, null, 2), cfg.insecureTls)
       );

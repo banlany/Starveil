@@ -25,18 +25,16 @@ export const systemApi = {
   lanSyncSetName(name) {
     return call('lan_sync_set_device_name', { name });
   },
-  lanSyncStatus() {
-    return call('lan_sync_status');
-  },
-  lanSyncPeers() {
-    return call('lan_sync_peers');
+  /// 同步页一次轮询：服务状态、设备清单与尚未取走的收件箱。
+  lanSyncSnapshot() {
+    return call('lan_sync_snapshot');
   },
   /// 取走尚未处理的对端配置包（取走即清空，避免重复弹窗）。
   lanSyncInbox() {
     return call('lan_sync_inbox');
   },
-  lanSyncPush(address, port, token, content) {
-    return call('lan_sync_push', { address, port, token, content });
+  lanSyncPush(address, port, token, bundle, applyMode) {
+    return call('lan_sync_push', { address, port, token, bundle, applyMode });
   },
   lanSyncProbe(address, port) {
     return call('lan_sync_probe', { address, port });

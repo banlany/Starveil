@@ -18,13 +18,12 @@ export function createFollowList({
   onGoHome,
   avatarSize = 44,
 }) {
-  /// 排序规则与聊天区关注列表共用。
-  const sortFollows = followSorter();
-
   // 分页：首屏只画「关注每页数量」那么多，滚到底或点按钮再续。
   let shownCount = 0;
+  // 重画或输入连续触发时只采纳最后一次排序结果。
+  let renderSerial = 0;
 
-  function filtered() {
+  function filtered(sortFollows) {
     const keyword = String(state.followFilter.keyword || '').trim().toLowerCase();
     return sortFollows(getFollows().filter((item) => {
       const pickedTags = state.followFilter.tags;
@@ -46,8 +45,11 @@ export function createFollowList({
     return Math.max(20, Number(state.settings.follow?.pageSize) || 200);
   }
 
-  function renderCards(reset = true) {
-    const list = filtered();
+  async function renderCards(reset = true) {
+    const serial = ++renderSerial;
+    const sortFollows = await followSorter();
+    if (serial !== renderSerial) return;
+    const list = filtered(sortFollows);
     if (reset || !shownCount) shownCount = pageSize();
     onCount(list);
     // 骨架还盖着时，正片垫在它下面，等这一帧画完再淡出骨架。
@@ -128,8 +130,9 @@ export function createFollowList({
     dropSkeleton();
   }
 
-  function showMore() {
-    const total = filtered().length;
+  async function showMore() {
+    const sortFollows = await followSorter();
+    const total = filtered(sortFollows).length;
     if (shownCount >= total) return;
     shownCount += pageSize();
     renderCards(false);

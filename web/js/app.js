@@ -29,7 +29,7 @@ async function autoPullSync() {
     const bundle = JSON.parse(payload.content);
     const remoteAt = Date.parse(bundle.exportedAt || '') || 0;
     if (!remoteAt || remoteAt <= (Number(state.settings.sync.lastSyncAt) || 0)) return;
-    const summary = importData(bundle);
+    const summary = await importData(bundle);
     // 包内含登录信息时把 Cookie 注回后端。
     for (const platform of summary.accounts || []) {
       const login = loadLogin(platform);

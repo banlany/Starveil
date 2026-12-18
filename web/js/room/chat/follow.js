@@ -10,8 +10,8 @@ import { avatarHtml, bindImageFallback, buttonHtml, escapeHtml, openModal, showT
 const SPIN_MIN_MS = 360;
 
 export function registerChatFollow(S) {
-  // 关注列表的排序函数；观看统计跟着这一份缓存。
-  const sortFollows = followSorter();
+  // 同一列表容器连续重画时只采纳最后一次排序结果。
+  const followSerials = new WeakMap();
   /// 刷新关注直播状态。target 是列表容器；弹窗里的列表用它自己的重画函数。
   async function refreshRoomFollowStatus(target = S.chatPane, repaint) {
     if (S.session.followRefreshing || !loadFollow().length) return;
@@ -40,7 +40,11 @@ export function registerChatFollow(S) {
   }
   /// 关注列表：只列确认在直播的关注，排序与关注页一致。
   /// options.onPick 用于弹窗里点卡片：先关弹窗再进房间。
-  function renderChatFollow(target = S.chatPane, options = {}) {
+  async function renderChatFollow(target = S.chatPane, options = {}) {
+    const serial = (followSerials.get(target) || 0) + 1;
+    followSerials.set(target, serial);
+    const sortFollows = await followSorter();
+    if (serial !== followSerials.get(target)) return;
     const paint = () => {
       target.replaceChildren();
       const all = loadFollow();

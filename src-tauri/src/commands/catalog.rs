@@ -1,6 +1,26 @@
 // 目录、搜索与输入解析。
 use crate::*;
 
+use serde::Serialize;
+
+#[derive(Serialize)]
+pub(crate) struct ResolvedInput {
+    platform: String,
+    room_id: String,
+    is_short_link: bool,
+    raw: String,
+}
+
+#[derive(Serialize, Clone)]
+pub(crate) struct AnchorItem {
+    platform: String,
+    room_id: String,
+    user_name: String,
+    avatar: String,
+    live: bool,
+    uid: String,
+}
+
 #[tauri::command]
 pub(crate) async fn search_anchors(
     state: State<'_, AppState>,

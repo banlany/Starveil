@@ -1,6 +1,9 @@
 // 直播间与取流。
 use crate::*;
 
+use live_core::douyu::{device_id as douyu_device_id, play_cookie as douyu_play_cookie};
+use serde::Serialize;
+
 #[tauri::command]
 pub(crate) async fn open_room(
     state: State<'_, AppState>,
@@ -174,4 +177,397 @@ pub(crate) async fn play(
 ) -> Result<PlayPayload, String> {
     let tag = format!("play {key} #{index}");
     traced(&tag, play_task(state, key, index, audio_only, force_https).await)
+}
+
+#[derive(Serialize)]
+pub(crate) struct RoomPayload {
+    key: String,
+    detail: LiveRoomDetail,
+    qualities: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    douyu_script: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    douyu_did: Option<String>,
+}
+
+#[derive(Serialize)]
+pub(crate) struct PlayPayload {
+    urls: Vec<String>,
+    /// HLS（m3u8）线路，交给前端的 hls.js；为空表示没有 HLS 出口。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    hls_urls: Vec<String>,
+    headers: Vec<(String, String)>,
+    /// 直链剩余有效期秒数（读地址里的 `expire`），读不到为 None。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    expires_in: Option<u64>,
+}
+
+fn douyu_referer(room_id: &str) -> String {
+    format!("https://www.douyu.com/{room_id}")
+}
+
+fn douyu_script(room_id: &str, did: &str, login: &str) -> Result<String, String> {
+    let http = HttpSession::new();
+    let cookie = douyu_play_cookie(did, login);
+    let referer = douyu_referer(room_id);
+    let value = http
+        .get_json(
+            "https://www.douyu.com/swf_api/homeH5Enc",
+            &[("rids", room_id)],
+            &[
+                ("user-agent", DESKTOP_UA),
+                ("referer", referer.as_str()),
+                ("cookie", cookie.as_str()),
+            ],
+        )
+        .map_err(fail)?;
+    let key = format!("room{room_id}");
+    let script = value
+        .get("data")
+        .and_then(|data| data.get(key.as_str()))
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_string();
+    if script.is_empty() {
+        return Err("斗鱼没有下发取流签名脚本".to_string());
+    }
+    Ok(script)
+}
+
+fn douyu_post(room_id: &str, did: &str, login: &str, body: &str) -> Result<Value, String> {
+    let http = HttpSession::new();
+    let cookie = douyu_play_cookie(did, login);
+    let referer = douyu_referer(room_id);
+    http.post_form_raw(
+        &format!("https://www.douyu.com/lapi/live/getH5Play/{room_id}"),
+        body,
+        &[
+            ("user-agent", DESKTOP_UA),
+            ("referer", referer.as_str()),
+            ("cookie", cookie.as_str()),
+        ],
+    )
+    .map_err(fail)
+}
+
+fn check_douyu(value: &Value) -> Result<(), String> {
+    let error = value.get("error").and_then(Value::as_i64).unwrap_or(0);
+    if error != 0 {
+        let message = value
+            .get("msg")
+            .and_then(Value::as_str)
+            .unwrap_or("未知错误");
+        return Err(format!("斗鱼接口返回错误 {error}：{message}"));
+    }
+    Ok(())
+}
+
+fn unescape_html(value: &str) -> String {
+    value
+        .replace("&amp;", "&")
+        .replace("&quot;", "\"")
+        .replace("&#39;", "'")
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+}
+
+/// 把 http 直链换成 https。签名参数不区分协议，部分 CDN 只给 http。
+fn force_https_url(url: String) -> String {
+    match url.strip_prefix("http://") {
+        Some(rest) => format!("https://{rest}"),
+        None => url,
+    }
+}
+
+/// 从直链的 `expire` 参数读有效期（秒）；`expire=0` 或缺失返回 None。
+fn url_expire_secs(url: &str) -> Option<u64> {
+    let query = url.split_once('?')?.1;
+    let mut shortest: Option<u64> = None;
+    for pair in query.split('&') {
+        let Some((key, value)) = pair.split_once('=') else {
+            continue;
+        };
+        if key != "expire" {
+            continue;
+        }
+        let Ok(secs) = value.parse::<u64>() else { continue };
+        if secs == 0 {
+            continue;
+        }
+        shortest = Some(shortest.map_or(secs, |current| current.min(secs)));
+    }
+    shortest
+}
+
+async fn open_room_task(
+    state: State<'_, AppState>,
+    platform: String,
+    room_id: String,
+) -> Result<RoomPayload, String> {
+    let platform = parse_platform(&platform)?;
+    let core = state.core(platform);
+    let login_cookie = state.cookie(platform.id());
+    let requested = room_id.clone();
+
+    let (detail, qualities, script, did) = tauri::async_runtime::spawn_blocking(move || {
+        let detail = core.detail(platform, &requested).map_err(fail)?;
+        if platform == Platform::Douyu {
+            // 设备号要跟着登录 Cookie 走，否则签名身份和 Cookie 身份对不上（见 `douyu_device_id`）。
+            let did = douyu_device_id(&login_cookie);
+            // 未开播时取流脚本可能也拿不到，但房间详情/关注仍应可用。
+            let script = if detail.live {
+                douyu_script(&detail.room_id, &did, &login_cookie).ok()
+            } else {
+                None
+            };
+            Ok::<_, String>((detail, Vec::new(), script, Some(did)))
+        } else {
+            let qualities = match core.qualities(&detail) {
+                Ok(qualities) => qualities,
+                Err(_) if !detail.live => Vec::new(),
+                Err(error) => return Err(fail(error)),
+            };
+            Ok::<_, String>((detail, qualities, None, None))
+        }
+    })
+    .await
+    .map_err(|error| format!("任务执行失败：{error}"))??;
+
+    let key = format!("{}:{}", detail.platform.id(), detail.room_id);
+    let names = qualities.iter().map(|quality| quality.name.clone()).collect();
+    let payload = RoomPayload {
+        key: key.clone(),
+        detail: detail.clone(),
+        qualities: names,
+        douyu_script: script,
+        douyu_did: did.clone(),
+    };
+    if let Ok(mut sessions) = state.sessions.lock() {
+        // 斗鱼这里 qualities 还是空的，等前端算完签名再回填。同一房间重进
+        // （前端每 5 分钟刷一次详情）不能把上一份清掉，否则续签会报「清晰度不存在」。
+        let qualities = if qualities.is_empty() {
+            sessions
+                .get(&key)
+                .map(|session| session.qualities.clone())
+                .unwrap_or_default()
+        } else {
+            qualities
+        };
+        sessions.insert(
+            key,
+            Session {
+                detail,
+                qualities,
+                douyu_did: did,
+            },
+        );
+    }
+    Ok(payload)
+}
+
+/// 关注列表的批量状态查询：前端发一次请求，后端按线程数并发拉，省掉每个主播一次 IPC。
+#[derive(serde::Deserialize)]
+pub(crate) struct ProbeTarget {
+    platform: String,
+    room_id: String,
+}
+
+async fn douyu_play_task(
+    state: State<'_, AppState>,
+    key: String,
+    index: usize,
+    signed_args: String,
+    audio_only: Option<bool>,
+    force_https: Option<bool>,
+) -> Result<PlayPayload, String> {
+    let (detail, quality, did) = {
+        let sessions = state
+            .sessions
+            .lock()
+            .map_err(|_| "会话锁失效".to_string())?;
+        let session = sessions
+            .get(&key)
+            .ok_or_else(|| "房间会话已失效，请重新进房".to_string())?;
+        let quality = session
+            .qualities
+            .get(index)
+            .ok_or_else(|| "清晰度不存在，请重新进房".to_string())?
+            .clone();
+        (
+            session.detail.clone(),
+            quality,
+            session
+                .douyu_did
+                .clone()
+                .ok_or_else(|| "斗鱼会话缺少设备号".to_string())?,
+        )
+    };
+    let quality_name = quality.name.clone();
+    let QualityData::Douyu { rate, cdns } = quality.data else {
+        return Err("清晰度句柄与平台不匹配".to_string());
+    };
+    let login_cookie = state.cookie("douyu");
+    let room_id = detail.room_id.clone();
+    let urls = tauri::async_runtime::spawn_blocking(move || {
+        let mut urls = Vec::new();
+        let mut last_error = String::new();
+        for cdn in cdns {
+            let body = format!("{signed_args}&cdn={cdn}&rate={rate}");
+            match douyu_post(&room_id, &did, &login_cookie, &body) {
+                Ok(value) => {
+                    if let Err(error) = check_douyu(&value) {
+                        last_error = error;
+                        continue;
+                    }
+                    let Some(data) = value.get("data") else {
+                        last_error = "斗鱼返回了无效的播放地址".to_string();
+                        continue;
+                    };
+                    let Some(rtmp_url) = data.get("rtmp_url").and_then(Value::as_str) else {
+                        last_error = "斗鱼播放地址缺少 rtmp_url".to_string();
+                        continue;
+                    };
+                    let Some(rtmp_live) = data.get("rtmp_live").and_then(Value::as_str) else {
+                        last_error = "斗鱼播放地址缺少 rtmp_live".to_string();
+                        continue;
+                    };
+                    let live_path = unescape_html(rtmp_live);
+                    // 少数 CDN 直接把完整地址放进 rtmp_live，再拼一次前缀会拼出打不开的 URL。
+                    let url = if live_path.starts_with("http://") || live_path.starts_with("https://") {
+                        live_path.clone()
+                    } else {
+                        format!("{}/{}", rtmp_url.trim_end_matches('/'), live_path.trim_start_matches('/'))
+                    };
+                    // 档位与登录态决定 CDN 给哪一路流，降级时先看这行。
+                    logging::info(
+                        "douyu",
+                        format!(
+                            "取流 {} rate={} cdn={} 清晰度={} 登录={} 直链={}",
+                            room_id,
+                            rate,
+                            if cdn.is_empty() { "默认" } else { cdn.as_str() },
+                            quality_name,
+                            if login_cookie.trim().is_empty() { "否" } else { "是" },
+                            url.split('?').next().unwrap_or("").rsplit('/').next().unwrap_or(""),
+                        ),
+                    );
+                    // 过期时间在签名内，改动查询串即失效，只能重新签一份地址。
+                    urls.push(url);
+                }
+                Err(error) => last_error = error,
+            }
+        }
+        if urls.is_empty() {
+            return Err(if last_error.is_empty() {
+                "斗鱼没有可用的播放地址".to_string()
+            } else {
+                last_error
+            });
+        }
+        Ok::<_, String>(urls)
+    })
+    .await
+    .map_err(|error| format!("任务执行失败：{error}"))??;
+
+    let referer = format!("https://www.douyu.com/{}", detail.room_id);
+    let expires_in = urls.iter().filter_map(|url| url_expire_secs(url)).min();
+    let urls = if force_https.unwrap_or(false) {
+        urls.into_iter().map(force_https_url).collect()
+    } else {
+        urls
+    };
+    Ok(PlayPayload {
+        urls: proxy_play_urls(
+            &state,
+            &key,
+            index,
+            urls,
+            referer,
+            audio_only.unwrap_or(false),
+        ),
+        hls_urls: Vec::new(),
+        headers: Vec::new(),
+        expires_in,
+    })
+}
+
+async fn play_task(
+    state: State<'_, AppState>,
+    key: String,
+    index: usize,
+    audio_only: Option<bool>,
+    force_https: Option<bool>,
+) -> Result<PlayPayload, String> {
+    let (detail, quality) = {
+        let sessions = state
+            .sessions
+            .lock()
+            .map_err(|_| "会话锁失效".to_string())?;
+        let session = sessions
+            .get(&key)
+            .ok_or_else(|| "房间会话已失效，请重新进房".to_string())?;
+        let quality = session
+            .qualities
+            .get(index)
+            .ok_or_else(|| "清晰度不存在".to_string())?
+            .clone();
+        (session.detail.clone(), quality)
+    };
+
+    let platform = detail.platform;
+    let room_id = detail.room_id.clone();
+    let core = state.core(platform);
+    let play = blocking(move || core.play(&detail, &quality)).await?;
+    let play_headers = play.headers;
+    let mut hls_urls = play.hls_urls;
+    let mut flv_urls = Vec::with_capacity(play.urls.len());
+    // 后端已按协议分流；这里再兜一层，防止某个平台把 m3u8 混进 urls。
+    for url in play.urls {
+        if url.to_ascii_lowercase().contains(".m3u8") {
+            hls_urls.push(url);
+        } else {
+            flv_urls.push(url);
+        }
+    }
+    if force_https.unwrap_or(false) {
+        flv_urls = flv_urls.into_iter().map(force_https_url).collect();
+        hls_urls = hls_urls.into_iter().map(force_https_url).collect();
+    }
+    if flv_urls.is_empty() && hls_urls.is_empty() {
+        return Err("这个清晰度没有可用的播放地址".to_string());
+    }
+    logging::info(
+        "play",
+        format!(
+            "{key} 清晰度 {index}：FLV {} 条 / HLS {} 条",
+            flv_urls.len(),
+            hls_urls.len()
+        ),
+    );
+    let referer = match platform {
+        Platform::Bilibili => format!("https://live.bilibili.com/{room_id}"),
+        Platform::Huya => format!("https://www.huya.com/{room_id}"),
+        Platform::Douyu => format!("https://www.douyu.com/{room_id}"),
+        Platform::Douyin => format!("https://live.douyin.com/{room_id}"),
+        Platform::Kuaishou => format!("https://live.kuaishou.com/u/{room_id}"),
+    };
+    // 直链里的 expire= 是 CDN 自己断流的时间点：斗鱼匿名地址只有 300 秒，
+    // 其它平台可能没有这个参数。前端据此安排在到期前换新地址。
+    let expires_in = flv_urls
+        .iter()
+        .filter_map(|url| url_expire_secs(url))
+        .min();
+    Ok(PlayPayload {
+        urls: proxy_play_urls(
+            &state,
+            &key,
+            index,
+            flv_urls,
+            referer.clone(),
+            audio_only.unwrap_or(false),
+        ),
+        hls_urls,
+        headers: play_headers,
+        expires_in,
+    })
 }

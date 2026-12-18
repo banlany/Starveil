@@ -1,6 +1,258 @@
 // 账号与登录。
 use crate::*;
 
+use serde::Serialize;
+use std::sync::Arc;
+
+#[derive(Serialize, Clone)]
+pub(crate) struct LoginUser {
+    logged_in: bool,
+    name: String,
+    avatar: String,
+    uid: String,
+    message: String,
+}
+
+#[derive(Serialize)]
+pub(crate) struct QrPayload {
+    url: String,
+    key: String,
+}
+
+#[derive(Serialize)]
+pub(crate) struct QrPollResult {
+    status: String,
+    message: String,
+    cookie: Option<String>,
+    user: Option<LoginUser>,
+}
+
+async fn build_core(cookie: String) -> Result<Arc<LiveCore>, String> {
+    tauri::async_runtime::spawn_blocking(move || Arc::new(LiveCore::new().with_cookie(cookie)))
+        .await
+        .map_err(|error| format!("创建平台会话失败：{error}"))
+}
+
+/// 各平台登录入口：(打开地址, 窗口标题, 读取 Cookie 的地址)。
+/// 第三个值须与登录页同域，否则父域 Cookie 会被过滤。
+fn login_page(platform: Platform) -> Option<(&'static str, &'static str, &'static str)> {
+    match platform {
+        Platform::Bilibili => Some((
+            "https://passport.bilibili.com/login",
+            "登录哔哩哔哩",
+            "https://www.bilibili.com",
+        )),
+        Platform::Douyu => Some(("https://www.douyu.com/", "登录斗鱼", "https://www.douyu.com")),
+        Platform::Douyin => Some((
+            "https://live.douyin.com/",
+            "登录抖音",
+            "https://live.douyin.com",
+        )),
+        Platform::Kuaishou => Some((
+            "https://live.kuaishou.com/",
+            "登录快手",
+            "https://live.kuaishou.com",
+        )),
+        Platform::Huya => None,
+    }
+}
+
+fn login_window_label(platform: Platform) -> String {
+    format!("login-{}", platform.id())
+}
+
+/// 新窗口的 WebView2 environment 参数须与主窗口完全一致，否则创建失败。
+/// 主窗口参数见 tauri.conf.json 的 `additionalBrowserArgs`，改一处须同步另一处。
+#[cfg(desktop)]
+const LOGIN_BROWSER_ARGS: &str = "--autoplay-policy=no-user-gesture-required --disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows --disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,CalculateNativeWinOcclusion --enable-features=OverlayScrollbar";
+
+#[derive(Serialize)]
+pub(crate) struct LoginCapture {
+    user: LoginUser,
+    cookie: String,
+}
+
+/// 读 Cookie 时按名字判断字段是否存在（值里可能有 `=`，所以只切第一个）。
+fn cookie_has_field(cookie: &str, name: &str) -> bool {
+    cookie.split(';').any(|part| {
+        part.trim().split_once('=').is_some_and(|(key, value)| {
+            key.trim().eq_ignore_ascii_case(name) && !value.trim().is_empty()
+        })
+    })
+}
+
+fn cookie_field<'a>(cookie: &'a str, name: &str) -> Option<&'a str> {
+    cookie.split(';').find_map(|part| {
+        let (key, value) = part.trim().split_once('=')?;
+        (key.trim().eq_ignore_ascii_case(name) && !value.trim().is_empty()).then_some(value.trim())
+    })
+}
+
+/// 抖音/快手没有「当前用户」的免签名接口，只能按登录凭据是否存在来判断。
+/// 这一步只做提示，不拦人：Cookie 是否真的可用，取流或发弹幕时平台会给出答案。
+fn web_login_user(platform: Platform, cookie: &str) -> LoginUser {
+    let (fields, fallback_name): (&[&str], &str) = match platform {
+        Platform::Douyin => (&["sessionid", "sessionid_ss", "sid_guard"], "抖音账号"),
+        Platform::Kuaishou => (
+            &["userId", "kuaishou.live.web_st", "kuaishou.web.cp.api_st"],
+            "快手账号",
+        ),
+        Platform::Douyu => (&["acf_auth"], "斗鱼账号"),
+        Platform::Bilibili => (&["SESSDATA"], "B 站用户"),
+        Platform::Huya => (&[], "虎牙账号"),
+    };
+    let logged_in = fields
+        .iter()
+        .any(|field| cookie_has_field(cookie, field));
+    if !logged_in {
+        return LoginUser {
+            logged_in: false,
+            name: String::new(),
+            avatar: String::new(),
+            uid: String::new(),
+            message: if cookie.trim().is_empty() {
+                "登录窗口里还没有 Cookie，请先完成扫码或账号登录".to_string()
+            } else {
+                "没有检测到登录凭据，请确认窗口里已经登录成功（不是停在扫码页）".to_string()
+            },
+        };
+    }
+    // 快手 Cookie 里的 `userId` 就是账号的数字 ID，可以直接显示。
+    let uid = cookie_field(cookie, "userId")
+        .or_else(|| cookie_field(cookie, "DedeUserID"))
+        .unwrap_or("")
+        .to_string();
+    LoginUser {
+        logged_in: true,
+        name: fallback_name.to_string(),
+        avatar: String::new(),
+        uid,
+        message: format!("已读取登录 Cookie（{} 字符）", cookie.trim().len()),
+    }
+}
+
+fn bili_user(cookie: &str) -> Result<LoginUser, String> {
+    let http = HttpSession::new().with_cookie(cookie);
+    let value = http
+        .get_json(
+            "https://api.bilibili.com/x/web-interface/nav",
+            &[],
+            &[
+                ("user-agent", DESKTOP_UA),
+                ("referer", BILIBILI_REFERER),
+            ],
+        )
+        .map_err(fail)?;
+    let code = value.get("code").and_then(Value::as_i64).unwrap_or(-1);
+    let data = value.get("data").cloned().unwrap_or(Value::Null);
+    let logged_in = code == 0
+        && data
+            .get("isLogin")
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
+    if !logged_in {
+        let message = value
+            .get("message")
+            .and_then(Value::as_str)
+            .unwrap_or("B 站 Cookie 无效或已过期");
+        return Ok(LoginUser {
+            logged_in: false,
+            name: String::new(),
+            avatar: String::new(),
+            uid: String::new(),
+            message: message.to_string(),
+        });
+    }
+    Ok(LoginUser {
+        logged_in: true,
+        name: data
+            .get("uname")
+            .and_then(Value::as_str)
+            .unwrap_or("B 站用户")
+            .to_string(),
+        avatar: data
+            .get("face")
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .to_string(),
+        uid: data
+            .get("mid")
+            .and_then(Value::as_u64)
+            .map(|mid| mid.to_string())
+            .unwrap_or_default(),
+        message: "已登录".to_string(),
+    })
+}
+
+const BILI_COOKIE_KEYS: [&str; 8] = [
+    "SESSDATA",
+    "bili_jct",
+    "DedeUserID",
+    "DedeUserID__ckMd5",
+    "sid",
+    "buvid3",
+    "buvid4",
+    "b_nut",
+];
+
+fn bili_cookie_parts_from_url(url: &str) -> Vec<String> {
+    let Ok(parsed) = url::Url::parse(url) else {
+        return Vec::new();
+    };
+    let mut parts = Vec::new();
+    for (key, value) in parsed.query_pairs() {
+        if BILI_COOKIE_KEYS.contains(&key.as_ref()) {
+            parts.push(format!("{key}={value}"));
+        }
+    }
+    parts
+}
+
+fn bili_cookie_parts_from_headers(headers: &reqwest::header::HeaderMap) -> Vec<String> {
+    let mut parts = Vec::new();
+    for value in headers.get_all("set-cookie").iter() {
+        let Ok(text) = value.to_str() else {
+            continue;
+        };
+        // 只取 name=value，忽略 Path/Domain/HttpOnly 等属性。
+        let Some(first) = text.split(';').next() else {
+            continue;
+        };
+        let Some((name, value)) = first.split_once('=') else {
+            continue;
+        };
+        if BILI_COOKIE_KEYS.contains(&name) && !value.is_empty() {
+            parts.push(format!("{name}={value}"));
+        }
+    }
+    parts
+}
+
+fn merge_bili_cookies(url: &str, headers: &reqwest::header::HeaderMap) -> Result<String, String> {
+    let mut merged: Vec<(String, String)> = Vec::new();
+    for part in bili_cookie_parts_from_headers(headers)
+        .into_iter()
+        .chain(bili_cookie_parts_from_url(url))
+    {
+        let Some((name, value)) = part.split_once('=') else {
+            continue;
+        };
+        if let Some(existing) = merged.iter_mut().find(|(key, _)| key == name) {
+            existing.1 = value.to_string();
+        } else {
+            merged.push((name.to_string(), value.to_string()));
+        }
+    }
+    if !merged.iter().any(|(name, _)| name == "SESSDATA") {
+        return Err("B 站登录成功但没有返回 SESSDATA，请改用 Cookie 登录".to_string());
+    }
+    Ok(merged
+        .into_iter()
+        .map(|(name, value)| format!("{name}={value}"))
+        .collect::<Vec<_>>()
+        .join("; "))
+}
+
 #[tauri::command]
 pub(crate) async fn set_cookie(
     state: State<'_, AppState>,

@@ -1,7 +1,7 @@
 // 设置页分区共用：外部依赖重导出 + 共享常量与工具。
 
 export { api, formatCount, formatOnline, listFonts, roomUrl } from '../../data/api/index.js';
-export { aggregateStats, statsDevices, applySkin, applyTheme, currentAccentValue, currentSkin, clearHistory, clearLogin, clearStats, collectAccounts, HISTORY_LIMIT, STATS_RANGES, getSetting, loadFollow, loadLogin, loadSearchHistory, loadStats, resetSettings, saveLogin, setAccent, setOverride, setSetting, skinAccentValue, state } from '../../data/store/index.js';
+export { statsView, applySkin, applyTheme, currentAccentValue, currentSkin, clearHistory, clearLogin, clearStats, collectAccounts, HISTORY_LIMIT, STATS_RANGES, getSetting, loadFollow, loadLogin, loadSearchHistory, loadStats, resetSettings, saveLogin, setAccent, setOverride, setSetting, skinAccentValue, state } from '../../data/store/index.js';
 export { icon, PLATFORM_META, platformAsset } from '../../ui/icons.js';
 export { SKINS, accentForMode, skinAccents, skinAllowsAccent, skinAllowsFont, skinAllowsOverrides, skinModes, DEFAULT_SKIN_ID } from '../../theme/registry.js';
 export { OVERRIDE_GROUPS, formatOverride } from '../../theme/overrides.js';
@@ -358,7 +358,7 @@ export function describeBundleContents(bundle) {
 /// 导入数据并把 Cookie 注回后端；文件导入、WebDAV、局域网三条路共用。
 /// `mode` 决定多条目数据怎么落地（`merge` 取并集 / `replace` 整份替换），文件与 WebDAV 用缺省的合并。
 export async function applyImport(data, mode = 'merge') {
-  const summary = importData(data, mode);
+  const summary = await importData(data, mode);
   for (const platform of summary.accounts || []) {
     const login = loadLogin(platform);
     if (login?.cookie) await api.setCookie(platform, login.cookie).catch(() => {});

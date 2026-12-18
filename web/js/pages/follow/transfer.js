@@ -27,7 +27,7 @@ export function importFollow(after) {
     try {
       const data = JSON.parse(await file.text());
       // 走 importData，与设置页导入同一条路；两种导出格式都支持。
-      const summary = importData(data);
+      const summary = await importData(data);
       for (const platform of summary.accounts || []) {
         const login = loadLogin(platform);
         if (login?.cookie) await api.setCookie(platform, login.cookie).catch(() => {});

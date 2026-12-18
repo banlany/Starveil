@@ -102,6 +102,14 @@ pub struct PushResult {
     pub bytes: usize,
 }
 
+/// 局域网同步页一次轮询的结果：状态、设备清单与尚未取走的收件箱。
+#[derive(Debug, Serialize)]
+pub struct Snapshot {
+    pub status: Status,
+    pub peers: Vec<Peer>,
+    pub inbox: Vec<InboxItem>,
+}
+
 struct Bundle {
     content: String,
     updated_at: u64,
@@ -188,7 +196,7 @@ impl LanSync {
     }
 
     /// 对外展示的完整设备信息：名字换成用户设置的那份。
-    fn snapshot(&self) -> DeviceInfo {
+    fn device_info(&self) -> DeviceInfo {
         let mut device = self.device.clone();
         device.name = self.display_name();
         device
@@ -253,7 +261,7 @@ impl LanSync {
     pub fn status(&self) -> Status {
         Status {
             running: self.is_running(),
-            device: self.snapshot(),
+            device: self.device_info(),
             http_port: HTTP_PORT,
             udp_port: UDP_PORT,
             addresses: local_addresses(),
@@ -281,6 +289,20 @@ impl LanSync {
     /// 取走尚未处理的包（取走即清空，避免前端每轮轮询都重复弹窗）。
     pub fn take_inbox(&self) -> Vec<InboxItem> {
         std::mem::take(&mut self.inner.lock().unwrap().inbox)
+    }
+
+    /// 尚未取走的包：只读一份给轮询判断，避免页面离开时丢掉收到的配置。
+    pub fn peek_inbox(&self) -> Vec<InboxItem> {
+        self.inner.lock().unwrap().inbox.clone()
+    }
+
+    /// 同步页轮询快照。
+    pub fn snapshot(&self) -> Snapshot {
+        Snapshot {
+            status: self.status(),
+            peers: self.peers(),
+            inbox: self.peek_inbox(),
+        }
     }
 
     pub fn peers(&self) -> Vec<Peer> {
@@ -354,7 +376,7 @@ impl LanSync {
                 &mut stream,
                 200,
                 "OK",
-                &device_json(&self.snapshot()),
+                &device_json(&self.device_info()),
                 origin,
             ),
             ("GET", "/sync/bundle") => {
@@ -506,7 +528,7 @@ impl LanSync {
         let kind = value["type"].as_str().unwrap_or("");
         if kind == "hello" {
             // 有人在找伴，把自己的信息回给它（单播回去，不用再广播一次）。
-            let reply = device_json(&self.snapshot());
+            let reply = device_json(&self.device_info());
             let _ = socket.send_to(reply.as_bytes(), from);
             return;
         }

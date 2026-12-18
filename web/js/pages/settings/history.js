@@ -1,6 +1,6 @@
 import {
   formatCount,
-  aggregateStats,
+  statsView,
   clearHistory,
   clearStats,
   HISTORY_LIMIT,
@@ -17,7 +17,6 @@ import {
   createRoomGrid,
   createLoadMore,
   formatWatchTime,
-  statsDevices,
   appendSection,
 } from './shared.js';
 import { filterPanel, createSegGroup } from '../../ui/controls/index.js';
@@ -31,6 +30,7 @@ export function paintHistory(content, ctx) {
   let deviceIds = [];
 
   const paint = ({ animate = true } = {}) => {
+    statsSerial += 1;
     content.innerHTML = '';
     // 顶栏：视图切换在左，清空入口在右。列表可能很长，清空固定在顶部。
     const toolbar = document.createElement('div');
@@ -106,6 +106,8 @@ export function paintHistory(content, ctx) {
   let deviceFilter = null;
   // 当前这次渲染的容器：换时间范围会整块重画，回调必须画到新容器里。
   let statsHost = null;
+  // 重画或连续切换筛选时只采纳最后一次统计结果。
+  let statsSerial = 0;
 
   function paintStats(toolbar) {
     const box = document.createElement('div');
@@ -115,13 +117,15 @@ export function paintHistory(content, ctx) {
     drawStats(toolbar, box);
   }
 
-  function drawStats(toolbar, box) {
+  async function drawStats(toolbar, box) {
+    const serial = ++statsSerial;
     toolbar.querySelector('.history-actions')?.remove();
     box.replaceChildren();
-    const devices = statsDevices(range);
+    const data = await statsView(range, deviceIds);
+    if (serial !== statsSerial) return;
     // 统计被清空后，筛选项里已经不存在的设备要收回来。
-    deviceIds = deviceIds.filter((id) => devices.some((item) => item.id === id));
-    const data = aggregateStats(range, Date.now(), deviceIds);
+    deviceIds = data.deviceIds;
+    const devices = data.devices;
     if (data.rooms.length) {
       const actions = document.createElement('div');
       actions.className = 'history-actions';
@@ -129,7 +133,7 @@ export function paintHistory(content, ctx) {
       actions.querySelector('button').addEventListener('click', async () => {
         const ok = await confirmDialog({ title: '清空观看统计', text: '时长与次数会一起清掉，观看记录不受影响。', okLabel: '清空', danger: true });
         if (!ok) return;
-        clearStats();
+        await clearStats();
         paint();
       });
       toolbar.appendChild(actions);

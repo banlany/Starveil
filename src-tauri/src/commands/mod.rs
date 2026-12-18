@@ -9,6 +9,7 @@ mod login;
 mod logs;
 mod platform;
 mod room;
+mod stats;
 mod sync;
 
 pub(crate) use catalog::*;
@@ -19,4 +20,5 @@ pub(crate) use login::*;
 pub(crate) use logs::*;
 pub(crate) use platform::*;
 pub(crate) use room::*;
+pub(crate) use stats::*;
 pub(crate) use sync::*;

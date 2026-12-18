@@ -1,5 +1,6 @@
 // Tauri 命令封装。浏览器里直接打开 web/ 时退化为演示数据，方便单独调样式。
 import { roomApi } from './rooms.js';
+import { statsApi } from './stats.js';
 import { systemApi } from './system.js';
 
 export {
@@ -19,4 +20,4 @@ export {
 } from './images.js';
 export { listFonts } from './bridge.js';
 
-export const api = { ...roomApi, ...systemApi };
+export const api = { ...roomApi, ...systemApi, ...statsApi };
