@@ -1179,8 +1179,9 @@ body.is-resizing-chat .room-chat {
   font-size: calc(11.5px * var(--font-scale, 1));
 }
 
-/* 聊天区 SC 胶囊：整条用平台原配色的下方颜色实底，白字与普通聊天行区分。 */
-.chat-line.sc {
+/* 聊天区 SC 胶囊与礼物播报共用：整条用档位色的下方颜色实底，白字与普通聊天行区分。 */
+.chat-line.sc,
+.chat-line.gift {
   padding: var(--sc-msg-pad-y) var(--sc-msg-pad-x);
   margin: 4px 0;
   border-radius: var(--sc-msg-radius);
@@ -1192,11 +1193,15 @@ body.is-resizing-chat .room-chat {
 
 .chat-line.sc .who,
 .chat-line.sc .text,
-.chat-line.sc .superchat-tag {
+.chat-line.sc .superchat-tag,
+.chat-line.gift .who,
+.chat-line.gift .text,
+.chat-line.gift .superchat-tag {
   color: inherit;
 }
 
-.chat-line.sc .who {
+.chat-line.sc .who,
+.chat-line.gift .who {
   color: color-mix(in srgb, var(--on-sc-strong) 78%, transparent);
 }
 

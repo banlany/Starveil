@@ -39,6 +39,7 @@ export function registerChatCore(S) {
       system: Boolean(message.system),
       position: Number(message.position) || 0,
       sc: message.sc || null,
+      gift: message.gift || null,
       // 表情信息需带到弹幕层与聊天栏；抖音小表情按本地表情表补齐。
       // 按弹幕来源平台判断：B 路接抖音时主平台仍是 B 站。
       emoticons:
@@ -75,7 +76,7 @@ export function registerChatCore(S) {
       }
       if (entry.historical) return;
     }
-    if (!entry.system && !entry.sc) S.spawnDanmaku(entry);
+    if (!entry.system && !entry.sc && !entry.gift) S.spawnDanmaku(entry);
     if (S.session.tab === 'chat') S.queueChatLine(entry);
   }
   /// 本地弹幕的主题色：从界面变量取，弹幕层在 Worker 里跑，取不到 DOM 计算值，
@@ -155,12 +156,13 @@ export function registerChatCore(S) {
   }
   function buildChatLine(message) {
     const line = document.createElement('div');
-    line.className = `chat-line${message.system ? ' system' : ''}${message.sc ? ' sc' : ''}`;
+    line.className = `chat-line${message.system ? ' system' : ''}${message.sc ? ' sc' : ''}${message.gift ? ' gift' : ''}`;
     if (!message.system) {
-      if (message.sc) {
+      if (message.sc || message.gift) {
+        const price = Number(message.sc?.price ?? message.gift?.price) || 0;
         const tag = document.createElement('span');
         tag.className = 'superchat-tag';
-        tag.textContent = `SC ¥${message.sc.price}`;
+        tag.textContent = message.sc ? `SC ¥${price}` : price > 0 ? `¥${price}` : '礼物';
         const who = document.createElement('span');
         who.className = 'who';
         who.textContent = `${message.user}：`;
@@ -168,7 +170,7 @@ export function registerChatCore(S) {
         text.className = 'text';
         fillChatText(text, message);
         line.append(tag, who, text);
-        S.paintScChatLine(line, message.sc);
+        S.paintScChatLine(line, message.sc || message.gift);
       } else {
         const who = document.createElement('span');
         who.className = 'who';

@@ -17,7 +17,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::Arc;
 use std::thread::{self, JoinHandle};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use base64::Engine as _;
 use crate::huya_token::{Reader, Writer};
 use tungstenite::client::IntoClientRequest;
@@ -54,6 +54,9 @@ pub struct DanmakuMessage {
     /// B 站醒目留言（SC）；普通弹幕为 None。
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sc: Option<SuperChatMessage>,
+    /// 大额礼物播报（斗鱼飞机/火箭/超级火箭、钻粉开通/续费）；普通弹幕为 None。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub gift: Option<GiftNotice>,
     /// 表情弹幕（B 站大表情 / 内嵌小表情）；普通弹幕为 None。
     #[serde(skip_serializing_if = "Option::is_none")]
     pub emoticons: Option<Vec<Emoticon>>,
@@ -93,6 +96,14 @@ pub struct SuperChatMessage {
     pub end_time: u64,
 }
 
+/// 礼物播报：正文写在 `DanmakuMessage::text`（如「送出了 超级火箭 ×1」），
+/// 这里只带价签与配色需要的价格。
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct GiftNotice {
+    /// 总价（元），用于价签与档位配色；0 表示未知。
+    pub price: u64,
+}
+
 impl DanmakuMessage {
     pub fn chat(user: impl Into<String>, text: impl Into<String>) -> Self {
         Self {
@@ -102,6 +113,7 @@ impl DanmakuMessage {
             system: false,
             position: 0,
             sc: None,
+            gift: None,
             emoticons: None,
             stats: None,
         }
@@ -115,6 +127,7 @@ impl DanmakuMessage {
             system: true,
             position: 0,
             sc: None,
+            gift: None,
             emoticons: None,
             stats: None,
         }
@@ -548,6 +561,7 @@ pub fn bilibili_super_chat(data: &serde_json::Value) -> Option<DanmakuMessage> {
             start_time: data.get("start_time").and_then(|v| v.as_u64()).unwrap_or(0),
             end_time: data.get("end_time").and_then(|v| v.as_u64()).unwrap_or(0),
         }),
+        gift: None,
         emoticons: None,
         stats: None,
     })
@@ -610,6 +624,7 @@ fn bilibili_parse_json(text: &str, tx: &Sender<DanmakuMessage>) {
             system: false,
             position,
             sc: None,
+            gift: None,
             emoticons,
             stats: None,
         });
@@ -930,7 +945,7 @@ fn douyu_plain_connect(
 /// 明文会话：登录 + 进房，然后按 4 字节长度前缀切帧。
 ///
 /// 与 wss 那条路的区别只在传输层——帧内容、心跳、解析全部复用
-/// （`douyu_packet` / `douyu_handle`），所以两边的行为是一致的。
+/// （`douyu_packet` / `DouyuSession::handle`），所以两边的行为是一致的。
 fn douyu_plain_session(
     mut socket: std::net::TcpStream,
     rid: &str,
@@ -945,6 +960,7 @@ fn douyu_plain_session(
     let mut buffer: Vec<u8> = Vec::with_capacity(4096);
     let mut chunk = [0u8; 4096];
     let mut last_heartbeat = std::time::Instant::now();
+    let mut session = DouyuSession::new(rid);
     loop {
         if stop.load(Ordering::Relaxed) {
             return;
@@ -958,7 +974,7 @@ fn douyu_plain_session(
             Ok(0) => return,
             Ok(read) => {
                 buffer.extend_from_slice(&chunk[..read]);
-                douyu_drain_frames(&mut buffer, tx);
+                douyu_drain_frames(&mut buffer, tx, &mut session);
             }
             Err(error)
                 if matches!(
@@ -974,7 +990,11 @@ fn douyu_plain_session(
 ///
 /// 长度字段声明的是「帧体 + 9」，所以整帧是 `declared + 4` 字节。
 /// 半包留在缓冲区等下次读，坏包（长度离谱）直接丢弃。
-fn douyu_drain_frames(buffer: &mut Vec<u8>, tx: &Sender<DanmakuMessage>) {
+fn douyu_drain_frames(
+    buffer: &mut Vec<u8>,
+    tx: &Sender<DanmakuMessage>,
+    session: &mut DouyuSession<'_>,
+) {
     loop {
         if buffer.len() < 4 {
             return;
@@ -988,7 +1008,7 @@ fn douyu_drain_frames(buffer: &mut Vec<u8>, tx: &Sender<DanmakuMessage>) {
         if buffer.len() < total {
             return;
         }
-        douyu_handle(&buffer[..total], tx);
+        session.handle(&buffer[..total], tx);
         buffer.drain(..total);
     }
 }
@@ -1009,6 +1029,7 @@ fn douyu_ws_session(
     ));
 
     let mut last_heartbeat = std::time::Instant::now();
+    let mut session = DouyuSession::new(rid);
     loop {
         if stop.load(Ordering::Relaxed) {
             let _ = socket.close(None);
@@ -1020,7 +1041,7 @@ fn douyu_ws_session(
         }
 
         match socket.read() {
-            Ok(tungstenite::Message::Binary(data)) => douyu_handle(&data, tx),
+            Ok(tungstenite::Message::Binary(data)) => session.handle(&data, tx),
             Ok(tungstenite::Message::Close(_)) => return,
             Ok(_) => {}
             Err(tungstenite::Error::Io(error))
@@ -1073,50 +1094,179 @@ fn douyu_packet(body: &str) -> Vec<u8> {
     packet
 }
 
-fn douyu_handle(data: &[u8], tx: &Sender<DanmakuMessage>) {
-    if data.len() < 13 {
-        return;
-    }
-    let declared = u32::from_le_bytes([data[0], data[1], data[2], data[3]]) as usize;
-    if declared < 9 || data.len() < declared - 9 + 12 {
-        return;
-    }
-    let body_len = declared - 9;
-    let body = &data[12..12 + body_len];
-    let Ok(text) = std::str::from_utf8(body) else {
-        return;
-    };
+/// 斗鱼消息解析的会话状态：当前房间号与近期已播报的大礼物。
+struct DouyuSession<'a> {
+    rid: &'a str,
+    recent: Vec<(String, &'static str, Instant)>,
+}
 
-    // 斗鱼把房间实时数据也推在这条长连接上，HTTP 侧没有对应接口。
-    let Some(kind) = stt_value(text, "type") else {
+impl<'a> DouyuSession<'a> {
+    fn new(rid: &'a str) -> Self {
+        Self {
+            rid,
+            recent: Vec::new(),
+        }
+    }
+
+    /// 同一笔大礼物可能同时从房间 `dgb` 与全站 `spbc` 到达，
+    /// 500 毫秒内同送礼人同礼物只播一次；连击间隔大于这个窗口，仍逐条显示。
+    fn accept(&mut self, sender: &str, gift: &'static str) -> bool {
+        let now = Instant::now();
+        self.recent
+            .retain(|(_, _, at)| now.duration_since(*at) < Duration::from_millis(500));
+        if self
+            .recent
+            .iter()
+            .any(|(who, name, _)| who == sender && name == &gift)
+        {
+            return false;
+        }
+        if self.recent.len() >= 16 {
+            self.recent.remove(0);
+        }
+        self.recent.push((sender.to_string(), gift, now));
+        true
+    }
+
+    fn handle(&mut self, data: &[u8], tx: &Sender<DanmakuMessage>) {
+        if data.len() < 13 {
+            return;
+        }
+        let declared = u32::from_le_bytes([data[0], data[1], data[2], data[3]]) as usize;
+        if declared < 9 || data.len() < declared - 9 + 12 {
+            return;
+        }
+        let body_len = declared - 9;
+        let body = &data[12..12 + body_len];
+        let Ok(text) = std::str::from_utf8(body) else {
+            return;
+        };
+
+        // 斗鱼把房间实时数据也推在这条长连接上，HTTP 侧没有对应接口。
+        let Some(kind) = stt_value(text, "type") else {
+            return;
+        };
+        match kind.as_str() {
+            "chatmsg" => {
+                let user = stt_value(text, "nn").unwrap_or_default();
+                let message = stt_value(text, "txt").unwrap_or_default();
+                let color = stt_value(text, "col")
+                    .and_then(|col| col.parse::<u32>().ok())
+                    .and_then(douyu_color);
+                if !message.is_empty() {
+                    let _ = tx.send(DanmakuMessage {
+                        user,
+                        text: message,
+                        color,
+                        system: false,
+                        position: 0,
+                        sc: None,
+                        gift: None,
+                        emoticons: None,
+                        stats: None,
+                    });
+                }
+            }
+            "dgb" => douyu_room_gift(self, text, tx),
+            "spbc" => douyu_gift_broadcast(self, text, tx),
+            "dfobc" => douyu_diamond(self, text, tx, "开通了 钻粉"),
+            "dfrbc" => douyu_diamond(self, text, tx, "续费了 钻粉"),
+            // 钻粉团人数。
+            "dfnum" => douyu_stats(tx, |stats| stats.fans = stt_num(text, "dfc")),
+            // 贵宾人数；`un` 是「1.3万」这种格式化字符串，取数字字段 `vn`。
+            "oni" => douyu_stats(tx, |stats| stats.guards = stt_num(text, "vn")),
+            _ => {}
+        }
+    }
+}
+
+fn douyu_in_room(text: &str, rid: &str) -> bool {
+    stt_value(text, "rid").is_none_or(|value| value == rid)
+}
+
+/// 房间礼物：经典大礼物与普通礼物同走 `dgb`，背包礼物的 `gfid` 为 0，只能靠名称认。
+fn douyu_room_gift(session: &mut DouyuSession<'_>, text: &str, tx: &Sender<DanmakuMessage>) {
+    if !douyu_in_room(text, session.rid) {
+        return;
+    }
+    let name = stt_value(text, "gfn");
+    let gfid = stt_value(text, "gfid");
+    let Some((gift, unit)) = douyu_big_gift(name.as_deref(), gfid.as_deref()) else {
         return;
     };
-    match kind.as_str() {
-        "chatmsg" => {
-            let user = stt_value(text, "nn").unwrap_or_default();
-            let message = stt_value(text, "txt").unwrap_or_default();
-            let color = stt_value(text, "col")
-                .and_then(|col| col.parse::<u32>().ok())
-                .and_then(douyu_color);
-            if !message.is_empty() {
-                let _ = tx.send(DanmakuMessage {
-                    user,
-                    text: message,
-                    color,
-                    system: false,
-                    position: 0,
-                    sc: None,
-                    emoticons: None,
-                    stats: None,
-                });
-            }
-        }
-        // 钻粉团人数。
-        "dfnum" => douyu_stats(tx, |stats| stats.fans = stt_num(text, "dfc")),
-        // 贵宾人数；`un` 是「1.3万」这种格式化字符串，取数字字段 `vn`。
-        "oni" => douyu_stats(tx, |stats| stats.guards = stt_num(text, "vn")),
-        _ => {}
+    let sender = stt_value(text, "nn").unwrap_or_default();
+    if sender.is_empty() || !session.accept(&sender, gift) {
+        return;
     }
+    let count = stt_num(text, "gfcnt").unwrap_or(1).max(1);
+    douyu_announce(tx, sender, format!("送出了 {gift} ×{count}"), unit * count);
+}
+
+/// 大礼物全站广播：所有房间都会收到，`drid` 是收礼房间。
+fn douyu_gift_broadcast(session: &mut DouyuSession<'_>, text: &str, tx: &Sender<DanmakuMessage>) {
+    if stt_value(text, "drid").as_deref() != Some(session.rid) {
+        return;
+    }
+    let name = stt_value(text, "gn");
+    let gfid = stt_value(text, "gfid");
+    let Some((gift, unit)) = douyu_big_gift(name.as_deref(), gfid.as_deref()) else {
+        return;
+    };
+    let sender = stt_value(text, "sn").unwrap_or_default();
+    if sender.is_empty() || !session.accept(&sender, gift) {
+        return;
+    }
+    let count = stt_num(text, "gc").unwrap_or(1).max(1);
+    douyu_announce(tx, sender, format!("送出了 {gift} ×{count}"), unit * count);
+}
+
+/// 钻粉开通（`dfobc`）/ 续费（`dfrbc`），价格单位是分。
+fn douyu_diamond(
+    session: &mut DouyuSession<'_>,
+    text: &str,
+    tx: &Sender<DanmakuMessage>,
+    action: &str,
+) {
+    if !douyu_in_room(text, session.rid) {
+        return;
+    }
+    let sender = stt_value(text, "nick").unwrap_or_default();
+    if sender.is_empty() || !session.accept(&sender, "钻粉") {
+        return;
+    }
+    let price = stt_num(text, "price").unwrap_or(0) / 100;
+    douyu_announce(tx, sender, action.to_string(), price);
+}
+
+/// 要播报的经典大礼物与单价（元）。名称优先，覆盖同名变体和背包礼物；没有名称时退回经典 `gfid`。
+fn douyu_big_gift(name: Option<&str>, gfid: Option<&str>) -> Option<(&'static str, u64)> {
+    match name.map(str::trim) {
+        Some("飞机") => return Some(("飞机", 100)),
+        Some("火箭") => return Some(("火箭", 500)),
+        Some("超级火箭") => return Some(("超级火箭", 2000)),
+        Some(_) => return None,
+        None => {}
+    }
+    match gfid {
+        Some("20003") => Some(("飞机", 100)),
+        Some("20004") => Some(("火箭", 500)),
+        Some("20005") => Some(("超级火箭", 2000)),
+        _ => None,
+    }
+}
+
+fn douyu_announce(tx: &Sender<DanmakuMessage>, user: String, text: String, price: u64) {
+    let _ = tx.send(DanmakuMessage {
+        user,
+        text,
+        color: None,
+        system: false,
+        position: 0,
+        sc: None,
+        gift: Some(GiftNotice { price }),
+        emoticons: None,
+        stats: None,
+    });
 }
 
 fn stt_num(text: &str, key: &str) -> Option<u64> {
@@ -1250,7 +1400,7 @@ mod tests {
         data.extend_from_slice(body.as_bytes());
         data.push(0);
         let (tx, rx) = channel();
-        douyu_handle(&data, &tx);
+        DouyuSession::new("36252").handle(&data, &tx);
         let messages: Vec<_> = rx.try_iter().collect();
         assert_eq!(messages.len(), 1);
         assert_eq!(messages[0].user, "测试用户");
@@ -1269,7 +1419,7 @@ mod tests {
             data.extend_from_slice(body.as_bytes());
             data.push(0);
             let (tx, rx) = channel();
-            douyu_handle(&data, &tx);
+            DouyuSession::new("36252").handle(&data, &tx);
             let messages: Vec<_> = rx.try_iter().collect();
             assert_eq!(messages.len(), 1, "{body}");
             let stats = messages[0].stats.clone().expect("应有 stats");
@@ -1286,8 +1436,9 @@ mod tests {
         stream.extend_from_slice(&douyu_packet("type@=loginres/userid@=0/"));
 
         let (tx, rx) = channel();
+        let mut session = DouyuSession::new("36252");
         let mut buffer = stream;
-        douyu_drain_frames(&mut buffer, &tx);
+        douyu_drain_frames(&mut buffer, &tx, &mut session);
         let messages: Vec<_> = rx.try_iter().collect();
         assert_eq!(messages.len(), 2);
         assert_eq!(messages[0].text, "第一条");
@@ -1300,12 +1451,13 @@ mod tests {
         let frame = douyu_packet("type@=chatmsg/nn@=甲/txt@=半包/");
         let cut = frame.len() / 2;
         let (tx, rx) = channel();
+        let mut session = DouyuSession::new("36252");
         let mut buffer = frame[..cut].to_vec();
-        douyu_drain_frames(&mut buffer, &tx);
+        douyu_drain_frames(&mut buffer, &tx, &mut session);
         assert_eq!(rx.try_iter().count(), 0, "不完整的帧不该被解析");
 
         buffer.extend_from_slice(&frame[cut..]);
-        douyu_drain_frames(&mut buffer, &tx);
+        douyu_drain_frames(&mut buffer, &tx, &mut session);
         let messages: Vec<_> = rx.try_iter().collect();
         assert_eq!(messages.len(), 1);
         assert_eq!(messages[0].text, "半包");
@@ -1315,9 +1467,10 @@ mod tests {
     fn 斗鱼明文流遇到坏长度丢包而不是崩() {
         // 脏数据能把长度声明到 4GB，不设上限就会一直等一个永远读不满的帧。
         let (tx, rx) = channel();
+        let mut session = DouyuSession::new("36252");
         let mut buffer = 0xFFFF_FFFFu32.to_le_bytes().to_vec();
         buffer.extend_from_slice(b"garbage");
-        douyu_drain_frames(&mut buffer, &tx);
+        douyu_drain_frames(&mut buffer, &tx, &mut session);
         assert!(buffer.is_empty(), "坏包应该被整块丢弃");
         assert_eq!(rx.try_iter().count(), 0);
     }
@@ -1399,8 +1552,89 @@ mod tests {
             data.push(0);
             data
         };
-        douyu_handle(&data, &tx);
+        DouyuSession::new("36252").handle(&data, &tx);
         assert!(rx.try_iter().next().is_none());
+    }
+
+    #[test]
+    fn 斗鱼大礼物按名称播报并过滤别的房间() {
+        let (tx, rx) = channel();
+        let mut session = DouyuSession::new("36252");
+        // 房间礼物 dgb：数量乘以单价。
+        session.handle(
+            &douyu_packet("type@=dgb/rid@=36252/nn@=甲/gfid@=20004/gfn@=火箭/gfcnt@=2/"),
+            &tx,
+        );
+        // 别的房间的 dgb 不算。
+        session.handle(
+            &douyu_packet("type@=dgb/rid@=9999/nn@=乙/gfid@=20003/gfn@=飞机/gfcnt@=1/"),
+            &tx,
+        );
+        // 全站广播：drid 不是本房间要丢弃，乾坤一掷这类活动礼物不播报。
+        session.handle(
+            &douyu_packet("type@=spbc/sn@=丙/gn@=超级火箭/gc@=1/gfid@=20005/drid@=9999/"),
+            &tx,
+        );
+        session.handle(
+            &douyu_packet("type@=spbc/sn@=丙/gn@=乾坤一掷/gc@=1/gfid@=23583/drid@=36252/"),
+            &tx,
+        );
+        // 本房间全站广播：背包礼物 gfid 为 0，靠名称认。
+        session.handle(
+            &douyu_packet("type@=spbc/sn@=丙/gn@=超级火箭/gc@=1/gfid@=0/drid@=36252/"),
+            &tx,
+        );
+        let messages: Vec<_> = rx.try_iter().collect();
+        assert_eq!(messages.len(), 2);
+        assert_eq!(messages[0].user, "甲");
+        assert_eq!(messages[0].text, "送出了 火箭 ×2");
+        assert_eq!(messages[0].gift, Some(GiftNotice { price: 1000 }));
+        assert_eq!(messages[1].user, "丙");
+        assert_eq!(messages[1].text, "送出了 超级火箭 ×1");
+        assert_eq!(messages[1].gift, Some(GiftNotice { price: 2000 }));
+    }
+
+    #[test]
+    fn 斗鱼大礼物双通道到达只播一次() {
+        let (tx, rx) = channel();
+        let mut session = DouyuSession::new("36252");
+        session.handle(
+            &douyu_packet("type@=dgb/rid@=36252/nn@=甲/gfid@=20003/gfn@=飞机/gfcnt@=1/"),
+            &tx,
+        );
+        session.handle(
+            &douyu_packet("type@=spbc/sn@=甲/gn@=飞机/gc@=1/gfid@=20003/drid@=36252/"),
+            &tx,
+        );
+        let messages: Vec<_> = rx.try_iter().collect();
+        assert_eq!(messages.len(), 1);
+        assert_eq!(messages[0].text, "送出了 飞机 ×1");
+        assert_eq!(messages[0].gift, Some(GiftNotice { price: 100 }));
+    }
+
+    #[test]
+    fn 斗鱼钻粉开通续费播报() {
+        let (tx, rx) = channel();
+        let mut session = DouyuSession::new("11073934");
+        session.handle(
+            &douyu_packet("type@=dfobc/uid@=1/rid@=11073934/nick@=甲/cdays@=1/price@=15800/dfgm@=1/"),
+            &tx,
+        );
+        session.handle(
+            &douyu_packet("type@=dfrbc/uid@=2/rid@=11073934/nick@=乙/cdays@=24/price@=15800/dfgm@=2/"),
+            &tx,
+        );
+        session.handle(
+            &douyu_packet("type@=dfobc/uid@=3/rid@=9999/nick@=丙/price@=15800/dfgm@=1/"),
+            &tx,
+        );
+        let messages: Vec<_> = rx.try_iter().collect();
+        assert_eq!(messages.len(), 2);
+        assert_eq!(messages[0].user, "甲");
+        assert_eq!(messages[0].text, "开通了 钻粉");
+        assert_eq!(messages[0].gift, Some(GiftNotice { price: 158 }));
+        assert_eq!(messages[1].user, "乙");
+        assert_eq!(messages[1].text, "续费了 钻粉");
     }
 }
 
@@ -1522,6 +1756,7 @@ fn huya_parse_message(data: &[u8], tx: &Sender<DanmakuMessage>) {
         system: false,
         position: 0,
         sc: None,
+        gift: None,
         emoticons: None,
         stats: None,
     });
