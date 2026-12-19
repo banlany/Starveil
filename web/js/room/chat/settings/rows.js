@@ -100,6 +100,11 @@ export function repeatGroupHtml(config, pickers) {
 export function chatHistoryGroupHtml(pickers) {
   return settingGroupHtml('聊天区', [
     settingRowHtml({
+      title: '在聊天区显示 SC 与礼物',
+      desc: '统一控制 B 站 SC 与斗鱼礼物播报；关闭后聊天区不插入这类行，SC 页签、浮动卡与弹幕层不受影响',
+      control: `<button class="switch" id="cs-show-sc-gift" aria-checked="${state.settings.chat?.showScGift !== false}"></button>`,
+    }),
+    settingRowHtml({
       title: '聊天记录上限',
       desc: '本次进房保留的消息条数，翻记录时用；超出后成批丢弃最早的',
       control: settingPickerHtml(pickers, 'cs-max-messages', 'maxMessages', fixedChoices(MESSAGE_LIMIT_OPTIONS.map((value) => [value, value >= 10000 ? `${value / 10000} 万条` : `${value} 条`]), state.settings.chat?.maxMessages), true, 'chat'),

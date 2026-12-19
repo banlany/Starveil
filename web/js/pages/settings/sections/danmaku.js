@@ -90,6 +90,12 @@ export function danmakuSection(ctx, repaint) {
       label: '聊天区',
       rows: [
         {
+          type: 'switch',
+          key: 'chat.showScGift',
+          title: '在聊天区显示 SC 与礼物',
+          desc: '统一控制 B 站 SC 与斗鱼礼物播报；关闭后聊天区不插入这类行，SC 页签、浮动卡与弹幕层不受影响',
+        },
+        {
           type: 'select',
           key: 'chat.maxMessages',
           title: '聊天记录上限',

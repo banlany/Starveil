@@ -135,6 +135,8 @@ export const DEFAULT_SETTINGS = {
   chat: {
     // 本次进房保留的聊天消息条数，翻记录用；越少越省内存。
     maxMessages: 10000,
+    // 聊天区是否插入 SC 胶囊行与礼物播报行；SC 页签、浮动卡与弹幕层不受影响。
+    showScGift: true,
   },
   follow: {
     // 进入关注页时是否自动刷新直播状态，默认关闭。

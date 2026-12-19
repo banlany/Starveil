@@ -24,6 +24,18 @@ function emojiPattern(keys) {
 }
 
 export function registerChatCore(S) {
+  function showScGiftInChat() {
+    return state.settings.chat?.showScGift !== false;
+  }
+  /// 关闭聊天区 SC / 礼物显示时，把已插入的行从聊天记录里移除并重排窗口。
+  function pruneScGiftChatLines() {
+    if (showScGiftInChat()) return;
+    const kept = S.session.messages.filter((entry) => !entry.sc && !entry.gift);
+    if (kept.length === S.session.messages.length) return;
+    S.session.messages = kept;
+    S.resetChatWindow();
+    if (S.session.tab === 'chat') S.renderChatTab();
+  }
   function pushMessage(message, platform = S.session.platform) {
     // 房间实时数据包没有正文，只更新头部与信息面板。
     if (message.stats) {
@@ -54,8 +66,9 @@ export function registerChatCore(S) {
     };
     // 同一条 SC 可能既在进房快照里、又被 WS 推一次（两边是同一套 id）。
     if (entry.sc?.id && S.session.scMessages.some((item) => item.sc?.id === entry.sc.id)) return;
-    // 补进来的历史 SC 只进 SC 页签，不进聊天流。
-    if (!entry.historical) {
+    const inChat = (!entry.sc && !entry.gift) || showScGiftInChat();
+    // 补进来的历史 SC 只进 SC 页签，不进聊天流；关闭聊天区显示时 SC 与礼物也不进聊天记录。
+    if (!entry.historical && inChat) {
       S.session.messages.push(entry);
       // 到达上限时整段丢掉最早的一批：逐条 shift 会连行高表一起错位。
       if (S.session.messages.length > messageLimit()) S.trimMessages();
@@ -77,7 +90,7 @@ export function registerChatCore(S) {
       if (entry.historical) return;
     }
     if (!entry.system && !entry.sc && !entry.gift) S.spawnDanmaku(entry);
-    if (S.session.tab === 'chat') S.queueChatLine(entry);
+    if (inChat && S.session.tab === 'chat') S.queueChatLine(entry);
   }
   /// 本地弹幕的主题色：从界面变量取，弹幕层在 Worker 里跑，取不到 DOM 计算值，
   /// 所以发送时在主线程取好随消息一起带下去。
@@ -193,5 +206,5 @@ export function registerChatCore(S) {
     }
     return line;
   }
-  Object.assign(S, { pushMessage, pushLocalDanmaku, accentColor, backfillSuperChats, escapeRegExp, chatEmojiImage, fillChatText, buildChatLine });
+  Object.assign(S, { pushMessage, pushLocalDanmaku, accentColor, backfillSuperChats, escapeRegExp, chatEmojiImage, fillChatText, buildChatLine, pruneScGiftChatLines });
 }

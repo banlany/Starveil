@@ -15,9 +15,10 @@ use serde_json::Value;
 use crate::model::{Platform, RoomExtra};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
+use std::collections::HashMap;
 use std::sync::Arc;
 use std::thread::{self, JoinHandle};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 use base64::Engine as _;
 use crate::huya_token::{Reader, Writer};
 use tungstenite::client::IntoClientRequest;
@@ -54,7 +55,7 @@ pub struct DanmakuMessage {
     /// B 站醒目留言（SC）；普通弹幕为 None。
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sc: Option<SuperChatMessage>,
-    /// 大额礼物播报（斗鱼飞机/火箭/超级火箭、钻粉开通/续费）；普通弹幕为 None。
+    /// 大额礼物播报（斗鱼房间礼物、钻粉开通/续费）；普通弹幕为 None。
     #[serde(skip_serializing_if = "Option::is_none")]
     pub gift: Option<GiftNotice>,
     /// 表情弹幕（B 站大表情 / 内嵌小表情）；普通弹幕为 None。
@@ -869,6 +870,7 @@ fn run_douyu(extra: &RoomExtra, tx: &Sender<DanmakuMessage>, status: &StatusSink
     let mut backoff = RECONNECT_MIN;
     let mut failures = 0u32;
     status.connecting("正在连接斗鱼弹幕服务器…");
+    let gifts = douyu_fetch_gifts(rid);
     while !stop.load(Ordering::Relaxed) {
         // 第一顺位：8601 明文 STT。
         match douyu_plain_connect(DOUYU_HOST, DOUYU_PLAIN_PORT) {
@@ -876,7 +878,7 @@ fn run_douyu(extra: &RoomExtra, tx: &Sender<DanmakuMessage>, status: &StatusSink
                 backoff = RECONNECT_MIN;
                 failures = 0;
                 status.connected("斗鱼弹幕已连接");
-                douyu_plain_session(socket, &rid, tx, stop);
+                douyu_plain_session(socket, &rid, &gifts, tx, stop);
                 failures += 1;
                 if !stop.load(Ordering::Relaxed) {
                     status.connecting("斗鱼弹幕已断开，正在重连…");
@@ -895,7 +897,7 @@ fn run_douyu(extra: &RoomExtra, tx: &Sender<DanmakuMessage>, status: &StatusSink
                             backoff = RECONNECT_MIN;
                             failures = 0;
                             status.connected("斗鱼弹幕已连接");
-                            douyu_ws_session(socket, &rid, tx, stop);
+                            douyu_ws_session(socket, &rid, &gifts, tx, stop);
                             failures += 1;
                             if !stop.load(Ordering::Relaxed) {
                                 status.connecting("斗鱼弹幕已断开，正在重连…");
@@ -949,6 +951,7 @@ fn douyu_plain_connect(
 fn douyu_plain_session(
     mut socket: std::net::TcpStream,
     rid: &str,
+    gifts: &DouyuGifts,
     tx: &Sender<DanmakuMessage>,
     stop: &AtomicBool,
 ) {
@@ -960,7 +963,7 @@ fn douyu_plain_session(
     let mut buffer: Vec<u8> = Vec::with_capacity(4096);
     let mut chunk = [0u8; 4096];
     let mut last_heartbeat = std::time::Instant::now();
-    let mut session = DouyuSession::new(rid);
+    let mut session = DouyuSession::with_gifts(rid, gifts);
     loop {
         if stop.load(Ordering::Relaxed) {
             return;
@@ -1018,6 +1021,7 @@ fn douyu_drain_frames(
 fn douyu_ws_session(
     mut socket: tungstenite::WebSocket<native_tls::TlsStream<std::net::TcpStream>>,
     rid: &str,
+    gifts: &DouyuGifts,
     tx: &Sender<DanmakuMessage>,
     stop: &AtomicBool,
 ) {
@@ -1029,7 +1033,7 @@ fn douyu_ws_session(
     ));
 
     let mut last_heartbeat = std::time::Instant::now();
-    let mut session = DouyuSession::new(rid);
+    let mut session = DouyuSession::with_gifts(rid, gifts);
     loop {
         if stop.load(Ordering::Relaxed) {
             let _ = socket.close(None);
@@ -1094,38 +1098,105 @@ fn douyu_packet(body: &str) -> Vec<u8> {
     packet
 }
 
-/// 斗鱼消息解析的会话状态：当前房间号与近期已播报的大礼物。
-struct DouyuSession<'a> {
-    rid: &'a str,
-    recent: Vec<(String, &'static str, Instant)>,
+/// 斗鱼房间礼物价格表：键是 `gfid` 与礼物名，值单位元。
+/// 背包礼物 `gfid` 为 0，只能靠名称；经典大礼物查不到配置时用内置价。
+#[derive(Clone, Debug, Default)]
+struct DouyuGifts {
+    by_id: HashMap<String, u64>,
+    by_name: HashMap<String, u64>,
 }
 
-impl<'a> DouyuSession<'a> {
-    fn new(rid: &'a str) -> Self {
-        Self {
-            rid,
-            recent: Vec::new(),
+impl DouyuGifts {
+    fn classic() -> Self {
+        let mut gifts = Self::default();
+        gifts.insert(Some("20003"), Some("飞机"), 100);
+        gifts.insert(Some("20004"), Some("火箭"), 500);
+        gifts.insert(Some("20005"), Some("超级火箭"), 2000);
+        gifts
+    }
+
+    fn insert(&mut self, id: Option<&str>, name: Option<&str>, price: u64) {
+        if let Some(id) = id.map(str::trim).filter(|value| !value.is_empty()) {
+            self.by_id.entry(id.to_string()).or_insert(price);
+        }
+        if let Some(name) = name.map(str::trim).filter(|value| !value.is_empty()) {
+            self.by_name.entry(name.to_string()).or_insert(price);
         }
     }
 
-    /// 同一笔大礼物可能同时从房间 `dgb` 与全站 `spbc` 到达，
-    /// 500 毫秒内同送礼人同礼物只播一次；连击间隔大于这个窗口，仍逐条显示。
-    fn accept(&mut self, sender: &str, gift: &'static str) -> bool {
-        let now = Instant::now();
-        self.recent
-            .retain(|(_, _, at)| now.duration_since(*at) < Duration::from_millis(500));
-        if self
-            .recent
-            .iter()
-            .any(|(who, name, _)| who == sender && name == &gift)
-        {
-            return false;
+    fn price(&self, gfid: Option<&str>, name: Option<&str>) -> Option<u64> {
+        name.and_then(|name| self.by_name.get(name.trim()))
+            .or_else(|| gfid.and_then(|gfid| self.by_id.get(gfid.trim())))
+            .copied()
+    }
+}
+
+/// 拉当前房间的礼物列表，供 `dgb` 按 `gfid` / 礼物名查价；请求失败时只剩经典大礼物价。
+fn douyu_fetch_gifts(rid: &str) -> DouyuGifts {
+    let http = HttpSession::new();
+    let referer = format!("https://www.douyu.com/{rid}");
+    match http.get_json(
+        "https://gift.douyucdn.cn/api/gift/v3/web/list",
+        &[("rid", rid)],
+        &[("referer", &referer)],
+    ) {
+        Ok(value) => parse_douyu_gifts(&value),
+        Err(_) => DouyuGifts::classic(),
+    }
+}
+
+fn parse_douyu_gifts(value: &Value) -> DouyuGifts {
+    let mut gifts = DouyuGifts::classic();
+    let Some(list) = value.pointer("/data/giftList").and_then(Value::as_array) else {
+        return gifts;
+    };
+    for item in list {
+        let price_type = item
+            .pointer("/priceInfo/priceType")
+            .and_then(Value::as_str);
+        if price_type.is_some_and(|kind| kind != "YUCHI") {
+            continue;
         }
-        if self.recent.len() >= 16 {
-            self.recent.remove(0);
+        let price = item
+            .pointer("/priceInfo/price")
+            .and_then(Value::as_u64)
+            .unwrap_or(0)
+            / 100;
+        if price == 0 {
+            continue;
         }
-        self.recent.push((sender.to_string(), gift, now));
-        true
+        let id = item.get("id").and_then(|value| {
+            value
+                .as_u64()
+                .map(|id| id.to_string())
+                .or_else(|| value.as_str().map(str::to_string))
+        });
+        let name = item
+            .get("name")
+            .and_then(Value::as_str)
+            .filter(|name| !name.is_empty());
+        gifts.insert(id.as_deref(), name, price);
+    }
+    gifts
+}
+
+/// 斗鱼消息解析的会话状态：当前房间号与礼物价格表。
+struct DouyuSession<'a> {
+    rid: &'a str,
+    gifts: Option<&'a DouyuGifts>,
+}
+
+impl<'a> DouyuSession<'a> {
+    #[cfg(test)]
+    fn new(rid: &'a str) -> Self {
+        Self { rid, gifts: None }
+    }
+
+    fn with_gifts(rid: &'a str, gifts: &'a DouyuGifts) -> Self {
+        Self {
+            rid,
+            gifts: Some(gifts),
+        }
     }
 
     fn handle(&mut self, data: &[u8], tx: &Sender<DanmakuMessage>) {
@@ -1168,7 +1239,6 @@ impl<'a> DouyuSession<'a> {
                 }
             }
             "dgb" => douyu_room_gift(self, text, tx),
-            "spbc" => douyu_gift_broadcast(self, text, tx),
             "dfobc" => douyu_diamond(self, text, tx, "开通了 钻粉"),
             "dfrbc" => douyu_diamond(self, text, tx, "续费了 钻粉"),
             // 钻粉团人数。
@@ -1184,40 +1254,28 @@ fn douyu_in_room(text: &str, rid: &str) -> bool {
     stt_value(text, "rid").is_none_or(|value| value == rid)
 }
 
-/// 房间礼物：经典大礼物与普通礼物同走 `dgb`，背包礼物的 `gfid` 为 0，只能靠名称认。
+/// 房间礼物 `dgb`：飞机 / 火箭 / 超级火箭按名称认，其余只播单价高于 100 元的礼物。
 fn douyu_room_gift(session: &mut DouyuSession<'_>, text: &str, tx: &Sender<DanmakuMessage>) {
     if !douyu_in_room(text, session.rid) {
         return;
     }
     let name = stt_value(text, "gfn");
     let gfid = stt_value(text, "gfid");
-    let Some((gift, unit)) = douyu_big_gift(name.as_deref(), gfid.as_deref()) else {
+    let unit = douyu_classic_gift(name.as_deref(), gfid.as_deref()).or_else(|| {
+        session
+            .gifts
+            .and_then(|gifts| gifts.price(gfid.as_deref(), name.as_deref()))
+            .filter(|price| *price > 100)
+    });
+    let Some(unit) = unit else {
         return;
     };
     let sender = stt_value(text, "nn").unwrap_or_default();
-    if sender.is_empty() || !session.accept(&sender, gift) {
+    if sender.is_empty() {
         return;
     }
     let count = stt_num(text, "gfcnt").unwrap_or(1).max(1);
-    douyu_announce(tx, sender, format!("送出了 {gift} ×{count}"), unit * count);
-}
-
-/// 大礼物全站广播：所有房间都会收到，`drid` 是收礼房间。
-fn douyu_gift_broadcast(session: &mut DouyuSession<'_>, text: &str, tx: &Sender<DanmakuMessage>) {
-    if stt_value(text, "drid").as_deref() != Some(session.rid) {
-        return;
-    }
-    let name = stt_value(text, "gn");
-    let gfid = stt_value(text, "gfid");
-    let Some((gift, unit)) = douyu_big_gift(name.as_deref(), gfid.as_deref()) else {
-        return;
-    };
-    let sender = stt_value(text, "sn").unwrap_or_default();
-    if sender.is_empty() || !session.accept(&sender, gift) {
-        return;
-    }
-    let count = stt_num(text, "gc").unwrap_or(1).max(1);
-    douyu_announce(tx, sender, format!("送出了 {gift} ×{count}"), unit * count);
+    douyu_announce(tx, sender, format!("送出了礼物 ×{count}"), unit * count);
 }
 
 /// 钻粉开通（`dfobc`）/ 续费（`dfrbc`），价格单位是分。
@@ -1231,26 +1289,26 @@ fn douyu_diamond(
         return;
     }
     let sender = stt_value(text, "nick").unwrap_or_default();
-    if sender.is_empty() || !session.accept(&sender, "钻粉") {
+    if sender.is_empty() {
         return;
     }
     let price = stt_num(text, "price").unwrap_or(0) / 100;
     douyu_announce(tx, sender, action.to_string(), price);
 }
 
-/// 要播报的经典大礼物与单价（元）。名称优先，覆盖同名变体和背包礼物；没有名称时退回经典 `gfid`。
-fn douyu_big_gift(name: Option<&str>, gfid: Option<&str>) -> Option<(&'static str, u64)> {
+/// 经典大礼物与单价（元）：名称优先，覆盖同名变体和背包礼物；没有名称时退回经典 `gfid`。
+fn douyu_classic_gift(name: Option<&str>, gfid: Option<&str>) -> Option<u64> {
     match name.map(str::trim) {
-        Some("飞机") => return Some(("飞机", 100)),
-        Some("火箭") => return Some(("火箭", 500)),
-        Some("超级火箭") => return Some(("超级火箭", 2000)),
+        Some("飞机") => return Some(100),
+        Some("火箭") => return Some(500),
+        Some("超级火箭") => return Some(2000),
         Some(_) => return None,
         None => {}
     }
-    match gfid {
-        Some("20003") => Some(("飞机", 100)),
-        Some("20004") => Some(("火箭", 500)),
-        Some("20005") => Some(("超级火箭", 2000)),
+    match gfid.map(str::trim) {
+        Some("20003") => Some(100),
+        Some("20004") => Some(500),
+        Some("20005") => Some(2000),
         _ => None,
     }
 }
@@ -1557,10 +1615,10 @@ mod tests {
     }
 
     #[test]
-    fn 斗鱼大礼物按名称播报并过滤别的房间() {
+    fn 斗鱼房间大礼物按名称播报并过滤别的房间() {
         let (tx, rx) = channel();
         let mut session = DouyuSession::new("36252");
-        // 房间礼物 dgb：数量乘以单价。
+        // 房间礼物 dgb：数量乘以单价，正文只写礼物与数量。
         session.handle(
             &douyu_packet("type@=dgb/rid@=36252/nn@=甲/gfid@=20004/gfn@=火箭/gfcnt@=2/"),
             &tx,
@@ -1570,46 +1628,57 @@ mod tests {
             &douyu_packet("type@=dgb/rid@=9999/nn@=乙/gfid@=20003/gfn@=飞机/gfcnt@=1/"),
             &tx,
         );
-        // 全站广播：drid 不是本房间要丢弃，乾坤一掷这类活动礼物不播报。
+        // 全站广播不播报。
         session.handle(
-            &douyu_packet("type@=spbc/sn@=丙/gn@=超级火箭/gc@=1/gfid@=20005/drid@=9999/"),
+            &douyu_packet("type@=spbc/sn@=丙/gn@=超级火箭/gc@=1/gfid@=20005/drid@=36252/"),
+            &tx,
+        );
+        let messages: Vec<_> = rx.try_iter().collect();
+        assert_eq!(messages.len(), 1);
+        assert_eq!(messages[0].user, "甲");
+        assert_eq!(messages[0].text, "送出了礼物 ×2");
+        assert_eq!(messages[0].gift, Some(GiftNotice { price: 1000 }));
+    }
+
+    #[test]
+    fn 斗鱼房间礼物按价格表播报高于100元的礼物() {
+        let gifts = parse_douyu_gifts(&serde_json::json!({
+            "data": {
+                "giftList": [
+                    {"id": 23583, "name": "乾坤一掷", "priceInfo": {"price": 500000}},
+                    {"id": 24678, "name": "钻粉飞机", "priceInfo": {"price": 10000}},
+                    {"id": 24655, "name": "钻粉666", "priceInfo": {"price": 100}}
+                ]
+            }
+        }));
+        let (tx, rx) = channel();
+        let mut session = DouyuSession::with_gifts("36252", &gifts);
+        // 高于 100 元：显示；背包礼物 gfid 为 0 时按名称查价。
+        session.handle(
+            &douyu_packet("type@=dgb/rid@=36252/nn@=甲/gfid@=23583/gfn@=乾坤一掷/gfcnt@=1/"),
             &tx,
         );
         session.handle(
-            &douyu_packet("type@=spbc/sn@=丙/gn@=乾坤一掷/gc@=1/gfid@=23583/drid@=36252/"),
+            &douyu_packet("type@=dgb/rid@=36252/nn@=乙/gfid@=0/gfn@=乾坤一掷/gfcnt@=2/"),
             &tx,
         );
-        // 本房间全站广播：背包礼物 gfid 为 0，靠名称认。
+        // 非经典礼物单价不足 100 元或正好 100 元都不播报。
         session.handle(
-            &douyu_packet("type@=spbc/sn@=丙/gn@=超级火箭/gc@=1/gfid@=0/drid@=36252/"),
+            &douyu_packet("type@=dgb/rid@=36252/nn@=丙/gfid@=24678/gfn@=钻粉飞机/gfcnt@=1/"),
+            &tx,
+        );
+        session.handle(
+            &douyu_packet("type@=dgb/rid@=36252/nn@=丁/gfid@=24655/gfn@=钻粉666/gfcnt@=1/"),
             &tx,
         );
         let messages: Vec<_> = rx.try_iter().collect();
         assert_eq!(messages.len(), 2);
         assert_eq!(messages[0].user, "甲");
-        assert_eq!(messages[0].text, "送出了 火箭 ×2");
-        assert_eq!(messages[0].gift, Some(GiftNotice { price: 1000 }));
-        assert_eq!(messages[1].user, "丙");
-        assert_eq!(messages[1].text, "送出了 超级火箭 ×1");
-        assert_eq!(messages[1].gift, Some(GiftNotice { price: 2000 }));
-    }
-
-    #[test]
-    fn 斗鱼大礼物双通道到达只播一次() {
-        let (tx, rx) = channel();
-        let mut session = DouyuSession::new("36252");
-        session.handle(
-            &douyu_packet("type@=dgb/rid@=36252/nn@=甲/gfid@=20003/gfn@=飞机/gfcnt@=1/"),
-            &tx,
-        );
-        session.handle(
-            &douyu_packet("type@=spbc/sn@=甲/gn@=飞机/gc@=1/gfid@=20003/drid@=36252/"),
-            &tx,
-        );
-        let messages: Vec<_> = rx.try_iter().collect();
-        assert_eq!(messages.len(), 1);
-        assert_eq!(messages[0].text, "送出了 飞机 ×1");
-        assert_eq!(messages[0].gift, Some(GiftNotice { price: 100 }));
+        assert_eq!(messages[0].text, "送出了礼物 ×1");
+        assert_eq!(messages[0].gift, Some(GiftNotice { price: 5000 }));
+        assert_eq!(messages[1].user, "乙");
+        assert_eq!(messages[1].text, "送出了礼物 ×2");
+        assert_eq!(messages[1].gift, Some(GiftNotice { price: 10000 }));
     }
 
     #[test]
