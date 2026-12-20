@@ -149,13 +149,13 @@ export const systemApi = {
   openLoginWindow(platform) {
     return call('open_login_window', { platform });
   },
-  captureLogin(platform) {
-    return call('capture_login', { platform });
+  captureLogin(platform, windowOnly = false) {
+    return call('capture_login', { platform, windowOnly });
   },
-  biliQrGenerate() {
-    return call('bili_qr_generate');
+  loginQrGenerate(platform) {
+    return call('login_qr_generate', { platform });
   },
-  biliQrPoll(key) {
-    return call('bili_qr_poll', { key });
+  loginQrPoll(platform, key) {
+    return call('login_qr_poll', { platform, key });
   },
 };

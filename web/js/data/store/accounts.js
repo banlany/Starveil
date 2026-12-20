@@ -13,8 +13,8 @@ export function saveLogin(platform, data) {
   localStorage.setItem(LOGIN_PREFIX + platform, JSON.stringify(data));
 }
 
-/// 参与备份/同步的登录平台，须与设置页 canLogin 的平台一致。
-export const ACCOUNT_PLATFORMS = ['bilibili', 'douyu', 'douyin', 'kuaishou'];
+/// 参与备份/同步的登录平台，须与设置页支持的登录平台一致。
+export const ACCOUNT_PLATFORMS = ['bilibili', 'douyu', 'douyin', 'kuaishou', 'huya'];
 
 /// 收集本机已登录的平台，供“导出备份”使用。
 export function collectAccounts() {

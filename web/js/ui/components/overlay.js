@@ -87,7 +87,9 @@ export function openModal({ title = '', subtitle = '', body, actions = [], width
       return;
     }
     if (event.key !== 'Tab') return;
-    const focusables = [...panel.querySelectorAll(FOCUSABLE)].filter((el) => !el.closest('[hidden]'));
+    const focusables = [...panel.querySelectorAll(FOCUSABLE)].filter(
+      (el) => !el.closest('[hidden]') && !el.closest('.hidden')
+    );
     if (!focusables.length) {
       event.preventDefault();
       panel.querySelector('.modal-close')?.focus({ preventScroll: true });
@@ -111,8 +113,11 @@ export function openModal({ title = '', subtitle = '', body, actions = [], width
   overlay.appendChild(panel);
   root.appendChild(overlay);
   showOnNextFrame(overlay);
-  // 首个输入控件直接可输入；没有输入项的弹窗把焦点落在关闭按钮上。
-  (panel.querySelector(INPUT_SELECTOR) || panel.querySelector('.modal-close'))?.focus({ preventScroll: true });
+  // 首个可见输入控件直接可输入；没有输入项的弹窗把焦点落在关闭按钮上。
+  const firstInput = [...panel.querySelectorAll(INPUT_SELECTOR)].find(
+    (el) => !el.closest('[hidden]') && !el.closest('.hidden')
+  );
+  (firstInput || panel.querySelector('.modal-close'))?.focus({ preventScroll: true });
   return { close, panel };
 }
 
