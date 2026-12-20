@@ -198,7 +198,7 @@ fn url_expires_ms(url: &str, key: &str) -> Option<i64> {
     })
 }
 
-/// 按平台校验登录态：B 站 / 斗鱼 / 抖音做在线校验，其余只查关键字段。
+/// 按平台校验登录态：B 站 / 斗鱼做在线校验，其余只查关键字段。
 fn login_user(platform: Platform, cookie: &str) -> Result<LoginUser, String> {
     if cookie.trim().is_empty() {
         return Ok(web_login_user(platform, ""));
@@ -210,82 +210,11 @@ fn login_user(platform: Platform, cookie: &str) -> Result<LoginUser, String> {
         {
             douyu_user(cookie)
         }
-        Platform::Douyin if web_login_user(platform, cookie).logged_in => douyin_user(cookie),
         _ => Ok(web_login_user(platform, cookie)),
     }
 }
 
-/// 抖音登录态探针：会话过期时 `error_code` 非 0（如 1 提示「会话过期，请重新登录」）。
-fn douyin_user(cookie: &str) -> Result<LoginUser, String> {
-    let base = web_login_user(Platform::Douyin, cookie);
-    if !base.logged_in {
-        return Ok(base);
-    }
-    let http = HttpSession::new().with_cookie(cookie.trim());
-    let value = http
-        .get_json(
-            "https://www.douyin.com/passport/web/account/info/",
-            &[],
-            &[
-                ("user-agent", DESKTOP_UA),
-                ("referer", "https://www.douyin.com/"),
-            ],
-        )
-        .map_err(fail)?;
-    let data = value.get("data").cloned().unwrap_or(Value::Null);
-    if data
-        .get("error_code")
-        .and_then(Value::as_i64)
-        .is_some_and(|code| code != 0)
-    {
-        let message = data
-            .get("description")
-            .and_then(Value::as_str)
-            .filter(|text| !text.is_empty())
-            .unwrap_or("抖音 Cookie 无效或已过期");
-        return Ok(not_logged(message));
-    }
-    // 认不出用户字段时按字段校验通过处理，不据此判失效。
-    let uid = data
-        .get("user_id_str")
-        .and_then(Value::as_str)
-        .map(str::to_string)
-        .or_else(|| match data.get("user_id") {
-            Some(Value::String(text)) => Some(text.clone()),
-            Some(Value::Number(number)) => Some(number.to_string()),
-            _ => None,
-        })
-        .or_else(|| data.get("uid").and_then(Value::as_str).map(str::to_string))
-        .unwrap_or_default();
-    let name = data
-        .get("nickname")
-        .or_else(|| data.get("screen_name"))
-        .or_else(|| data.get("user_name"))
-        .and_then(Value::as_str)
-        .filter(|text| !text.is_empty())
-        .map(str::to_string);
-    let avatar = data
-        .get("avatar_url")
-        .and_then(Value::as_str)
-        .filter(|text| !text.is_empty())
-        .map(str::to_string)
-        .or_else(|| {
-            data.pointer("/avatar_thumb/url_list/0")
-                .and_then(Value::as_str)
-                .filter(|text| !text.is_empty())
-                .map(str::to_string)
-        })
-        .unwrap_or_default();
-    Ok(LoginUser {
-        logged_in: true,
-        name: name.unwrap_or(base.name),
-        avatar,
-        uid: if uid.is_empty() { base.uid } else { uid },
-        message: "已登录".to_string(),
-    })
-}
-
-/// 快手/虎牙没有免签名的在线校验接口，只能按登录凭据是否存在来判断。
+/// 抖音/快手/虎牙没有可靠的在线校验接口，只能按登录凭据是否存在来判断。
 /// 这一步只做提示，不拦人：Cookie 是否真的可用，取流或发弹幕时平台会给出答案。
 fn web_login_user(platform: Platform, cookie: &str) -> LoginUser {
     let (fields, fallback_name): (&[&str], &str) = match platform {

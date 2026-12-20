@@ -6,7 +6,7 @@ import { showToast } from '../ui/components/index.js';
 import { PLATFORM_META } from '../ui/icons.js';
 
 /// 有在线校验接口的平台；其余只按 Cookie 关键字段与本地记录的过期时间判断。
-export const ONLINE_CHECK_PLATFORMS = new Set(['bilibili', 'douyu', 'douyin']);
+export const ONLINE_CHECK_PLATFORMS = new Set(['bilibili', 'douyu']);
 
 /// 同一登录态两次在线校验的最小间隔；进房、打开账号页与后台巡检都受它约束。
 const RECHECK_MS = 5 * 60 * 1000;
@@ -185,10 +185,20 @@ export async function testAccount(platform) {
 
 let watchStarted = false;
 
+/// 旧版本给不支持在线校验的平台写过 invalid，启动时清掉。
+function clearUnsupportedInvalid() {
+  for (const platform of ACCOUNT_PLATFORMS) {
+    if (ONLINE_CHECK_PLATFORMS.has(platform)) continue;
+    const login = loadLogin(platform);
+    if (login?.cookie && login.invalid) updateLogin(platform, { invalid: false, invalidMessage: '' });
+  }
+}
+
 /// 启动后台巡检：延后首轮避开启动高峰，此后定时巡检并在回到前台时补检。
 export function startAccountWatch() {
   if (watchStarted) return;
   watchStarted = true;
+  clearUnsupportedInvalid();
   const hasLogins = () => ACCOUNT_PLATFORMS.some((platform) => loadLogin(platform)?.cookie);
   setTimeout(() => {
     if (hasLogins()) checkAllAccounts({ notify: true }).catch(() => {});
