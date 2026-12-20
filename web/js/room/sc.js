@@ -184,7 +184,7 @@ export function registerSc(S) {
     strip.setAttribute('tabindex', '0');
     strip.setAttribute('aria-label', '查看醒目留言全文');
     setScColors(strip, entry.sc);
-    strip.innerHTML = `${avatarHtml(entry.user, entry.sc?.avatar, 22)}<span class="sc-strip-name">${escapeHtml(entry.user || 'B 站用户')}</span><span class="sc-strip-text">${escapeHtml(entry.text || '')}</span><span class="sc-strip-price">${scPrice(entry.sc)}</span><button type="button" class="sc-strip-close" title="从独立行撤下（SC 页签仍保留）" aria-label="撤下这条醒目留言">${icon('close', 14)}</button>`;
+    strip.innerHTML = `${avatarHtml(entry.user, entry.sc?.avatar, 22)}<span class="sc-strip-name">${escapeHtml(entry.user || '用户')}</span><span class="sc-strip-text">${escapeHtml(entry.text || '')}</span><span class="sc-strip-price">${scPrice(entry.sc)}</span><button type="button" class="sc-strip-close" title="从独立行撤下（SC 页签仍保留）" aria-label="撤下这条醒目留言">${icon('close', 14)}</button>`;
     strip.addEventListener('click', () => openScSheet(entry));
     strip.addEventListener('keydown', (event) => {
       if (event.target !== strip) return;
@@ -205,7 +205,7 @@ export function registerSc(S) {
     chip.type = 'button';
     chip.className = 'sc-chip';
     setScColors(chip, entry.sc);
-    chip.setAttribute('aria-label', `查看 ${entry.user || 'B 站用户'} 的醒目留言 ${scPrice(entry.sc)}`);
+    chip.setAttribute('aria-label', `查看 ${entry.user || '用户'} 的醒目留言 ${scPrice(entry.sc)}`);
     chip.innerHTML = `${avatarHtml(entry.user, entry.sc?.avatar, 22)}<span class="sc-chip-price">${scPrice(entry.sc)}</span>`;
     chip.addEventListener('click', () => openScSheet(entry));
     bindImageFallback(chip);
@@ -277,7 +277,7 @@ export function registerSc(S) {
     card.innerHTML = `
       <div class="superchat-float-head" role="button" tabindex="0" title="展开 / 收起" aria-expanded="${expanded ? 'true' : 'false'}">
         ${avatarHtml(entry.user, entry.sc.avatar, 28)}
-        <b>${escapeHtml(entry.user || 'B 站用户')}</b>
+        <b>${escapeHtml(entry.user || '用户')}</b>
         <span>¥${Number(entry.sc.price) || 0}</span>
         <i class="superchat-caret">${icon('chevronDown', 11)}</i>
         <button class="superchat-delete" title="从浮动层撤下（SC 页签仍保留）">${icon('close', 12)}</button>
@@ -342,7 +342,7 @@ export function registerSc(S) {
     sheet.innerHTML = `
       <div class="sc-sheet-head">
         ${avatarHtml(entry.user, entry.sc?.avatar, 34)}
-        <div class="sc-sheet-who"><b>${escapeHtml(entry.user || 'B 站用户')}</b><span>醒目留言</span></div>
+        <div class="sc-sheet-who"><b>${escapeHtml(entry.user || '用户')}</b><span>醒目留言</span></div>
         <span class="sc-sheet-price">${scPrice(entry.sc)}</span>
         <button type="button" class="sc-sheet-close" title="收起" aria-label="收起">${icon('close', 16)}</button>
       </div>

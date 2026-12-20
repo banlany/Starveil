@@ -91,9 +91,9 @@ export function danmakuSection(ctx, repaint) {
       rows: [
         {
           type: 'switch',
-          key: 'chat.showScGift',
+          key: 'chat.showScInChat',
           title: '在聊天区显示 SC 与礼物',
-          desc: '统一控制 B 站 SC 与斗鱼礼物播报；关闭后聊天区不插入这类行，SC 页签、浮动卡与弹幕层不受影响',
+          desc: '统一控制 B 站 SC、斗鱼大礼物与舰长 / 钻粉播报；关闭后聊天区不插入这类行，SC 页签、浮动卡与弹幕层不受影响',
         },
         {
           type: 'select',

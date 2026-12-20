@@ -111,7 +111,7 @@ export function registerDanmaku(S) {
     return count >= step;
   }
   function spawnDanmaku(message) {
-    if (!S.session.danmakuEnabled || message.system || message.sc) return false;
+    if (!S.session.danmakuEnabled || message.system || message.sc || message.guard) return false;
     if (!S.danmaku) return false;
     // 关键词命中的弹幕不上屏，与重复合并无关。
     if (blocked(message)) return false;

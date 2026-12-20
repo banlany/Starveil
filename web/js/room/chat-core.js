@@ -24,13 +24,13 @@ function emojiPattern(keys) {
 }
 
 export function registerChatCore(S) {
-  function showScGiftInChat() {
-    return state.settings.chat?.showScGift !== false;
+  function showChatBroadcasts() {
+    return state.settings.chat?.showScInChat !== false;
   }
-  /// 关闭聊天区 SC / 礼物显示时，把已插入的行从聊天记录里移除并重排窗口。
-  function pruneScGiftChatLines() {
-    if (showScGiftInChat()) return;
-    const kept = S.session.messages.filter((entry) => !entry.sc && !entry.gift);
+  /// 关闭聊天区播报时，把已插入的 SC、舰长 / 钻粉行从聊天记录里移除并重排窗口。
+  function pruneChatBroadcastLines() {
+    if (showChatBroadcasts()) return;
+    const kept = S.session.messages.filter((entry) => !entry.sc && !entry.guard);
     if (kept.length === S.session.messages.length) return;
     S.session.messages = kept;
     S.resetChatWindow();
@@ -51,7 +51,7 @@ export function registerChatCore(S) {
       system: Boolean(message.system),
       position: Number(message.position) || 0,
       sc: message.sc || null,
-      gift: message.gift || null,
+      guard: message.guard || null,
       // 表情信息需带到弹幕层与聊天栏；抖音小表情按本地表情表补齐。
       // 按弹幕来源平台判断：B 路接抖音时主平台仍是 B 站。
       emoticons:
@@ -66,8 +66,8 @@ export function registerChatCore(S) {
     };
     // 同一条 SC 可能既在进房快照里、又被 WS 推一次（两边是同一套 id）。
     if (entry.sc?.id && S.session.scMessages.some((item) => item.sc?.id === entry.sc.id)) return;
-    const inChat = (!entry.sc && !entry.gift) || showScGiftInChat();
-    // 补进来的历史 SC 只进 SC 页签，不进聊天流；关闭聊天区显示时 SC 与礼物也不进聊天记录。
+    const inChat = !(entry.sc || entry.guard) || showChatBroadcasts();
+    // 补进来的历史 SC 只进 SC 页签，不进聊天流；关闭聊天区播报时 SC 与舰长 / 钻粉也不进聊天记录。
     if (!entry.historical && inChat) {
       S.session.messages.push(entry);
       // 到达上限时整段丢掉最早的一批：逐条 shift 会连行高表一起错位。
@@ -89,7 +89,7 @@ export function registerChatCore(S) {
       }
       if (entry.historical) return;
     }
-    if (!entry.system && !entry.sc && !entry.gift) S.spawnDanmaku(entry);
+    if (!entry.system && !entry.sc && !entry.guard) S.spawnDanmaku(entry);
     if (inChat && S.session.tab === 'chat') S.queueChatLine(entry);
   }
   /// 本地弹幕的主题色：从界面变量取，弹幕层在 Worker 里跑，取不到 DOM 计算值，
@@ -169,13 +169,12 @@ export function registerChatCore(S) {
   }
   function buildChatLine(message) {
     const line = document.createElement('div');
-    line.className = `chat-line${message.system ? ' system' : ''}${message.sc ? ' sc' : ''}${message.gift ? ' gift' : ''}`;
+    line.className = `chat-line${message.system ? ' system' : ''}${message.sc ? ' sc' : ''}${message.guard ? ' guard' : ''}`;
     if (!message.system) {
-      if (message.sc || message.gift) {
-        const price = Number(message.sc?.price ?? message.gift?.price) || 0;
+      if (message.sc) {
         const tag = document.createElement('span');
         tag.className = 'superchat-tag';
-        tag.textContent = message.sc ? `SC ¥${price}` : price > 0 ? `¥${price}` : '礼物';
+        tag.textContent = `SC ¥${Number(message.sc.price) || 0}`;
         const who = document.createElement('span');
         who.className = 'who';
         who.textContent = `${message.user}：`;
@@ -183,7 +182,18 @@ export function registerChatCore(S) {
         text.className = 'text';
         fillChatText(text, message);
         line.append(tag, who, text);
-        S.paintScChatLine(line, message.sc || message.gift);
+        S.paintScChatLine(line, message.sc);
+      } else if (message.guard) {
+        const tag = document.createElement('span');
+        tag.className = 'guard-tag';
+        tag.textContent = `${message.guard.role} · ${message.guard.duration}`;
+        const who = document.createElement('span');
+        who.className = 'who';
+        who.textContent = `${message.user}：`;
+        const text = document.createElement('span');
+        text.className = 'text';
+        fillChatText(text, message);
+        line.append(tag, who, text);
       } else {
         const who = document.createElement('span');
         who.className = 'who';
@@ -206,5 +216,5 @@ export function registerChatCore(S) {
     }
     return line;
   }
-  Object.assign(S, { pushMessage, pushLocalDanmaku, accentColor, backfillSuperChats, escapeRegExp, chatEmojiImage, fillChatText, buildChatLine, pruneScGiftChatLines });
+  Object.assign(S, { pushMessage, pushLocalDanmaku, accentColor, backfillSuperChats, escapeRegExp, chatEmojiImage, fillChatText, buildChatLine, pruneChatBroadcastLines });
 }

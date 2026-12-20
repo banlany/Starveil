@@ -96,11 +96,11 @@ export function registerChatPanel(S) {
     bindSwitch('cs-emoji', 'emoji');
     bindSwitch('cs-stroke', 'stroke');
     bindSwitch('cs-block', 'block');
-    const scGiftSwitch = wrap.querySelector('#cs-show-sc-gift');
-    scGiftSwitch.addEventListener('click', () => {
-      const value = scGiftSwitch.getAttribute('aria-checked') !== 'true';
-      scGiftSwitch.setAttribute('aria-checked', String(value));
-      setChatConfig('showScGift', value);
+    const scSwitch = wrap.querySelector('#cs-show-sc');
+    scSwitch.addEventListener('click', () => {
+      const value = scSwitch.getAttribute('aria-checked') !== 'true';
+      scSwitch.setAttribute('aria-checked', String(value));
+      setChatConfig('showScInChat', value);
     });
     // 每次打开本地弹幕都先确认一次：内容只在本机显示，容易误以为真发出去了。
     const localSwitch = wrap.querySelector('#cs-local');
@@ -188,7 +188,7 @@ export function registerChatPanel(S) {
   function setChatConfig(key, value) {
     state.settings.chat[key] = value;
     saveSettings();
-    if (key === 'showScGift') S.pruneScGiftChatLines();
+    if (key === 'showScInChat') S.pruneChatBroadcastLines();
   }
   function setConfig(key, value) {
     state.settings.danmaku[key] = value;
