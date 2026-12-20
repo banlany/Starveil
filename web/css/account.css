@@ -76,3 +76,12 @@
   line-height: 1.6;
   text-align: center;
 }
+
+/* 账号行右侧：检测登录 / 退出或重新登录两个小按钮并排。 */
+.login-row-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  flex: none;
+}

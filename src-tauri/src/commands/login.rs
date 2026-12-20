@@ -29,6 +29,8 @@ pub(crate) struct QrPollResult {
     message: String,
     cookie: Option<String>,
     user: Option<LoginUser>,
+    /// 登录 Cookie 的到期时间（毫秒时间戳），取认证字段里最早到期的一个；未知为 None。
+    expires_at: Option<i64>,
 }
 
 async fn build_core(cookie: String) -> Result<Arc<LiveCore>, String> {
@@ -84,6 +86,8 @@ pub(crate) struct LoginCapture {
     user: LoginUser,
     cookie: String,
     window_open: bool,
+    /// 登录 Cookie 的到期时间（毫秒时间戳），取认证字段里最早到期的一个；未知为 None。
+    expires_at: Option<i64>,
 }
 
 /// 读 Cookie 时按名字判断字段是否存在（值里可能有 `=`，所以只切第一个）。
@@ -122,7 +126,166 @@ fn decode_cookie_text(raw: &str) -> String {
         .unwrap_or_else(|| raw.to_string())
 }
 
-/// 抖音/快手/虎牙没有「当前用户」的免签名接口，只能按登录凭据是否存在来判断。
+fn now_ms() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|duration| duration.as_millis() as i64)
+        .unwrap_or(0)
+}
+
+/// 取更早的到期时间；任一方未知时用另一方。
+fn min_expiry(current: Option<i64>, next: Option<i64>) -> Option<i64> {
+    match (current, next) {
+        (Some(a), Some(b)) => Some(a.min(b)),
+        (Some(a), None) => Some(a),
+        (None, next) => next,
+    }
+}
+
+/// 决定登录有效期的 Cookie 字段。到期时间取其中最早到期的一个。
+fn auth_cookie_names(platform: Platform) -> &'static [&'static str] {
+    match platform {
+        Platform::Bilibili => &["SESSDATA", "bili_jct"],
+        Platform::Douyu => &["acf_auth", "dy_auth"],
+        Platform::Douyin => &["sessionid", "sessionid_ss", "sid_guard", "sid_tt"],
+        Platform::Kuaishou => &["userId", "kuaishou.live.web_st", "kuaishou.web.cp.api_st"],
+        Platform::Huya => &["udb_biztoken"],
+    }
+}
+
+fn cookie_expires_ms(cookie: &tauri::webview::cookie::Cookie<'_>) -> Option<i64> {
+    if let Some(expires) = cookie.expires_datetime() {
+        return Some(expires.unix_timestamp().saturating_mul(1000));
+    }
+    cookie
+        .max_age()
+        .map(|max_age| now_ms().saturating_add(max_age.whole_seconds().saturating_mul(1000)))
+}
+
+/// 从响应 `Set-Cookie` 里读指定 Cookie 的最早到期时间。只有 Max-Age 时按当前时间换算。
+fn set_cookie_expires_ms(headers: &HeaderMap, names: &[&str]) -> Option<i64> {
+    let mut earliest: Option<i64> = None;
+    for value in headers.get_all("set-cookie").iter() {
+        let Ok(text) = value.to_str() else {
+            continue;
+        };
+        let Ok(parsed) = tauri::webview::cookie::Cookie::parse(text.to_string()) else {
+            continue;
+        };
+        if !names.iter().any(|name| *name == parsed.name()) {
+            continue;
+        }
+        earliest = min_expiry(earliest, cookie_expires_ms(&parsed));
+    }
+    earliest
+}
+
+/// 读 URL 查询串里的过期时间（如 B 站回调地址的 `Expires`），秒或毫秒都能识别。
+fn url_expires_ms(url: &str, key: &str) -> Option<i64> {
+    let value = Url::parse(url)
+        .ok()?
+        .query_pairs()
+        .find(|(name, _)| name == key)
+        .map(|(_, value)| value.into_owned())?;
+    let timestamp: i64 = value.trim().parse().ok()?;
+    if timestamp <= 0 {
+        return None;
+    }
+    Some(if timestamp > 100_000_000_000 {
+        timestamp
+    } else {
+        timestamp.saturating_mul(1000)
+    })
+}
+
+/// 按平台校验登录态：B 站 / 斗鱼 / 抖音做在线校验，其余只查关键字段。
+fn login_user(platform: Platform, cookie: &str) -> Result<LoginUser, String> {
+    if cookie.trim().is_empty() {
+        return Ok(web_login_user(platform, ""));
+    }
+    match platform {
+        Platform::Bilibili if cookie_has_field(cookie, "SESSDATA") => bili_user(cookie),
+        Platform::Douyu
+            if cookie_has_field(cookie, "acf_auth") || cookie_has_field(cookie, "dy_auth") =>
+        {
+            douyu_user(cookie)
+        }
+        Platform::Douyin if web_login_user(platform, cookie).logged_in => douyin_user(cookie),
+        _ => Ok(web_login_user(platform, cookie)),
+    }
+}
+
+/// 抖音登录态探针：会话过期时 `error_code` 非 0（如 1 提示「会话过期，请重新登录」）。
+fn douyin_user(cookie: &str) -> Result<LoginUser, String> {
+    let base = web_login_user(Platform::Douyin, cookie);
+    if !base.logged_in {
+        return Ok(base);
+    }
+    let http = HttpSession::new().with_cookie(cookie.trim());
+    let value = http
+        .get_json(
+            "https://www.douyin.com/passport/web/account/info/",
+            &[],
+            &[
+                ("user-agent", DESKTOP_UA),
+                ("referer", "https://www.douyin.com/"),
+            ],
+        )
+        .map_err(fail)?;
+    let data = value.get("data").cloned().unwrap_or(Value::Null);
+    if data
+        .get("error_code")
+        .and_then(Value::as_i64)
+        .is_some_and(|code| code != 0)
+    {
+        let message = data
+            .get("description")
+            .and_then(Value::as_str)
+            .filter(|text| !text.is_empty())
+            .unwrap_or("抖音 Cookie 无效或已过期");
+        return Ok(not_logged(message));
+    }
+    // 认不出用户字段时按字段校验通过处理，不据此判失效。
+    let uid = data
+        .get("user_id_str")
+        .and_then(Value::as_str)
+        .map(str::to_string)
+        .or_else(|| match data.get("user_id") {
+            Some(Value::String(text)) => Some(text.clone()),
+            Some(Value::Number(number)) => Some(number.to_string()),
+            _ => None,
+        })
+        .or_else(|| data.get("uid").and_then(Value::as_str).map(str::to_string))
+        .unwrap_or_default();
+    let name = data
+        .get("nickname")
+        .or_else(|| data.get("screen_name"))
+        .or_else(|| data.get("user_name"))
+        .and_then(Value::as_str)
+        .filter(|text| !text.is_empty())
+        .map(str::to_string);
+    let avatar = data
+        .get("avatar_url")
+        .and_then(Value::as_str)
+        .filter(|text| !text.is_empty())
+        .map(str::to_string)
+        .or_else(|| {
+            data.pointer("/avatar_thumb/url_list/0")
+                .and_then(Value::as_str)
+                .filter(|text| !text.is_empty())
+                .map(str::to_string)
+        })
+        .unwrap_or_default();
+    Ok(LoginUser {
+        logged_in: true,
+        name: name.unwrap_or(base.name),
+        avatar,
+        uid: if uid.is_empty() { base.uid } else { uid },
+        message: "已登录".to_string(),
+    })
+}
+
+/// 快手/虎牙没有免签名的在线校验接口，只能按登录凭据是否存在来判断。
 /// 这一步只做提示，不拦人：Cookie 是否真的可用，取流或发弹幕时平台会给出答案。
 fn web_login_user(platform: Platform, cookie: &str) -> LoginUser {
     let (fields, fallback_name): (&[&str], &str) = match platform {
@@ -353,12 +516,13 @@ fn qr_state(status: &str, message: &str) -> QrPollResult {
         message: message.to_string(),
         cookie: None,
         user: None,
+        expires_at: None,
     }
 }
 
 /// 斗鱼扫码确认后回调地址会经过多次 302，登录 Cookie 分布在各跳的 Set-Cookie。
 /// 手动逐跳请求，把每一跳的 Set-Cookie 合起来。
-fn douyu_exchange_login(raw_url: &str) -> Result<Vec<(String, String)>, String> {
+fn douyu_exchange_login(raw_url: &str) -> Result<(Vec<(String, String)>, Option<i64>), String> {
     let mut current =
         Url::parse(raw_url).map_err(|error| format!("斗鱼登录回调地址无效：{error}"))?;
     if !is_douyu_url(&current) {
@@ -366,6 +530,7 @@ fn douyu_exchange_login(raw_url: &str) -> Result<Vec<(String, String)>, String> 
     }
     let client = login_client()?;
     let mut cookies: Vec<(String, String)> = Vec::new();
+    let mut expires_at: Option<i64> = None;
     for _ in 0..8 {
         let mut request = client
             .get(current.clone())
@@ -378,6 +543,10 @@ fn douyu_exchange_login(raw_url: &str) -> Result<Vec<(String, String)>, String> 
             .send()
             .map_err(|error| format!("请求斗鱼登录回调失败：{error}"))?;
         let status = response.status();
+        expires_at = min_expiry(
+            expires_at,
+            set_cookie_expires_ms(response.headers(), auth_cookie_names(Platform::Douyu)),
+        );
         merge_cookie_pairs(&mut cookies, &response_cookie_pairs(response.headers()));
         if status.is_redirection() {
             let next = response
@@ -397,7 +566,7 @@ fn douyu_exchange_login(raw_url: &str) -> Result<Vec<(String, String)>, String> 
         }
         // 终点响应是 JSONP，Cookie 已从各跳的 Set-Cookie 收齐。
         let _ = response.bytes();
-        return Ok(cookies);
+        return Ok((cookies, expires_at));
     }
     Err("斗鱼登录回调跳转次数过多".to_string())
 }
@@ -466,6 +635,8 @@ fn douyu_qr_poll(code: &str) -> Result<QrPollResult, String> {
         .send()
         .map_err(|error| format!("轮询斗鱼扫码状态失败：{error}"))?;
     let status = response.status();
+    let poll_expires_at =
+        set_cookie_expires_ms(response.headers(), auth_cookie_names(Platform::Douyu));
     let poll_cookies = response_cookie_pairs(response.headers());
     let text = response
         .text()
@@ -486,7 +657,7 @@ fn douyu_qr_poll(code: &str) -> Result<QrPollResult, String> {
                 .and_then(Value::as_str)
                 .filter(|url| !url.is_empty())
                 .ok_or_else(|| "斗鱼登录确认成功但没有返回回调地址".to_string())?;
-            let exchange_cookies = douyu_exchange_login(exchange_url)?;
+            let (exchange_cookies, exchange_expires_at) = douyu_exchange_login(exchange_url)?;
             let mut merged = poll_cookies;
             merge_cookie_pairs(&mut merged, &exchange_cookies);
             let cookie = join_cookie_pairs(&merged);
@@ -506,6 +677,7 @@ fn douyu_qr_poll(code: &str) -> Result<QrPollResult, String> {
                     message: "登录成功".to_string(),
                     ..user
                 }),
+                expires_at: min_expiry(poll_expires_at, exchange_expires_at),
             })
         }
         1 => Ok(qr_state("scanned", "已扫码，请在手机上确认")),
@@ -637,9 +809,12 @@ pub(crate) async fn capture_login(
             user: not_logged("登录窗口已关闭"),
             cookie: String::new(),
             window_open: false,
+            expires_at: None,
         });
     };
     let mut pairs: Vec<(String, String)> = Vec::new();
+    let mut expires_at: Option<i64> = None;
+    let auth_names = auth_cookie_names(platform);
     for cookie_url in cookie_urls {
         let url: tauri::Url = cookie_url
             .parse()
@@ -656,6 +831,9 @@ pub(crate) async fn capture_login(
             if value.contains(['\r', '\n']) {
                 continue;
             }
+            if auth_names.iter().any(|item| *item == name) {
+                expires_at = min_expiry(expires_at, cookie_expires_ms(&item));
+            }
             // 靠前地址优先，避免父域与子域的重复字段互相覆盖。
             if pairs.iter().any(|(existing, _)| existing == name) {
                 continue;
@@ -664,18 +842,13 @@ pub(crate) async fn capture_login(
         }
     }
     let cookie = join_cookie_pairs(&pairs);
-    let user = if platform == Platform::Bilibili && cookie_has_field(&cookie, "SESSDATA") {
-        // B 站有 nav 接口，能顺便把昵称和头像带出来。
-        tauri::async_runtime::spawn_blocking({
-            let cookie = cookie.clone();
-            move || bili_user(&cookie)
-        })
-        .await
-        .map_err(|error| format!("验证登录态失败：{error}"))?
-        .unwrap_or_else(|_| web_login_user(platform, &cookie))
-    } else {
-        web_login_user(platform, &cookie)
-    };
+    let user = tauri::async_runtime::spawn_blocking({
+        let cookie = cookie.clone();
+        move || login_user(platform, &cookie)
+    })
+    .await
+    .map_err(|error| format!("验证登录态失败：{error}"))?
+    .unwrap_or_else(|_| web_login_user(platform, &cookie));
     if user.logged_in {
         // 只收掉独立登录窗口。回退到主窗口时读到的是共享 Cookie，
         // 这里关窗会把整个界面关掉。
@@ -687,21 +860,16 @@ pub(crate) async fn capture_login(
         user,
         cookie,
         window_open,
+        expires_at,
     })
 }
 
 #[tauri::command]
 pub(crate) async fn login_status(platform: String, cookie: String) -> Result<LoginUser, String> {
     let platform = parse_platform(&platform)?;
-    tauri::async_runtime::spawn_blocking(move || match platform {
-        Platform::Bilibili => bili_user(&cookie),
-        Platform::Douyu => douyu_user(&cookie),
-        Platform::Douyin | Platform::Kuaishou | Platform::Huya => {
-            Ok(web_login_user(platform, &cookie))
-        }
-    })
-    .await
-    .map_err(|error| format!("任务执行失败：{error}"))?
+    tauri::async_runtime::spawn_blocking(move || login_user(platform, &cookie))
+        .await
+        .map_err(|error| format!("任务执行失败：{error}"))?
 }
 
 fn bili_qr_generate() -> Result<QrPayload, String> {
@@ -781,6 +949,10 @@ fn bili_qr_poll(key: &str) -> Result<QrPollResult, String> {
         0 => {
             let url = data.get("url").and_then(Value::as_str).unwrap_or("");
             let cookie = merge_bili_cookies(url, &headers)?;
+            let expires_at = min_expiry(
+                set_cookie_expires_ms(&headers, auth_cookie_names(Platform::Bilibili)),
+                url_expires_ms(url, "Expires"),
+            );
             // 扫码成功后用 nav 接口补头像/昵称；nav 偶发风控时仍保留 Cookie。
             let user = bili_user(&cookie).unwrap_or_else(|error| LoginUser {
                 logged_in: true,
@@ -805,26 +977,12 @@ fn bili_qr_poll(key: &str) -> Result<QrPollResult, String> {
                 message: "登录成功".to_string(),
                 cookie: Some(cookie),
                 user: Some(user),
+                expires_at,
             })
         }
-        86101 => Ok(QrPollResult {
-            status: "waiting".to_string(),
-            message: "等待扫码".to_string(),
-            cookie: None,
-            user: None,
-        }),
-        86090 => Ok(QrPollResult {
-            status: "scanned".to_string(),
-            message: "已扫码，请在手机上确认".to_string(),
-            cookie: None,
-            user: None,
-        }),
-        86038 => Ok(QrPollResult {
-            status: "expired".to_string(),
-            message: "二维码已过期，请刷新".to_string(),
-            cookie: None,
-            user: None,
-        }),
+        86101 => Ok(qr_state("waiting", "等待扫码")),
+        86090 => Ok(qr_state("scanned", "已扫码，请在手机上确认")),
+        86038 => Ok(qr_state("expired", "二维码已过期，请刷新")),
         _ => Ok(QrPollResult {
             status: "error".to_string(),
             message: data
@@ -834,6 +992,7 @@ fn bili_qr_poll(key: &str) -> Result<QrPollResult, String> {
                 .to_string(),
             cookie: None,
             user: None,
+            expires_at: None,
         }),
     }
 }
