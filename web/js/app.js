@@ -16,7 +16,6 @@ import { initShortcuts } from './app/shortcuts.js';
 import { initPullRefresh } from './app/pull-refresh.js';
 import { showDisclaimer } from './app/disclaimer.js';
 import { currentFollowRefresh } from './app/handlers.js';
-import { startAccountWatch } from './app/account-health.js';
 
 const view = document.getElementById('view');
 
@@ -95,8 +94,6 @@ function init() {
       api.setCookie(platform, login.cookie).catch((error) => console.warn('恢复登录态失败', platform, error));
     }
   }
-  // 登录态巡检：启动后校验一次，之后定时与回到前台时补检，异常时提醒。
-  startAccountWatch();
   // 启动时自动拉取云端同步包（默认关闭，需在设置里显式打开）。
   setTimeout(autoPullSync, 1500);
   // 启动刷新关注状态（默认关闭）：等登录 Cookie 恢复完再发请求。

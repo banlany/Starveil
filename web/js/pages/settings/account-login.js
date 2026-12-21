@@ -9,7 +9,6 @@ import {
   showToast,
 } from './shared.js';
 import { createSegGroup } from '../../ui/controls/index.js';
-import { resetAccountNotice } from '../../app/account-health.js';
 
 export const LOGIN_METHODS = {
   bilibili: ['qr', 'web', 'cookie'],
@@ -136,7 +135,7 @@ export function openAccountLogin(platform, onDone) {
     },
   });
 
-  async function finish(cookie, user, expiresAt) {
+  async function finish(cookie, user) {
     if (state.finishing || state.stopped) return;
     state.finishing = true;
     stopQr();
@@ -153,12 +152,7 @@ export function openAccountLogin(platform, onDone) {
       name: user?.name || fallbackName,
       avatar: user?.avatar || '',
       uid: user?.uid || '',
-      expiresAt: Number(expiresAt) || 0,
-      invalid: false,
-      invalidMessage: '',
-      checkedAt: Date.now(),
     });
-    resetAccountNotice(platform);
     showToast(`已登录：${user?.name || fallbackName}`, 'success');
     if (!state.stopped) modal.close();
     onDone();
@@ -193,7 +187,7 @@ export function openAccountLogin(platform, onDone) {
       qrStatus.textContent = result.message;
       if (result.status === 'authorized' && result.cookie) {
         qrDone = true;
-        await finish(result.cookie, result.user, result.expires_at);
+        await finish(result.cookie, result.user);
       } else if (result.status === 'expired' || result.status === 'error') {
         qrDone = true;
         stopQr();
@@ -258,7 +252,7 @@ export function openAccountLogin(platform, onDone) {
       if (result.user?.logged_in && result.cookie) {
         stopWeb();
         webStatus.textContent = result.user.message || '已读取登录状态';
-        await finish(result.cookie, result.user, result.expires_at);
+        await finish(result.cookie, result.user);
         return;
       }
       if (windowOnly) {
@@ -319,7 +313,7 @@ export function openAccountLogin(platform, onDone) {
         return;
       }
       cookieStatus.textContent = '';
-      await finish(cookie, user, 0);
+      await finish(cookie, user);
     } catch (error) {
       cookieStatus.textContent = `验证失败：${error}`;
     } finally {

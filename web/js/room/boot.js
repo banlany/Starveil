@@ -2,7 +2,6 @@
 import { api, normalizePlatform } from '../data/api/index.js';
 import { icon } from '../ui/icons.js';
 import { loadLogin, recordHistory, state, touchFollowVisit, updateFollow } from '../data/store/index.js';
-import { checkAccount } from '../app/account-health.js';
 import { buttonHtml, showToast } from '../ui/components/index.js';
 import * as cfg from './config.js';
 import { initVolume } from './volume.js';
@@ -48,16 +47,12 @@ export function registerBoot(S) {
       state.platform = detailPlatform;
       S.renderRoomHeader();
       // 未登录时平台会限制最高画质；进入房间明确提示一次。
-      const login = loadLogin(detailPlatform);
-      if (!login?.cookie) {
+      if (!loadLogin(detailPlatform)?.cookie) {
         if (detailPlatform === 'bilibili') {
           showToast('B 站未登录，无法开启最高画质', 'info', 5000);
         } else if (detailPlatform === 'douyu') {
           showToast('斗鱼未登录，最高画质仅可体验 10 分钟', 'info', 5000);
         }
-      } else {
-        // 已登录但 Cookie 失效或过期时，进房后提醒重新登录。
-        checkAccount(detailPlatform, { notify: true, channel: 'room' }).catch(() => {});
       }
       S.renderFollowState();
       recordHistory({ ...payload.detail, platform: detailPlatform });
