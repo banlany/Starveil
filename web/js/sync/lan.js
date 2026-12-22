@@ -1,7 +1,6 @@
 // 局域网同步：同一 Wi-Fi 下自动发现，通过本机 HTTP 服务推送（src-tauri/src/lan_sync.rs）。
 import {
   appendSection,
-  applyImport,
   buttonHtml,
   buildBundle,
   bundleManifestNote,
@@ -16,6 +15,7 @@ import {
 import { api } from '../data/api/index.js';
 import { localDeviceId, localDeviceName, mergeDeviceNames } from '../data/device.js';
 import { createSegGroup } from '../ui/controls/index.js';
+import { applyImport } from './bundle/index.js';
 import { failureReason, paintNote } from './notes.js';
 
 // 页面级单例：进页启动、离页停掉。

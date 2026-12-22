@@ -1,8 +1,7 @@
 // 关注列表的单独导入导出：只有关注，不含设置、记录与 Cookie。
-import { api } from '../../data/api/index.js';
-import { applyTheme, loadFollow, loadLogin } from '../../data/store/index.js';
+import { applyTheme, loadFollow } from '../../data/store/index.js';
 import { saveJsonFile, showToast } from '../../ui/components/index.js';
-import { importData } from '../../sync/bundle/index.js';
+import { applyImport } from '../../sync/bundle/index.js';
 
 export async function exportFollow() {
   // 只导出关注列表：设置、观看记录与登录 Cookie 走设置页的完整备份，
@@ -26,12 +25,8 @@ export function importFollow(after) {
     if (!file) return;
     try {
       const data = JSON.parse(await file.text());
-      // 走 importData，与设置页导入同一条路；两种导出格式都支持。
-      const summary = await importData(data);
-      for (const platform of summary.accounts || []) {
-        const login = loadLogin(platform);
-        if (login?.cookie) await api.setCookie(platform, login.cookie).catch(() => {});
-      }
+      // 与设置页导入同一条路；两种导出格式都支持。
+      const summary = await applyImport(data);
       applyTheme();
       const parts = [`关注 ${summary.follows} 个`];
       if (summary.history) parts.push(`记录 ${summary.history} 条`);

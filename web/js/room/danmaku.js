@@ -9,7 +9,6 @@ import { saveSettings, state } from '../data/store/index.js';
 const DEDUPE_PRUNE_INTERVAL = 1000;
 /// 去重表的硬上限：窗口很长时条目来不及过期，超出后按插入顺序裁到这个数。
 const DEDUPE_HARD_LIMIT = 700;
-const DEDUPE_TRIM_TO = 500;
 
 /// 屏蔽词按原始文本缓存解析结果：每条弹幕都 split/map/filter 太浪费。
 let keywordSource = null;

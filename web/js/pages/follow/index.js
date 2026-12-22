@@ -1,5 +1,5 @@
 // 关注页入口：取数据、空态与骨架、刷新，把顶栏、筛选与列表拼成整页。
-import { allFollowTags, loadFollow, state } from '../../data/store/index.js';
+import { allFollowTags, followDataSignature, loadFollow, state } from '../../data/store/index.js';
 import { isFollowRefreshing, refreshFollowStatus as pullFollowStatus } from '../../cards/follow-refresh.js';
 import { IS_MOBILE } from '../../core/platform.js';
 import { showToast } from '../../ui/components/index.js';
@@ -15,11 +15,6 @@ let skipAutoRefreshOnce = false;
 /// 骨架按同一尺寸画，两种卡片高度才对得上。
 const GRID_AVATAR = IS_MOBILE ? 46 : 62;
 
-/// 关注与标签的存储原文，用来判断缓存页回到前台时数据是否变过。
-function dataSignature() {
-  return `${localStorage.getItem('simple-live.follow.v2') || ''}\u0000${localStorage.getItem('simple-live.follow-tags.v1') || ''}`;
-}
-
 export function renderFollow(ctx) {
   const page = document.createElement('section');
   page.className = 'follow-page';
@@ -27,7 +22,7 @@ export function renderFollow(ctx) {
   let tags = allFollowTags();
   let platforms = [...new Set(follows.map((item) => item.platform))];
   // 存储原文即数据版本：关注、标签、开播状态任何改动都会换掉这份文本。
-  let signature = dataSignature();
+  let signature = followDataSignature();
 
   page.innerHTML = `${followToolbarHtml(follows.length)}
     <div class="feed-body" id="follow-body"></div>`;
@@ -66,7 +61,7 @@ export function renderFollow(ctx) {
     follows = loadFollow();
     tags = allFollowTags();
     platforms = [...new Set(follows.map((item) => item.platform))];
-    signature = dataSignature();
+    signature = followDataSignature();
     renderAll();
   }
 
@@ -155,7 +150,7 @@ export function renderFollow(ctx) {
   // 缓存页回到前台：这期间在直播间改过关注或标签，就地重画一次。
   ctx.setPageActivate(() => {
     if (!alive) return;
-    if (dataSignature() === signature) return;
+    if (followDataSignature() === signature) return;
     reloadFollows();
   });
 
@@ -164,7 +159,7 @@ export function renderFollow(ctx) {
     if (!alive || !page.isConnected) return;
     follows = loadFollow();
     tags = allFollowTags();
-    signature = dataSignature();
+    signature = followDataSignature();
     list.renderCards(false);
   };
   window.addEventListener('simple-live:follow-updated', onFollowUpdated);

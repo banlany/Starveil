@@ -26,7 +26,7 @@ export function initPullRefresh(view) {
   };
 
   view.addEventListener('touchstart', (event) => {
-  if (!currentPullRefresh() || view.scrollTop > 0 || event.touches.length !== 1) return;
+    if (!currentPullRefresh() || view.scrollTop > 0 || event.touches.length !== 1) return;
     startX = event.touches[0].clientX;
     startY = event.touches[0].clientY;
     pulling = true;
@@ -66,7 +66,7 @@ export function initPullRefresh(view) {
     indicator.classList.remove('ready');
     indicator.style.transform = 'translate(-50%, 8px)';
     try {
-  await currentPullRefresh()?.();
+      await currentPullRefresh()?.();
     } catch {
       /* 页面自己会把失败原因显示出来 */
     }

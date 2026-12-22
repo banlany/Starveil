@@ -4,6 +4,11 @@ import { canonicalImage, roomUrl } from '../api/index.js';
 const FOLLOW_KEY = 'simple-live.follow.v2';
 const FOLLOW_TAGS_KEY = 'simple-live.follow-tags.v1';
 
+/// 关注与标签的存储原文，用来判断缓存页回到前台时数据是否变过。
+export function followDataSignature() {
+  return `${localStorage.getItem(FOLLOW_KEY) || ''}\u0000${localStorage.getItem(FOLLOW_TAGS_KEY) || ''}`;
+}
+
 export function loadFollow() {
   try {
     const list = JSON.parse(localStorage.getItem(FOLLOW_KEY) || '[]');

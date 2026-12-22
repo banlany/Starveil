@@ -1,7 +1,6 @@
 // 本机备份：导出整份 JSON 到磁盘，导入回来覆盖同名类别。
 import {
   appendSection,
-  applyImport,
   buttonHtml,
   collectAccounts,
   describeImport,
@@ -15,6 +14,7 @@ import {
   showToast,
 } from '../pages/settings/shared.js';
 import { loadBlocked } from '../cards/blocked.js';
+import { applyImport } from './bundle/index.js';
 import { failureReason, paintNote } from './notes.js';
 
 export function paintBackup(content) {

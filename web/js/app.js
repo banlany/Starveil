@@ -3,7 +3,7 @@ import { api, isPlatformEnabled, listFonts } from './data/api/index.js';
 import { ACCOUNT_PLATFORMS, applyTheme, categorySlot, loadFollow, loadLogin, loadSkinIcons, saveSettings, state } from './data/store/index.js';
 import { showToast } from './ui/components/index.js';
 import { webdavUrl } from './pages/settings/shared.js';
-import { importData } from './sync/bundle/index.js';
+import { applyImport } from './sync/bundle/index.js';
 import { refreshFollowStatus } from './cards/follow-refresh.js';
 import { installLogForwarding } from './core/log.js';
 import { initTitlebar } from './ui/titlebar.js';
@@ -29,12 +29,8 @@ async function autoPullSync() {
     const bundle = JSON.parse(payload.content);
     const remoteAt = Date.parse(bundle.exportedAt || '') || 0;
     if (!remoteAt || remoteAt <= (Number(state.settings.sync.lastSyncAt) || 0)) return;
-    const summary = await importData(bundle);
-    // 包内含登录信息时把 Cookie 注回后端。
-    for (const platform of summary.accounts || []) {
-      const login = loadLogin(platform);
-      if (login?.cookie) await api.setCookie(platform, login.cookie).catch(() => {});
-    }
+    // applyImport 会把包内的登录 Cookie 一并注回后端。
+    await applyImport(bundle);
     state.settings.sync.lastSyncAt = Date.now();
     saveSettings();
     showToast('已从云端同步数据', 'success');

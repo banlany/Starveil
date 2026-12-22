@@ -7,15 +7,14 @@ export { SKINS, accentForMode, skinAccents, skinAllowsAccent, skinAllowsFont, sk
 export { OVERRIDE_GROUPS, formatOverride } from '../../theme/overrides.js';
 export { addEnterClass } from '../../core/motion.js';
 export { installSkinPack, removeSkinPack, templatePack } from '../../theme/pack.js';
-export { buildBundle, bundleManifest, importData } from '../../sync/bundle/index.js';
+export { buildBundle, bundleManifest } from '../../sync/bundle/index.js';
 export { DANMAKU_PRESETS, FPS_OPTIONS, PERF_OPTIONS, RENDERER_OPTIONS, DANMAKU_SPEED_OPTIONS, TEX_CACHE_OPTIONS, PERF_MAP, RENDERER_MAP, FPS_MAP, TEX_CACHE_MAP } from '../../danmaku/config.js';
 export { BUFFER_PRESETS } from '../../player/buffer.js';
 export { IS_MOBILE } from '../../core/platform.js';
 export { openFontPicker, fontLabelOf } from '../../ui/font-picker.js';
 export { avatarHtml, bindImageFallback, buttonHtml, confirmDialog, createEmptyState, escapeHtml, openMenu, openModal, promptDialog, createRoomGrid, saveJsonFile, showToast, createLoadMore } from '../../ui/components/index.js';
-import { api } from '../../data/api/index.js';
-import { getSetting, loadLogin } from '../../data/store/index.js';
-import { bundleManifest, importData } from '../../sync/bundle/index.js';
+import { getSetting } from '../../data/store/index.js';
+import { bundleManifest } from '../../sync/bundle/index.js';
 import { escapeHtml } from '../../ui/components/index.js';
 import { icon, PLATFORM_META } from '../../ui/icons.js';
 
@@ -353,17 +352,6 @@ export function describeBundleContents(bundle) {
   if (bundle.settings) parts.push(bundle.settings.appearance ? '设置一整份' : '设置（不含外观）');
   if (!parts.length) return '（空包）';
   return parts.join('、');
-}
-
-/// 导入数据并把 Cookie 注回后端；文件导入、WebDAV、局域网三条路共用。
-/// `mode` 决定多条目数据怎么落地（`merge` 取并集 / `replace` 整份替换），文件与 WebDAV 用缺省的合并。
-export async function applyImport(data, mode = 'merge') {
-  const summary = await importData(data, mode);
-  for (const platform of summary.accounts || []) {
-    const login = loadLogin(platform);
-    if (login?.cookie) await api.setCookie(platform, login.cookie).catch(() => {});
-  }
-  return summary;
 }
 
 /// 把 WebDAV 的目录地址与文件名拼成完整 URL，容忍多写/少写斜杠。

@@ -1,5 +1,5 @@
 // 外部数据导入：starveil 备份与中立同步包，按格式归一后合并进本机。
-import { canonicalImage, ENABLED_PLATFORMS, normalizePlatform, roomUrl } from '../../data/api/index.js';
+import { api, canonicalImage, ENABLED_PLATFORMS, normalizePlatform, roomUrl } from '../../data/api/index.js';
 import { mergeCategoryFavorites } from '../../cards/favorites.js';
 import { mergeBlocked } from '../../cards/blocked.js';
 import { mergeDeviceNames } from '../../data/device.js';
@@ -16,6 +16,7 @@ import {
   HISTORY_LIMIT,
   loadFollow,
   loadHistory,
+  loadLogin,
   merge,
   mergeSearchHistory,
   mergeStats,
@@ -339,4 +340,14 @@ async function importBundle(data, options = {}) {
     skipped,
     truncated,
   };
+}
+
+/// 导入数据并把 Cookie 注回后端；启动自动拉取、文件导入、WebDAV、局域网同步共用。
+export async function applyImport(data, mode = 'merge') {
+  const summary = await importData(data, mode);
+  for (const platform of summary.accounts || []) {
+    const login = loadLogin(platform);
+    if (login?.cookie) await api.setCookie(platform, login.cookie).catch(() => {});
+  }
+  return summary;
 }

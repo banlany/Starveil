@@ -1,7 +1,6 @@
 // WebDAV 同步：整包上传/下载，不做字段级合并。
 import {
   appendSection,
-  applyImport,
   buttonHtml,
   buildBundle,
   bundleManifestNote,
@@ -16,6 +15,7 @@ import {
   webdavUrl,
 } from '../pages/settings/shared.js';
 import { api } from '../data/api/index.js';
+import { applyImport } from './bundle/index.js';
 import { failureReason, paintNote, withBusy } from './notes.js';
 
 export function paintWebdav(content) {

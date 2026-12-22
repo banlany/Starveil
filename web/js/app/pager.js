@@ -135,8 +135,3 @@ export function setPagePath(titles) {
 export function pagePathLabel() {
   return path.join(' / ');
 }
-
-/// 地址的层数，即当前页在第几级。
-export function pageDepth() {
-  return path.length;
-}
