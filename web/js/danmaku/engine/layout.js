@@ -1,14 +1,7 @@
 // 布局：把设置与画布尺寸落成轨道高、显示区域、位图/画布像素比与性能档，
 // 再下发给位图缓存、后端与调度器。行高换算与描边判定取自 items 的样式快照。
 
-import {
-  clamp,
-  FALLBACK_CONFIG,
-  PERF_PROFILES,
-  QUEUE_WAIT_DEFAULT,
-  QUEUE_WAIT_MIN,
-  SPEED_PX,
-} from '../config.js';
+import { clamp, QUEUE_WAIT_DEFAULT, QUEUE_WAIT_MIN, SPEED_PX } from '../config.js';
 
 /// 弹幕画布的设备像素上限。4K 屏按 dpr 2 建画布是 830 万像素，
 /// 与视频一起每帧合成时占满显存带宽；超过上限就降 dpr，最低 1。

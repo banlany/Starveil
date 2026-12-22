@@ -8,7 +8,7 @@ use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 use url::Url;
 
-#[derive(Serialize, Clone)]
+#[derive(Serialize)]
 pub(crate) struct LoginUser {
     logged_in: bool,
     name: String,
@@ -189,13 +189,7 @@ fn bili_user(cookie: &str) -> Result<LoginUser, String> {
             .get("message")
             .and_then(Value::as_str)
             .unwrap_or("B 站 Cookie 无效或已过期");
-        return Ok(LoginUser {
-            logged_in: false,
-            name: String::new(),
-            avatar: String::new(),
-            uid: String::new(),
-            message: message.to_string(),
-        });
+        return Ok(not_logged(message));
     }
     Ok(LoginUser {
         logged_in: true,
@@ -218,6 +212,17 @@ fn bili_user(cookie: &str) -> Result<LoginUser, String> {
     })
 }
 
+/// 扫码已拿到 Cookie 但 nav 风控或未确认登录时，仍保留 Cookie，用占位身份。
+fn bili_cookie_user(message: String) -> LoginUser {
+    LoginUser {
+        logged_in: true,
+        name: "B 站用户".to_string(),
+        avatar: String::new(),
+        uid: String::new(),
+        message,
+    }
+}
+
 const BILI_COOKIE_KEYS: [&str; 8] = [
     "SESSDATA",
     "bili_jct",
@@ -229,62 +234,29 @@ const BILI_COOKIE_KEYS: [&str; 8] = [
     "b_nut",
 ];
 
-fn bili_cookie_parts_from_url(url: &str) -> Vec<String> {
+fn bili_cookie_pairs_from_url(url: &str) -> Vec<(String, String)> {
     let Ok(parsed) = url::Url::parse(url) else {
         return Vec::new();
     };
-    let mut parts = Vec::new();
-    for (key, value) in parsed.query_pairs() {
-        if BILI_COOKIE_KEYS.contains(&key.as_ref()) {
-            parts.push(format!("{key}={value}"));
-        }
-    }
-    parts
+    parsed
+        .query_pairs()
+        .filter(|(key, value)| BILI_COOKIE_KEYS.contains(&key.as_ref()) && !value.is_empty())
+        .map(|(key, value)| (key.into_owned(), value.into_owned()))
+        .collect()
 }
 
-fn bili_cookie_parts_from_headers(headers: &reqwest::header::HeaderMap) -> Vec<String> {
-    let mut parts = Vec::new();
-    for value in headers.get_all("set-cookie").iter() {
-        let Ok(text) = value.to_str() else {
-            continue;
-        };
-        // 只取 name=value，忽略 Path/Domain/HttpOnly 等属性。
-        let Some(first) = text.split(';').next() else {
-            continue;
-        };
-        let Some((name, value)) = first.split_once('=') else {
-            continue;
-        };
-        if BILI_COOKIE_KEYS.contains(&name) && !value.is_empty() {
-            parts.push(format!("{name}={value}"));
-        }
-    }
-    parts
-}
-
-fn merge_bili_cookies(url: &str, headers: &reqwest::header::HeaderMap) -> Result<String, String> {
+fn merge_bili_cookies(url: &str, headers: &HeaderMap) -> Result<String, String> {
     let mut merged: Vec<(String, String)> = Vec::new();
-    for part in bili_cookie_parts_from_headers(headers)
+    let from_headers: Vec<(String, String)> = response_cookie_pairs(headers)
         .into_iter()
-        .chain(bili_cookie_parts_from_url(url))
-    {
-        let Some((name, value)) = part.split_once('=') else {
-            continue;
-        };
-        if let Some(existing) = merged.iter_mut().find(|(key, _)| key == name) {
-            existing.1 = value.to_string();
-        } else {
-            merged.push((name.to_string(), value.to_string()));
-        }
-    }
+        .filter(|(name, _)| BILI_COOKIE_KEYS.contains(&name.as_str()))
+        .collect();
+    merge_cookie_pairs(&mut merged, &from_headers);
+    merge_cookie_pairs(&mut merged, &bili_cookie_pairs_from_url(url));
     if !merged.iter().any(|(name, _)| name == "SESSDATA") {
         return Err("B 站登录成功但没有返回 SESSDATA，请改用 Cookie 登录".to_string());
     }
-    Ok(merged
-        .into_iter()
-        .map(|(name, value)| format!("{name}={value}"))
-        .collect::<Vec<_>>()
-        .join("; "))
+    Ok(join_cookie_pairs(&merged))
 }
 
 fn login_client() -> Result<reqwest::blocking::Client, String> {
@@ -748,23 +720,10 @@ fn bili_qr_poll(key: &str) -> Result<QrPollResult, String> {
             let url = data.get("url").and_then(Value::as_str).unwrap_or("");
             let cookie = merge_bili_cookies(url, &headers)?;
             // 扫码成功后用 nav 接口补头像/昵称；nav 偶发风控时仍保留 Cookie。
-            let user = bili_user(&cookie).unwrap_or_else(|error| LoginUser {
-                logged_in: true,
-                name: "B 站用户".to_string(),
-                avatar: String::new(),
-                uid: String::new(),
-                message: error,
-            });
-            let user = if user.logged_in {
-                user
-            } else {
-                LoginUser {
-                    logged_in: true,
-                    name: "B 站用户".to_string(),
-                    avatar: String::new(),
-                    uid: String::new(),
-                    message: user.message,
-                }
+            let user = match bili_user(&cookie) {
+                Ok(user) if user.logged_in => user,
+                Ok(user) => bili_cookie_user(user.message),
+                Err(error) => bili_cookie_user(error),
             };
             Ok(QrPollResult {
                 status: "authorized".to_string(),
@@ -773,34 +732,15 @@ fn bili_qr_poll(key: &str) -> Result<QrPollResult, String> {
                 user: Some(user),
             })
         }
-        86101 => Ok(QrPollResult {
-            status: "waiting".to_string(),
-            message: "等待扫码".to_string(),
-            cookie: None,
-            user: None,
-        }),
-        86090 => Ok(QrPollResult {
-            status: "scanned".to_string(),
-            message: "已扫码，请在手机上确认".to_string(),
-            cookie: None,
-            user: None,
-        }),
-        86038 => Ok(QrPollResult {
-            status: "expired".to_string(),
-            message: "二维码已过期，请刷新".to_string(),
-            cookie: None,
-            user: None,
-        }),
-        _ => Ok(QrPollResult {
-            status: "error".to_string(),
-            message: data
-                .get("message")
+        86101 => Ok(qr_state("waiting", "等待扫码")),
+        86090 => Ok(qr_state("scanned", "已扫码，请在手机上确认")),
+        86038 => Ok(qr_state("expired", "二维码已过期，请刷新")),
+        _ => Ok(qr_state(
+            "error",
+            data.get("message")
                 .and_then(Value::as_str)
-                .unwrap_or("二维码状态异常")
-                .to_string(),
-            cookie: None,
-            user: None,
-        }),
+                .unwrap_or("二维码状态异常"),
+        )),
     }
 }
 
@@ -826,4 +766,53 @@ pub(crate) async fn login_qr_poll(platform: String, key: String) -> Result<QrPol
     })
     .await
     .map_err(|error| format!("任务执行失败：{error}"))?
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use reqwest::header::HeaderValue;
+
+    fn headers_with(set_cookies: &[&'static str]) -> HeaderMap {
+        let mut headers = HeaderMap::new();
+        for value in set_cookies {
+            headers.append("set-cookie", HeaderValue::from_static(value));
+        }
+        headers
+    }
+
+    #[test]
+    fn merges_bili_cookies_from_headers_and_url() {
+        let headers = headers_with(&[
+            "SESSDATA=from-header; Path=/; HttpOnly",
+            "bili_jct=csrf; Path=/",
+            "other=skip; Path=/",
+        ]);
+        let url = "https://www.bilibili.com/?SESSDATA=from-url&DedeUserID=42";
+        let cookie = merge_bili_cookies(url, &headers).unwrap();
+        assert_eq!(cookie, "SESSDATA=from-url; bili_jct=csrf; DedeUserID=42");
+    }
+
+    #[test]
+    fn rejects_bili_cookies_without_sessdata() {
+        let error = merge_bili_cookies("https://www.bilibili.com/", &HeaderMap::new()).unwrap_err();
+        assert!(error.contains("SESSDATA"));
+    }
+
+    #[test]
+    fn douyu_qr_code_requires_32_hex() {
+        assert!(is_douyu_qr_code("0123456789abcdef0123456789abcdef"));
+        assert!(!is_douyu_qr_code("0123"));
+        assert!(!is_douyu_qr_code("0123456789abcdef0123456789abcdeg"));
+    }
+
+    #[test]
+    fn cookie_fields_match_exact_names() {
+        assert!(cookie_has_field("a=1; acf_auth=token", "acf_auth"));
+        assert!(!cookie_has_field("xacf_auth=token", "acf_auth"));
+        assert_eq!(
+            cookie_field("acf_uid=42; acf_auth=abc", "acf_uid"),
+            Some("42")
+        );
+    }
 }

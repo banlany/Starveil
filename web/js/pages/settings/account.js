@@ -1,4 +1,5 @@
 import {
+  ACCOUNT_PLATFORMS,
   api,
   clearLogin,
   loadLogin,
@@ -26,7 +27,7 @@ export function paintAccount(content, ctx) {
     <div class="pill-note">${icon('info', 16)}<div>各平台按可用方式提供扫码、内嵌登录窗口与 Cookie 登录：扫码优先，内嵌窗口登录完成后会自动读取并保存，不需要手动复制 Cookie。</div></div>`;
   appendSection(content, '登录说明', intro);
 
-  const rows = ['bilibili', 'douyu', 'douyin', 'kuaishou', 'huya'].map((platform) => ({
+  const rows = ACCOUNT_PLATFORMS.map((platform) => ({
     platform,
     login: loadLogin(platform),
     canLogin: loginMethods(platform).length > 0,
