@@ -224,6 +224,8 @@ export function registerChatWindow(S) {
     }
     requestAnimationFrame(() => {
       S.chatWindowLock = false;
+      // 加锁期间用户拖动滚动条可能直接跳到已渲染窗口外，解锁后补一次校验。
+      S.onChatScroll();
     });
     S.updateChatToBottom();
   }
@@ -295,7 +297,13 @@ export function registerChatWindow(S) {
     const viewport = S.chatList.clientHeight;
     const topOffset = offsetAt(S.windowStart);
     const bottomOffset = offsetAt(S.windowEnd);
-    if (scrollTop > topOffset - S.CHAT_BUFFER_PX / 2 && scrollTop + viewport < bottomOffset + S.CHAT_BUFFER_PX / 2) {
+    const total = S.session.messages.length;
+    // 只有视口整体落在已渲染行内且离窗口边缘还有余量才不重画；
+    // 视口一旦进入占位块区域就会露出空白，所以边界判断必须看视口本身而不是写 scrollTop。
+    const margin = S.CHAT_SCROLL_MARGIN;
+    const coveredTop = S.windowStart === 0 || scrollTop - topOffset >= margin;
+    const coveredBottom = S.windowEnd === total || bottomOffset - (scrollTop + viewport) >= margin;
+    if (coveredTop && coveredBottom) {
       S.updateChatToBottom();
       return;
     }
@@ -330,6 +338,7 @@ export function initChatWindow(S) {
 
   /// 上下用占位块撑出滚动条长度，向上翻到哪儿就把窗口挪到哪儿。
   S.CHAT_BUFFER_PX = 1200; // 视口上下各多留一段，滚动时提前备好行
+  S.CHAT_SCROLL_MARGIN = 160; // 视口离已渲染行边缘不足这么多就提前换窗
   S.CHAT_WINDOW_MAX = 480; // 窗口内行数上限
 
   /// 每条消息实测的占用高度（含间距）；没渲染过的统一按 rowEstimate 估。
