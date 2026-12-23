@@ -324,7 +324,7 @@ fn douyu_room_gift(session: &mut DouyuSession<'_>, text: &str, tx: &Sender<Danma
     }
     let name = stt_value(text, "gfn");
     let gfid = stt_value(text, "gfid");
-    let Some(unit) = douyu_classic_gift(name.as_deref(), gfid.as_deref()) else {
+    let Some((gift, unit)) = douyu_classic_gift(name.as_deref(), gfid.as_deref()) else {
         return;
     };
     let sender = stt_value(text, "nn").unwrap_or_default();
@@ -338,7 +338,7 @@ fn douyu_room_gift(session: &mut DouyuSession<'_>, text: &str, tx: &Sender<Danma
         tx,
         sender,
         icon.as_deref(),
-        format!("送出了礼物 ×{count}"),
+        format!("送出{gift}×{count}"),
         unit * count,
     );
 }
@@ -375,19 +375,19 @@ fn douyu_diamond(
     });
 }
 
-/// 经典大礼物与单价（元）：名称优先，覆盖同名变体和背包礼物；没有名称时退回经典 `gfid`。
-fn douyu_classic_gift(name: Option<&str>, gfid: Option<&str>) -> Option<u64> {
+/// 经典大礼物的名称与单价（元）：名称优先，覆盖同名变体和背包礼物；没有名称时退回经典 `gfid`。
+fn douyu_classic_gift(name: Option<&str>, gfid: Option<&str>) -> Option<(&'static str, u64)> {
     match name.map(str::trim) {
-        Some("飞机") => return Some(100),
-        Some("火箭") => return Some(500),
-        Some("超级火箭") => return Some(2000),
+        Some("飞机") => return Some(("飞机", 100)),
+        Some("火箭") => return Some(("火箭", 500)),
+        Some("超级火箭") => return Some(("超级火箭", 2000)),
         Some(_) => return None,
         None => {}
     }
     match gfid.map(str::trim) {
-        Some("20003") => Some(100),
-        Some("20004") => Some(500),
-        Some("20005") => Some(2000),
+        Some("20003") => Some(("飞机", 100)),
+        Some("20004") => Some(("火箭", 500)),
+        Some("20005") => Some(("超级火箭", 2000)),
         _ => None,
     }
 }
@@ -568,7 +568,7 @@ mod tests {
     fn 斗鱼房间大礼物按名称播报并过滤别的房间() {
         let (tx, rx) = channel();
         let mut session = DouyuSession::new("36252");
-        // 房间礼物 dgb：数量乘以单价，正文只写礼物与数量。
+        // 房间礼物 dgb：数量乘以单价，正文写礼物与数量。
         session.handle(
             &douyu_packet("type@=dgb/rid@=36252/nn@=甲/gfid@=20004/gfn@=火箭/gfcnt@=2/"),
             &tx,
@@ -586,12 +586,26 @@ mod tests {
         let messages: Vec<_> = rx.try_iter().collect();
         assert_eq!(messages.len(), 1);
         assert_eq!(messages[0].user, "甲");
-        assert_eq!(messages[0].text, "送出了礼物 ×2");
+        assert_eq!(messages[0].text, "送出火箭×2");
         let sc = messages[0].sc.as_ref().expect("礼物播报应走 SC 字段");
         assert_eq!(sc.price, 1000);
         assert!(sc.id.starts_with("douyu-"));
         assert_eq!(sc.end_time - sc.start_time, 60);
         assert_eq!(sc.avatar, "");
+    }
+
+    #[test]
+    fn 斗鱼礼物缺少名称时按编号识别() {
+        let (tx, rx) = channel();
+        let mut session = DouyuSession::new("36252");
+        session.handle(
+            &douyu_packet("type@=dgb/rid@=36252/nn@=甲/gfid@=20005/gfcnt@=1/"),
+            &tx,
+        );
+        let messages: Vec<_> = rx.try_iter().collect();
+        assert_eq!(messages.len(), 1);
+        assert_eq!(messages[0].text, "送出超级火箭×1");
+        assert_eq!(messages[0].sc.as_ref().map(|sc| sc.price), Some(2000));
     }
 
     #[test]

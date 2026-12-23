@@ -2,6 +2,7 @@
 
 import { expandDouyinEmoticons } from '../data/douyin-emoji.js';
 import { plainEmoticonText } from '../danmaku/emoticon-text.js';
+import { icon } from '../ui/icons.js';
 import { state } from '../data/store/index.js';
 import * as cfg from './config.js';
 const { messageLimit, SC_BACKFILL_MIN_MS } = cfg;
@@ -184,9 +185,13 @@ export function registerChatCore(S) {
         line.append(tag, who, text);
         S.paintScChatLine(line, message.sc);
       } else if (message.guard) {
+        const fan = message.guard.role === '钻粉';
         const tag = document.createElement('span');
         tag.className = 'guard-tag';
-        tag.textContent = `${message.guard.role} · ${message.guard.duration}`;
+        tag.innerHTML = icon(fan ? 'diamond' : 'anchor', 12);
+        const label = document.createElement('span');
+        label.textContent = `${message.guard.role} · ${message.guard.duration}`;
+        tag.append(label);
         const who = document.createElement('span');
         who.className = 'who';
         who.textContent = `${message.user}：`;

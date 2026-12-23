@@ -73,19 +73,26 @@ export function registerChatWindow(S) {
     S.bottomSpacer = null;
     S.chatStick = true;
   }
+  /// 更新一行实测高度；未测行统一按固定估算，避免一次测量改动全部未渲染行的偏移。
+  function setRowHeight(index, height) {
+    const prev = S.rowHeights[index] || S.rowEstimate;
+    if (prev === height) return;
+    S.rowHeights[index] = height;
+    const offsets = S.rowOffsets;
+    if (S.rowOffsetsDirty || !offsets || index + 1 >= offsets.length) {
+      S.rowOffsetsDirty = true;
+      return;
+    }
+    const delta = height - prev;
+    for (let i = index + 1; i < offsets.length; i += 1) offsets[i] += delta;
+  }
   function measureChatRows(nodes, start) {
-    if (!nodes.length) return;
-    let sum = 0;
     for (let i = 0; i < nodes.length; i += 1) {
       const next = nodes[i + 1];
       // 相邻行的 offsetTop 差值自带间距；最后一行没有下一行，用自身高度补。
       const height = next ? next.offsetTop - nodes[i].offsetTop : nodes[i].offsetHeight + 2;
-      if (height > 0) S.rowHeights[start + i] = height;
-      sum += height;
+      if (height > 0) setRowHeight(start + i, height);
     }
-    S.rowEstimate = Math.max(14, Math.min(160, sum / nodes.length));
-    // 实测行高与估算基准都变了，前缀和整表作废。
-    S.rowOffsetsDirty = true;
   }
   function paintChatWindow({ top = null, bottom = false } = {}) {
     const total = S.session.messages.length;
@@ -118,12 +125,13 @@ export function registerChatWindow(S) {
     }
     const nodes = [];
     for (let i = start; i < end; i += 1) nodes.push(S.buildChatLine(S.session.messages[i]));
-    S.topSpacer.style.height = `${offsetAt(start)}px`;
-    S.bottomSpacer.style.height = `${Math.max(0, offsetAt(total) - offsetAt(end))}px`;
     S.chatPane.replaceChildren(S.topSpacer, ...nodes, S.bottomSpacer);
     S.windowStart = start;
     S.windowEnd = end;
+    // 先测量并修正行高，再按同一套偏移写占位块，视口位置才和滚动模型一致。
     measureChatRows(nodes, start);
+    S.topSpacer.style.height = `${offsetAt(start)}px`;
+    S.bottomSpacer.style.height = `${Math.max(0, offsetAt(total) - offsetAt(end))}px`;
     if (bottom) S.chatStick = true;
     S.chatWindowLock = true;
     S.chatList.scrollTop = bottom ? S.chatList.scrollHeight : contentTop;
@@ -153,6 +161,7 @@ export function registerChatWindow(S) {
     for (const node of nodes) fragment.appendChild(node);
     S.chatPane.insertBefore(fragment, S.bottomSpacer);
     S.windowEnd = total;
+    ensureRowOffsets();
     measureChatRows(nodes, total - batch.length);
     // 贴底时把冒头的旧行裁掉，窗口才不会一直长。
     while (S.windowEnd - S.windowStart > S.CHAT_WINDOW_MAX) {
@@ -188,9 +197,10 @@ export function registerChatWindow(S) {
   }
   function onChatScroll() {
     if (S.session.tab !== 'chat' || !S.windowEnd) return;
-    // 先按当前位置定跟随与否：程序贴底、滚轮拖到底都会在这里恢复跟随。
-    S.chatStick = S.chatGapToBottom() < S.CHAT_PIN_GAP;
+    // 程序写 scrollTop 期间布局尚未稳定，不拿中间态改跟随状态。
     if (S.chatWindowLock) return;
+    // 先按当前位置定跟随与否：滚轮拖到底会在这里恢复跟随。
+    S.chatStick = S.chatGapToBottom() < S.CHAT_PIN_GAP;
     const scrollTop = S.chatList.scrollTop;
     const viewport = S.chatList.clientHeight;
     const topOffset = offsetAt(S.windowStart);
@@ -211,7 +221,7 @@ export function initChatWindow(S) {
   S.CHAT_BUFFER_PX = 800; // 视口上下各多留一屏
   S.CHAT_WINDOW_MAX = 320; // 窗口内行数上限
 
-  /// 每条消息实测的占用高度（含间距）；没渲染过的按 rowEstimate 估。
+  /// 每条消息实测的占用高度（含间距）；没渲染过的统一按 rowEstimate 估。
   S.rowHeights = [];
   S.rowOffsets = null;
   S.rowOffsetsDirty = true;

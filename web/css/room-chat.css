@@ -430,10 +430,14 @@ body.is-resizing-chat .room-chat {
 }
 
 .guard-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
   margin-right: 5px;
   color: var(--accent);
   font-size: calc(10px * var(--font-scale, 1));
   font-weight: 700;
+  vertical-align: middle;
 }
 
 
@@ -1207,17 +1211,25 @@ body.is-resizing-chat .room-chat {
   color: color-mix(in srgb, var(--on-sc-strong) 78%, transparent);
 }
 
-/* 聊天区舰长 / 钻粉胶囊：所有等级统一用主题色浅底，与普通聊天行区分。 */
+/* 聊天区舰长 / 钻粉胶囊：与 SC 行一样用实底色，整条用主题色，配白字与等级标志。 */
 .chat-line.guard {
   padding: var(--sc-msg-pad-y) var(--sc-msg-pad-x);
   margin: 4px 0;
   border-radius: var(--sc-msg-radius);
-  background-color: color-mix(in srgb, var(--accent) 14%, transparent);
-  border: var(--sc-border-w) solid color-mix(in srgb, var(--accent) 38%, transparent);
+  background-color: var(--accent);
+  border: var(--sc-border-w) solid color-mix(in srgb, var(--accent-on) 22%, transparent);
+  color: var(--accent-on);
+  text-shadow: 0 1px 1px var(--on-sc-shadow);
+}
+
+.chat-line.guard .who,
+.chat-line.guard .text,
+.chat-line.guard .guard-tag {
+  color: inherit;
 }
 
 .chat-line.guard .who {
-  color: var(--fg-subtle);
+  color: color-mix(in srgb, var(--accent-on) 78%, transparent);
 }
 
 .chat-placeholder {
