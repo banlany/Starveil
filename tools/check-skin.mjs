@@ -124,6 +124,9 @@ for (const name of COMPONENT_FILES) {
     if (/font-family:/.test(line) && !line.includes('var(--font')) {
       problems.push(`${where}  字体写死，改用 --font / --font-display / --font-mono： ${line.trim()}`);
     }
+    if (/z-index:/.test(line) && !/z-index:\s*var\(--z-/.test(line)) {
+      problems.push(`${where}  z-index 写死，改用 base.css 的 --z-* 层级变量： ${line.trim()}`);
+    }
     if (STROKE_PATTERN.test(line)) {
       problems.push(`${where}  图标线宽/端点写死，改用 --icon-stroke / --icon-cap / --icon-join： ${line.trim()}`);
     }

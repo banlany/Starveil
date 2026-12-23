@@ -601,7 +601,7 @@ html.is-mobile .chat-resizer {
     pointer-events: none;
     transform: translateX(-50%) translateY(6px);
     transition: opacity var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease);
-    z-index: 9;
+    z-index: var(--z-float);
   }
 
   html.is-mobile .room-page .volume-wrap.is-open .volume-pop {
@@ -772,7 +772,7 @@ html.is-mobile.is-rotating[data-rotate-to='portrait'] .app {
   opacity: 0;
   display: none;
   align-items: center;
-  z-index: 3500;
+  z-index: var(--z-refresh);
   pointer-events: none;
   transition: transform var(--dur-fast) var(--ease), opacity var(--dur-fast) var(--ease);
 }

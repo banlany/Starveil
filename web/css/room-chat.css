@@ -20,7 +20,7 @@
   bottom: 0;
   width: 8px;
   cursor: col-resize;
-  z-index: 7;
+  z-index: var(--z-floating);
 }
 
 .chat-resizer::after {
@@ -176,11 +176,12 @@ body.is-resizing-chat .room-chat {
   box-shadow: var(--shadow-1);
 }
 
-/* SC 面板的二级视图：一次只渲染「正在显示」或「历史」其中一个列表。 */
+/* SC 面板的二级视图：一次只渲染「正在显示」或「历史」其中一个列表。
+   吸顶占固定高度，不改成浮层。 */
 .superchat-view-nav {
   position: sticky;
   top: 0;
-  z-index: 2;
+  z-index: var(--z-raised);
   flex: none;
   padding: 8px 10px 6px;
   /* 和聊天面板同色，只看得到分段控件。 */
@@ -304,7 +305,7 @@ body.is-resizing-chat .room-chat {
   position: absolute;
   left: 16px;
   bottom: 86px;
-  z-index: 6;
+  z-index: var(--z-floating);
   width: 258px;
   display: flex;
   /* 折叠堆叠：新的在最下面，卡片多了从上面裁掉最老的，视频区不至于被糊满。 */
@@ -587,7 +588,7 @@ body.is-resizing-chat .room-chat {
 .sc-sheet-mask {
   position: absolute;
   inset: 0;
-  z-index: 10;
+  z-index: var(--z-sheet-mask);
   background: var(--scrim);
   opacity: 0;
   pointer-events: none;
@@ -609,7 +610,7 @@ body.is-resizing-chat .room-chat {
   left: 8px;
   right: 8px;
   bottom: 8px;
-  z-index: 11;
+  z-index: var(--z-sheet);
   max-height: 38vh;
   display: flex;
   flex-direction: column;
@@ -860,11 +861,22 @@ body.is-resizing-chat .room-chat {
   font-size: calc(10px * var(--font-scale, 1));
 }
 
+/* 聊天内容区：连接状态浮在内容上方，不占聊天列表高度。 */
+.chat-body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
 .chat-list {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
   position: relative;
+  /* 行高由脚本统一维护，关掉浏览器自带的滚动锚定，避免缩放时二次补偿。 */
+  overflow-anchor: none;
 }
 
 /* 聊天栏内容层：滚动由 .chat-list 承担，翻页时整层平移。 */
@@ -901,22 +913,34 @@ body.is-resizing-chat .room-chat {
   min-height: 0;
 }
 
-/* 弹幕连接状态条，底色随状态变化。 */
+/* 弹幕连接状态条：浮在聊天区上方，出现与收起都不挤动消息列表。 */
 .chat-status {
-  flex: none;
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  right: 8px;
+  z-index: var(--z-float);
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 7px 12px;
+  padding: 7px 10px;
   font-size: calc(12px * var(--font-scale, 1));
   line-height: 1.45;
-  color: var(--fg-muted);
-  background: var(--wash-1);
-  border-bottom: 1px solid var(--room-line);
+  color: var(--room-float-fg);
+  background: var(--room-float-bg);
+  border: 1px solid var(--room-float-line);
+  border-radius: var(--radius-md);
+  box-shadow: var(--room-float-shadow);
+  backdrop-filter: var(--media-blur);
   transition: opacity var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease);
 }
 
 .chat-status[hidden] {
+  display: none;
+}
+
+/* 连接提示属于聊天列表表面，切到其他页签时不压在 SC 分段等控件上。 */
+.room-chat:not([data-tab='chat']) .chat-status {
   display: none;
 }
 
@@ -1110,7 +1134,7 @@ body.is-resizing-chat .room-chat {
   position: absolute;
   left: 50%;
   bottom: 16px;
-  z-index: 8;
+  z-index: var(--z-chrome);
   display: inline-flex;
   align-items: center;
   gap: 3px;

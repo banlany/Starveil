@@ -95,7 +95,7 @@ export function createPageSlider(view, hooks = {}) {
     page.style.willChange = 'transform';
     // 绝对定位的预览层会盖在普通流之上，拖动期间把当前页提到它上面。
     page.style.position = 'relative';
-    page.style.zIndex = '1';
+    page.style.zIndex = 'var(--z-under)';
     apply(0, 0);
     return true;
   };

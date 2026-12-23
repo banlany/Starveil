@@ -37,4 +37,29 @@
   --shadow-2: 0 calc(10px * var(--shadow-scale)) calc(28px * var(--shadow-scale)) rgba(var(--shadow-rgb), var(--shadow-a2));
   --shadow-3: 0 calc(18px * var(--shadow-scale)) calc(48px * var(--shadow-scale)) rgba(var(--shadow-rgb), var(--shadow-a3));
   --shadow-line: 0 12px 22px -20px rgba(var(--shadow-rgb), var(--shadow-a-line));
+
+  /* 全局层级阶梯：页面内容 → 画面浮层 → 页面吸顶 → 应用外壳 → 全局浮层。
+     z-index 只引用这些变量；同层元素按 DOM 顺序叠放。 */
+  --z-under: 1;
+  --z-raised: 2;
+  --z-badge: 4;
+  --z-hint: 5;
+  --z-danmaku: 6;
+  --z-floating: 7;
+  --z-chrome: 8;
+  --z-float: 9;
+  --z-sheet-mask: 10;
+  --z-sheet: 11;
+  --z-sticky: 12;
+  --z-search: 14;
+  --z-topbar: 15;
+  --z-shell: 20;
+  --z-menu: 2500;
+  --z-modal: 3000;
+  --z-panel: 3100;
+  --z-picker: 3200;
+  --z-refresh: 3500;
+  --z-toast: 4000;
+  --z-tip: 5000;
+  --z-window: 9999;
 }

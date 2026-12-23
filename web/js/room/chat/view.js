@@ -283,6 +283,7 @@ export function registerChatView(S) {
   /// options.slide：点标签时走一次滑动；横滑手势自己开层。
   function applyChatTab(tab) {
     S.session.tab = tab;
+    S.chat.dataset.tab = tab;
     for (const button of S.page.querySelectorAll('.chat-tabs .nav-tab')) {
       button.classList.toggle('active', button.dataset.tab === tab);
     }

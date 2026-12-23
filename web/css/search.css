@@ -7,7 +7,7 @@
 .search-top {
   position: sticky;
   top: 0;
-  z-index: 14;
+  z-index: var(--z-search);
   background: var(--bg);
   padding: 14px 22px 0;
 }

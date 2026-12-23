@@ -131,7 +131,7 @@ img {
   justify-content: space-between;
   padding: 14px 0 16px;
   background: var(--bg);
-  z-index: 20;
+  z-index: var(--z-shell);
 }
 
 .rail-top,
@@ -232,7 +232,7 @@ img {
   position: relative;
   padding: 0 20px;
   background: var(--bg);
-  z-index: 15;
+  z-index: var(--z-topbar);
 }
 
 .topbar.is-hidden {
@@ -316,7 +316,7 @@ img {
   background: var(--nav-underline-bg);
   transition: transform var(--nav-slide-dur) var(--ease), width var(--nav-slide-dur) var(--ease);
   pointer-events: none;
-  z-index: 2;
+  z-index: var(--z-raised);
 }
 
 .nav-tab.is-disabled {
@@ -368,7 +368,7 @@ img {
   top: 50%;
   transform: translateY(-50%);
   height: var(--topbar-height);
-  z-index: 1;
+  z-index: var(--z-under);
 }
 
 .topbar-favorites[hidden] {
@@ -723,7 +723,7 @@ textarea.input {
 
 .filter-panel {
   position: fixed;
-  z-index: 3100;
+  z-index: var(--z-panel);
   box-sizing: border-box;
   width: max-content;
   max-width: min(240px, calc(100vw - 24px));
@@ -1084,7 +1084,7 @@ textarea.input {
 
 .cover-top {
   position: absolute;
-  z-index: 2;
+  z-index: var(--z-raised);
   left: 8px;
   right: 8px;
   top: 8px;
@@ -1258,7 +1258,7 @@ textarea.input {
 .skeleton-veil {
   position: absolute;
   inset: 0 0 auto;
-  z-index: 2;
+  z-index: var(--z-raised);
   padding: inherit;
   background: var(--bg);
 }
@@ -1392,7 +1392,7 @@ textarea.input {
   flex-direction: column;
   align-items: center;
   gap: 8px;
-  z-index: 4000;
+  z-index: var(--z-toast);
   pointer-events: none;
 }
 
@@ -1435,7 +1435,7 @@ textarea.input {
 /* 自绘悬停气泡；title 由 js/tooltip.js 接管。 */
 .app-tip {
   position: fixed;
-  z-index: 5000;
+  z-index: var(--z-tip);
   max-width: var(--tip-max-w);
   padding: var(--tip-pad-y) var(--tip-pad-x);
   border-radius: var(--tip-radius);
@@ -1468,7 +1468,7 @@ textarea.input {
 .modal-overlay {
   position: fixed;
   inset: 0;
-  z-index: 3000;
+  z-index: var(--z-modal);
   background: var(--scrim);
   display: flex;
   align-items: center;
@@ -1564,7 +1564,7 @@ textarea.input {
 .menu-overlay {
   position: fixed;
   inset: 0;
-  z-index: 2500;
+  z-index: var(--z-menu);
 }
 
 .menu {
@@ -1656,7 +1656,7 @@ textarea.input {
 .font-picker-overlay {
   position: fixed;
   inset: 0;
-  z-index: 3200;
+  z-index: var(--z-picker);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2055,7 +2055,7 @@ body.is-maximized .ico-restore {
 
 .resize-handle {
   position: fixed;
-  z-index: 9999;
+  z-index: var(--z-window);
 }
 
 .resize-handle[data-direction="North"],

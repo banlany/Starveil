@@ -70,7 +70,7 @@ export function initFrame(S) {
         </div>
       </div>
       <div class="superchat-row" id="superchat-row" hidden></div>
-      <aside class="room-chat" id="room-chat">
+      <aside class="room-chat" id="room-chat" data-tab="chat">
         <div class="chat-resizer" id="chat-resizer" title="拖动调整聊天区宽度"></div>
         <div class="chat-head">
           <span id="chat-avatar"></span>
@@ -91,8 +91,10 @@ export function initFrame(S) {
           <button class="nav-tab" data-tab="settings">设置</button>
           <span class="tab-underline" aria-hidden="true"></span>
         </div>
-        <div class="chat-status" id="chat-status" hidden></div>
-        <div class="chat-list" id="chat-list"><div class="chat-pane" id="chat-pane"></div></div>
+        <div class="chat-body" id="chat-body">
+          <div class="chat-status" id="chat-status" hidden></div>
+          <div class="chat-list" id="chat-list"><div class="chat-pane" id="chat-pane"></div></div>
+        </div>
         <form class="chat-composer hidden" id="chat-composer" autocomplete="off">
           <span class="chat-composer-note hidden" id="chat-composer-note">发送的是平台弹幕，其他人也能看到</span>
           <input class="chat-input" id="chat-input" type="text" maxlength="100" placeholder="发个弹幕…" />
