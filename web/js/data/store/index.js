@@ -20,5 +20,5 @@ export * from './accounts.js';
 // 注册本机皮肤包，loadSettings() 里校验 appearance.skin 时才能认出它们。
 loadSkinPacks();
 hydrate({ settings: loadSettings(), history: loadHistory(), search: loadSearchHistory() });
-// 迁移结果立即落盘：旧版的 appearance.accent / accentSource 不再留在存储里。
+// 规范化后的设置立即落盘。
 saveSettings();

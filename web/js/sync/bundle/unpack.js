@@ -10,9 +10,7 @@ import {
   ACCOUNT_PLATFORMS,
   applyTheme,
   clone,
-  dropDeprecated,
   followKey,
-  followTagsOf,
   HISTORY_LIMIT,
   loadFollow,
   loadHistory,
@@ -70,7 +68,7 @@ export async function importData(data, mode = 'merge') {
         settings: data.settings,
         follow: data.follows,
         history: data.history,
-        // 旧备份包没有这两段：取不到就跳过，不覆盖本机。
+        // 取不到就跳过，不覆盖本机。
         search: data.search,
         stats: data.stats,
         categoryFavorites: data.categoryFavorites,
@@ -80,13 +78,6 @@ export async function importData(data, mode = 'merge') {
     );
   }
   return importBundle(data, { format, mode });
-}
-
-/// 分组名缺省时归到「默认」，空值与旧导出里的「全部」都合并过去。
-function normalizeTag(tag) {
-  const text = String(tag ?? '').trim();
-  if (!text || text === '全部' || text === '默认') return '默认';
-  return text;
 }
 
 /// 屏蔽词表是换行分隔的文本：合并时按行取并集，本机顺序在前。
@@ -136,14 +127,9 @@ async function importBundle(data, options = {}) {
       }
       const key = followKey(platform, roomId);
       const base = followMap.get(key) || {};
-      // 多标签包直接取 tags；只认单标签的包按 tag 转换，缺省沿用本机已有标签。
-      let tags;
-      if (Array.isArray(item.tags)) {
-        tags = [...new Set(item.tags.map((tag) => String(tag).trim()).filter(Boolean))];
-      } else {
-        const tag = normalizeTag(item.tag || base.tag);
-        tags = tag === '默认' ? followTagsOf(base) : [tag];
-      }
+      const tags = Array.isArray(item.tags)
+        ? [...new Set(item.tags.map((tag) => String(tag).trim()).filter(Boolean))]
+        : [];
       followMap.set(key, {
         ...base,
         platform,
@@ -155,7 +141,6 @@ async function importBundle(data, options = {}) {
         online: Number(item.online) || Number(base.online) || 0,
         live: Boolean(base.live),
         area: item.area || base.area || '',
-        tag: tags[0] || '默认',
         tags,
         starred: item.starred === undefined ? Boolean(base.starred) : Boolean(item.starred),
         added_at: Number(item.addedAt) || Number(item.added_at) || Number(base.added_at) || Date.now(),
@@ -239,25 +224,14 @@ async function importBundle(data, options = {}) {
           if (hex && hasSkin(id)) accents[id] = hex;
         }
       }
-      // 旧包只有一个全局色，落到包里那套皮肤下。
-      const legacyAccent = sanitizeAccent(patch.appearance.accent);
-      if (legacyAccent && patch.appearance.accentSource === 'user') {
-        const skinId = String(patch.appearance.skin || state.settings.appearance.skin);
-        if (hasSkin(skinId)) accents[skinId] = legacyAccent;
-      }
-      delete patch.appearance.accent;
-      delete patch.appearance.accentSource;
       if (Object.keys(accents).length) patch.appearance.accents = accents;
       else delete patch.appearance.accents;
     }
-    // 已废弃字段统一丢掉，与加载时的保底同一份表。
-    dropDeprecated(patch);
     if (patch.danmaku && typeof patch.danmaku === 'object') {
       // 发送相关开关与解锁状态只属于本机，包里的值不采用。
       delete patch.danmaku.sendUnlocked;
       delete patch.danmaku.sendEnabled;
       delete patch.danmaku.localSend;
-      if (patch.danmaku.fps === 30) patch.danmaku.fps = 60;
       // 屏蔽词表是多条目数据：合并时按行取并集，覆盖时直接用包里那份。
       if (!replace && typeof patch.danmaku.blockKeywords === 'string') {
         patch.danmaku.blockKeywords = unionKeywords(
@@ -277,7 +251,7 @@ async function importBundle(data, options = {}) {
       delete patch.other.memoryLevel;
     }
     if (patch.sync && typeof patch.sync === 'object') {
-      // 同步通道配置只属于本机：旧包可能带着对端的 WebDAV 地址与内容开关，
+      // 同步通道配置只属于本机：包里可能带着对端的 WebDAV 地址与内容开关，
       // 合并进来会让本机拿自己的口令去连别人的服务器，或把 Cookie 一起发出去。
       delete patch.sync.webdav;
       delete patch.sync.includeFollows;

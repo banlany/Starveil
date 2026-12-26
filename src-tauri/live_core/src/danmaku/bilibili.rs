@@ -203,15 +203,18 @@ pub fn bilibili_super_chat(data: &serde_json::Value) -> Option<DanmakuMessage> {
     if text.is_empty() {
         return None;
     }
-    let item = |key: &str| data.pointer(&format!("/user_info/{key}"));
+    let user_info = data.get("user_info");
+    let uinfo = data.get("uinfo").and_then(|v| v.get("base"));
     // 匿名 SC（`is_mystery`）没有 user_info，名字与头像退到 uinfo。
-    let user = item("uname")
-        .or_else(|| data.pointer("/uinfo/base/name"))
+    let user = user_info
+        .and_then(|v| v.get("uname"))
+        .or_else(|| uinfo.and_then(|v| v.get("name")))
         .and_then(|v| v.as_str())
         .unwrap_or("")
         .to_string();
-    let avatar = item("face")
-        .or_else(|| data.pointer("/uinfo/base/face"))
+    let avatar = user_info
+        .and_then(|v| v.get("face"))
+        .or_else(|| uinfo.and_then(|v| v.get("face")))
         .and_then(|v| v.as_str())
         .unwrap_or("")
         .to_string();
@@ -310,8 +313,11 @@ fn bilibili_parse_json(text: &str, tx: &Sender<DanmakuMessage>) {
             4 => 2,
             _ => 0,
         };
-        let color = bilibili_extract_color(info);
-        let emoticons = bilibili_extract_emoticons(info, &text);
+        // info[0][15] 的扩展对象同时供颜色与表情读取，只解析一次。
+        let extra = meta.and_then(|arr| arr.get(15)).and_then(bilibili_as_object);
+        let meta = meta.map(Vec::as_slice);
+        let color = bilibili_extract_color(meta, extra.as_ref());
+        let emoticons = bilibili_extract_emoticons(meta, &text, extra.as_ref());
 
         let _ = tx.send(DanmakuMessage {
             user,
@@ -403,6 +409,11 @@ fn normalize_color(value: &serde_json::Value) -> Option<u32> {
 fn bilibili_as_object(value: &serde_json::Value) -> Option<serde_json::Value> {
     match value {
         serde_json::Value::String(text) => {
+            // 普通弹幕这两格常是空对象字符串，空对象没有可读字段，跳过解析。
+            let text = text.trim();
+            if text.len() <= 2 {
+                return None;
+            }
             let parsed = serde_json::from_str::<serde_json::Value>(text).ok()?;
             parsed.is_object().then_some(parsed)
         }
@@ -476,10 +487,11 @@ fn bilibili_emoticon_is_large(width: u32, height: u32) -> bool {
 ///
 /// 返回的 `key` 一律取「它在正文里的原样」，前端负责替换成图片占位符。
 fn bilibili_extract_emoticons(
-    info: &[serde_json::Value],
+    meta: Option<&[serde_json::Value]>,
     text: &str,
+    extra: Option<&serde_json::Value>,
 ) -> Option<Vec<Emoticon>> {
-    let meta = info.first()?.as_array()?;
+    let meta = meta?;
     let mut list: Vec<Emoticon> = Vec::new();
 
     // ① 整条弹幕就是一个表情。
@@ -509,13 +521,15 @@ fn bilibili_extract_emoticons(
     }
 
     // ② 内嵌小表情：`info[0][15].extra` 是 JSON 字符串，里面的 `emots` 以占位符为 key。
-    let emots = meta
-        .get(15)
-        .and_then(bilibili_as_object)
-        .and_then(|object| object.get("extra").and_then(bilibili_as_object))
-        .and_then(|extra| extra.get("emots").cloned());
-    if let Some(serde_json::Value::Object(map)) = emots {
-        for (key, value) in &map {
+    let nested = extra
+        .and_then(|object| object.get("extra"))
+        .and_then(bilibili_as_object);
+    let emots = nested
+        .as_ref()
+        .and_then(|object| object.get("emots"))
+        .and_then(serde_json::Value::as_object);
+    if let Some(map) = emots {
+        for (key, value) in map {
             // 正文里没出现的占位符不用管（平台会把整套表情都塞进来）。
             if key.is_empty() || !text.contains(key.as_str()) {
                 continue;
@@ -573,9 +587,12 @@ fn bilibili_color_from_extra(extra: &serde_json::Value) -> Option<u32> {
 ///    彩色弹幕与舰长高亮色基本都在这里；
 /// 2. `info[0][7]` —— 数值形式的颜色；
 /// 3. `info[0][3]` —— 传统字段（普通弹幕是 16777215 白色）。
-fn bilibili_extract_color(info: &[serde_json::Value]) -> Option<u32> {
-    let meta = info.first()?.as_array()?;
-    if let Some(color) = meta.get(15).and_then(bilibili_color_from_extra) {
+fn bilibili_extract_color(
+    meta: Option<&[serde_json::Value]>,
+    extra: Option<&serde_json::Value>,
+) -> Option<u32> {
+    let meta = meta?;
+    if let Some(color) = extra.and_then(bilibili_color_from_extra) {
         return Some(color);
     }
     if let Some(color) = meta.get(7).and_then(normalize_color) {
@@ -637,19 +654,17 @@ mod tests {
         meta[1] = json!(1);
         meta[3] = json!(16777215);
         meta[15] = json!(r##"{"extra":"{\"color\":\"#FF7204\"}"}"##);
-        let info = vec![serde_json::Value::Array(meta.clone())];
-        assert_eq!(bilibili_extract_color(&info), Some(0xFF7204), "扩展字段优先");
+        let extra = bilibili_as_object(&meta[15]);
+        assert_eq!(bilibili_extract_color(Some(meta.as_slice()), extra.as_ref()), Some(0xFF7204), "扩展字段优先");
 
         // 没有扩展字段时用 info[7]
         meta[15] = serde_json::Value::Null;
         meta[7] = json!(0x33_6699u64);
-        let info = vec![serde_json::Value::Array(meta.clone())];
-        assert_eq!(bilibili_extract_color(&info), Some(0x33_6699));
+        assert_eq!(bilibili_extract_color(Some(meta.as_slice()), None), Some(0x33_6699));
 
         // 都没有再回落 info[3]
         meta[7] = serde_json::Value::Null;
-        let info = vec![serde_json::Value::Array(meta)];
-        assert_eq!(bilibili_extract_color(&info), Some(0xFF_FFFF));
+        assert_eq!(bilibili_extract_color(Some(meta.as_slice()), None), Some(0xFF_FFFF));
     }
 
     #[test]

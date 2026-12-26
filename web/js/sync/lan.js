@@ -96,8 +96,8 @@ export function paintLan(content) {
   lan.querySelector('.lan-mode').appendChild(modeGroup);
   modeHint.textContent = MODE_HINTS[pushMode];
 
-  /// 本机的同步协议版本，取自 lanSyncSnapshot；旧版本没有这个字段时按 1 处理。
-  let localProtocol = 1;
+  /// 本机的同步协议版本，取自 lanSyncSnapshot。
+  let localProtocol = 0;
   /// 一轮轮询尚未结束时跳过下一轮，避免慢请求与确认框叠出两份。
   let ticking = false;
   /// 观看统计互同步进行中，忽略重复点击。
@@ -130,7 +130,7 @@ export function paintLan(content) {
     }
     const digest = JSON.stringify([
       localProtocol,
-      merged.map((peer) => [peer.address, peer.port, peer.name, peer.platform, peer.version, Number(peer.protocol) || 1]),
+      merged.map((peer) => [peer.address, peer.port, peer.name, peer.platform, peer.version, Number(peer.protocol) || 0]),
     ]);
     if (digest === peersDigest) return;
     peersDigest = digest;
@@ -139,7 +139,7 @@ export function paintLan(content) {
       const row = document.createElement('div');
       row.className = 'lan-peer';
       // 协议号只在数据格式变到旧版读不了时递增；不一致就不给按钮，免得解析出错。
-      const protocol = Number(peer.protocol) || 1;
+      const protocol = Number(peer.protocol) || 0;
       const compatible = protocol === localProtocol;
       row.innerHTML = `
         <div class="lan-peer-main">
@@ -257,7 +257,7 @@ export function paintLan(content) {
         return;
       }
       // 设备清单与自身地址每 2 秒刷新；本机数据只在推送时打包，不再周期性交给后端。
-      localProtocol = Number(status.device?.protocol) || 1;
+      localProtocol = Number(status.device?.protocol) || 0;
       // 对端统计互同步时传来的设备名补进本机设备表，统计页的设备筛选才显示名字。
       if (snapshot.devices) mergeDeviceNames(snapshot.devices);
       renderSelf(status);
@@ -274,7 +274,7 @@ export function paintLan(content) {
         paintNote(lanState, '收到的配置包内容不是 JSON，已丢弃', 'error');
         return;
       }
-      // 对端推送时选了哪种形式，包里的 applyMode 说了算；旧版本没有这个字段按合并处理。
+      // 对端推送时选了哪种形式，包里的 applyMode 说了算。
       const mode = incoming.applyMode === 'replace' ? 'replace' : 'merge';
       const ok = await confirmDialog({
         title: mode === 'replace' ? '收到覆盖包' : '收到合并包',
@@ -324,14 +324,14 @@ export function paintLan(content) {
     try {
       const peer = await api.lanSyncProbe(address, port);
       if (!peer) throw new Error('浏览器演示模式没有局域网服务');
-      if (!peer.token) throw new Error('对方版本过旧，没有配对令牌，请两边都升级');
+      if (!peer.token) throw new Error('对方缺少配对令牌，请两边都升级到同一版本');
       // 逐个累积：连着连过几台设备时，广播发现不到的那几台都要留在列表里。
       manualPeers = [
         ...manualPeers.filter((item) => item.address !== peer.address || item.port !== peer.port),
         peer,
       ];
       await tick();
-      const protocol = Number(peer.protocol) || 1;
+      const protocol = Number(peer.protocol) || 0;
       paintNote(
         lanState,
         protocol === localProtocol

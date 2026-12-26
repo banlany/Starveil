@@ -13,25 +13,19 @@ export function loadFollow() {
   try {
     const list = JSON.parse(localStorage.getItem(FOLLOW_KEY) || '[]');
     if (!Array.isArray(list)) return [];
-    // 旧记录只有一个 tag 字符串，读出来统一成 tags 数组；「默认」视为未分组。
     return list.map((item) => {
       if (!item || typeof item !== 'object') return item;
-      const next = { ...item, tags: followTagsOf(item) };
-      delete next.tag;
-      return next;
+      return { ...item, tags: followTagsOf(item) };
     });
   } catch {
     return [];
   }
 }
 
-/// 关注项所属标签。兼容旧版单标签字段，返回值总是数组。
+/// 关注项所属标签，返回值总是数组。
 export function followTagsOf(item) {
-  if (Array.isArray(item?.tags)) {
-    return item.tags.filter((tag) => typeof tag === 'string' && tag.trim());
-  }
-  const tag = String(item?.tag || '').trim();
-  return tag && tag !== '默认' ? [tag] : [];
+  if (!Array.isArray(item?.tags)) return [];
+  return item.tags.filter((tag) => typeof tag === 'string' && tag.trim());
 }
 
 export function saveFollow(list) {

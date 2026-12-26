@@ -154,10 +154,6 @@ pub(crate) fn set_gpu_mode(mode: String) -> Result<String, String> {
             .map_err(|e| format!("创建数据目录失败：{e}"))?;
         std::fs::write(gpu_mode_path(), mode.as_bytes())
             .map_err(|e| format!("写入设置失败：{e}"))?;
-        // 旧标记会让 auto/low 失效，一并清掉。
-        if legacy_gpu_marker().exists() {
-            let _ = std::fs::remove_file(legacy_gpu_marker());
-        }
         logging::info("gpu", format!("切换为 {mode}，重启生效"));
         Ok(mode)
     }

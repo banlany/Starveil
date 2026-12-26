@@ -4,8 +4,6 @@
 import { icon } from '../ui/icons.js';
 
 const VOLUME_KEY = 'simple-live.volume.v1';
-// 0.10.2 及以前按直播间记录音量，键里存的是「房间 → 音量」的映射。这一份已不再读取。
-const LEGACY_VOLUME_KEY = 'simple-live.room-volume.v1';
 const DEFAULT_VOLUME = 0.8;
 /// 拖动滑条与手势调音一次会连发多次，合并成一次写入。
 const SAVE_DELAY = 400;
@@ -14,33 +12,15 @@ const SAVE_DELAY = 400;
 /// 存的是绝对值，读到负数（手工改过）也按绝对值处理；0 表示音量归零的静音。
 function readVolume() {
   const raw = localStorage.getItem(VOLUME_KEY);
-  if (!raw) {
-    if (raw !== null) {
-      try {
-        localStorage.removeItem(VOLUME_KEY);
-      } catch {
-        // 存储被禁用时忽略。
-      }
-    }
-    return null;
-  }
+  if (raw === null) return null;
   const value = Math.abs(Number(raw));
-  if (Number.isFinite(value)) return Math.min(1, value);
+  if (raw !== '' && Number.isFinite(value)) return Math.min(1, value);
   try {
     localStorage.removeItem(VOLUME_KEY);
   } catch {
     // 存储被禁用时忽略。
   }
   return null;
-}
-
-/// 清掉按直播间记录音量的旧数据。
-function dropLegacyVolume() {
-  try {
-    localStorage.removeItem(LEGACY_VOLUME_KEY);
-  } catch {
-    // 存储被禁用时忽略。
-  }
 }
 
 /// 只存绝对值：负号只在本次会话内表示静音，音量归零的静音照样落盘。
@@ -81,7 +61,6 @@ export function registerVolume(S) {
 
 /// 恢复音量，并定义音量的唯一写入口。
 export function initVolume(S) {
-  dropLegacyVolume();
   const saved = readVolume() ?? DEFAULT_VOLUME;
   // 进房取绝对值：静音键留下的负号不带到这一间；音量归零的静音保持静音。
   S.session.volume = saved;

@@ -67,7 +67,7 @@ export const SPEED_PX = Object.fromEntries(
   DANMAKU_SPEED_OPTIONS.map(({ value, px }) => [value, px]),
 );
 
-/// 旧版秒数、NaN、脏数据一律回落到默认档位。
+/// 非当前档位、NaN、脏数据一律回落到默认档位。
 export function normalizeSpeed(value) {
   return Object.prototype.hasOwnProperty.call(SPEED_PX, value) ? value : FALLBACK_CONFIG.speed;
 }
@@ -120,7 +120,7 @@ export const RENDERER_MAP = Object.fromEntries(RENDERER_OPTIONS.map((option) => 
 export const FPS_MAP = Object.fromEntries(FPS_OPTIONS.map((option) => [option.value, option.label]));
 export const TEX_CACHE_MAP = Object.fromEntries(TEX_CACHE_OPTIONS.map((option) => [option.value, option.label]));
 
-/// 把数值收进档位范围：设置可能来自旧版本或导入包，越界值一律夹住。
+/// 把数值收进档位范围：导入包里的越界值一律夹住。
 export function clamp(value, min, max) {
   return Math.min(max, Math.max(min, value));
 }

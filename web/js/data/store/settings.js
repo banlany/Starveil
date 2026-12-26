@@ -1,4 +1,4 @@
-// 设置：默认值、迁移、落盘与按路径读写；外观字段的落点在这里，应用到 DOM 在 theme.js。
+// 设置：默认值、规范化、落盘与按路径读写；外观字段的落点在这里，应用到 DOM 在 theme.js。
 import { getSkin, skinAccent, DEFAULT_SKIN_ID } from '../../theme/registry.js';
 import { FONT_SCALES, sanitizeOverrides } from '../../theme/overrides.js';
 import { defaultMotion, sanitizeMotion } from '../../core/motion.js';
@@ -7,22 +7,8 @@ import { state } from './state.js';
 import { applyTheme, resolveAccentValue } from './theme.js';
 
 const SETTINGS_KEY = 'simple-live.settings.v2';
-// 一次性迁移记录：做完就不再按旧默认值覆盖用户的选择。
-const MIGRATIONS_KEY = 'starveil.migrations.v1';
 // 卡片尺寸档位，与 pages-tail.css 里 body[data-card-size] 的三档对应。
 export const CARD_SIZES = ['small', 'medium', 'large'];
-
-/// 已废弃的字段：段名 → 键名，空段名表示顶层。加载时统一清掉。
-const DROPPED_KEYS = {
-  '': ['dynamicColor'],
-  appearance: ['accent', 'accentSource', 'dynamicColor', 'density'],
-  home: ['cardSize'],
-  live: ['autoFullscreen'],
-  chat: ['showScGift'],
-  danmaku: ['blockUsers'],
-  player: ['hardwareDecode', 'highPerformanceGpu', 'showStats'],
-  other: ['log'],
-};
 
 export const DEFAULT_SETTINGS = {
   theme: 'dark',
@@ -208,34 +194,6 @@ export function clone(value) {
   return JSON.parse(JSON.stringify(value));
 }
 
-/// 旧版本默认值的修正。跑过一次就记下来，用户之后怎么选都按用户的来。
-function migrateSettings(settings) {
-  let done = {};
-  try {
-    done = JSON.parse(localStorage.getItem(MIGRATIONS_KEY) || '{}');
-  } catch {
-    done = {};
-  }
-  let changed = false;
-  // 「回到首页时自动刷新」改为默认关闭：旧配置里的 true 来自当时的默认值。
-  if (!done.autoRefreshDefaultOff) {
-    if (settings.home?.autoRefresh === true) settings.home.autoRefresh = false;
-    done.autoRefreshDefaultOff = true;
-    changed = true;
-  }
-  if (changed) localStorage.setItem(MIGRATIONS_KEY, JSON.stringify(done));
-  return settings;
-}
-/// 丢掉已废弃的字段：加载与导入共用，旧键不会随备份再传出去。
-export function dropDeprecated(settings) {
-  for (const [section, keys] of Object.entries(DROPPED_KEYS)) {
-    const target = section ? settings?.[section] : settings;
-    if (!target || typeof target !== 'object') continue;
-    for (const key of keys) delete target[key];
-  }
-  return settings;
-}
-
 export function loadSettings() {
   let stored = {};
   try {
@@ -255,46 +213,24 @@ export function loadSettings() {
   for (const key of Object.keys(settings)) {
     if (!(key in DEFAULT_SETTINGS)) delete settings[key];
   }
-  // 保底一：字段还在、值对不上的，回落到默认值。
-  // 顶层 theme 只在 appearance 缺这一项时回退。
-  if (stored.theme && !stored.appearance?.theme) {
-    settings.appearance.theme = stored.theme;
-  }
+  // 字段还在、值对不上的，回落到默认值。
   settings.danmaku.speed = normalizeSpeed(settings.danmaku.speed);
   // 皮肤 id 认不出来就回到默认皮肤。
-  if (!stored.appearance?.skin) settings.appearance.skin = DEFAULT_SKIN_ID;
   settings.appearance.skin = getSkin(settings.appearance.skin).id;
   settings.appearance.overrides = sanitizeOverrides(settings.appearance.overrides);
   settings.appearance.motion = sanitizeMotion(settings.appearance.motion, defaultMotion());
-  // 主题色按皮肤各存一份；旧版的全局自选色落到当前皮肤下。
+  // 主题色按皮肤各存一份；不是对象就清空。
   const appearance = settings.appearance;
   if (!appearance.accents || typeof appearance.accents !== 'object' || Array.isArray(appearance.accents)) {
     appearance.accents = {};
   }
-  const legacy = stored.appearance || {};
-  const legacyAccent = legacy.accent || stored.accent;
-  const legacyFollow = legacy.accentSource
-    ? legacy.accentSource !== 'user'
-    : !legacyAccent || legacyAccent.toLowerCase() === skinAccent(appearance.skin).toLowerCase();
-  if (legacyAccent && !legacyFollow) appearance.accents[appearance.skin] ||= legacyAccent;
-  // 30 帧上限已移除，落到 60 帧；缓冲档位只留低延迟与标准。
-  if (settings.danmaku?.fps === 30) settings.danmaku.fps = 60;
+  // 缓冲档位只认低延迟与标准。
   if (settings.player?.buffer !== 'low') settings.player.buffer = 'normal';
-  // 自动全屏从 live 段搬到 player 段。
-  if (stored.live?.autoFullscreen === true && stored.player?.autoFullscreen === undefined) {
-    settings.player.autoFullscreen = true;
-  }
   // 重复合并与重复过滤互斥，判定模式归到两档。
   normalizeRepeat(settings.danmaku);
-  // 卡片尺寸从 home 段搬到 appearance 段；旧值照搬，之后只留一处。
-  if (stored.home?.cardSize && !stored.appearance?.cardSize) {
-    settings.appearance.cardSize = stored.home.cardSize;
-  }
   if (!CARD_SIZES.includes(settings.appearance.cardSize)) settings.appearance.cardSize = 'medium';
   if (!(settings.appearance.fontSize in FONT_SCALES)) settings.appearance.fontSize = 'normal';
-  // 保底二：认不出的字段名逐个丢掉，避免旧键随备份再扩散。
-  dropDeprecated(settings);
-  return migrateSettings(settings);
+  return settings;
 }
 
 export function saveSettings() {

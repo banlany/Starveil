@@ -142,11 +142,9 @@ export function skinAllowsOverrides(id) {
   return getSkin(id).allowOverrides !== false;
 }
 
-/// 主题色清单，至少一项；兼容旧的 `accent` 单值写法。
+/// 主题色清单，至少一项。
 export function skinAccents(id) {
-  const skin = getSkin(id);
-  if (Array.isArray(skin.accents) && skin.accents.length) return skin.accents;
-  return [{ id: 'default', name: '默认', color: skin.accent || '#5b8def' }];
+  return getSkin(id).accents;
 }
 
 /// 皮肤的默认主题色 = accents 的第一项。

@@ -80,7 +80,7 @@ function buildStub(roomId, userId) {
 
 /**
  * 为房间生成弹幕签名。
- * @param {string} roomId 抖音的一次性房间号（19 位，`detail.extra.room_id`）
+ * @param {string} roomId 抖音的一次性房间号（19 位，`detail.extra.Douyin.room_id`）
  * @returns {Promise<{signature: string, userId: string}>}
  */
 export async function signDouyinDanmaku(roomId) {

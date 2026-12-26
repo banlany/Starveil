@@ -330,7 +330,6 @@ pub fn run() {
             webdav_test,
             webdav_upload,
             webdav_download,
-            stats_migrate_legacy,
             stats_bump_visit,
             stats_add_watch_time,
             stats_clear,

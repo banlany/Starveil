@@ -3,11 +3,6 @@ use crate::*;
 use crate::stats as store;
 
 #[tauri::command]
-pub(crate) fn stats_migrate_legacy(content: String) -> Result<bool, String> {
-    traced("stats_migrate_legacy", store::migrate_legacy(&content))
-}
-
-#[tauri::command]
 pub(crate) fn stats_bump_visit(
     platform: String,
     room_id: String,
@@ -62,13 +57,6 @@ pub(crate) fn stats_follow_activity(
 }
 
 #[tauri::command]
-pub(crate) fn stats_merge(
-    incoming: Value,
-    replace: bool,
-    local_device_id: String,
-) -> Result<u64, String> {
-    traced(
-        "stats_merge",
-        store::merge_stats(&incoming, replace, &local_device_id),
-    )
+pub(crate) fn stats_merge(incoming: Value, replace: bool) -> Result<u64, String> {
+    traced("stats_merge", store::merge_stats(&incoming, replace))
 }

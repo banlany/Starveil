@@ -21,10 +21,8 @@ pub const UDP_PORT: u16 = 23245;
 
 const APP_NAME: &str = "Starveil";
 /// 同步协议版本。同步包结构与 HTTP 接口不变时保持不变；改到旧版无法解析时递增，
-/// 两端不一致就拒绝互推，而不是把解析错误抛给用户。0.10.0 及更早没有这个字段，按 1 处理。
+/// 两端不一致就拒绝互推，而不是把解析错误抛给用户。
 pub const SYNC_PROTOCOL: u32 = 1;
-/// 不带协议字段的旧版本对应的协议版本。
-const LEGACY_PROTOCOL: u32 = 1;
 const ANNOUNCE_INTERVAL: Duration = Duration::from_secs(3);
 /// 超过这个时间没再收到广播就把对方从列表里去掉（广播每 3 秒一次）。
 const PEER_TTL: Duration = Duration::from_secs(16);
@@ -67,7 +65,7 @@ pub struct Peer {
     pub address: String,
     pub port: u16,
     pub version: String,
-    /// 对端的同步协议版本；旧版本不带这个字段，按 1 处理。
+    /// 对端的同步协议版本。
     pub protocol: u32,
     /// 对端的配对令牌，拉取 / 发送时放进 `X-Starveil-Token`。
     pub token: String,
@@ -529,7 +527,7 @@ impl LanSync {
                 let remote_id = value["deviceId"].as_str().unwrap_or("").trim().to_string();
                 let remote_name = value["deviceName"].as_str().unwrap_or("").trim().to_string();
                 let local_stats_id = self.stats_device();
-                let (mut merged, rooms) = match crate::stats::merge_incoming(stats, &remote_id) {
+                let (merged, rooms) = match crate::stats::merge_incoming(stats) {
                     Ok(result) => result,
                     Err(error) => {
                         respond(
@@ -545,7 +543,6 @@ impl LanSync {
                 if !remote_id.is_empty() && !remote_name.is_empty() && remote_id != local_stats_id {
                     self.inner.lock().unwrap().devices.insert(remote_id, remote_name);
                 }
-                crate::stats::bind_legacy_device(&mut merged, &local_stats_id);
                 let body = json!({
                     "status": true,
                     "rooms": rooms,
@@ -650,21 +647,18 @@ impl LanSync {
     }
 }
 
-/// 对端声明的同步协议版本；没有这个字段的旧版本按 1 处理。
+/// 对端声明的同步协议版本；缺省或非法时为 0，不匹配任何协议。
 fn protocol_of(value: &Value) -> u32 {
     value["protocol"]
         .as_u64()
         .map(|value| value as u32)
         .filter(|value| *value > 0)
-        .unwrap_or(LEGACY_PROTOCOL)
+        .unwrap_or(0)
 }
 
-/// 请求头里的协议版本；不带头的是旧客户端，按 1 处理。
+/// 请求头里的协议版本必须与本机一致。
 fn protocol_matches(header: Option<&str>) -> bool {
-    let incoming = header
-        .and_then(|text| text.trim().parse::<u32>().ok())
-        .unwrap_or(LEGACY_PROTOCOL);
-    incoming == SYNC_PROTOCOL
+    header.and_then(|text| text.trim().parse::<u32>().ok()) == Some(SYNC_PROTOCOL)
 }
 
 fn protocol_mismatch() -> String {
@@ -744,7 +738,7 @@ struct Request {
     origin: Option<String>,
     /// 配对令牌，交换同步包时必须与广播里的一致。
     token: Option<String>,
-    /// 对端声明的同步协议版本，缺省是旧客户端（协议 1）。
+    /// 对端声明的同步协议版本。
     protocol: Option<String>,
 }
 
@@ -1101,13 +1095,13 @@ mod tests {
         assert!(!value["id"].as_str().unwrap_or("").is_empty());
     }
 
-    /// 协议号只在不兼容时递增：现在两端都是 1，缺省的旧客户端按 1 放行。
+    /// 协议号只在不兼容时递增；缺失或不一致都拒绝。
     #[test]
     fn rejects_mismatched_protocol() {
         let sync = new_sync();
         let token = sync.device.token.clone();
         sync.publish(r#"{"version":2}"#.to_string()).expect("发布失败");
-        for (header, expect) in [(None, 200), (Some("1"), 200), (Some("2"), 426)] {
+        for (header, expect) in [(None, 426), (Some("1"), 200), (Some("2"), 426)] {
             let port = serve_once(&sync);
             let mut request = reqwest::blocking::Client::new()
                 .get(format!("http://127.0.0.1:{port}/sync/bundle"))
@@ -1132,6 +1126,7 @@ mod tests {
         let response = reqwest::blocking::Client::new()
             .post(format!("http://127.0.0.1:{port}/sync/bundle"))
             .header("X-Starveil-Token", &token)
+            .header("X-Starveil-Protocol", SYNC_PROTOCOL.to_string())
             .body(body)
             .send()
             .expect("推送失败");
@@ -1149,6 +1144,7 @@ mod tests {
         let text = reqwest::blocking::Client::new()
             .get(format!("http://127.0.0.1:{port}/sync/bundle"))
             .header("X-Starveil-Token", &token)
+            .header("X-Starveil-Protocol", SYNC_PROTOCOL.to_string())
             .send()
             .expect("拉取失败")
             .text()
@@ -1220,6 +1216,7 @@ mod tests {
         let response = reqwest::blocking::Client::new()
             .post(format!("http://127.0.0.1:{port}/sync/bundle"))
             .header("X-Starveil-Token", &token)
+            .header("X-Starveil-Protocol", SYNC_PROTOCOL.to_string())
             .body("not json")
             .send()
             .expect("推送失败");
@@ -1236,6 +1233,7 @@ mod tests {
         let response = reqwest::blocking::Client::new()
             .get(format!("http://127.0.0.1:{port}/sync/bundle"))
             .header("X-Starveil-Token", &token)
+            .header("X-Starveil-Protocol", SYNC_PROTOCOL.to_string())
             .send()
             .expect("请求失败");
         assert_eq!(response.status().as_u16(), 409);

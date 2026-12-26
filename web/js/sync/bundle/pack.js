@@ -173,8 +173,6 @@ export async function buildBundle() {
       face: item.avatar || '',
       cover: item.cover || '',
       area: item.area || '',
-      // tag 保留给只认单标签的旧版；tags 是本版的多标签列表。
-      tag: followTagsOf(item)[0] || '默认',
       tags: followTagsOf(item),
       starred: Boolean(item.starred),
       addedAt: Number(item.added_at) || 0,

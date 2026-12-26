@@ -65,9 +65,8 @@ struct DayStats {
     ms: u64,
     #[serde(default)]
     visits: u64,
-    /// 旧数据没有分设备格子，读取时按本机设备兜底。
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    dev: Option<HashMap<String, DevCell>>,
+    #[serde(default)]
+    dev: HashMap<String, DevCell>,
 }
 
 #[derive(Clone, Copy, Debug, Default, Serialize, Deserialize)]
@@ -265,47 +264,32 @@ fn trim_stats(stats: &mut Stats, now: i64) {
 }
 
 /// 单日桶的合计：没选设备时用全部，选了就只累加选中的设备。
-/// 旧数据没有 `dev` 段，按本机设备处理。
-fn day_totals(day: &DayStats, picked: &HashSet<String>, local_id: &str) -> (u64, u64) {
-    match day.dev.as_ref() {
-        None => {
-            if !picked.is_empty() && !picked.contains(local_id) {
-                (0, 0)
-            } else {
-                (day.ms, day.visits)
-            }
+fn day_totals(day: &DayStats, picked: &HashSet<String>) -> (u64, u64) {
+    let mut ms = 0u64;
+    let mut visits = 0u64;
+    for (id, cell) in &day.dev {
+        if !picked.is_empty() && !picked.contains(id) {
+            continue;
         }
-        Some(dev) => {
-            let mut ms = 0u64;
-            let mut visits = 0u64;
-            for (id, cell) in dev {
-                if !picked.is_empty() && !picked.contains(id) {
-                    continue;
-                }
-                ms = ms.saturating_add(cell.ms);
-                visits = visits.saturating_add(cell.visits);
-            }
-            (ms, visits)
-        }
+        ms = ms.saturating_add(cell.ms);
+        visits = visits.saturating_add(cell.visits);
     }
+    (ms, visits)
 }
 
 fn sync_day_totals(day: &mut DayStats) {
-    if let Some(dev) = day.dev.as_ref() {
-        let mut ms = 0u64;
-        let mut visits = 0u64;
-        for cell in dev.values() {
-            ms = ms.saturating_add(cell.ms);
-            visits = visits.saturating_add(cell.visits);
-        }
-        day.ms = ms;
-        day.visits = visits;
+    let mut ms = 0u64;
+    let mut visits = 0u64;
+    for cell in day.dev.values() {
+        ms = ms.saturating_add(cell.ms);
+        visits = visits.saturating_add(cell.visits);
     }
+    day.ms = ms;
+    day.visits = visits;
 }
 
 fn add_to_device(day: &mut DayStats, local_id: &str, add_ms: u64, add_visits: u64) {
-    let dev = day.dev.get_or_insert_with(HashMap::new);
-    let cell = dev.entry(local_id.to_string()).or_default();
+    let cell = day.dev.entry(local_id.to_string()).or_default();
     cell.ms = cell.ms.saturating_add(add_ms);
     cell.visits = cell.visits.saturating_add(add_visits);
     sync_day_totals(day);
@@ -396,33 +380,6 @@ pub(crate) fn clear() -> Result<(), String> {
     }
 }
 
-/// 旧版统计存在 localStorage 的 `simple-live.stats.v2`：首次调用时转入文件。
-/// 已有文件或内容无法解析时返回 `true`，前端据此清掉旧键；写盘失败返回错误供下次重试。
-pub(crate) fn migrate_legacy(content: &str) -> Result<bool, String> {
-    let _guard = store_lock();
-    let Some(path) = stats_path() else {
-        return Ok(false);
-    };
-    if path.exists() {
-        return Ok(true);
-    }
-    let Ok(value) = serde_json::from_str::<Value>(content) else {
-        return Ok(true);
-    };
-    let valid = value
-        .as_object()
-        .and_then(|object| object.get("rooms"))
-        .is_some_and(Value::is_object);
-    if !valid {
-        return Ok(true);
-    }
-    let Ok(mut stats) = serde_json::from_value::<Stats>(value) else {
-        return Ok(true);
-    };
-    save_unlocked(&mut stats, now_ms())?;
-    Ok(true)
-}
-
 pub(crate) fn load_snapshot() -> Stats {
     let _guard = store_lock();
     load_unlocked()
@@ -446,16 +403,11 @@ fn collect_devices(
             if start != 0 && day_before(day, start_day) {
                 continue;
             }
-            match bucket.dev.as_ref() {
-                None => merge_dev(&mut found, local_id, bucket.ms, bucket.visits),
-                Some(dev) => {
-                    for (id, cell) in dev {
-                        if id.is_empty() {
-                            continue;
-                        }
-                        merge_dev(&mut found, id, cell.ms, cell.visits);
-                    }
+            for (id, cell) in &bucket.dev {
+                if id.is_empty() {
+                    continue;
                 }
+                merge_dev(&mut found, id, cell.ms, cell.visits);
             }
         }
     }
@@ -519,7 +471,7 @@ fn view_of(
             if start != 0 && day_before(day, &start_day) {
                 continue;
             }
-            let (day_ms, day_visits) = day_totals(bucket, &picked, local_id);
+            let (day_ms, day_visits) = day_totals(bucket, &picked);
             if day_ms == 0 && day_visits == 0 {
                 continue;
             }
@@ -589,7 +541,7 @@ fn activity_of(
             if cutoff != 0 && day_before(day, &cutoff_day) {
                 continue;
             }
-            let (day_ms, day_visits) = day_totals(bucket, &picked, local_id);
+            let (day_ms, day_visits) = day_totals(bucket, &picked);
             visits = visits.saturating_add(day_visits);
             ms = ms.saturating_add(day_ms);
         }
@@ -655,7 +607,7 @@ fn json_num(value: Option<&Value>) -> u64 {
 }
 
 /// 把同步包/备份里的统计合并进本机：按房间、按天一起看，冲突字段取较大值。
-fn merge_into(merged: &mut Stats, incoming: &Value, local_id: &str) -> u64 {
+fn merge_into(merged: &mut Stats, incoming: &Value) -> u64 {
     let Some(rooms) = incoming
         .as_object()
         .and_then(|object| object.get("rooms"))
@@ -698,33 +650,20 @@ fn merge_into(merged: &mut Stats, incoming: &Value, local_id: &str) -> u64 {
                 if !is_day_key(day) || !value.is_object() {
                     continue;
                 }
+                let Some(incoming) = value.get("dev").and_then(Value::as_object) else {
+                    continue;
+                };
+                if incoming.is_empty() {
+                    continue;
+                }
                 let current = target.daily.entry(day.clone()).or_default();
-                if current.dev.is_none() {
-                    current.dev = Some(HashMap::new());
-                }
-                // 带分设备格子就逐台取大值；旧包只有合计，按本机设备那一格记。
-                let mut incoming_cells: Vec<(String, u64, u64)> = Vec::new();
-                if let Some(dev) = value.get("dev").and_then(Value::as_object) {
-                    for (id, cell) in dev {
-                        let cell_ms = json_num(cell.get("ms"));
-                        let cell_visits = json_num(cell.get("visits"));
-                        incoming_cells.push((id.clone(), cell_ms, cell_visits));
-                    }
-                } else {
-                    incoming_cells.push((
-                        local_id.to_string(),
-                        json_num(value.get("ms")),
-                        json_num(value.get("visits")),
-                    ));
-                }
-                let dev = current.dev.as_mut().expect("刚刚补过 dev");
-                for (id, ms, visits) in incoming_cells {
+                for (id, cell) in incoming {
                     if id.is_empty() {
                         continue;
                     }
-                    let base = dev.entry(id).or_default();
-                    base.ms = base.ms.max(ms);
-                    base.visits = base.visits.max(visits);
+                    let base = current.dev.entry(id.clone()).or_default();
+                    base.ms = base.ms.max(json_num(cell.get("ms")));
+                    base.visits = base.visits.max(json_num(cell.get("visits")));
                 }
                 sync_day_totals(current);
             }
@@ -734,9 +673,9 @@ fn merge_into(merged: &mut Stats, incoming: &Value, local_id: &str) -> u64 {
     touched
 }
 
-fn merged_stats(existing: Stats, incoming: &Value, replace: bool, local_id: &str) -> (Stats, u64) {
+fn merged_stats(existing: Stats, incoming: &Value, replace: bool) -> (Stats, u64) {
     let mut merged = if replace { Stats::default() } else { existing };
-    let touched = merge_into(&mut merged, incoming, local_id);
+    let touched = merge_into(&mut merged, incoming);
     (merged, touched)
 }
 
@@ -748,52 +687,24 @@ fn valid_stats(incoming: &Value) -> bool {
 }
 
 /// 导入/同步观看统计：`replace` 为 true 时以空表为底，等于用包里的统计整份替换本机那份。
-pub(crate) fn merge_stats(
-    incoming: &Value,
-    replace: bool,
-    local_id: &str,
-) -> Result<u64, String> {
+pub(crate) fn merge_stats(incoming: &Value, replace: bool) -> Result<u64, String> {
     if !valid_stats(incoming) {
         return Ok(0);
     }
     let _guard = store_lock();
-    let (mut merged, touched) = merged_stats(load_unlocked(), incoming, replace, local_id);
+    let (mut merged, touched) = merged_stats(load_unlocked(), incoming, replace);
     let now = now_ms();
     save_unlocked(&mut merged, now)?;
     Ok(touched)
 }
 
-/// 把没有分设备格子的旧日桶归到指定设备：互同步传输前调用，避免对端把它们算到自己名下。
-pub(crate) fn bind_legacy_device(stats: &mut Stats, device_id: &str) {
-    if device_id.is_empty() {
-        return;
-    }
-    for room in stats.rooms.values_mut() {
-        for day in room.daily.values_mut() {
-            if day.dev.is_none() {
-                day.dev = Some(HashMap::from([(
-                    device_id.to_string(),
-                    DevCell {
-                        ms: day.ms,
-                        visits: day.visits,
-                    },
-                )]));
-            }
-        }
-    }
-}
-
 /// 局域网互同步：把对端统计并入本机，返回合并后的完整统计与本机主播数（供对端再并回去）。
-/// 对端统计里缺分设备格子的旧日桶按对端设备 `remote_device_id` 记。
-pub(crate) fn merge_incoming(
-    incoming: &Value,
-    remote_device_id: &str,
-) -> Result<(Stats, usize), String> {
+pub(crate) fn merge_incoming(incoming: &Value) -> Result<(Stats, usize), String> {
     if !valid_stats(incoming) {
         return Err("观看统计缺少 rooms 对象".to_string());
     }
     let _guard = store_lock();
-    let (mut merged, _) = merged_stats(load_unlocked(), incoming, false, remote_device_id);
+    let (mut merged, _) = merged_stats(load_unlocked(), incoming, false);
     let now = now_ms();
     save_unlocked(&mut merged, now)?;
     let rooms = merged.rooms.len();
@@ -801,12 +712,12 @@ pub(crate) fn merge_incoming(
 }
 
 /// 把对端互同步返回的统计并回本机，返回合并后本机的主播总数。
-pub(crate) fn merge_back(incoming: &Value, local_id: &str) -> Result<usize, String> {
+pub(crate) fn merge_back(incoming: &Value) -> Result<usize, String> {
     if !valid_stats(incoming) {
         return Err("观看统计缺少 rooms 对象".to_string());
     }
     let _guard = store_lock();
-    let (mut merged, _) = merged_stats(load_unlocked(), incoming, false, local_id);
+    let (mut merged, _) = merged_stats(load_unlocked(), incoming, false);
     let now = now_ms();
     save_unlocked(&mut merged, now)?;
     Ok(merged.rooms.len())
@@ -825,11 +736,10 @@ mod tests {
         DayStats {
             ms,
             visits,
-            dev: Some(
-                dev.iter()
-                    .map(|(id, ms, visits)| (id.to_string(), cell(*ms, *visits)))
-                    .collect(),
-            ),
+            dev: dev
+                .iter()
+                .map(|(id, ms, visits)| (id.to_string(), cell(*ms, *visits)))
+                .collect(),
         }
     }
 
@@ -898,23 +808,19 @@ mod tests {
     }
 
     #[test]
-    fn day_totals_handles_legacy_and_device_filter() {
-        let legacy = DayStats { ms: 5000, visits: 2, dev: None };
-        let picked = HashSet::new();
-        assert_eq!(day_totals(&legacy, &picked, "dev-local"), (5000, 2));
-        let mut other = HashSet::new();
-        other.insert("dev-other".to_string());
-        assert_eq!(day_totals(&legacy, &other, "dev-local"), (0, 0));
-
-        let modern = day(9000, 3, &[("dev-local", 4000, 2), ("dev-other", 5000, 1)]);
-        assert_eq!(day_totals(&modern, &HashSet::new(), "dev-local"), (9000, 3));
+    fn day_totals_filters_devices() {
+        let bucket = day(9000, 3, &[("dev-local", 4000, 2), ("dev-other", 5000, 1)]);
+        assert_eq!(day_totals(&bucket, &HashSet::new()), (9000, 3));
         let mut local = HashSet::new();
         local.insert("dev-local".to_string());
-        assert_eq!(day_totals(&modern, &local, "dev-local"), (4000, 2));
+        assert_eq!(day_totals(&bucket, &local), (4000, 2));
+        let mut other = HashSet::new();
+        other.insert("dev-other".to_string());
+        assert_eq!(day_totals(&bucket, &other), (5000, 1));
     }
 
     #[test]
-    fn merge_old_bundle_and_take_max() {
+    fn merge_bundle_takes_max() {
         let existing = json!({
             "v": 2,
             "rooms": {
@@ -944,14 +850,15 @@ mod tests {
                     "visits": 5,
                     "last_at": 90,
                     "daily": {
-                        "2026-12-18": { "ms": 3000, "visits": 4 },
+                        "2026-12-18": { "ms": 3000, "visits": 4, "dev": { "dev-local": { "ms": 3000, "visits": 4 } } },
+                        "2026-12-19": { "ms": 1000, "visits": 1 },
                         "bad-day": { "ms": 9999, "visits": 9 }
                     }
                 }
             }
         });
         let mut merged: Stats = serde_json::from_value(existing).unwrap();
-        assert_eq!(merge_into(&mut merged, &incoming, "dev-local"), 1);
+        assert_eq!(merge_into(&mut merged, &incoming), 1);
         let entry = merged.rooms.get("bilibili:1").unwrap();
         assert_eq!(entry.user_name, "新名");
         assert_eq!(entry.cover, "https://img/1.jpg");
@@ -959,10 +866,13 @@ mod tests {
         assert_eq!(entry.visits, 5);
         assert_eq!(entry.last_at, 100);
         let bucket = entry.daily.get("2026-12-18").unwrap();
-        // 旧包没有 dev 段：按本机设备取大值，合计重算。
+        assert_eq!(bucket.dev.len(), 1);
+        assert_eq!(bucket.dev["dev-local"].ms, 5000);
+        assert_eq!(bucket.dev["dev-local"].visits, 4);
         assert_eq!(bucket.visits, 4);
         assert_eq!(bucket.ms, 5000);
         assert!(!entry.daily.contains_key("bad-day"));
+        assert!(!entry.daily.contains_key("2026-12-19"));
     }
 
     #[test]
@@ -987,12 +897,12 @@ mod tests {
             "bilibili:1".to_string(),
             room("bilibili", "1", 1, &[("2026-12-18", day(1000, 1, &[]))]),
         );
-        let (merged, touched) = merged_stats(existing, &incoming, true, "dev-x");
+        let (merged, touched) = merged_stats(existing, &incoming, true);
         assert_eq!(touched, 1);
         assert!(!merged.rooms.contains_key("bilibili:1"));
         let entry = merged.rooms.get("douyu:2").unwrap();
         assert_eq!(entry.room_id, "2");
-        assert_eq!(entry.daily["2026-12-18"].dev.as_ref().unwrap()["dev-a"].ms, 8000);
+        assert_eq!(entry.daily["2026-12-18"].dev["dev-a"].ms, 8000);
     }
 
     #[test]
@@ -1032,7 +942,7 @@ mod tests {
         assert_eq!(view.devices[0].ms, 607_000);
         assert_eq!(view.devices[1].ms, 4200);
 
-        // 只选其他设备：本机旧数据与设备筛选互不影响。
+        // 只选其他设备：只累加选中的设备。
         let view = view_of(&stats, "all", now, vec!["dev-other".to_string(), "ghost".to_string()], "dev-local");
         assert_eq!(view.device_ids, vec!["dev-other".to_string()]);
         assert_eq!(view.total_ms, 4200);
@@ -1075,40 +985,6 @@ mod tests {
     }
 
     #[test]
-    fn bind_legacy_device_fills_missing_cells_only() {
-        let mut stats = Stats::default();
-        stats.rooms.insert(
-            "bilibili:1".to_string(),
-            room(
-                "bilibili",
-                "1",
-                1,
-                &[
-                    ("2026-12-17", DayStats { ms: 5000, visits: 2, dev: None }),
-                    ("2026-12-18", day(9000, 3, &[("dev-local", 6000, 2), ("dev-other", 3000, 1)])),
-                ],
-            ),
-        );
-        bind_legacy_device(&mut stats, "dev-local");
-        let entry = stats.rooms.get("bilibili:1").unwrap();
-        let legacy = entry.daily.get("2026-12-17").unwrap().dev.as_ref().unwrap();
-        assert_eq!(legacy.len(), 1);
-        assert_eq!(legacy["dev-local"].ms, 5000);
-        assert_eq!(legacy["dev-local"].visits, 2);
-        let modern = entry.daily.get("2026-12-18").unwrap().dev.as_ref().unwrap();
-        assert_eq!(modern.len(), 2);
-        assert_eq!(modern["dev-other"].ms, 3000);
-        // 空设备 id 不改动旧数据。
-        let mut untouched = Stats::default();
-        untouched.rooms.insert(
-            "bilibili:1".to_string(),
-            room("bilibili", "1", 1, &[("2026-12-17", DayStats { ms: 5000, visits: 2, dev: None })]),
-        );
-        bind_legacy_device(&mut untouched, "");
-        assert!(untouched.rooms["bilibili:1"].daily["2026-12-17"].dev.is_none());
-    }
-
-    #[test]
     fn mutual_merge_keeps_both_devices_on_both_sides() {
         let day_a = json!({
             "v": 2,
@@ -1143,16 +1019,16 @@ mod tests {
         let existing_a: Stats = serde_json::from_value(day_a.clone()).unwrap();
         let existing_b: Stats = serde_json::from_value(day_b.clone()).unwrap();
         // 对端（B）先并入 A 的统计，再把合并结果发回 A 并回。
-        let (merged_b, _) = merged_stats(existing_b, &day_a, false, "dev-a");
+        let (merged_b, _) = merged_stats(existing_b, &day_a, false);
         let reply = serde_json::to_value(&merged_b).unwrap();
-        let (merged_a, _) = merged_stats(existing_a, &reply, false, "dev-a");
+        let (merged_a, _) = merged_stats(existing_a, &reply, false);
         for merged in [&merged_b, &merged_a] {
             assert_eq!(merged.rooms.len(), 3);
             assert!(merged.rooms.contains_key("bilibili:2"));
             assert!(merged.rooms.contains_key("douyu:3"));
             let shared = merged.rooms.get("bilibili:1").unwrap();
             let bucket = shared.daily.get("2026-12-18").unwrap();
-            let dev = bucket.dev.as_ref().unwrap();
+            let dev = &bucket.dev;
             assert_eq!(dev["dev-a"].ms, 60000);
             assert_eq!(dev["dev-a"].visits, 2);
             assert_eq!(dev["dev-b"].ms, 120000);

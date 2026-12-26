@@ -158,9 +158,8 @@ export function registerDanmakuSource(S) {
   }
   async function prepareDanmakuSignature(platform, detail) {
     if (platform !== 'douyin') return {};
-    // RoomExtra 序列化为 `{ Douyin: { room_id } }`，同时兼容已摊平的形状。
-    const extra = detail?.extra || {};
-    const roomInnerId = extra?.Douyin?.room_id || extra?.room_id || '';
+    // RoomExtra 序列化为 `{ Douyin: { room_id } }`。
+    const roomInnerId = detail?.extra?.Douyin?.room_id || '';
     if (!roomInnerId) {
       // 未开播的抖音房间往往还没下发 19 位房间号，签名算不出来。
       throw new Error('没拿到抖音房间号（未开播时连不了弹幕），开播后重进试试');

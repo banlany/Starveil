@@ -96,8 +96,7 @@ pub(crate) async fn lan_sync_stats(
     let tag = format!("lan_sync_stats {address}:{port}");
     let lan = state.lan.clone();
     let result = tauri::async_runtime::spawn_blocking(move || {
-        let mut local = crate::stats::load_snapshot();
-        crate::stats::bind_legacy_device(&mut local, &local_device_id);
+        let local = crate::stats::load_snapshot();
         let envelope = serde_json::json!({
             "stats": serde_json::to_value(&local)
                 .map_err(|error| format!("统计序列化失败：{error}"))?,
@@ -109,7 +108,7 @@ pub(crate) async fn lan_sync_stats(
         let incoming = reply
             .get("stats")
             .ok_or_else(|| "对方返回的统计同步结果缺少观看统计".to_string())?;
-        let rooms = crate::stats::merge_back(incoming, &local_device_id)?;
+        let rooms = crate::stats::merge_back(incoming)?;
         Ok(lan_sync::StatsSyncResult {
             rooms,
             peer_device_id: reply["deviceId"].as_str().unwrap_or("").to_string(),

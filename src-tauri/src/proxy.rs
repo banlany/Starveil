@@ -1,4 +1,5 @@
 //! 本机流代理：给 FLV/HLS 直链补 Referer/UA 并处理跨域，支持断流续签与纯音频过滤。
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
@@ -286,12 +287,12 @@ fn proxy_connection_inner(stream: TcpStream, targets: Arc<Mutex<HashMap<String, 
                         Some(filter) => {
                             // 先续接（换过地址的字节要重排），再筛掉视频。
                             let staged = if spliced {
-                                splicer.translate(chunk)
+                                Cow::Owned(splicer.translate(chunk))
                             } else {
                                 splicer.observe(chunk);
-                                chunk.to_vec()
+                                Cow::Borrowed(chunk)
                             };
-                            let out = filter.translate(&staged);
+                            let out = filter.translate(staged.as_ref());
                             if !out.is_empty() && socket.write_all(&out).is_err() {
                                 return;
                             }

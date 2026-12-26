@@ -125,12 +125,15 @@ const PATHS = {
 /// 图标覆盖分层：基础表 → 皮肤包 → 用户，后者优先。
 const OVERRIDES = { skin: {}, pack: {}, user: {} };
 let MERGED = {};
+/// 拼好的 svg 字符串按 名称 / 尺寸 / class 缓存，覆盖表变化时清空。
+const CACHE = new Map();
 
 /// 换一层图标表，并就地重画页面上已有的 svg（外壳元素不会随页面重渲染）。
 export function setIconOverrides(map, layer = 'skin') {
   const target = Object.hasOwn(OVERRIDES, layer) ? layer : 'skin';
   OVERRIDES[target] = map && typeof map === 'object' ? map : {};
   MERGED = { ...OVERRIDES.skin, ...OVERRIDES.pack, ...OVERRIDES.user };
+  CACHE.clear();
   for (const svg of document.querySelectorAll('svg.ico[data-icon]')) {
     const path = MERGED[svg.dataset.icon] || PATHS[svg.dataset.icon];
     if (path) svg.innerHTML = path;
@@ -138,9 +141,15 @@ export function setIconOverrides(map, layer = 'skin') {
 }
 
 export function icon(name, size = 20, className = '') {
-  const path = MERGED[name] || PATHS[name] || PATHS.info;
-  // 线宽、端点、拐角由 CSS 的 --icon-* 控制；data-icon 供切皮肤时替换图形。
-  return `<svg class="ico ${className}" data-icon="${name}" viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" aria-hidden="true">${path}</svg>`;
+  const key = `${name}\0${size}\0${className}`;
+  let svg = CACHE.get(key);
+  if (!svg) {
+    const path = MERGED[name] || PATHS[name] || PATHS.info;
+    // 线宽、端点、拐角由 CSS 的 --icon-* 控制；data-icon 供切皮肤时替换图形。
+    svg = `<svg class="ico ${className}" data-icon="${name}" viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" aria-hidden="true">${path}</svg>`;
+    CACHE.set(key, svg);
+  }
+  return svg;
 }
 
 /// 窗口按钮图形：10 单位网格，线宽由 --icon-stroke-thin 控制，不参与皮肤覆盖。

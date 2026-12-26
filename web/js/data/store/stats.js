@@ -2,8 +2,6 @@
 import { api, canonicalImage } from '../api/index.js';
 import { deviceLabel, localDeviceId } from '../device.js';
 
-const LEGACY_KEY = 'simple-live.stats.v2';
-
 /// 本地时区的「日」键，不能用 toISOString（那是 UTC，跨时区会把凌晨的观看算到前一天）。
 /// 屏蔽日期也用它，保持同一种写法。
 export function dayKey(timestamp = Date.now()) {
@@ -13,40 +11,7 @@ export function dayKey(timestamp = Date.now()) {
   return `${date.getFullYear()}-${month}-${day}`;
 }
 
-let migration = null;
-/// 旧版存在 localStorage 的统计首次调用时转入统计文件，成功后删掉旧键。
-function ready() {
-  if (!migration) {
-    migration = (async () => {
-      let legacy = '';
-      try {
-        legacy = localStorage.getItem(LEGACY_KEY) || '';
-      } catch {
-        return;
-      }
-      if (!legacy) return;
-      let done = false;
-      try {
-        done = await api.statsMigrateLegacy(legacy);
-      } catch {
-        /* 写盘失败时留着旧键，下次再试 */
-      }
-      if (!done) {
-        migration = null;
-        return;
-      }
-      try {
-        localStorage.removeItem(LEGACY_KEY);
-      } catch {
-        /* 键删不掉时文件已写入，下次迁移直接返回 true 再删 */
-      }
-    })();
-  }
-  return migration;
-}
-
 export async function loadStats() {
-  await ready();
   return (await api.statsLoad()) || { v: 2, rooms: {} };
 }
 
@@ -54,7 +19,6 @@ export async function loadStats() {
 export async function bumpStatsVisit(room) {
   if (!room?.platform || !room?.room_id) return;
   try {
-    await ready();
     await api.statsBumpVisit(
       room.platform,
       String(room.room_id),
@@ -72,7 +36,6 @@ export async function addWatchTime(platform, roomId, ms) {
   const value = Math.round(Number(ms) || 0);
   if (!platform || !roomId || value < 1000) return;
   try {
-    await ready();
     await api.statsAddWatchTime(platform, String(roomId), value, localDeviceId());
   } catch {
     /* 同上 */
@@ -81,7 +44,6 @@ export async function addWatchTime(platform, roomId, ms) {
 
 export async function clearStats() {
   try {
-    await ready();
     await api.statsClear();
   } catch {
     /* 清空失败时保留原统计 */
@@ -110,7 +72,6 @@ export async function statsView(range = 'all', deviceIds = []) {
   };
   let data;
   try {
-    await ready();
     data = await api.statsView(range, deviceIds, local);
   } catch {
     return fallback;
@@ -135,7 +96,6 @@ export async function statsView(range = 'all', deviceIds = []) {
 
 /// 最近 `days` 天每个房间的活动指数，只算本机设备；`days <= 0` 表示全部记录。
 export async function followActivity(days = 7) {
-  await ready();
   const raw = await api.statsFollowActivity(Number(days) || 0, localDeviceId());
   return new Map(Object.entries(raw || {}));
 }
@@ -145,6 +105,5 @@ export async function mergeStats(stats, options = {}) {
   if (!stats || typeof stats !== 'object' || !stats.rooms || typeof stats.rooms !== 'object') {
     return 0;
   }
-  await ready();
-  return api.statsMerge(stats, options.replace === true, localDeviceId());
+  return api.statsMerge(stats, options.replace === true);
 }

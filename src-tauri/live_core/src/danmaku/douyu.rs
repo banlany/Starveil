@@ -678,11 +678,14 @@ mod tests {
 
 /// 斗鱼 STT：`key@=value` 用 `/` 分隔，`@S` 还原成 `/`、`@A` 还原成 `@`。
 fn stt_value(text: &str, key: &str) -> Option<String> {
-    let prefix = format!("{key}@=");
     for field in text.split('/') {
-        if let Some(value) = field.strip_prefix(&prefix) {
+        let Some(value) = field.strip_prefix(key).and_then(|rest| rest.strip_prefix("@=")) else {
+            continue;
+        };
+        if value.contains("@S") || value.contains("@A") {
             return Some(value.replace("@S", "/").replace("@A", "@"));
         }
+        return Some(value.to_string());
     }
     None
 }

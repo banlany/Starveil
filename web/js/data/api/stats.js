@@ -4,10 +4,6 @@ import { call, hasBackend } from './bridge.js';
 const emptyStats = () => ({ v: 2, rooms: {} });
 
 export const statsApi = {
-  async statsMigrateLegacy(content) {
-    if (!hasBackend()) return false;
-    return Boolean(await call('stats_migrate_legacy', { content }));
-  },
   async statsBumpVisit(platform, roomId, userName, cover, localDeviceId) {
     if (!hasBackend()) return;
     await call('stats_bump_visit', { platform, roomId, userName, cover, localDeviceId });
@@ -32,8 +28,8 @@ export const statsApi = {
     if (!hasBackend()) return {};
     return (await call('stats_follow_activity', { days, localDeviceId })) || {};
   },
-  async statsMerge(incoming, replace, localDeviceId) {
+  async statsMerge(incoming, replace) {
     if (!hasBackend()) return 0;
-    return Number(await call('stats_merge', { incoming, replace, localDeviceId })) || 0;
+    return Number(await call('stats_merge', { incoming, replace })) || 0;
   },
 };

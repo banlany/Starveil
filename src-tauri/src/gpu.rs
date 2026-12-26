@@ -108,12 +108,6 @@ pub(crate) fn gpu_mode_path() -> PathBuf {
     data_root().join("gpu-mode")
 }
 
-/// 0.7.5 之前的布尔标记，只在读取时迁移。
-#[cfg(windows)]
-pub(crate) fn legacy_gpu_marker() -> PathBuf {
-    data_root().join("high-performance-gpu.flag")
-}
-
 /// 读取 GPU 模式，缺省为 `auto`。
 #[cfg(windows)]
 pub(crate) fn read_gpu_mode() -> String {
@@ -122,9 +116,6 @@ pub(crate) fn read_gpu_mode() -> String {
         if matches!(mode, "auto" | "low" | "high" | "off") {
             return mode.to_string();
         }
-    }
-    if legacy_gpu_marker().exists() {
-        return "high".to_string();
     }
     "auto".to_string()
 }
