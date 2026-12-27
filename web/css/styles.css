@@ -134,8 +134,7 @@ img {
   z-index: var(--z-shell);
 }
 
-.rail-top,
-.rail-bottom {
+.rail-top {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -207,12 +206,6 @@ img {
 .rail-btn.active:active {
   color: var(--accent);
   background: color-mix(in srgb, var(--accent) 16%, transparent);
-}
-
-.rail-mini {
-  width: 42px;
-  height: 42px;
-  opacity: 0.75;
 }
 
 .main {

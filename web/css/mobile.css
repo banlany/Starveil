@@ -120,23 +120,6 @@ html.is-portrait .rail-btn .ico {
   height: 22px;
 }
 
-/* 桌面竖屏保留快捷主题按钮，横排在右端。 */
-html.is-portrait .rail-bottom {
-  flex: 0 0 auto;
-  flex-direction: row;
-  align-items: center;
-  gap: 2px;
-}
-
-html.is-portrait .rail-mini {
-  width: 44px;
-  height: 44px;
-}
-
-html.is-portrait .rail-bottom .rail-btn {
-  flex: none;
-}
-
 /* 移动端横屏：屏幕够宽，侧栏回到左边（与桌面一致），别横在底部占掉一行高度。 */
 html.is-mobile.is-landscape {
   /* 横屏侧栏占左侧 76px，固定层据此避让。 */

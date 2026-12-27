@@ -29,6 +29,8 @@ function parentSection(section) {
 export function renderSettings(ctx, params = {}) {
   const section = params.section || '';
   if (useWideSettings()) return renderSettingsWide(ctx, section || wideKey);
+  // 竖屏没有两栏；缓存的宽屏页未释放时仍挂着切换句柄，进分区前先清掉。
+  setWideSectionSelector(null);
   if (section) return renderSettingsSection(ctx, section);
   return renderSettingsList(ctx);
 }

@@ -10,7 +10,7 @@ import { initTitlebar } from './ui/titlebar.js';
 import { initTooltips } from './ui/tooltip.js';
 import { applyPlatformFlags, IS_MOBILE } from './core/platform.js';
 import { initLayout, portraitQuery } from './core/layout.js';
-import { back, canGoBack, go, render, start } from './app/router.js';
+import { back, canGoBack, dropPagesWhere, go, render, start } from './app/router.js';
 import { bindNavigation, initChrome } from './app/chrome/index.js';
 import { applyScreenOrientation, setupWindowState } from './app/window.js';
 import { initShortcuts } from './app/shortcuts.js';
@@ -42,9 +42,11 @@ async function autoPullSync() {
 }
 
 /// 横竖屏切换时重排设置页：竖屏是列表与分区页，横屏是两栏。
+/// 两种布局的节点结构不同，设置页缓存随布局变化整批作废。
 function initOrientationLayout() {
   portraitQuery.addEventListener('change', () => {
-    if (state.page === 'settings') render({ keepScroll: false });
+    dropPagesWhere((entry) => entry.route === 'settings');
+    if (state.page === 'settings') render({ keepScroll: false, fresh: true });
   });
 }
 

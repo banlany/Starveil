@@ -157,6 +157,20 @@ export function registerChatView(S) {
     if (index < 0) return '';
     return S.CHAT_TABS[index + (direction === 'left' ? 1 : -1)] || '';
   }
+  /// 聊天页上的浮层（竖屏 SC 浮层、弹幕连接提示）：离开聊天页滑出，进入聊天页滑入。
+  /// 其余页签之间互切不动；进入聊天页时先挂 is-sliding，让只属于聊天页的浮层跟着出现。
+  function chatOverlayStates(from, tab, sign, width) {
+    if (from === tab || (from !== 'chat' && tab !== 'chat')) return [];
+    const entering = from !== 'chat' && tab === 'chat';
+    const base = entering ? sign * width : 0;
+    const list = [];
+    for (const node of [S.scChatLayer, S.$('chat-status')]) {
+      if (!node) continue;
+      if (entering) node.classList.add('is-sliding');
+      list.push({ node, base });
+    }
+    return list;
+  }
   function chatSlideApply(dx, ms) {
     const slide = S.chatSlide;
     const { peek, width, sign } = slide;
@@ -167,14 +181,14 @@ export function registerChatView(S) {
     // 预览层贴在当前层的外侧：左划从右边进来，右划从左边。
     peek.style.transform = `translate3d(${sign * width + dx}px, 0, 0)`;
     slide.progress = width ? Math.min(1, Math.abs(dx) / width) : 0;
-    // 发送框、回到底部按钮与竖屏 SC 浮层属于聊天页，跟着聊天内容同向滑入滑出。
+    // 发送框、回到底部按钮与聊天页浮层跟着聊天内容同向滑入滑出。
     if (slide.composer) {
       S.composer.style.transition = transition;
       S.composer.style.transform = `translate3d(${slide.composerBase + dx}px, 0, 0)`;
     }
-    if (slide.scLayer) {
-      slide.scLayer.node.style.transition = transition;
-      slide.scLayer.node.style.transform = `translate3d(${slide.scLayer.base + dx}px, 0, 0)`;
+    for (const layer of slide.overlays) {
+      layer.node.style.transition = transition;
+      layer.node.style.transform = `translate3d(${layer.base + dx}px, 0, 0)`;
     }
     S.chatToBottom.style.transition = ms ? `translate ${ms}ms var(--ease)` : 'none';
     S.chatToBottom.style.translate = `${dx}px 0`;
@@ -205,8 +219,8 @@ export function registerChatView(S) {
       // 滑入聊天页时发送框之前在布局外，恢复后列表变矮，重新贴底。
       if (S.session.tab === 'chat' && slide.composerBase !== 0) S.paintChatWindow({ bottom: true });
     }
-    if (slide.scLayer) {
-      const node = slide.scLayer.node;
+    for (const layer of slide.overlays) {
+      const node = layer.node;
       node.style.transition = 'none';
       node.style.transform = '';
       node.classList.remove('is-sliding');
@@ -241,21 +255,11 @@ export function registerChatView(S) {
     renderChatTab(inner, tab, { scroll: false });
     S.chatList.appendChild(peek);
     S.chatPane.style.willChange = 'transform';
-    // 竖屏 SC 浮层跟着聊天页走：离开聊天页滑出，进入聊天页滑入。
-    const scNode = S.scChatLayer;
-    let scBase = null;
-    if (scNode) {
-      if (from === 'chat' && tab !== 'chat') scBase = 0;
-      else if (from !== 'chat' && tab === 'chat') {
-        scBase = sign * width;
-        scNode.classList.add('is-sliding');
-      }
-    }
     S.chatSlide = {
       peek, tab, width, sign, progress: 0, cancel: null, settling: false,
       composer,
       composerBase: from === 'chat' ? 0 : sign * width,
-      scLayer: scBase === null ? null : { node: scNode, base: scBase },
+      overlays: chatOverlayStates(from, tab, sign, width),
     };
     chatSlideApply(0, 0);
     S.chatNav?.slide(0, chatTabElement(S.session.tab), chatTabElement(tab), 0);

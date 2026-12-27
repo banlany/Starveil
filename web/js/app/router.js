@@ -392,4 +392,4 @@ export function start() {
   render({ keepScroll: false });
 }
 
-export { back, canGoBack, ctx, go, openRoom, render };
+export { back, canGoBack, ctx, dropPagesWhere, go, openRoom, render };

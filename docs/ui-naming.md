@@ -51,7 +51,6 @@
 | Resize Handles | 缩放热区 | `.resize-handle[data-direction]` | 无边框窗口的四边八角 |
 | Rail | 侧栏 | `.rail`、`.rail-btn[data-nav]` | 桌面在左；移动端整体挪到底部当 Tab 栏 |
 | Rail Item | 侧栏项 | `data-nav="home\|follow\|category\|settings"` | 首页 / 关注 / 分类 / 我的 |
-| Theme Toggle | 深浅色开关 | `.rail-mini[data-action="theme"]` | 挂在 Rail 底部 |
 | Main Column | 主列 | `.main` | 顶栏 + View |
 | Topbar | 顶栏 | `.topbar` / `#topbar` | 只有首页与分类页有 |
 | Refresh Button | 顶栏刷新 | `#topbar-refresh` | 触发首页重新拉推荐 |
@@ -290,7 +289,7 @@
 | SC Pane | SC 面板 | `.superchat-view-nav` 下的分段组（正在显示 / 历史）；正在显示是 `.superchat-card`，历史是 `.superchat-history-item` |
 | SC Card | SC 卡片 | `.superchat-card-head` / `.superchat-price` / `.superchat-card-text` / `.superchat-card-close` |
 | SC History Row | SC 归档行 | `.superchat-history-item` / `.superchat-history-time` / `.superchat-history-main` / `.superchat-history-text` |
-| Follow Info Pane | 关注信息面板 | `web/js/room/chat/follow.js` |
+| Follow Info Pane | 关注信息面板 | `web/js/room/chat/follow.js`；工具条 `.chat-follow-toolbar`（直播数与刷新按钮）吸顶在列表上方 |
 | Room Settings Pane | 房间设置面板 | `web/js/room/chat/settings/index.js`；分组与行结构同设置页 |
 | Setting Row | 设置行 | `.setting-row`：左侧标题与说明，右侧开关或下拉；面板内沿用同一套 |
 | Row Description | 行说明 | `.setting-desc`：标题下方的小字 |

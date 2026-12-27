@@ -3,12 +3,12 @@
 import { ALL_PLATFORMS } from '../../data/api/index.js';
 import { resetSearchState, state } from '../../data/store/index.js';
 import { FAVORITES_SLOT } from '../../ui/page-slide.js';
-import { initShell, refreshThemeButton, renderChrome, setHomeRefreshing } from './shell.js';
+import { initShell, renderChrome, setHomeRefreshing } from './shell.js';
 import { endTabSlide, initTabs, syncPlatformTabs, syncTabProgress } from './tabs.js';
 import { cachedPageOf, canSlidePlatform, glideToSlot, initPageSlider, resetSlide, slotDirection } from './slide.js';
 
 // 对外仍是同一个外壳模块：公开动作在这里汇总，调用方不用关心拆分。
-export { refreshThemeButton, renderChrome, resetSlide, setHomeRefreshing, syncPlatformTabs };
+export { renderChrome, resetSlide, setHomeRefreshing, syncPlatformTabs };
 
 // 导航动作由 router 注入。
 let renderPage = () => {};
@@ -87,9 +87,8 @@ export function selectCategoryPlatform(platform) {
 
 /// 启动外壳：内部事件只绑定一次。
 export function initChrome() {
-  // 顺序与拆分前一致：标签条 → 导航栏 → 横滑层 → 主题监听。
+  // 顺序与拆分前一致：标签条 → 导航栏 → 横滑层。
   initTabs({ onPick: selectCategoryPlatform });
   initShell({ go: (route, params, options) => goRoute(route, params, options), onFavorites: selectCategoryFavorites });
   initPageSlider({ onApplySlot: applySlot, onProgress: syncTabProgress, onFinish: endTabSlide });
-  window.addEventListener('simple-live:theme', refreshThemeButton);
 }

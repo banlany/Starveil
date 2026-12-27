@@ -1,10 +1,8 @@
-// 外壳：导航栏图标、主题按钮、顶栏刷新与搜索。
+// 外壳：导航栏图标、顶栏刷新与搜索。
 
-import { setRoomSystemBar, state, skinLockedMode, toggleTheme } from '../../data/store/index.js';
-import { IS_MOBILE } from '../../core/platform.js';
+import { setRoomSystemBar, state } from '../../data/store/index.js';
 import { scrollBehavior } from '../../core/motion.js';
 import { icon } from '../../ui/icons.js';
-import { showToast } from '../../ui/components/index.js';
 import { PAGES } from '../entries.js';
 import { currentHomeRefresh } from '../handlers.js';
 import { syncPlatformTabs } from './tabs.js';
@@ -88,48 +86,4 @@ function initRail() {
       goRoute(route);
     });
   }
-  // 移动端不留快捷主题按钮：底栏/侧栏只放导航，主题在设置里改。
-  if (IS_MOBILE) {
-    rail.querySelector('.rail-bottom')?.remove();
-  } else {
-    const themeButton = rail.querySelector('[data-action="theme"]');
-    themeButton.innerHTML = icon(themeIcon(displayThemeMode()), 20);
-    themeButton.addEventListener('click', () => {
-      // 皮肤只有一套配色时禁用明暗切换，并给出说明。
-      const locked = skinLockedMode();
-      if (locked) {
-        showToast(`当前皮肤只提供${locked === 'light' ? '浅色' : '深色'}主题`);
-        return;
-      }
-      const mode = toggleTheme();
-      themeButton.innerHTML = icon(themeIcon(mode), 20);
-      showToast(mode === 'light' ? '已切换到浅色模式' : mode === 'system' ? '已跟随系统主题' : '已切换到深色模式');
-    });
-  }
-  refreshThemeButton();
-}
-
-/// 主题按钮图标：浅色太阳、深色月亮、跟随系统半亮半暗。
-function themeIcon(mode) {
-  if (mode === 'light') return 'sun';
-  if (mode === 'system') return 'contrast';
-  return 'moon';
-}
-
-/// 按钮按实际生效的明暗档显示：皮肤只有一档时显示那一档。
-function displayThemeMode() {
-  return skinLockedMode() || state.settings.appearance?.theme || 'dark';
-}
-
-export function refreshThemeButton() {
-  const button = rail.querySelector('[data-action="theme"]');
-  if (!button) return;
-  const mode = displayThemeMode();
-  const locked = skinLockedMode();
-  button.innerHTML = icon(themeIcon(mode), 20);
-  if (locked) {
-    button.title = `当前皮肤只提供${locked === 'light' ? '浅色' : '深色'}主题`;
-    return;
-  }
-  button.title = mode === 'light' ? '当前浅色，点击跟随系统' : mode === 'system' ? '当前跟随系统，点击深色' : '当前深色，点击浅色';
 }

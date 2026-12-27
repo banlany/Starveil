@@ -89,6 +89,7 @@
 | 播放控制条 | `.player-controls` | `--media-fade-bottom` `--media-surface` `--media-line` `--media-track` `--media-fg` `--media-fg-muted` |
 | 聊天栏 | `.room-chat` `.chat-tabs` | `--room-panel` `--room-line` `--fg` `--fg-muted`；宽度 `--chat-width`（运行时） |
 | 聊天标签 | `.chat-tabs .nav-tab` | `--fg-muted` `--fg` `--accent` `--nav-underline-*` |
+| 关注工具条 | `.chat-follow-toolbar` | `--room-panel` `--dim`（吸附在列表顶部的独立条） |
 | 连接状态条 | `.chat-status` | `--room-float-bg` `--room-float-fg` `--room-float-line` `--room-float-shadow` `--media-blur` `--radius-md`；状态色 `--dim` `--warning` `--success` `--danger` `--danger-soft` `--info` `--fg-subtle` `--wash-1` `--wash-3` `--wash-4` `--tag-radius` |
 | 聊天输入 | `.chat-input` | `--wash-2` `--wash-3` `--line-strong` `--fg` `--accent` |
 | 设置面板 | `.chat-settings` 内复用 `.settings-group-label` `.settings-group` `.setting-row` | `--card-*` `--room-line` `--radius-xs` `--accent` |
