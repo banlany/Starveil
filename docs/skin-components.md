@@ -105,7 +105,7 @@
 | 聊天里的 SC 条 | `.chat-line.sc` | `--sc-msg-radius` `--sc-msg-pad-y` `--sc-msg-pad-x` `--sc-border-w` `--sc-line` `--on-sc-strong` `--on-sc-shadow`；底色 `--sc-bg-strong`（运行时，平台档位色下方色） |
 | SC 大卡（SC 页签） | `.superchat-card` | `--sc-radius` `--shadow-1` `--on-sc` `--on-sc-strong` `--on-sc-weak` `--on-sc-ring` `--on-sc-hover` `--on-sc-shadow` |
 | SC 浮卡（画面上） | `.superchat-float-card` | `--on-sc` `--on-sc-strong` `--on-sc-weak` `--on-sc-ring` `--on-sc-hover` `--on-sc-shadow` `--shadow-2` `--radius-md` |
-| 竖屏 SC 独立行与详情面板 | `.superchat-row` `.sc-strip` `.sc-chip` `.sc-chips` `.sc-sheet` | `--room-panel` `--room-line` `--sc-line` `--sc-bg` `--sc-bg-strong` `--on-sc` `--on-sc-strong` `--on-sc-ring` `--on-sc-hover` `--on-sc-shadow` `--shadow-1` `--shadow-2` `--radius-md` `--radius-lg` `--scrim` |
+| 竖屏 SC 浮层与详情面板 | `.sc-chat-layer` `.sc-strip` `.sc-chip` `.sc-chips` `.sc-sheet` | `--sc-line` `--sc-bg` `--sc-bg-strong` `--on-sc` `--on-sc-strong` `--on-sc-ring` `--on-sc-hover` `--on-sc-shadow` `--shadow-1` `--shadow-2` `--radius-md` `--radius-lg` `--scrim` |
 | 正在显示 / 历史 | `.superchat-view-nav .seg`（`.seg.small`） | `--seg-*`（紧凑档） |
 | 历史条目 | `.superchat-history-item` | `--card-*` `--fg-subtle` `--fg-muted` `--accent` |
 

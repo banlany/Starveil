@@ -3,6 +3,7 @@
 import { createDualPlayback } from '../player/dual-player.js';
 import { icon } from '../ui/icons.js';
 import { state } from '../data/store/index.js';
+import { portraitQuery } from '../core/layout.js';
 
 export function initFrame(S) {
   S.platform = S.params.platform || state.platform;
@@ -48,8 +49,8 @@ export function initFrame(S) {
             <button class="ctrl" id="ctrl-refresh" title="刷新直播流">${icon('refresh', 21)}</button>
             <div class="volume-wrap" id="volume-wrap">
               <button class="ctrl" id="ctrl-volume" title="静音">${icon('volume', 21)}</button>
-              <!-- 音量条：桌面靠 hover 在按钮右侧展开，手机上改为按钮上方的浮层
-                   （见 mobile.css 的 .volume-pop），不再把右边的控件挤走。 -->
+              <!-- 音量条：桌面横屏靠 hover 在按钮右侧展开，竖屏改为按钮上方的浮层
+                   （见 mobile.css 的竖屏规则），不再把右边的控件挤走。 -->
               <div class="volume-pop">
                 <input type="range" id="volume-range" min="0" max="100" value="80" aria-label="音量" />
               </div>
@@ -69,7 +70,6 @@ export function initFrame(S) {
           </div>
         </div>
       </div>
-      <div class="superchat-row" id="superchat-row" hidden></div>
       <aside class="room-chat" id="room-chat" data-tab="chat">
         <div class="chat-resizer" id="chat-resizer" title="拖动调整聊天区宽度"></div>
         <div class="chat-head">
@@ -94,6 +94,7 @@ export function initFrame(S) {
         <div class="chat-body" id="chat-body">
           <div class="chat-status" id="chat-status" hidden></div>
           <div class="chat-list" id="chat-list"><div class="chat-pane" id="chat-pane"></div></div>
+          <div class="sc-chat-layer" id="sc-chat-layer"></div>
         </div>
         <form class="chat-composer hidden" id="chat-composer" autocomplete="off">
           <span class="chat-composer-note hidden" id="chat-composer-note">发送的是平台弹幕，其他人也能看到</span>
@@ -122,6 +123,8 @@ export function initFrame(S) {
   S.chatList = S.$('chat-list');
   // 聊天栏的内容层：滚动仍由 chat-list 承担，翻页时只平移这一层。
   S.chatPane = S.$('chat-pane');
+  // 竖屏 SC 浮层：压在聊天文字上层，翻页时与聊天层一起平移。
+  S.scChatLayer = S.$('sc-chat-layer');
   S.chat = S.$('room-chat');
   S.chatToBottom = S.$('chat-to-bottom');
   S.composer = S.$('chat-composer');
@@ -238,8 +241,8 @@ export function initFrame(S) {
   S.session.dual = S.dual;
 
   // 竖屏控制条按 线路 → 画质 → 时间 的顺序逐级收起，收起的项在「更多」菜单里仍有入口。
-  // 只量中段 .pc-mid，两端音量与全屏不动。
-  S.portraitQuery = window.matchMedia('(orientation: portrait)');
+  // 只量中段 .pc-mid，两端音量与全屏不动。移动端与桌面窄窗共用。
+  S.portraitQuery = portraitQuery;
   S.CONTROL_FADE = [
     ['ctrl-hide-line', 'ctrl-line'],
     ['ctrl-hide-quality', 'ctrl-quality'],

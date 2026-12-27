@@ -1,8 +1,7 @@
-// SC 列表、悬浮层/竖屏独立行与撤下计时。
+// SC 列表、横屏悬浮层、竖屏浮层与撤下计时。
 
 import { icon } from '../ui/icons.js';
 import { state } from '../data/store/index.js';
-import { IS_MOBILE } from '../core/platform.js';
 import { motionDelay } from '../core/motion.js';
 import { avatarHtml, bindImageFallback, escapeHtml } from '../ui/components/index.js';
 import * as cfg from './config.js';
@@ -95,7 +94,7 @@ export function registerSc(S) {
     entry.capsuleTimer = setTimeout(() => {
       entry.capsuleTimer = 0;
       entry.capsuleExpanded = false;
-      if (!S.session.destroyed && useScRow()) renderScOverlay();
+      if (!S.session.destroyed && useScChatLayer()) renderScOverlay();
     }, SC_CAPSULE_OPEN_MS);
   }
   function addScFloat(entry) {
@@ -160,10 +159,9 @@ export function registerSc(S) {
       if (end > 0 && end * 1000 <= now) removeScMessage(entry);
     }
   }
-  /// 竖屏手机在画面下方独立一行显示，横屏与桌面继续用画面内浮卡。
-  function useScRow() {
+  /// 竖屏（含桌面窄窗）把 SC 浮在聊天区顶部，横屏继续用画面内浮卡。
+  function useScChatLayer() {
     return (
-      IS_MOBILE &&
       Boolean(S.portraitQuery?.matches) &&
       !S.page.classList.contains('is-theater') &&
       !document.documentElement.classList.contains('is-pip')
@@ -184,7 +182,7 @@ export function registerSc(S) {
     strip.setAttribute('tabindex', '0');
     strip.setAttribute('aria-label', '查看醒目留言全文');
     setScColors(strip, entry.sc);
-    strip.innerHTML = `${avatarHtml(entry.user, entry.sc?.avatar, 22)}<span class="sc-strip-name">${escapeHtml(entry.user || '用户')}</span><span class="sc-strip-text">${escapeHtml(entry.text || '')}</span><span class="sc-strip-price">${scPrice(entry.sc)}</span><button type="button" class="sc-strip-close" title="从独立行撤下（SC 页签仍保留）" aria-label="撤下这条醒目留言">${icon('close', 14)}</button>`;
+    strip.innerHTML = `${avatarHtml(entry.user, entry.sc?.avatar, 22)}<span class="sc-strip-name">${escapeHtml(entry.user || '用户')}</span><span class="sc-strip-text">${escapeHtml(entry.text || '')}</span><span class="sc-strip-price">${scPrice(entry.sc)}</span><button type="button" class="sc-strip-close" title="从浮层撤下（SC 页签仍保留）" aria-label="撤下这条醒目留言">${icon('close', 14)}</button>`;
     strip.addEventListener('click', () => openScSheet(entry));
     strip.addEventListener('keydown', (event) => {
       if (event.target !== strip) return;
@@ -212,44 +210,43 @@ export function registerSc(S) {
     chip._scEntry = entry;
     return chip;
   }
-  function syncScRowActive() {
-    const row = S.$('superchat-row');
-    if (!row) return;
-    for (const chip of row.querySelectorAll('.sc-chip')) {
+  function syncScLayerActive() {
+    const layer = S.scChatLayer;
+    if (!layer) return;
+    for (const chip of layer.querySelectorAll('.sc-chip')) {
       chip.classList.toggle('is-active', chip._scEntry === sheetEntry);
     }
   }
-  function clearScRow(row) {
-    if (!row) return;
-    row.hidden = true;
-    row.replaceChildren();
-    row._mode = '';
-    row._entry = null;
+  function clearScLayer(layer) {
+    if (!layer) return;
+    layer.replaceChildren();
+    layer.classList.remove('is-sliding');
+    layer._mode = '';
+    layer._entry = null;
   }
-  function renderScRow(row, active) {
-    if (!row) return;
+  function renderScLayer(layer, active) {
+    if (!layer) return;
     if (!active.length) {
-      clearScRow(row);
+      clearScLayer(layer);
       return;
     }
-    row.hidden = false;
     const open = active.find((entry) => entry.capsuleExpanded);
     if (open) {
-      if (row._mode !== 'strip' || row._entry !== open) {
-        row.replaceChildren(buildScStrip(open));
-        row._mode = 'strip';
-        row._entry = open;
+      if (layer._mode !== 'strip' || layer._entry !== open) {
+        layer.replaceChildren(buildScStrip(open));
+        layer._mode = 'strip';
+        layer._entry = open;
       }
       return;
     }
-    if (row._mode !== 'chips' || !row.firstElementChild?.classList.contains('sc-chips')) {
+    if (layer._mode !== 'chips' || !layer.firstElementChild?.classList.contains('sc-chips')) {
       const wrap = document.createElement('div');
       wrap.className = 'sc-chips';
-      row.replaceChildren(wrap);
-      row._mode = 'chips';
-      row._entry = null;
+      layer.replaceChildren(wrap);
+      layer._mode = 'chips';
+      layer._entry = null;
     }
-    const wrap = row.firstElementChild;
+    const wrap = layer.firstElementChild;
     const prevCount = wrap.children.length;
     const existing = new Map();
     for (const node of [...wrap.children]) existing.set(boundEntries(node), node);
@@ -334,7 +331,7 @@ export function registerSc(S) {
   }
   function openScSheet(entry) {
     const { sheet, mask } = sheetNodes();
-    if (!sheet || !mask || !useScRow()) return;
+    if (!sheet || !mask || !useScChatLayer()) return;
     clearTimeout(sheetHideTimer);
     sheetHideTimer = 0;
     sheetEntry = entry;
@@ -376,7 +373,7 @@ export function registerSc(S) {
       };
       document.addEventListener('keydown', sheetKeyHandler, true);
     }
-    syncScRowActive();
+    syncScLayerActive();
     sheet.querySelector('.sc-sheet-close')?.focus({ preventScroll: true });
   }
   function closeScSheet() {
@@ -391,7 +388,7 @@ export function registerSc(S) {
       document.removeEventListener('keydown', sheetKeyHandler, true);
       sheetKeyHandler = null;
     }
-    syncScRowActive();
+    syncScLayerActive();
     const finish = () => {
       sheetHideTimer = 0;
       if (sheetEntry) return;
@@ -403,24 +400,25 @@ export function registerSc(S) {
     else finish();
   }
   function renderScOverlay() {
-    const layer = S.$('superchat-float-layer');
-    const row = S.$('superchat-row');
+    const floatLayer = S.$('superchat-float-layer');
+    const chatLayer = S.scChatLayer;
     const enabled = Boolean(state.settings.player.superChatOverlay);
     const active = activeScFloats();
-    if (sheetEntry && (!enabled || !active.includes(sheetEntry) || !useScRow())) closeScSheet();
+    if (sheetEntry && (!enabled || !active.includes(sheetEntry) || !useScChatLayer())) closeScSheet();
     if (!enabled) {
-      layer?.classList.add('hidden');
-      layer?.replaceChildren();
-      clearScRow(row);
+      floatLayer?.classList.add('hidden');
+      floatLayer?.replaceChildren();
+      clearScLayer(chatLayer);
       return;
     }
-    if (useScRow()) {
-      layer?.classList.add('hidden');
-      renderScRow(row, active);
+    if (useScChatLayer()) {
+      floatLayer?.classList.add('hidden');
+      floatLayer?.replaceChildren();
+      renderScLayer(chatLayer, active);
       return;
     }
-    clearScRow(row);
-    renderScFloatLayer(layer, active);
+    clearScLayer(chatLayer);
+    renderScFloatLayer(floatLayer, active);
   }
   function disposeScOverlay() {
     clearTimeout(sheetHideTimer);

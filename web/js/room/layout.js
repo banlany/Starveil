@@ -1,6 +1,5 @@
 // 舞台尺寸、聊天栏宽度与画质线路菜单。
 
-import { IS_MOBILE } from '../core/platform.js';
 import { state } from '../data/store/index.js';
 import { escapeHtml, openMenu, showToast } from '../ui/components/index.js';
 import * as cfg from './config.js';
@@ -8,8 +7,8 @@ const { QUALITY_KEY } = cfg;
 
 export function registerLayout(S) {
   /// 舞台尺寸和控制条密度是一对：画面宽高变了，能塞下的按钮也跟着变。
+  /// 竖屏（含桌面窄窗）按视频比例量高度；横屏让 CSS 撑满。
   function applyStageSize() {
-    if (!IS_MOBILE) return;
     // 剧场（CSS 全屏）里 stage 是 100vw/100vh，别让这里的像素值掺和进去。
     if (S.page.classList.contains('is-theater') || document.fullscreenElement) {
       S.page.classList.remove('stage-sized');
@@ -17,7 +16,7 @@ export function registerLayout(S) {
     }
     const vw = S.video.videoWidth || S.videoB.videoWidth || 0;
     const vh = S.video.videoHeight || S.videoB.videoHeight || 0;
-    // 横屏手机不需要这套：那边是左右分栏，视频自然撑满。
+    // 横屏不需要这套：那边是左右分栏，视频自然撑满。
     if (!vw || !vh || !S.portraitQuery.matches) {
       S.page.classList.remove('stage-sized');
       return;
@@ -28,7 +27,7 @@ export function registerLayout(S) {
     if (!boxW || !boxH) return;
     const reserve = S.session.chatCollapsed
       ? 0
-      : Math.min(S.MOBILE_CHAT_RESERVE, Math.round(boxH * 0.35));
+      : Math.min(S.PORTRAIT_CHAT_RESERVE, Math.round(boxH * 0.35));
     const availH = Math.max(120, boxH - reserve);
     // 按宽度撑满时的高度 vs 剩余高度，谁小听谁的。
     const height = Math.min(boxW * (vh / vw), availH);

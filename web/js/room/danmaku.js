@@ -2,7 +2,6 @@
 
 import { createDanmakuLayer } from '../danmaku/index.js';
 import { icon } from '../ui/icons.js';
-import { IS_MOBILE } from '../core/platform.js';
 import { saveSettings, state } from '../data/store/index.js';
 
 /// 去重表按时间清理的间隔。窗口内每条弹幕都要查表，不能每条都扫一遍全表。
@@ -36,7 +35,7 @@ export function registerDanmaku(S) {
     let top = Math.max(0, Number(config.safeTop) || 0);
     let bottom = Math.max(0, Number(config.safeBottom) || 0);
     // 竖屏折叠聊天后舞台撑满一屏，顶栏与控制条压在画面上，弹幕让开这两条。
-    if (IS_MOBILE && S.session.chatCollapsed && S.portraitQuery.matches) {
+    if (S.session.chatCollapsed && S.portraitQuery.matches) {
       top += S.$('room-topbar')?.offsetHeight || 0;
       bottom += S.$('player-controls')?.offsetHeight || 0;
     }

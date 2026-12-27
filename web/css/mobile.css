@@ -1,7 +1,20 @@
 /* ============================================================
-   移动端布局（Android / iOS），由 html.is-mobile 激活。
+   移动端与竖屏布局。
+   - html.is-mobile：触屏专属外壳（安全区、无标题栏、触控热区等）。
+   - html.is-portrait：所有平台的竖屏布局（手机竖屏与桌面窄窗共用）。
+   - html.is-mobile.is-landscape：移动端横屏专项规则。
    系统栏颜色由 store.js 的 applyTheme 推送，这里只负责留白。
    ============================================================ */
+
+html.is-portrait {
+  /* 竖屏导航横排到底部，不占左侧宽度；桌面没有系统安全区，按 0 处理。 */
+  --safe-top: 0px;
+  --safe-bottom: 0px;
+  --safe-left: 0px;
+  --safe-right: 0px;
+  --topbar-height: 54px;
+  --rail-width: 0px;
+}
 
 html.is-mobile {
   /* 系统栏高度由原生写成 --sys-safe-*；首帧与 iOS 用 env() 兜底。
@@ -11,7 +24,6 @@ html.is-mobile {
   --safe-left: var(--sys-safe-left, env(safe-area-inset-left, 0px));
   --safe-right: var(--sys-safe-right, env(safe-area-inset-right, 0px));
   --topbar-height: 54px;
-  --rail-width: 0px;
 }
 
 /* 窗口画满整屏：所有页面统一从状态栏下方开始，顶栏与各页面不再各自留白。 */
@@ -60,22 +72,22 @@ html.is-mobile ::-webkit-scrollbar {
   height: 0;
 }
 
-/* ------------------------------------------------------------ 外壳：rail → 底部 TabBar */
+/* ------------------------------------------------------------ 外壳：竖屏底栏 */
 
-/* 用 order 调整底栏位置，避免影响 overlay-root 等固定层。 */
-html.is-mobile .app {
+/* 竖屏统一把导航横排到底部（手机与桌面窄窗共用），用 order 调整位置，不影响固定层。 */
+html.is-portrait .app {
   flex-direction: column;
 }
 
-html.is-mobile .main {
+html.is-portrait .main {
   order: 1;
   width: 100%;
 }
 
-html.is-mobile .rail {
+html.is-portrait .rail {
   order: 2;
   width: 100%;
-  /* 底栏高度 50px，按钮保持 44px 触控热区。 */
+  /* 底栏高度 50px，按钮保持 44px 热区。 */
   height: calc(50px + var(--safe-bottom));
   flex-direction: row;
   align-items: stretch;
@@ -86,7 +98,7 @@ html.is-mobile .rail {
   background: var(--bg-elev);
 }
 
-html.is-mobile .rail-top {
+html.is-portrait .rail-top {
   flex: 1 1 auto;
   flex-direction: row;
   align-items: center;
@@ -94,8 +106,8 @@ html.is-mobile .rail-top {
   gap: 0;
 }
 
-html.is-mobile .rail-btn {
-  /* 触控热区不小于 44px，四键等宽。 */
+html.is-portrait .rail-btn {
+  /* 导航四键等宽，热区不小于 44px。 */
   width: auto;
   height: 44px;
   min-width: 44px;
@@ -103,59 +115,74 @@ html.is-mobile .rail-btn {
   border-radius: var(--radius);
 }
 
-html.is-mobile .rail-btn .ico {
+html.is-portrait .rail-btn .ico {
   width: 22px;
   height: 22px;
 }
 
-/* 横屏：屏幕够宽，侧栏回到左边（与桌面一致），别横在底部占掉一行高度。 */
-@media (orientation: landscape) {
-  html.is-mobile {
-    /* 横屏侧栏占左侧 76px，固定层据此避让。 */
-    --rail-width: 76px;
-  }
+/* 桌面竖屏保留快捷主题按钮，横排在右端。 */
+html.is-portrait .rail-bottom {
+  flex: 0 0 auto;
+  flex-direction: row;
+  align-items: center;
+  gap: 2px;
+}
 
-  html.is-mobile .app {
-    flex-direction: row;
-  }
+html.is-portrait .rail-mini {
+  width: 44px;
+  height: 44px;
+}
 
-  html.is-mobile .main {
-    order: 2;
-  }
+html.is-portrait .rail-bottom .rail-btn {
+  flex: none;
+}
 
-  html.is-mobile .rail {
-    order: 1;
-    width: var(--rail-width);
-    height: auto;
-    flex-direction: column;
-    align-items: center;
-    justify-content: flex-start;
-    gap: 8px;
-    /* 顶部让出状态栏，那一行由页面底色铺满；横屏刘海在侧边，用 safe-left。 */
-    margin-top: var(--safe-top);
-    padding: 10px 0 12px var(--safe-left);
-    border-top: none;
-    border-right: 1px solid var(--line);
-  }
+/* 移动端横屏：屏幕够宽，侧栏回到左边（与桌面一致），别横在底部占掉一行高度。 */
+html.is-mobile.is-landscape {
+  /* 横屏侧栏占左侧 76px，固定层据此避让。 */
+  --rail-width: 76px;
+}
 
-  html.is-mobile .rail-top {
-    flex: 0 0 auto;
-    flex-direction: column;
-    align-items: center;
-    gap: 8px;
-  }
+html.is-mobile.is-landscape .app {
+  flex-direction: row;
+}
 
-  html.is-mobile .rail-btn {
-    width: 48px;
-    height: 48px;
-    flex: 0 0 auto;
-  }
+html.is-mobile.is-landscape .main {
+  order: 2;
+}
 
-  /* 横屏侧栏按钮没被压扁，图标也不必跟着缩到 22。 */
-  html.is-mobile .rail-btn .ico {
-    width: 24px;
-    height: 24px;
-  }
+html.is-mobile.is-landscape .rail {
+  order: 1;
+  width: var(--rail-width);
+  height: auto;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  /* 顶部让出状态栏，那一行由页面底色铺满；横屏刘海在侧边，用 safe-left。 */
+  margin-top: var(--safe-top);
+  padding: 10px 0 12px var(--safe-left);
+  border-top: none;
+  border-right: 1px solid var(--line);
+}
+
+html.is-mobile.is-landscape .rail-top {
+  flex: 0 0 auto;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+html.is-mobile.is-landscape .rail-btn {
+  width: 48px;
+  height: 48px;
+  flex: 0 0 auto;
+}
+
+/* 横屏侧栏按钮没被压扁，图标也不必跟着缩到 22。 */
+html.is-mobile.is-landscape .rail-btn .ico {
+  width: 24px;
+  height: 24px;
 }
 
 /* 触屏按下反馈：hover 规则只在能悬停的指针下生效，这里只补 :active。 */
@@ -171,7 +198,7 @@ html.is-mobile .rail-btn .ico {
 }
 
 /* ------------------------------------------------------------ 顶栏 */
-html.is-mobile .topbar {
+html:is(.is-mobile, .is-portrait) .topbar {
   /* 标签条居中；两侧留同样的宽度给刷新与搜索按钮，居中才是按屏幕算的。 */
   justify-content: center;
   padding-left: 72px;
@@ -179,12 +206,12 @@ html.is-mobile .topbar {
 }
 
 /* 首页左上角是刷新按钮，从标签条左边独立出来。 */
-html.is-mobile .topbar-refresh,
-html.is-mobile .topbar-favorites {
+html:is(.is-mobile, .is-portrait) .topbar-refresh,
+html:is(.is-mobile, .is-portrait) .topbar-favorites {
   left: 10px;
 }
 
-html.is-mobile .platform-tabs {
+html:is(.is-mobile, .is-portrait) .platform-tabs {
   flex: 0 1 auto;
   /* 内容窄时按内容宽度并居中，超宽时收缩到可用宽度照常横滑。 */
   width: max-content;
@@ -203,22 +230,22 @@ html.is-mobile .platform-tabs {
   mask-image: linear-gradient(to right, var(--mask-solid) 0, var(--mask-solid) calc(100% - 16px), transparent 100%);
 }
 
-html.is-mobile .platform-tabs::-webkit-scrollbar {
+html:is(.is-mobile, .is-portrait) .platform-tabs::-webkit-scrollbar {
   display: none;
 }
 
-html.is-mobile .platform-tabs .nav-tab {
+html:is(.is-mobile, .is-portrait) .platform-tabs .nav-tab {
   padding: 0 9px;
   font-size: calc(14px * var(--font-scale, 1));
   scroll-snap-align: center;
 }
 
+/* 触屏控件热区：分段与步进这类 30px 级别的按钮在手指下偏小，提到 36–40px。 */
 html.is-mobile .icon-btn {
   width: 44px;
   height: 44px;
 }
 
-/* 触屏控件热区：分段与步进这类 30px 级别的按钮在手指下偏小，提到 36–40px。 */
 html.is-mobile .btn.small {
   min-height: 36px;
   padding-left: 14px;
@@ -261,76 +288,74 @@ html.is-mobile .dual-input-row .dual-input {
 /* ------------------------------------------------------------ 列表与卡片 */
 
 /* 搜索页：返回与搜索按钮在框外，两侧只留窄边。 */
-html.is-mobile .search-top {
+html:is(.is-mobile, .is-portrait) .search-top {
   padding: 10px 12px 0;
 }
 
-html.is-mobile .search-row {
+html:is(.is-mobile, .is-portrait) .search-row {
   gap: 4px;
 }
 
-html.is-mobile .search-bar {
+html:is(.is-mobile, .is-portrait) .search-bar {
   height: 44px;
 }
 
-html.is-mobile .page-pad,
-html.is-mobile .settings-page:not(.is-pane),
-html.is-mobile .category-page,
-html.is-mobile .search-body,
-html.is-mobile .follow-toolbar,
-html.is-mobile .follow-grid,
-html.is-mobile .follow-list-view,
-html.is-mobile .subpage-body {
+html:is(.is-mobile, .is-portrait) .page-pad,
+html:is(.is-mobile, .is-portrait) .settings-page:not(.is-pane),
+html:is(.is-mobile, .is-portrait) .category-page,
+html:is(.is-mobile, .is-portrait) .search-body,
+html:is(.is-mobile, .is-portrait) .follow-toolbar,
+html:is(.is-mobile, .is-portrait) .follow-grid,
+html:is(.is-mobile, .is-portrait) .follow-list-view,
+html:is(.is-mobile, .is-portrait) .subpage-body {
   padding-left: 12px;
   padding-right: 12px;
 }
 
-html.is-mobile .page-pad {
+html:is(.is-mobile, .is-portrait) .page-pad {
   padding-bottom: calc(24px + var(--safe-bottom));
 }
 
-/* 手机卡片更窄，文字区内边距收小，标题能多显示几个字。 */
-html.is-mobile .room-title {
+/* 窄卡片里文字区内边距收小，标题能多显示几个字。 */
+html:is(.is-mobile, .is-portrait) .room-title {
   margin: 8px 8px 0;
 }
 
-html.is-mobile .room-meta {
+html:is(.is-mobile, .is-portrait) .room-meta {
   margin: 4px 8px 8px;
 }
 
-/* 竖屏卡片列数按屏宽自适应。 */
-@media (orientation: portrait) {
-  html.is-mobile .room-grid {
-    grid-template-columns: repeat(auto-fill, minmax(clamp(148px, 26vw, 240px), 1fr));
-    gap: 14px 10px;
-  }
+/* 竖屏卡片列数按可用宽度自适应。 */
+html.is-portrait .room-grid {
+  grid-template-columns: repeat(auto-fill, minmax(clamp(148px, 26vw, 240px), 1fr));
+  gap: 14px 10px;
+}
 
-  html.is-mobile .follow-grid {
-    grid-template-columns: repeat(auto-fill, minmax(clamp(136px, 24vw, 200px), 1fr));
-    gap: 10px;
-  }
+html.is-portrait .follow-grid {
+  grid-template-columns: repeat(auto-fill, minmax(clamp(136px, 24vw, 200px), 1fr));
+  gap: 10px;
+}
 
-  html.is-mobile .fav-grid {
-    grid-template-columns: repeat(auto-fill, minmax(clamp(136px, 24vw, 200px), 1fr));
-    gap: 10px;
-  }
+html.is-portrait .fav-grid {
+  grid-template-columns: repeat(auto-fill, minmax(clamp(136px, 24vw, 200px), 1fr));
+  gap: 10px;
+}
 
-  html.is-mobile .category-grid {
-    grid-template-columns: repeat(auto-fill, minmax(clamp(76px, 21vw, 112px), 1fr));
-    gap: 10px 8px;
-  }
+html.is-portrait .category-grid {
+  grid-template-columns: repeat(auto-fill, minmax(clamp(76px, 21vw, 112px), 1fr));
+  gap: 10px 8px;
+}
 
-  html.is-mobile .category-icon {
-    font-size: calc(17px * var(--font-scale, 1));
-  }
+html.is-portrait .category-icon {
+  font-size: calc(17px * var(--font-scale, 1));
+}
 
-  html.is-mobile .category-name {
-    font-size: calc(12px * var(--font-scale, 1));
-  }
+html.is-portrait .category-name {
+  font-size: calc(12px * var(--font-scale, 1));
 }
 
 /* 窄卡片里图标收小，给标题留出宽度。 */
-html.is-mobile .fav-icon {
+html:is(.is-mobile, .is-portrait) .fav-icon {
   width: 42px;
   height: 42px;
   border-radius: var(--radius-md);
@@ -338,51 +363,51 @@ html.is-mobile .fav-icon {
 }
 
 /* 关注卡片一行两张，头像缩小、留白收紧。 */
-html.is-mobile .follow-card {
+html:is(.is-mobile, .is-portrait) .follow-card {
   min-height: 112px;
   padding: 14px 8px 10px;
   border-radius: var(--radius-md);
 }
 
-html.is-mobile .follow-card .avatar {
+html:is(.is-mobile, .is-portrait) .follow-card .avatar {
   margin-bottom: 6px;
 }
 
-html.is-mobile .follow-name {
+html:is(.is-mobile, .is-portrait) .follow-name {
   font-size: calc(13px * var(--font-scale, 1));
 }
 
-html.is-mobile .follow-meta {
+html:is(.is-mobile, .is-portrait) .follow-meta {
   margin-top: 4px;
   font-size: calc(10.5px * var(--font-scale, 1));
 }
 
-/* 卡片模式的两个按钮贴着左右上角，触屏上收小一档、离边近一点。 */
-html.is-mobile .follow-grid .follow-actions button {
+/* 卡片模式的两个按钮贴着左右上角，窄屏上收小一档、离边近一点。 */
+html:is(.is-mobile, .is-portrait) .follow-grid .follow-actions button {
   top: 3px;
   padding: 3px;
 }
 
-html.is-mobile .follow-grid .follow-actions .star-btn {
+html:is(.is-mobile, .is-portrait) .follow-grid .follow-actions .star-btn {
   left: 3px;
 }
 
-html.is-mobile .follow-grid .follow-actions .remove-btn {
+html:is(.is-mobile, .is-portrait) .follow-grid .follow-actions .remove-btn {
   right: 3px;
 }
 
 /* 列表模式：头像、名字/状态竖排、操作按钮各占一列，窄屏也读得出层次。 */
-html.is-mobile .follow-list-view .follow-card {
+html:is(.is-mobile, .is-portrait) .follow-list-view .follow-card {
   min-height: 64px;
   padding: 10px 12px;
   gap: 12px;
 }
 
-html.is-mobile .follow-list-view .follow-name {
+html:is(.is-mobile, .is-portrait) .follow-list-view .follow-name {
   font-size: calc(14px * var(--font-scale, 1));
 }
 
-html.is-mobile .follow-list-view .follow-meta {
+html:is(.is-mobile, .is-portrait) .follow-list-view .follow-meta {
   font-size: calc(11.5px * var(--font-scale, 1));
 }
 
@@ -390,7 +415,7 @@ html.is-mobile .follow-list-view .follow-actions button {
   padding: 8px;
 }
 
-html.is-mobile .setting-row {
+html:is(.is-mobile, .is-portrait) .setting-row {
   min-height: 52px;
 }
 
@@ -398,260 +423,245 @@ html.is-mobile .setting-row.clickable:active {
   background: var(--surface-2);
 }
 
-/* 横屏两栏：手机宽度有限，左栏收窄、字号降一档。 */
-@media (orientation: landscape) {
-  html.is-mobile .settings-page.is-pane {
-    padding: 8px;
-  }
+/* 移动端横屏两栏：手机宽度有限，左栏收窄、字号降一档。 */
+html.is-mobile.is-landscape .settings-page.is-pane {
+  padding: 8px;
+}
 
-  html.is-mobile .settings-frame {
-    grid-template-columns: minmax(168px, max-content) minmax(0, 1fr);
-  }
+html.is-mobile.is-landscape .settings-frame {
+  grid-template-columns: minmax(168px, max-content) minmax(0, 1fr);
+}
 
-  html.is-mobile .settings-side {
-    padding: 8px 6px 12px;
-  }
+html.is-mobile.is-landscape .settings-side {
+  padding: 8px 6px 12px;
+}
 
-  html.is-mobile .side-item {
-    gap: 9px;
-    min-height: 38px;
-    padding: 0 8px;
-    font-size: calc(14px * var(--font-scale, 1));
-  }
+html.is-mobile.is-landscape .side-item {
+  gap: 9px;
+  min-height: 38px;
+  padding: 0 8px;
+  font-size: calc(14px * var(--font-scale, 1));
+}
 
-  html.is-mobile .side-icon {
-    width: 19px;
-  }
+html.is-mobile.is-landscape .side-icon {
+  width: 19px;
+}
 
-  html.is-mobile .settings-page.is-pane .pane-head-inner {
-    padding: 14px 14px 8px;
-  }
+html.is-mobile.is-landscape .settings-page.is-pane .pane-head-inner {
+  padding: 14px 14px 8px;
+}
 
-  html.is-mobile .pane-head h1 {
-    font-size: calc(17px * var(--font-scale, 1));
-  }
+html.is-mobile.is-landscape .pane-head h1 {
+  font-size: calc(17px * var(--font-scale, 1));
+}
 
-  html.is-mobile .settings-page.is-pane .settings-content {
-    padding: 8px 14px 28px;
-  }
+html.is-mobile.is-landscape .settings-page.is-pane .settings-content {
+  padding: 8px 14px 28px;
 }
 
 /* 弹层在窄屏上占满宽度，别再留 40px 边。 */
-html.is-mobile .modal {
+html:is(.is-mobile, .is-portrait) .modal {
   max-width: calc(100vw - 24px);
 }
 
 /* ------------------------------------------------------------ 直播间 */
 
-/* 音量交给系统音量键：横竖屏都不再提供音量图标与滑条，避免两个音量各调一半。 */
+/* 音量交给系统音量键：移动端横竖屏都不再提供音量图标与滑条，避免两个音量各调一半。 */
 html.is-mobile .room-page .player-controls .volume-wrap {
   display: none;
 }
 
-/* 横屏保留左右分栏，视频区让出底栏高度。 */
-html.is-mobile .chat-resizer {
+/* 竖屏聊天栏占满宽度，没有可拖的宽度。 */
+html:is(.is-mobile, .is-portrait) .chat-resizer {
   display: none;
 }
 
-@media (orientation: portrait) {
-  /* 竖屏：视频在上、聊天在下；--stage-h 由 applyStageSize 计算。 */
-  html.is-mobile .room-main {
-    flex-direction: column;
-    background: var(--media-bg);
-  }
-
-  /* 竖屏 SC 独立一行放在舞台与聊天区之间，不压画面。 */
-  html.is-mobile .superchat-row {
-    display: block;
-  }
-
-  html.is-mobile .room-main:has(.superchat-row:not([hidden])) .room-chat {
-    border-top: 0;
-  }
-
-  html.is-mobile .stage {
-    flex: 0 0 auto;
-    width: 100%;
-    aspect-ratio: 16 / 9;
-    /* 竖屏直播（9:16）时也留出足够的视频高度，不让画面缩成一条。 */
-    max-height: 52vh;
-  }
-
-  html.is-mobile .room-page.stage-sized .stage {
-    aspect-ratio: auto;
-    max-height: none;
-    height: var(--stage-h);
-  }
-
-  /* 聊天区向下收走后画面独自占一屏，垂直居中比贴顶顺眼（下面会空出一条底色）。 */
-  html.is-mobile .room-page.chat-folded .room-main {
-    justify-content: center;
-  }
-
-  /* 折叠聊天后舞台接管整块空间：视频仍按 contain 居中，弹幕层跟着撑满上下空出的高度，
-     控制条落回屏幕底部。展开时舞台只按画面比例占高，弹幕不出画面。 */
-  html.is-mobile .room-page.chat-folded .stage {
-    flex: 1 1 auto;
-    height: auto;
-    max-height: none;
-    aspect-ratio: auto;
-  }
-
-  /* 弹幕让开顶栏与控制条的安全边距由 S.applyDanmakuStyle() 加上，这里只管折叠后的控制条位置。 */
-
-  /* 控制条已沉到底部，展开把手让到它上面，不再压住画质与线路。 */
-  html.is-mobile .room-page.chat-folded .chat-expand {
-    bottom: calc(var(--safe-bottom) + 62px + 8px);
-  }
-
-  /* 竖屏直播本身就快占满一屏，折叠后贴顶——居中会在额头上多留一条黑。 */
-  html.is-mobile .room-page.chat-folded.is-portrait-video .room-main {
-    justify-content: flex-start;
-  }
-
-  html.is-mobile .room-chat {
-    width: 100%;
-    flex: 1 1 auto;
-    border-left: none;
-    border-top: 1px solid var(--room-line);
-  }
-
-  /* 竖屏折叠为向下收起，展开把手位于底部中间。 */
-  html.is-mobile .chat-expand {
-    right: 50%;
-    top: auto;
-    bottom: calc(var(--safe-bottom) + 60px);
-    transform: translateX(50%);
-    width: auto;
-    min-width: 72px;
-    height: 34px;
-    padding: 0 12px;
-    gap: 4px;
-  }
-
-  html.is-mobile .chat-expand .ce-label {
-    display: inline;
-    font-size: calc(12px * var(--font-scale, 1));
-    font-weight: 600;
-  }
-
-  /* 竖屏下顶部信息压一行，别把视频挤下去。 */
-  html.is-mobile .room-topbar {
-    min-height: 56px;
-    padding: 8px 12px 14px;
-    gap: 8px;
-  }
-
-  html.is-mobile .room-heading h1 {
-    font-size: calc(13.5px * var(--font-scale, 1));
-  }
-
-  html.is-mobile .room-heading .room-sub {
-    font-size: calc(11.5px * var(--font-scale, 1));
-  }
-
-  /* 控制条逐级收起（见 applyControlDensity），收起的项在「更多」菜单里。 */
-  html.is-mobile .room-page.ctrl-hide-line #ctrl-line,
-  html.is-mobile .room-page.ctrl-hide-quality #ctrl-quality,
-  html.is-mobile .room-page.ctrl-hide-clock #player-clock {
-    display: none;
-  }
-
-  html.is-mobile .room-page .player-controls {
-    gap: 2px;
-    padding: 6px 10px 8px;
-  }
-
-  html.is-mobile .room-page .player-controls .pc-side,
-  html.is-mobile .room-page .player-controls .pc-mid {
-    gap: 2px;
-  }
-
-  html.is-mobile .room-page .player-controls .ctrl {
-    width: 40px;
-    height: 40px;
-  }
-
-  /* 档位文字过长时省略。 */
-  html.is-mobile .room-page .player-controls .ctrl-label {
-    max-width: 4.6em;
-  }
-
-  /* 音量条改为按钮上方的竖条浮层。 */
-  html.is-mobile .room-page .volume-wrap {
-    position: relative;
-    gap: 0;
-  }
-
-  html.is-mobile .room-page .volume-wrap .volume-pop {
-    position: absolute;
-    left: 50%;
-    bottom: calc(100% + 6px);
-    width: 44px;
-    height: 112px;
-    border-radius: var(--radius-pill);
-    background: var(--media-surface-strong);
-    border: 1px solid var(--media-line);
-    box-shadow: var(--media-shadow);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    /* 收起时整块不可点也不可见，但仍然留着做过渡；不占布局（absolute）。 */
-    opacity: 0;
-    pointer-events: none;
-    transform: translateX(-50%) translateY(6px);
-    transition: opacity var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease);
-    z-index: var(--z-float);
-  }
-
-  html.is-mobile .room-page .volume-wrap.is-open .volume-pop {
-    opacity: 1;
-    pointer-events: auto;
-    transform: translateX(-50%) translateY(0);
-  }
-
-  /* 竖直滑条：range 转 -90° 比 writing-mode 兼容性好（老 WebView 也认）。 */
-  html.is-mobile .room-page .volume-wrap .volume-pop input[type='range'] {
-    width: 92px;
-    max-width: none;
-    margin: 0;
-    opacity: 1;
-    transform: rotate(-90deg);
-  }
+/* 竖屏：视频在上、聊天在下；--stage-h 由 applyStageSize 计算。 */
+html.is-portrait .room-main {
+  flex-direction: column;
+  background: var(--media-bg);
 }
 
-/* 横屏下设置、搜索类页面限宽；卡片流页面与两栏设置不限宽。 */
-@media (orientation: landscape) {
-  html.is-mobile .settings-page:not(.is-pane),
-  html.is-mobile .settings-content,
-  /* 分类房间列表为卡片流，不限宽。 */
-  html.is-mobile .subpage-body:not(.category-rooms-body),
-  html.is-mobile .search-body {
-    max-width: 760px;
-    margin-left: auto;
-    margin-right: auto;
-  }
+html.is-portrait .stage {
+  flex: 0 0 auto;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  /* 竖屏直播（9:16）时也留出足够的视频高度，不让画面缩成一条。 */
+  max-height: 52vh;
+}
 
-  /* 横屏最小列宽随屏宽变化（clamp 150–280px）。 */
-  html.is-mobile .room-grid {
-    grid-template-columns: repeat(auto-fill, minmax(clamp(150px, 17vw, 280px), 1fr));
-    gap: 14px 10px;
-  }
+html.is-portrait .room-page.stage-sized .stage {
+  aspect-ratio: auto;
+  max-height: none;
+  height: var(--stage-h);
+}
 
-  html.is-mobile .follow-grid {
-    grid-template-columns: repeat(auto-fill, minmax(clamp(150px, 15vw, 240px), 1fr));
-  }
+/* 聊天区向下收走后画面独自占一屏，垂直居中比贴顶顺眼（下面会空出一条底色）。 */
+html.is-portrait .room-page.chat-folded .room-main {
+  justify-content: center;
+}
 
-  html.is-mobile .category-grid {
-    grid-template-columns: repeat(auto-fill, minmax(clamp(80px, 6.5vw, 110px), 1fr));
-    gap: 10px 8px;
-  }
+/* 折叠聊天后舞台接管整块空间：视频仍按 contain 居中，弹幕层跟着撑满上下空出的高度，
+   控制条落回屏幕底部。展开时舞台只按画面比例占高，弹幕不出画面。 */
+html.is-portrait .room-page.chat-folded .stage {
+  flex: 1 1 auto;
+  height: auto;
+  max-height: none;
+  aspect-ratio: auto;
+}
+
+/* 弹幕让开顶栏与控制条的安全边距由 S.applyDanmakuStyle() 加上，这里只管折叠后的控制条位置。 */
+
+/* 控制条已沉到底部，展开把手让到它上面，不再压住画质与线路。 */
+html.is-portrait .room-page.chat-folded .chat-expand {
+  bottom: calc(var(--safe-bottom) + 62px + 8px);
+}
+
+/* 竖屏直播本身就快占满一屏，折叠后贴顶——居中会在额头上多留一条黑。 */
+html.is-portrait .room-page.chat-folded.is-portrait-video .room-main {
+  justify-content: flex-start;
+}
+
+html.is-portrait .room-chat {
+  width: 100%;
+  flex: 1 1 auto;
+  border-left: none;
+  border-top: 1px solid var(--room-line);
+}
+
+/* 竖屏折叠为向下收起，展开把手位于底部中间。 */
+html.is-portrait .chat-expand {
+  right: 50%;
+  top: auto;
+  bottom: calc(var(--safe-bottom) + 60px);
+  transform: translateX(50%);
+  width: auto;
+  min-width: 72px;
+  height: 34px;
+  padding: 0 12px;
+  gap: 4px;
+}
+
+html.is-portrait .chat-expand .ce-label {
+  display: inline;
+  font-size: calc(12px * var(--font-scale, 1));
+  font-weight: 600;
+}
+
+/* 竖屏下顶部信息压一行，别把视频挤下去。 */
+html.is-portrait .room-topbar {
+  min-height: 56px;
+  padding: 8px 12px 14px;
+  gap: 8px;
+}
+
+html.is-portrait .room-heading h1 {
+  font-size: calc(13.5px * var(--font-scale, 1));
+}
+
+html.is-portrait .room-heading .room-sub {
+  font-size: calc(11.5px * var(--font-scale, 1));
+}
+
+/* 控制条逐级收起（见 applyControlDensity），收起的项在「更多」菜单里。 */
+html.is-portrait .room-page.ctrl-hide-line #ctrl-line,
+html.is-portrait .room-page.ctrl-hide-quality #ctrl-quality,
+html.is-portrait .room-page.ctrl-hide-clock #player-clock {
+  display: none;
+}
+
+html.is-portrait .room-page .player-controls {
+  gap: 2px;
+  padding: 6px 10px 8px;
+}
+
+html.is-portrait .room-page .player-controls .pc-side,
+html.is-portrait .room-page .player-controls .pc-mid {
+  gap: 2px;
+}
+
+html.is-portrait .room-page .player-controls .ctrl {
+  width: 40px;
+  height: 40px;
+}
+
+/* 档位文字过长时省略。 */
+html.is-portrait .room-page .player-controls .ctrl-label {
+  max-width: 4.6em;
+}
+
+/* 竖屏音量条改为按钮上方的竖条浮层（桌面竖屏点击音量按钮展开）。 */
+html.is-portrait .room-page .volume-wrap {
+  position: relative;
+  gap: 0;
+}
+
+html.is-portrait .room-page .volume-wrap .volume-pop {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 6px);
+  width: 44px;
+  height: 112px;
+  border-radius: var(--radius-pill);
+  background: var(--media-surface-strong);
+  border: 1px solid var(--media-line);
+  box-shadow: var(--media-shadow);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* 收起时整块不可点也不可见，但仍然留着做过渡；不占布局（absolute）。 */
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(-50%) translateY(6px);
+  transition: opacity var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease);
+  z-index: var(--z-float);
+}
+
+html.is-portrait .room-page .volume-wrap.is-open .volume-pop {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* 竖直滑条：range 转 -90° 比 writing-mode 兼容性好（老 WebView 也认）。 */
+html.is-portrait .room-page .volume-wrap .volume-pop input[type='range'] {
+  width: 92px;
+  max-width: none;
+  margin: 0;
+  opacity: 1;
+  transform: rotate(-90deg);
+}
+
+/* 移动端横屏下设置、搜索类页面限宽；卡片流页面与两栏设置不限宽。 */
+html.is-mobile.is-landscape .settings-page:not(.is-pane),
+html.is-mobile.is-landscape .settings-content,
+/* 分类房间列表为卡片流，不限宽。 */
+html.is-mobile.is-landscape .subpage-body:not(.category-rooms-body),
+html.is-mobile.is-landscape .search-body {
+  max-width: 760px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+/* 移动端横屏最小列宽随屏宽变化（clamp 150–280px）。 */
+html.is-mobile.is-landscape .room-grid {
+  grid-template-columns: repeat(auto-fill, minmax(clamp(150px, 17vw, 280px), 1fr));
+  gap: 14px 10px;
+}
+
+html.is-mobile.is-landscape .follow-grid {
+  grid-template-columns: repeat(auto-fill, minmax(clamp(150px, 15vw, 240px), 1fr));
+}
+
+html.is-mobile.is-landscape .category-grid {
+  grid-template-columns: repeat(auto-fill, minmax(clamp(80px, 6.5vw, 110px), 1fr));
+  gap: 10px 8px;
 }
 
 /* 超宽屏限制最大列数并居中留白。 */
-@media (orientation: landscape) and (min-width: 1500px) {
-  html.is-mobile .room-grid,
-  html.is-mobile .follow-grid {
+@media (min-width: 1500px) {
+  html.is-mobile.is-landscape .room-grid,
+  html.is-mobile.is-landscape .follow-grid {
     max-width: 1760px;
     margin-left: auto;
     margin-right: auto;
@@ -666,7 +676,7 @@ html.is-pip .room-topbar,
 html.is-pip .player-controls,
 html.is-pip .chat-expand,
 html.is-pip .stage-hint,
-html.is-pip .superchat-row {
+html.is-pip .sc-chat-layer {
   display: none !important;
 }
 
@@ -710,7 +720,7 @@ html.is-mobile.is-theater {
 html.is-theater .rail,
 html.is-theater .room-chat,
 html.is-theater .chat-expand,
-html.is-theater .superchat-row {
+html.is-theater .sc-chat-layer {
   display: none !important;
 }
 

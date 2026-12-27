@@ -7,8 +7,10 @@ import { state } from '../data/store/index.js';
 export function registerControls(S) {
   function applyControlDensity() {
     // 小窗期间控制条隐藏（宽度为 0），保留原收起状态，退出小窗后重新量。
-    if (!IS_MOBILE || !S.pcMid.clientWidth) return;
+    if (!S.pcMid.clientWidth) return;
     for (const [cls] of S.CONTROL_FADE) S.page.classList.remove(cls);
+    // 逐级收起只在竖屏（含桌面窄窗）生效；横屏宽度足够，保持完整控制条。
+    if (!S.portraitQuery?.matches) return;
     // 每收一项重新量一次，放得下就停。
     for (const [cls] of S.CONTROL_FADE) {
       if (S.pcMid.scrollWidth <= S.pcMid.clientWidth + 1) break;
@@ -137,9 +139,9 @@ export function initControls(S) {
     }
     S.ctx.back();
   });
-  // 音量：桌面点击静音、悬停展开滑条；触屏点击在按钮上方弹出竖直滑条。
+  // 音量：横屏点击静音、悬停展开滑条；竖屏（含桌面窄窗）点击弹出按钮上方的竖直滑条。
   S.$('ctrl-volume').addEventListener('click', () => {
-    if (IS_MOBILE) {
+    if (S.portraitQuery?.matches) {
       S.setVolumePop(!S.volumeWrap.classList.contains('is-open'));
       return;
     }

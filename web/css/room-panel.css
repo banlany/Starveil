@@ -117,15 +117,13 @@
   display: none;
 }
 
-@media (orientation: portrait) {
-  html.is-mobile .dir-landscape {
-    display: none;
-  }
+html.is-portrait .dir-landscape {
+  display: none;
+}
 
-  html.is-mobile .dir-portrait {
-    display: flex;
-    align-items: center;
-  }
+html.is-portrait .dir-portrait {
+  display: flex;
+  align-items: center;
 }
 
 /* ------------------------------------------------------------ 响应式 */

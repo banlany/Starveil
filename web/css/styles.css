@@ -50,7 +50,7 @@ body,
 .sc-chips,
 .sc-sheet-body,
 .search-tabs,
-html.is-mobile .platform-tabs {
+html.is-portrait .platform-tabs {
   overscroll-behavior: none;
 }
 

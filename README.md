@@ -7,7 +7,7 @@
 <p align="center"><strong>把喜欢的直播，放在同一幕</strong></p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-0.13.0-blue" alt="版本">
+  <img src="https://img.shields.io/badge/version-0.14.0-blue" alt="版本">
   <img src="https://img.shields.io/badge/platform-Windows%20%7C%20Android-green" alt="平台">
   <img src="https://img.shields.io/badge/license-GPL--3.0-orange" alt="许可">
   <img src="https://img.shields.io/badge/Tauri-2-red" alt="Tauri">
@@ -73,7 +73,7 @@ cargo tauri build --no-bundle      # 产物：target/release/starveil.exe
   并给出屏幕刷新率与出帧率对照；出帧节拍类读数只作参考。
   大表情按 1 ~ 5 行显示并按实际占用轨道避让。弹幕流与直播流互相独立，
   暂停、缓冲、断流重连、未开播都不影响弹幕接收。
-- **直播间**：右侧聊天面板分 聊天 / SC / 关注 / 设置 四栏，SC 分「正在显示 / 历史」；
+- **直播间**：右侧聊天面板分 聊天 / SC / 关注 / 设置 四栏，SC 分「正在显示 / 历史」；醒目留言横屏浮在画面左下角，竖屏浮在聊天区顶部；
   顶栏的关注按钮打开关注列表，全屏时以居中弹窗显示；底部控制条为三段式（音量 · 时间 / 画质 / 线路 / 弹幕 / 设置 · 全屏），窄屏按优先级收起；
   单击唤出控件；快捷键与触屏手势见 [快速开始](#快速开始)。
   弹幕与聊天区设置里的**本地弹幕**为所有平台提供输入框，发出的内容只在本机弹幕层与聊天区显示，
@@ -102,7 +102,8 @@ cargo tauri build --no-bundle      # 产物：target/release/starveil.exe
   字段、变量总表与设计流程见 [皮肤设计指南](docs/skins.md)。
 - **页面缓存**：按资源依赖分类释放。需要平台资源的列表页离开后保留，默认 10 分钟、低内存档 1 分钟；
   关注与设置离开即释放，直播间离开即断开播放与弹幕连接。设置里可选内存管理等级或立即释放。
-- **桌面外壳**：无边框 + 自绘 38px 标题栏，设置里可改用系统标题栏；关闭即退出、不驻留后台，可多开。
+- **桌面外壳**：无边框 + 自绘 38px 标题栏，设置里可改用系统标题栏；关闭即退出、不驻留后台，可多开；
+  窗口宽度小于 720px 时改用竖屏布局（底部 TabBar），最小窗口宽度 480px。
 - **Android**：竖屏底部 TabBar、横屏左侧栏；直播间竖屏上下分栏，控件收进「更多」；
   系统画中画、屏幕方向与重力感应旋屏、系统栏跟随主题、返回键走应用内层级。
 

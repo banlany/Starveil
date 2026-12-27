@@ -442,27 +442,41 @@ body.is-resizing-chat .room-chat {
 }
 
 
-/* ------------------------------------------------------------ 竖屏 SC 独立行与底部小卡 */
+/* ------------------------------------------------------------ 竖屏 SC 浮层与底部小卡 */
 
-.superchat-row {
+/* 浮在聊天文字上层，不占布局高度；翻页时随聊天层平移（见 chat/view.js）。 */
+.sc-chat-layer {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  right: 8px;
+  z-index: var(--z-float);
   display: none;
-  flex: none;
+  flex-direction: column;
   min-width: 0;
-  padding: 6px 10px 5px;
-  background: var(--room-panel);
-  border-bottom: 1px solid var(--room-line);
-  animation: sc-row-in var(--dur-fast) var(--ease);
+  pointer-events: none;
 }
 
-@keyframes sc-row-in {
+/* 只属于聊天页：离开聊天页时不显示，滑入滑出期间临时打开。 */
+.room-chat[data-tab='chat'] .sc-chat-layer:not(:empty),
+.sc-chat-layer.is-sliding:not(:empty) {
+  display: flex;
+}
+
+.sc-chat-layer > * {
+  pointer-events: auto;
+}
+
+.sc-strip,
+.sc-chips {
+  animation: sc-layer-in var(--dur-fast) var(--ease);
+}
+
+@keyframes sc-layer-in {
   from {
     opacity: 0;
     transform: translateY(-4px);
   }
-}
-
-.superchat-row[hidden] {
-  display: none !important;
 }
 
 .sc-strip {
@@ -942,6 +956,11 @@ body.is-resizing-chat .room-chat {
 /* 连接提示属于聊天列表表面，切到其他页签时不压在 SC 分段等控件上。 */
 .room-chat:not([data-tab='chat']) .chat-status {
   display: none;
+}
+
+/* 竖屏 SC 浮层出现时，连接提示让到它下方。 */
+.chat-body:has(.sc-chat-layer:not(:empty)) .chat-status {
+  top: 56px;
 }
 
 .chat-status.is-entering {

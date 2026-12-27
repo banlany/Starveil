@@ -38,7 +38,7 @@
 
 - 前缀按域：`room-` / `chat-` / `follow-` / `superchat-` / `settings-` / `sync-` / `nav-` / `modal-`。
 - 状态类统一 `is-` 前缀：`is-fullscreen`、`is-dragging`、`is-broken`、`is-open`。
-- 一个类的名字要能单独看懂：SC 浮层与 SC 页签卡片用 `superchat-`（`.superchat-float-card` / `.superchat-card`），竖屏独立行与底部小卡用 `sc-`（`.sc-strip` / `.sc-chip` / `.sc-chips` / `.sc-sheet*`）；`sc` 同时是变量前缀（`--sc-bg`）与模块名。
+- 一个类的名字要能单独看懂：SC 浮层与 SC 页签卡片用 `superchat-`（`.superchat-float-card` / `.superchat-card`），竖屏 SC 浮层与底部小卡用 `sc-`（`.sc-chat-layer` / `.sc-strip` / `.sc-chip` / `.sc-chips` / `.sc-sheet*`）；`sc` 同时是变量前缀（`--sc-bg`）与模块名。
 - **悬停样式一律写在 `@media (hover: hover)` 里**，触屏按 `@media (hover: none)` 补 `:active`。
   悬停选择器不要和 `:focus-visible`、`.active` 写在同一个选择器列表里，否则触屏上会连焦点态一起关掉。
 

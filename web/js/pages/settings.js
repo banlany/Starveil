@@ -1,5 +1,6 @@
 // 设置：一级列表 + 二级详情。分区内容在 settings/ 与 sync/ui.js。
-import { DETAIL_TITLES, IS_MOBILE, SECTION_PARENT, SETTINGS_GROUPS, createActionRow, escapeHtml, icon, openSection, setWideSectionSelector } from './settings/shared.js';
+import { DETAIL_TITLES, SECTION_PARENT, SETTINGS_GROUPS, createActionRow, escapeHtml, icon, openSection, setWideSectionSelector } from './settings/shared.js';
+import { isPortraitLayout } from '../core/layout.js';
 import { paintHistory } from './settings/history.js';
 import { paintBlocked } from './settings/blocked.js';
 import { paintLink } from './settings/link.js';
@@ -10,9 +11,9 @@ import { buildRow } from './settings/rows.js';
 import { detailSections } from './settings/sections.js';
 
 
-/// 宽屏（桌面、移动端横屏）用左导航 + 右内容两栏；移动端竖屏保留列表进二级页。
+/// 横屏（桌面宽屏、手机横屏）用左导航 + 右内容两栏；竖屏（含桌面窄窗）保留列表进二级页。
 export function useWideSettings() {
-  return !IS_MOBILE || window.matchMedia('(orientation: landscape)').matches;
+  return !isPortraitLayout();
 }
 
 // 两栏模式下当前选中的分区，由 renderSettingsWide 赋值。

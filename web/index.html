@@ -9,20 +9,25 @@
   <link rel="icon" href="assets/logo.png" />
   <!-- 阶梯派生层先于皮肤加载：皮肤只写 scale 与系数，派生值在这里展开 -->
   <link rel="stylesheet" href="skins/base.css" />
-  <!-- 首帧前先判定平台：移动端没有自绘标题栏、侧栏要挪到底部，
-       等 app.js 执行再切会先闪一下桌面布局。 -->
+  <!-- 首帧前先判定平台与横竖屏：移动端没有自绘标题栏、侧栏要挪到底部，竖屏要换布局，
+       等 app.js 执行再切会先闪一下。口径与 core/platform.js、core/layout.js 一致。 -->
   <script>
     (function () {
       var ua = navigator.userAgent || '';
       var android = /Android/i.test(ua);
       var ios = /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+      var mobile = android || ios;
       var root = document.documentElement;
-      if (android || ios) {
+      if (mobile) {
         root.classList.add('is-mobile');
         root.dataset.platform = android ? 'android' : 'ios';
       } else {
         root.dataset.platform = 'desktop';
       }
+      var portrait = mobile
+        ? (window.matchMedia ? window.matchMedia('(orientation: portrait)').matches : window.innerHeight >= window.innerWidth)
+        : window.innerWidth < 720;
+      root.classList.add(portrait ? 'is-portrait' : 'is-landscape');
     })();
   </script>
   <!-- 皮肤与明暗必须在首帧前定下来：

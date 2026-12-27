@@ -8,7 +8,8 @@ const WINDOW_STATE_KEY = 'starveil.window.v1';
 let windowRestoring = false;
 
 // 窗口尺寸下限，须与 tauri.conf.json 的 minWidth / minHeight 一致。
-const MIN_WINDOW_WIDTH = 1080;
+// 宽度放到 480 是为了让桌面窗口能拖进竖屏布局（见 core/layout.js 的 PORTRAIT_MAX_WIDTH）。
+const MIN_WINDOW_WIDTH = 480;
 const MIN_WINDOW_HEIGHT = 640;
 
 function isUsableWindowSize(width, height) {

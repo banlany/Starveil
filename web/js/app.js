@@ -9,6 +9,7 @@ import { installLogForwarding } from './core/log.js';
 import { initTitlebar } from './ui/titlebar.js';
 import { initTooltips } from './ui/tooltip.js';
 import { applyPlatformFlags, IS_MOBILE } from './core/platform.js';
+import { initLayout, portraitQuery } from './core/layout.js';
 import { back, canGoBack, go, render, start } from './app/router.js';
 import { bindNavigation, initChrome } from './app/chrome/index.js';
 import { applyScreenOrientation, setupWindowState } from './app/window.js';
@@ -42,8 +43,7 @@ async function autoPullSync() {
 
 /// 横竖屏切换时重排设置页：竖屏是列表与分区页，横屏是两栏。
 function initOrientationLayout() {
-  if (!IS_MOBILE) return;
-  window.matchMedia?.('(orientation: landscape)').addEventListener?.('change', () => {
+  portraitQuery.addEventListener('change', () => {
     if (state.page === 'settings') render({ keepScroll: false });
   });
 }
@@ -53,6 +53,7 @@ function init() {
   installLogForwarding();
   // 平台标记须在任何渲染之前写入。
   applyPlatformFlags();
+  initLayout();
   // 禁用 WebView 默认右键菜单，避免露出浏览器菜单/刷新等开发项。
   document.addEventListener('contextmenu', (event) => event.preventDefault());
   applyTheme();

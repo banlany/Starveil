@@ -232,8 +232,8 @@
 | --- | --- | --- |
 | Stage | 舞台 | `.stage` / `#stage` |
 | Danmaku Layer | 弹幕层 | `.danmaku-layer`（canvas 或 DOM 后端） |
-| SC Float Layer | SC 浮层 | `.superchat-float-layer` / `.superchat-float-card`（横屏与桌面浮在画面左下角；`.superchat-float-head` / `.superchat-float-text` / `.superchat-caret`） |
-| SC Row | 竖屏 SC 独立行 | `.superchat-row`（`#superchat-row`）：竖屏时占在画面与聊天区之间，新到一条展开成 `.sc-strip`（`.sc-strip-name` / `.sc-strip-text` / `.sc-strip-price` / `.sc-strip-close`），其余折叠成 `.sc-chips` 里的 `.sc-chip`；点开弹出 `.sc-sheet-mask` + `.sc-sheet`（`.sc-sheet-head` / `.sc-sheet-who` / `.sc-sheet-price` / `.sc-sheet-close` / `.sc-sheet-body` / `.sc-sheet-foot` / `.sc-sheet-dismiss`） |
+| SC Float Layer | SC 浮层 | `.superchat-float-layer` / `.superchat-float-card`（横屏浮在画面左下角；`.superchat-float-head` / `.superchat-float-text` / `.superchat-caret`） |
+| SC Chat Layer | 竖屏 SC 浮层 | `.sc-chat-layer`（`#sc-chat-layer`）：竖屏浮在聊天区顶部、压在聊天文字上层，随聊天页滑入滑出；新到一条展开成 `.sc-strip`（`.sc-strip-name` / `.sc-strip-text` / `.sc-strip-price` / `.sc-strip-close`），其余折叠成 `.sc-chips` 里的 `.sc-chip`；点开弹出 `.sc-sheet-mask` + `.sc-sheet`（`.sc-sheet-head` / `.sc-sheet-who` / `.sc-sheet-price` / `.sc-sheet-close` / `.sc-sheet-body` / `.sc-sheet-foot` / `.sc-sheet-dismiss`） |
 | Stage Hint | 舞台提示 | `.stage-hint`（读取房间、错误、重连） |
 | Gesture Dim | 手势遮罩 | `.gesture-dim`（拖动亮度/音量时的压暗） |
 | Gesture HUD | 手势读数 | `.gesture-hud` |

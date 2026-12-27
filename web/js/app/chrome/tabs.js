@@ -2,7 +2,7 @@
 
 import { ALL_PLATFORMS } from '../../data/api/index.js';
 import { state } from '../../data/store/index.js';
-import { IS_MOBILE } from '../../core/platform.js';
+import { isPortraitLayout } from '../../core/layout.js';
 import { scrollBehavior } from '../../core/motion.js';
 import { PLATFORM_META } from '../../ui/icons.js';
 import { escapeHtml } from '../../ui/components/index.js';
@@ -89,8 +89,8 @@ export function syncPlatformTabs() {
     tab.setAttribute('aria-selected', String(current));
     if (current) active = tab;
   }
-  // 切页后把当前标签滚入视野（移动端标签条可横向滚动）。
-  if (IS_MOBILE) active?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: scrollBehavior() });
+  // 竖屏（含桌面窄窗）标签条可横向滚动，切页后把当前标签滚入视野。
+  if (isPortraitLayout()) active?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: scrollBehavior() });
   syncFavoritesTab(favoritesMode);
   navUnderline.place(active || (favoritesMode ? favoritesButton : null));
 }
