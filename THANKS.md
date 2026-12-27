@@ -16,17 +16,18 @@ Starveil 本身以 **GPL-3.0** 发布（见 [LICENSE](LICENSE)）。
 | 项目 | 作者 | 许可 | 本项目用到什么 |
 |------|------|------|----------------|
 | [dart_simple_live](https://github.com/xiaoyaocz/dart_simple_live) | xiaoyaocz | GPL-3.0 | 界面与交互的参照物；`simple_live_core` 的协议思路 |
-| [simple_live_core](https://github.com/xiaoyaocz/dart_simple_live/tree/main/simple_live_core) | xiaoyaocz | GPL-3.0 | B 站 / 斗鱼 / 虎牙取流与弹幕协议，`live_core` 的主要参照 |
+| [dart_simple_live（June6699 fork）](https://github.com/June6699/dart_simple_live) | June6699 | GPL-3.0 | 五站取流相关实现来源 |
+| [simple_live_core](https://github.com/xiaoyaocz/dart_simple_live/tree/main/simple_live_core) | xiaoyaocz | GPL-3.0 | 五站取流与弹幕协议，`live_core` 的主要参照 |
 | [AllLive](https://github.com/AllLive/AllLive) | AllLive | — | 早期「多平台聚合」的思路参考 |
-| [simple-live-kuaishou](https://github.com/xuanxuan123xuan/simple-live-kuaishou) | xuanxuan123xuan | — | 快手完整支持（取流 + 弹幕）的来源 |
+| [simple-live-kuaishou](https://github.com/xuanxuan123xuan/simple-live-kuaishou) | xuanxuan123xuan | — | 快手协议（取流 + 弹幕）的补充参考 |
 
-### 抖音 `a_bogus` 签名脚本
+### 抖音签名脚本
 
-抖音取流依赖 `a_bogus` 参数，其签名逻辑以混淆 JavaScript 形式在页面下发。
-本项目直接沿用 dart 版 `simple_live_core` 内置的 `douyin_sign.dart` 脚本内容
-（`lib/src/scripts/douyin_sign.dart`），在 WebView 内执行后回填参数。
+抖音列表接口依赖 `a_bogus` 参数，其签名脚本沿用 dart 版 `simple_live_core` 内置的 `kABogus`
+（`lib/src/scripts/douyin_sign.dart`），对应 `web/vendor/douyin-abogus.js`，在 WebView 内执行后回填参数。
+弹幕握手使用的 webmssdk 签名脚本对应 `web/vendor/douyin-sign.js`。两者都只随本程序本地分发。
 
-> **该脚本的原始作者声明为「仅供学习交流，禁止用于商业用途与违法用途」。**
+> **a_bogus 脚本的原始作者声明为「仅供学习交流，禁止用于商业用途与违法用途」。**
 > 本项目同样只用于个人学习与技术研究，不提供任何商业化服务。
 > 脚本的著作权归原作者所有，本项目仅作技术研究用途的转发，不代表对其授权范围的扩展。
 > 如果你是该脚本的作者并希望移除，请联系我们，我们会立刻删除相关代码。
@@ -49,8 +50,10 @@ Starveil 本身以 **GPL-3.0** 发布（见 [LICENSE](LICENSE)）。
 | [Tauri](https://github.com/tauri-apps/tauri) 2 | MIT / Apache-2.0 | 桌面外壳、IPC、窗口管理 | `src-tauri/` |
 | [mpegts.js](https://github.com/xqq/mpegts.js) 4.2.8 | Apache-2.0 | FLV 解封装 + MSE 播放 | `web/vendor/mpegts.js` |
 | [hls.js](https://github.com/video-dev/hls.js) 1.x | Apache-2.0 | HLS（m3u8）播放 | `web/vendor/hls.js` |
-| [CryptoJS](https://github.com/brix/crypto-js) | MIT | 斗鱼签名脚本执行环境 | `web/vendor/cryptojs.js` |
-| [qrcode](https://github.com/soldair/node-qrcode) | MIT | B 站扫码登录二维码 | `web/vendor/qrcode.js` |
+| [CryptoJS](https://github.com/brix/crypto-js) | MIT | 斗鱼签名脚本执行环境与抖音签名计算 | `web/vendor/cryptojs.js` |
+| [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) | MIT | B 站 / 斗鱼扫码登录二维码 | `web/vendor/qrcode.js` |
+| douyin-sign.js | 见上文「抖音签名脚本」 | 抖音弹幕握手签名 | `web/vendor/douyin-sign.js` |
+| douyin-abogus.js | 见上文「抖音签名脚本」 | 抖音列表接口的 `a_bogus` 签名 | `web/vendor/douyin-abogus.js` |
 | [reqwest](https://github.com/seanmonstar/reqwest) | MIT / Apache-2.0 | HTTP 客户端 | `live_core` |
 | [tungstenite](https://github.com/snapview/tungstenite-rs) | MIT / Apache-2.0 | 弹幕 WebSocket | `live_core` |
 | [rustls](https://github.com/rustls/rustls) | Apache-2.0 / ISC / MIT | TLS（移动端跨平台） | `live_core` |

@@ -57,7 +57,7 @@
 | Refresh Button | 顶栏刷新 | `#topbar-refresh` | 触发首页重新拉推荐 |
 | Bookmarks Tab | 书签标签 | `#topbar-favorites` | 固定在顶栏左侧，不参与平台标签的横滑；与平台标签共用一条下划线 |
 | Tab Strip | 平台标签条 | `.platform-tabs` / `#platform-tabs` | 哔哩哔哩 / 斗鱼 / 虎牙 / 抖音 / 快手 |
-| Nav Tab | 导航标签 | `.nav-tab` | 平台标签、书签与直播间聊天页签共用；下划线 `.tab-underline` 由 `controls.js` 定位 |
+| Nav Tab | 导航标签 | `.nav-tab` | 平台标签、书签与直播间聊天页签共用；下划线 `.tab-underline` 由 `ui/controls/` 的 `createNavUnderline()` 定位 |
 | Search Entry | 顶栏搜索入口 | `#topbar-search` | 进 Search Screen |
 | View | 页面容器 | `#view` | 整页切换与横滑都在这里 |
 | Overlay Root | 弹层根 | `#overlay-root` | Modal / Menu 的挂载点 |
@@ -107,7 +107,7 @@
 
 | 英文名 | 中文叫法 | 代码定位 |
 | --- | --- | --- |
-| Subpage Header | 二级页返回栏 | `subpageHeader()`：返回 + 标题 + 右侧操作 |
+| Subpage Header | 二级页返回栏 | `subpageHeader()`，`web/js/app/router.js`：返回 + 标题 + 右侧操作 |
 | Rooms Grid | 直播间网格 | `.room-grid`（`.category-rooms-body`） |
 | Tail | 尾部区 | spinner / 加载更多 / 空态 |
 | Floating Refresh | 悬浮刷新 | `#cat-fab`（`.floating-refresh`） |
@@ -130,7 +130,7 @@
 | --- | --- | --- |
 | Search Row | 搜索行 | `.search-top` / `.search-row` / `.search-bar` |
 | Type Switch | 搜索类型 | `.search-type`（直播间 / 主播） |
-| Search Tabs | 平台切换 | `.search-tabs` + `.nav-tab` | 48px 高的导航标签，与顶栏同源 |
+| Search Tabs | 平台切换 | `.search-tabs` + `.nav-tab`：48px 高的导航标签，与顶栏同源 |
 | Search Body | 结果区 | `.search-body` |
 | Anchor Row | 主播行 | `.anchor-*`（主播搜索结果） |
 
@@ -142,7 +142,7 @@
 | --- | --- | --- |
 | Settings Shell | 设置外壳 | `.settings-shell` |
 | Profile Row | 头像行 | `.profile-row`（logo、昵称、箭头） |
-| Group List | 分组列表 | `.settings-list` + `SETTINGS_GROUPS` | 窄屏的「我的」一级页：每组一行 `Section Label` 加一张 `.settings-group`，组内是 `Action Row` |
+| Group List | 分组列表 | `.settings-list` + `SETTINGS_GROUPS`，窄屏的「我的」一级页：每组一行 `Section Label` 加一张 `.settings-group`，组内是 `Action Row` |
 | Settings Frame | 两栏框架 | `.settings-frame`（宽屏） |
 | Side Nav | 分区侧栏 | `.side-nav` `.side-item` |
 | Pane Head | 内容区标题栏 | `.pane-head`：返回 + 标题 |
@@ -152,8 +152,8 @@
 | Action Row | 操作行 | `.setting-row`，由 `config.kind` 决定右侧图标：`page` 右三角、`external` 方框加右上箭头、`run` 圆圈播放 |
 | Row Action | 行内动作按钮 | `.row-action`；`external` 与 `run` 只有这块响应点击 |
 | Section Label | 组名 | `.settings-group-label` / `appendSection()` | 每个分区的每块内容上方都有一行，说明这一块讲什么，同时撑开与上一块的间距。块可以是 `.settings-group`、`.tool-card`，也可以是网格或列表；条数写在组名里，如 `观看记录（14 条）` |
-| Radio Row | 单选选项行 | `radioRow()` / `.setting-row.is-option` / `.radio` | 父行下面的子行：标题（可带色点、描述与补充说明）在左、标记在右，行更矮、左侧缩进、彼此不画分隔线。由 `Radio Group` 产出，不单独用 |
-| Radio Group | 单选组 | `radioGroup()`，`web/js/pages/settings/shared.js` | 父行（`.setting-row.is-radio-parent`：浅色底，标题与当前取值，不用箭头）加全部展开的选项行；一组合计相当于一个设置行。皮肤、显示主题、动效、卡片大小、界面字号、内存管理、屏幕方向共用；默认皮肤在选中行末出主题色对号，其余皮肤出圆点 |
+| Radio Row | 单选选项行 | `createRadioRow()` / `.setting-row.is-option` / `.radio` | 父行下面的子行：标题（可带描述、色点与补充说明）在左、标记在右，行更矮、左侧缩进、彼此不画分隔线。由 `Radio Group` 产出，不单独用 |
+| Radio Group | 单选组 | `createRadioGroup()`，`web/js/pages/settings/shared.js` | 父行（`.setting-row.is-radio-parent`：浅色底，标题与当前取值，不用箭头）加全部展开的选项行；一组合计相当于一个设置行。皮肤、显示主题、动效、卡片大小、界面字号、内存管理、屏幕方向共用；默认皮肤在选中行末出主题色对号，其余皮肤出圆点 |
 
 ### 5.7 Room Screen
 
@@ -163,8 +163,8 @@
 
 | 英文名 | 中文叫法 | 代码定位 | 备注 |
 | --- | --- | --- | --- |
-| Room Card | 直播卡片 | `roomCard()` | 整块底色 + 1px 细边，圆角只到封面，文字留 12px 内边距（手机 8px）；首页、分区、搜索共用 |
-| Room Grid | 卡片网格 | `roomGrid()` | 一次成批渲染用 `roomGrid()`；分页追加走 Room Feed |
+| Room Card | 直播卡片 | `createRoomCard()` | 整块底色 + 1px 细边，圆角只到封面，文字留 12px 内边距（手机 8px）；首页、分区、搜索共用 |
+| Room Grid | 卡片网格 | `createRoomGrid()` | 一次成批渲染用 `createRoomGrid()`；分页追加走 Room Feed |
 | Room Feed | 分页直播列表 | `createRoomFeed()`，`web/js/cards/room-feed.js` | 首页与分区直播共用：屏蔽过滤、按 `room_id` 去重、推进页码、画页脚；数据槽由页面持有 |
 | Cover | 封面 | `.cover` / `.cover-img` / `.cover-fallback` | 加载失败走 fallback 底色 + 标题 |
 | Cover Badge | 封面角标 | `.live-badge` | 平台图标，兼作开播状态 |
@@ -172,30 +172,31 @@
 | Room Title | 卡片标题 | `.room-title` | |
 | Room Meta | 卡片信息行 | `.room-meta`：头像 + 主播名 + 在线人数 | |
 | Platform Badge | 平台徽标 | `.live-badge.with-platform` + `.badge-text` | 封面左上角，图标加平台简称；只在全平台搜索时带简称 |
+| Platform Chip | 平台胶囊 | `platformChipHtml()`，`ui/components/cards.js` | 主播搜索结果里标出平台 |
 | Cards In | 批次入场 | `.cards-in` | 翻页追加的一批卡片同时淡入，不按序号排队；播完摘掉标记 |
 | Card Leave | 退场动画 | `.card-leave` | 屏蔽后原地淡出 |
-| Skeleton Grid | 骨架网格 | `skeletonGrid()`，`web/js/ui/skeleton.js` | 文字区复用 `.room-title` / `.room-meta`，卡片与真实卡片同宽同高 |
+| Skeleton Grid | 骨架网格 | `skeletonGrid()`，`web/js/ui/skeleton.js` | 文字区复用 `.room-title` / `.room-meta`，卡片与真实卡片同宽同高；挂载后用 `fitSkeletons()` 按真实列数补满视口 |
 | Skeleton Bar | 骨架条块 | `.skeleton-bar` / `.skeleton-dot` | 只填空，不参与定高 |
 | Skeleton Veil | 骨架覆盖层 | `veil()` / `dismissVeil()` | 盖在正片上方淡出，两者交叉；内边距继承父容器 |
 | Skeleton Follow | 关注页骨架 | `skeletonFollow()` | 卡片模式与列表模式各一套，头像边长由页面传入 |
-| Skeleton Chat | 聊天区骨架 | `skeletonChat()` | 进房到首条弹幕之间 | |
-| Spinner | 转圈 | `spinner()` | |
-| Load More | 加载更多 | `loadMore()` | |
+| Skeleton Chat | 聊天区骨架 | `skeletonChat()` | 进房到首条弹幕之间 |
+| Spinner | 转圈 | `createSpinner()` | |
+| Load More | 加载更多 | `createLoadMore()` | |
 | List End | 到底提示 | `.list-end` | |
-| Empty State | 空态 | `emptyState()` | 图标 + 标题 + 说明 + 可选按钮；`compact` 为紧凑版 |
+| Empty State | 空态 | `createEmptyState()` | 图标 + 标题 + 说明 + 可选按钮；`compact` 为紧凑版 |
 | Page Error | 错误块 | `.page-error` | 文案 + 重试 |
-| Toast | 轻提示 | `toast()` | info / success / error 三色，右下（移动端居中偏下） |
+| Toast | 轻提示 | `showToast()` | info / success / error 三色，右下（移动端居中偏下） |
 | Search Hint | 计数提示 | `.search-hint` | 「共 N 位主播被屏蔽」这类 |
-| Avatar | 头像 | `avatarHtml()` | 无图时按名字生成 |
-| Platform Icon | 平台图标 | `platformIcon()` | |
-| Switch | 开关 | `switchButton()` / `.switch` | 唯一出口：`role="switch"` + `aria-checked`；点击先翻转再交给 `onToggle`，返回 false 时回滚（取消确认） |
-| Switch Row | 开关行 | `switchRow()` / `.setting-row` | 标题（可带描述）在左、开关在右；设置页与数据同步页共用 |
-| Button | 按钮 | `btn()` / `.btn` | 统一出口：`variant` 取 primary / ghost，`small` 小号，`danger` 危险动作，`nav` 去描边，其余属性走 `attrs` |
-| Segmented Group | 分段筛选 | `segGroup()` / `.seg` / `.seg-item` | 关注页直播状态、记录页视图与时间范围、账号页平台、同步页推送形式、登录与 SC 页签；项数固定，全部显示、不折叠，容器不够宽时整条折行；多选时点段切换选中 |
+| Avatar | 头像 | `avatarHtml()`，`ui/components/media.js` | 无图时按名字生成 |
+| Platform Icon | 平台图标 | `platformIconHtml()`，`ui/icons.js` | |
+| Switch | 开关 | `createSwitchButton()` / `.switch` | 唯一出口：`role="switch"` + `aria-checked`；点击先翻转再交给 `onToggle`，返回 false 时回滚（取消确认） |
+| Switch Row | 开关行 | `createSwitchRow()` / `.setting-row` | 标题（可带描述）在左、开关在右；设置页与数据同步页共用 |
+| Button | 按钮 | `buttonHtml()` / `.btn` | 统一出口：`variant` 取 primary / ghost，`small` 小号，`danger` 危险动作，`nav` 去描边，其余属性走 `attrs` |
+| Segmented Group | 分段筛选 | `createSegGroup()` / `.seg` / `.seg-item` | 关注页直播状态、记录页视图与时间范围、账号页平台、同步页推送形式、登录与 SC 页签；项数固定，全部显示、不折叠，容器不够宽时整条折行；多选时点段切换选中 |
 | Filter Trigger | 筛选触发器 | `.filter-trigger` | 与分段组同底、同线、同高、同圆角；里面排已选项，放不下的收成 `+N`；展开时描边转主题色、箭头翻转。点开是 Filter Panel |
 | Filter Panel | 筛选面板 | `filterPanel()`，`.filter-panel` | 分组多选，组内取并集、组间取交集；条目横排、排满换行；底部「已选 N 项 / 清空 / 完成」 |
-| Radio Group | 单选组 | `radioGroup()` / `.setting-row.is-radio-parent` | 父行是不带箭头的浅色底表头，下挂全部选项；默认皮肤在选中行末出主题色对号，其余皮肤出圆点。`Radio Row` 是它的子行。详见 §5 |
-| Stepper | 步进器 | `stepper()` / `.stepper stepper-input` | 唯一出口：负步进按钮 + 带单位的可填值输入框 + 正步进按钮；`precision` 定小数位与输入步长，值与按钮都夹在 min..max；设置页「滚轮调音量步进」、直播间「延迟播放」与「同屏播放」的时间偏移共用 |
+| Radio Group | 单选组 | `createRadioGroup()` / `.setting-row.is-radio-parent` | 父行是不带箭头的浅色底表头，下挂全部选项；默认皮肤在选中行末出主题色对号，其余皮肤出圆点。`Radio Row` 是它的子行。详见 §5 |
+| Stepper | 步进器 | `createStepper()` / `.stepper stepper-input` | 唯一出口：负步进按钮 + 带单位的可填值输入框 + 正步进按钮；`precision` 定小数位与输入步长，值与按钮都夹在 min..max；设置页「滚轮调音量步进」、直播间「延迟播放」与「同屏播放」的时间偏移共用 |
 | Picker Row | 选项行 | `.select-btn.small.chat-setting-select` | 点开是 Choice Menu |
 
 ## 7. 弹层 Overlay
@@ -213,12 +214,12 @@
 | Font Picker | 字体选择器 | `openFontPicker()`，`.font-picker` | 搜索 + 列表预览 |
 | Block Keywords Dialog | 关键词屏蔽弹窗 | `openBlockKeywordsDialog()` | 增删关键词列表 |
 | Tag Picker | 标签选择弹窗 | Follow Screen 内 | 勾选标签 |
-| Login Dialog | 登录弹窗 | `settings/account.js` | 扫码 / Cookie 两种方式 |
+| Login Dialog | 登录弹窗 | `web/js/pages/settings/account-login.js` | 扫码 / 内嵌登录窗口 / Cookie 三种方式，按平台可用性提供（扫码仅哔哩哔哩与斗鱼） |
 | Room Info Dialog | 房间信息弹窗 | `web/js/room/menus.js` `showRoomInfo` | 信息表 |
 | Playback Stats Dialog | 播放统计弹窗 | `web/js/room/stats-panel.js` `showPlaybackStats` | 每秒刷新 |
 | Danmaku Perf Float | 弹幕性能浮层 | `web/js/room/stats-panel.js` `showDanmakuStats`；`.perf-float` | 可拖动、可关闭，不遮遮罩层 |
 | Disclaimer Dialog | 免责声明弹窗 | `web/js/app/disclaimer.js` | 首次启动，一次性 |
-| Color Picker Dialog | 自定义主题色 | `settings.js` `自定义主题色` | 外观分区内 |
+| Color Picker Dialog | 自定义主题色 | `web/js/pages/settings/rows.js`（`promptDialog`） | 外观分区里的自定义色块打开 |
 
 **层级规则**：Modal 之上再开 Menu 时，Menu 挂进最上层 Modal（`menuRoot()`），否则会被遮罩压住。
 `dismissOverlays()` 一次性关掉当前所有弹层，返回键与页面切换都走它。
@@ -231,7 +232,8 @@
 | --- | --- | --- |
 | Stage | 舞台 | `.stage` / `#stage` |
 | Danmaku Layer | 弹幕层 | `.danmaku-layer`（canvas 或 DOM 后端） |
-| SC Float Layer | SC 浮层 | `.sc-float-layer` / `.sc-float` |
+| SC Float Layer | SC 浮层 | `.superchat-float-layer` / `.superchat-float-card`（横屏与桌面浮在画面左下角；`.superchat-float-head` / `.superchat-float-text` / `.superchat-caret`） |
+| SC Row | 竖屏 SC 独立行 | `.superchat-row`（`#superchat-row`）：竖屏时占在画面与聊天区之间，新到一条展开成 `.sc-strip`（`.sc-strip-name` / `.sc-strip-text` / `.sc-strip-price` / `.sc-strip-close`），其余折叠成 `.sc-chips` 里的 `.sc-chip`；点开弹出 `.sc-sheet-mask` + `.sc-sheet`（`.sc-sheet-head` / `.sc-sheet-who` / `.sc-sheet-price` / `.sc-sheet-close` / `.sc-sheet-body` / `.sc-sheet-foot` / `.sc-sheet-dismiss`） |
 | Stage Hint | 舞台提示 | `.stage-hint`（读取房间、错误、重连） |
 | Gesture Dim | 手势遮罩 | `.gesture-dim`（拖动亮度/音量时的压暗） |
 | Gesture HUD | 手势读数 | `.gesture-hud` |
@@ -245,7 +247,7 @@
 | --- | --- | --- |
 | Room Topbar | 房间头部 | `.room-topbar`：返回 + 标题 + 关注/分享/更多 |
 | Room Heading | 房间标题区 | `.room-heading`（标题 + 副信息） |
-| Follow Button | 关注按钮 | `#room-follow` / `#chat-follow` |
+| Follow Button | 关注按钮 | `#room-follow` 打开关注列表（全屏时居中弹窗）；`#chat-follow` 关注 / 取关当前主播 |
 | Share Button | 分享按钮 | `#room-share`（复制直播间链接） |
 | More Button | 更多按钮 | `#room-more`，打开 Menu |
 
@@ -274,7 +276,7 @@
 | Chat Head | 聊天区头部 | `.chat-head`（头像、名称、统计、收起） |
 | Chat Stats | 房间统计 | `.chat-head-stats`（贵宾、钻粉） |
 | Chat Tabs | 聊天区标签 | `.chat-tabs` 内的 `.nav-tab`：聊天 / SC / 关注 / 设置 |
-| Chat Status Bar | 弹幕连接状态 | `.chat-status`（`is-connecting` / `is-connected` / `is-failed`） |
+| Chat Status Bar | 弹幕连接状态 | `.chat-status`（`#chat-status`，`is-connecting` / `is-connected` / `is-failed` / `is-unsupported`）：绝对定位浮在消息列表上方，不挤动消息，切到其他页签时隐藏 |
 | Chat List | 消息列表 | `.chat-list` |
 | Chat Pane | 消息内容层 | `.chat-pane`（翻页时只平移这一层） |
 | Chat Row | 单条消息 | 用户名 + 内容 + 时间 |
@@ -285,8 +287,9 @@
 | Local Danmaku | 本地弹幕 | 只进本机弹幕层与聊天区、不发往平台的弹幕；弹幕层里带主题色方框，聊天区记为 `我：` |
 | To Bottom | 回到底部 | `#chat-to-bottom` |
 | Chat Expand | 展开聊天区 | `#chat-expand`（收起后的浮起按钮） |
-| SC Pane | SC 面板 | `.sc-history-*`、`.sc-card-*`；有「进行中 / 历史」两视图 |
-| SC Card | SC 卡片 | `.sc-card-head` / `.sc-price` / `.sc-card-text` |
+| SC Pane | SC 面板 | `.superchat-view-nav` 下的分段组（正在显示 / 历史）；正在显示是 `.superchat-card`，历史是 `.superchat-history-item` |
+| SC Card | SC 卡片 | `.superchat-card-head` / `.superchat-price` / `.superchat-card-text` / `.superchat-card-close` |
+| SC History Row | SC 归档行 | `.superchat-history-item` / `.superchat-history-time` / `.superchat-history-main` / `.superchat-history-text` |
 | Follow Info Pane | 关注信息面板 | `web/js/room/chat/follow.js` |
 | Room Settings Pane | 房间设置面板 | `web/js/room/chat/settings/index.js`；分组与行结构同设置页 |
 | Setting Row | 设置行 | `.setting-row`：左侧标题与说明，右侧开关或下拉；面板内沿用同一套 |
@@ -301,9 +304,9 @@
 | Room Info Dialog | 房间信息 | `showRoomInfo` |
 | Playback Stats Dialog | 播放统计 | `showPlaybackStats` |
 | Danmaku Perf Float | 弹幕性能浮层 | `web/js/room/stats-panel.js`，可拖动 |
-| Dual Panel | 同屏播放面板 | `.dual-block`（第二路地址、音量、偏移） |
-| Delay Panel | 延迟播放面板 | `delay.js` 的 `.dual-block` 变体 |
-| Danmaku Source Menu | 弹幕来源菜单 | `danmaku-source.js` |
+| Dual Panel | 同屏播放面板 | `room/dual/panel.js` 的 `.dual-panel`（`.dual-source`、`.dual-card`、`.dual-card-row`、`.dual-card-label`、`.dual-card-hint`、`.dual-volume`、`.dual-close`） |
+| Delay Panel | 延迟播放面板 | `room/delay.js` 的 `.dual-panel` 变体（`.dual-card-value`、`.dual-card-control`、`.dual-card-actions`） |
+| Danmaku Source Menu | 弹幕来源菜单 | `room/danmaku-source.js` |
 
 ## 9. 设置页分区 Settings Section
 
@@ -383,10 +386,11 @@
 | 屏蔽名单读写 | `web/js/cards/blocked.js` |
 | 设置页版式与分组 | `web/js/pages/settings.js`（列表 / 两栏 / 单栏）、`web/js/pages/settings/sections/`（每分区一份行配置）、`web/js/pages/settings/rows.js`（行控件） |
 | 开关行 / 单选组 / 动作行 | `web/js/pages/settings/shared.js`（`createSwitchRow()` / `createRadioGroup()` / `createRadioRow()` / `createActionRow()`） |
+| 账号登录弹窗 | `web/js/pages/settings/account-login.js` |
 | 同步包与同步页 | `web/js/sync/bundle/`（`pack` 打包与清单 / `unpack` 导入）、`web/js/sync/ui.js`（装配），`self` / `backup` / `content` / `lan` / `webdav` / `notes` 各一节 |
 | 直播间骨架 | `web/js/room/frame.js` |
 | 弹幕渲染路径 | `web/js/danmaku/runtime.js`（DOM / Worker / 主线程画布与回退） |
 | 代码取名约定 | [code-naming.md](code-naming.md) |
-| 直播间各面板 | `web/js/room/*.js`（统计与性能浮层在 `stats-panel.js`） |
+| 直播间各面板 | `web/js/room/`：`frame` / `playback/` / `chat/` / `chat-tabs` / `chat-window` / `sc` / `menus` / `stats-panel` / `dual/` / `delay` / `danmaku` / `danmaku-source` 等 |
 | 皮肤变量 | `web/skins/<id>/skin.css`、`web/skins/base.css` |
 | 组件吃哪些变量 | [skin-components.md](skin-components.md) |

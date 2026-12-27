@@ -14,7 +14,7 @@ use crate::model::{
 use crate::url_parser;
 
 /// 一个平台的完整能力。所有方法都是同步阻塞的：
-/// 调用方负责把它扔到后台线程（GPUI 用 `background_executor`）。
+/// 调用方负责把它放到后台线程执行。
 pub trait LiveSite: Send + Sync {
     fn platform(&self) -> Platform;
 
@@ -84,7 +84,7 @@ pub trait LiveSite: Send + Sync {
     }
 }
 
-/// 门面：持有会话与三个站点实现。
+/// 门面：持有会话与五个站点实现。
 pub struct LiveCore {
     http: HttpSession,
     sites: Vec<Box<dyn LiveSite>>,

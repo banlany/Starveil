@@ -1,5 +1,5 @@
 // 搜索页：搜索框、平台选项卡与结果容器；分组渲染交给 rooms / anchors，历史交给 recent。
-import { api, ALL_PLATFORMS, ENABLED_PLATFORMS } from '../../data/api/index.js';
+import { api, ALL_PLATFORMS } from '../../data/api/index.js';
 import { addSearchHistory, state } from '../../data/store/index.js';
 import { icon, PLATFORM_META } from '../../ui/icons.js';
 import { createEmptyState, createRoomGrid, escapeHtml, openMenu, showToast } from '../../ui/components/index.js';
@@ -140,7 +140,7 @@ export function renderSearch(ctx, params = {}) {
       ? `${icon('info', 16)}<div>未选平台时同时搜索所有平台的 <b>直播间</b> 与 <b>主播</b>；也可以粘贴直播链接直达。</div>`
       : searchType === 'anchor'
         ? `${icon('info', 16)}<div>按 <b>主播昵称</b> 或 <b>主播 ID / UID</b> 搜索；结果会显示主播头像、直播间号和开播状态，点击即可进入直播间。</div>`
-        : `${icon('info', 16)}<div>支持粘贴 <b>live.bilibili.com/房间号</b>、<b>douyu.com/房间号</b>、<b>huya.com/房间号</b> 直达直播间；也可以直接输入房间标题搜索。</div>`;
+        : `${icon('info', 16)}<div>支持粘贴 <b>live.bilibili.com/房间号</b>、<b>douyu.com/房间号</b>、<b>huya.com/房间号</b>、<b>live.douyin.com/房间号</b>、<b>live.kuaishou.com/u/主播ID</b> 直达直播间；也可以直接输入房间标题搜索。</div>`;
     body.appendChild(tips);
     const empty = document.createElement('div');
     empty.className = 'search-empty';
@@ -225,7 +225,7 @@ export function renderSearch(ctx, params = {}) {
     fitSkeletons(skeleton);
     try {
       const parts = await Promise.all(
-        ENABLED_PLATFORMS.map(async (platform) => {
+        ALL_PLATFORMS.map(async (platform) => {
           const [rooms, anchors] = await Promise.all([
             api.search(platform, keyword).catch(() => []),
             api.searchAnchors(platform, keyword).catch(() => []),

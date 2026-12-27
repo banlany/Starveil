@@ -5,8 +5,6 @@ import { systemApi } from './system.js';
 
 export {
   ALL_PLATFORMS,
-  ENABLED_PLATFORMS,
-  isPlatformEnabled,
   normalizePlatform,
   roomUrl,
 } from './platforms.js';

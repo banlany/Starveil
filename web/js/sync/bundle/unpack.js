@@ -1,5 +1,5 @@
 // 外部数据导入：starveil 备份与中立同步包，按格式归一后合并进本机。
-import { api, canonicalImage, ENABLED_PLATFORMS, normalizePlatform, roomUrl } from '../../data/api/index.js';
+import { ALL_PLATFORMS, api, canonicalImage, normalizePlatform, roomUrl } from '../../data/api/index.js';
 import { mergeCategoryFavorites } from '../../cards/favorites.js';
 import { mergeBlocked } from '../../cards/blocked.js';
 import { mergeDeviceNames } from '../../data/device.js';
@@ -121,7 +121,7 @@ async function importBundle(data, options = {}) {
       // 中立包用驼峰，starveil 自己的结构是蛇形，两种都认。
       const roomId = String(item?.roomId ?? item?.room_id ?? '');
       if (!platform || !roomId) continue;
-      if (!ENABLED_PLATFORMS.includes(platform)) {
+      if (!ALL_PLATFORMS.includes(platform)) {
         skipped[platform] = (skipped[platform] || 0) + 1;
         continue;
       }
@@ -161,7 +161,7 @@ async function importBundle(data, options = {}) {
       const platform = normalizePlatform(item?.platform);
       const roomId = String(item?.roomId ?? item?.room_id ?? '');
       if (!platform || !roomId) continue;
-      if (!ENABLED_PLATFORMS.includes(platform)) {
+      if (!ALL_PLATFORMS.includes(platform)) {
         skipped[platform] = (skipped[platform] || 0) + 1;
         continue;
       }

@@ -1,7 +1,7 @@
 //! 斗鱼取流签名。
 //!
 //! 斗鱼把签名函数按房间号下发（`homeH5Enc`），函数体高度混淆且每次不同，只能执行不能移植。
-//! 桌面端由 WebView 执行平台脚本完成签名（`web/js/pages/room.js` + CryptoJS，
+//! 桌面端由 WebView 执行平台脚本完成签名（`web/js/data/api/bridge.js` + CryptoJS，
 //! 结果通过 `douyu_qualities` / `douyu_play` 的 `signedArgs` 传回来），
 //! 所以这里只保留一个明确的“不支持”出口：调用方拿到的是原因，而不是一句含糊的失败。
 

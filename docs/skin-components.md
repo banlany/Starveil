@@ -21,7 +21,7 @@
 | 侧栏 | `.rail` `.rail-btn` | `--bg-elev` `--wash-1` `--wash-2` `--fg-muted` `--accent`（选中态）；宽度 `--rail-width`（布局） |
 | 顶栏 | `.topbar` | `--bg` `--line`；高度 `--topbar-height`（布局） |
 | 导航标签 | `.nav-tab` | `--nav-pad-x` `--nav-font` `--nav-gap` `--muted`（未选中）`--fg`（选中）；直播间聊天栏用 `.chat-tabs .nav-tab` 覆盖为等分紧凑档 |
-| 标签下的色条 | `.tab-underline` | `--nav-underline-h` `--nav-underline-bg` `--nav-underline-radius` `--nav-slide-dur`；由 `controls.js` 的 `createNavUnderline()` 定位 |
+| 标签下的色条 | `.tab-underline` | `--nav-underline-h` `--nav-underline-bg` `--nav-underline-radius` `--nav-slide-dur`；由 `ui/controls/` 的 `createNavUnderline()` 定位 |
 | 平台图标 | `.platform-img` | `--platform-logo-radius` `--img-placeholder` |
 | 滚动条 | `scrollbar-color`（`::-webkit-scrollbar` 不写，否则退回占位滚动条） | `--scrollbar-thumb` |
 
@@ -62,7 +62,7 @@
 | 分组里的行 | `.setting-row` | `--row-divider` `--row-pad-x` `--row-pad-y` `--row-min-h` `--row-hover` |
 | 工具卡 / 统计卡 | `.tool-card` `.stats-card` | `--card-*` `--card-gap` |
 | 信息表 | `.info-table` `.info-table > div` | `--card-*` `--row-divider` |
-| 列表行 | `.stats-row` `.anchor-card` `.follow-card` `.chat-follow-card` `.lan-peer` `.sc-history-item` | `--card-*` `--row-hover` |
+| 列表行 | `.stats-row` `.anchor-card` `.follow-card` `.chat-follow-card` `.lan-peer` `.superchat-history-item` | `--card-*` `--row-hover` |
 | **图卡**（首页/分类/搜索） | `.room-card` | `--card-*`（与列表卡同一形态） |
 | 分类图标 | `.category-item` `.category-icon` | `--tile-radius` |
 | 皮肤色点 | `.skin-dot` | `--skin-dot-size` `--skin-dot-radius` `--skin-dot-ring`；颜色是运行时写入的主题色 |
@@ -89,6 +89,7 @@
 | 播放控制条 | `.player-controls` | `--media-fade-bottom` `--media-surface` `--media-line` `--media-track` `--media-fg` `--media-fg-muted` |
 | 聊天栏 | `.room-chat` `.chat-tabs` | `--room-panel` `--room-line` `--fg` `--fg-muted`；宽度 `--chat-width`（运行时） |
 | 聊天标签 | `.chat-tabs .nav-tab` | `--fg-muted` `--fg` `--accent` `--nav-underline-*` |
+| 连接状态条 | `.chat-status` | `--room-float-bg` `--room-float-fg` `--room-float-line` `--room-float-shadow` `--media-blur` `--radius-md`；状态色 `--dim` `--warning` `--success` `--danger` `--danger-soft` `--info` `--fg-subtle` `--wash-1` `--wash-3` `--wash-4` `--tag-radius` |
 | 聊天输入 | `.chat-input` | `--wash-2` `--wash-3` `--line-strong` `--fg` `--accent` |
 | 设置面板 | `.chat-settings` 内复用 `.settings-group-label` `.settings-group` `.setting-row` | `--card-*` `--room-line` `--radius-xs` `--accent` |
 | 自绘下拉 | `.select-btn.small.chat-setting-select` | 复用 `.select-btn.small`，只覆盖宽度；`--muted` `--dim` `--fg` `--row-hover` |
@@ -102,9 +103,11 @@
 | 组件 | 选择器 | 变量 |
 | --- | --- | --- |
 | 聊天里的 SC 条 | `.chat-line.sc` | `--sc-msg-radius` `--sc-msg-pad-y` `--sc-msg-pad-x` `--sc-border-w` `--sc-line` `--on-sc-strong` `--on-sc-shadow`；底色 `--sc-bg-strong`（运行时，平台档位色下方色） |
-| SC 大卡 | `.sc-card` | `--sc-radius` `--shadow-1` `--on-sc` `--on-sc-strong` `--on-sc-weak` `--on-sc-ring` `--on-sc-hover` `--on-sc-shadow` |
-| 正在显示 / 历史 | `.sc-view-nav .seg`（`.seg.small`） | `--seg-*`（紧凑档） |
-| 历史条目 | `.sc-history-item` | `--card-*` `--fg-subtle` |
+| SC 大卡（SC 页签） | `.superchat-card` | `--sc-radius` `--shadow-1` `--on-sc` `--on-sc-strong` `--on-sc-weak` `--on-sc-ring` `--on-sc-hover` `--on-sc-shadow` |
+| SC 浮卡（画面上） | `.superchat-float-card` | `--on-sc` `--on-sc-strong` `--on-sc-weak` `--on-sc-ring` `--on-sc-hover` `--on-sc-shadow` `--shadow-2` `--radius-md` |
+| 竖屏 SC 独立行与详情面板 | `.superchat-row` `.sc-strip` `.sc-chip` `.sc-chips` `.sc-sheet` | `--room-panel` `--room-line` `--sc-line` `--sc-bg` `--sc-bg-strong` `--on-sc` `--on-sc-strong` `--on-sc-ring` `--on-sc-hover` `--on-sc-shadow` `--shadow-1` `--shadow-2` `--radius-md` `--radius-lg` `--scrim` |
+| 正在显示 / 历史 | `.superchat-view-nav .seg`（`.seg.small`） | `--seg-*`（紧凑档） |
+| 历史条目 | `.superchat-history-item` | `--card-*` `--fg-subtle` `--fg-muted` `--accent` |
 
 `--sc-shade` 是压在平台档位色上的遮罩：深色主题给一层黑（不然浅金浅粉在暗聊天区里像戳了个白洞），
 浅色主题给 `transparent`。切换明暗时它由 CSS 直接重算，**不用重绘聊天栏**——

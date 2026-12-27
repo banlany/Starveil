@@ -32,7 +32,7 @@ export function paintBackup(content) {
   backupNote.className = 'pill-note';
   backupNote.style.marginTop = '14px';
   backupNote.innerHTML = `${icon('info', 16)}<div>备份文件存在你自己的磁盘上，所以<b>含登录 Cookie 与 WebDAV 口令</b>（同步包不含这两项）。
-      数据平时只在本机 localStorage 里，不上传服务器；导入会覆盖同名类别的数据。</div>`;
+      数据平时只存在本机，不上传服务器；导入会覆盖同名类别的数据。</div>`;
   backup.appendChild(backupNote);
   appendSection(content, '本机数据备份', backup);
 

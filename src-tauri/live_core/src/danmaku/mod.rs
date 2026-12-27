@@ -1,12 +1,13 @@
 //! 弹幕接收。
 //!
-//! 四站四套协议，这里把它们收敛成一个 `Receiver<DanmakuMessage>`：
+//! 五站五套协议，这里把它们收敛成一个 `Receiver<DanmakuMessage>`：
 //! - 哔哩哔哩：WebSocket + 16 字节头，正文 JSON，ver=2 走 zlib、ver=3 走 brotli
 //! - 斗鱼：8601 明文 TCP（裸 STT，12 字节头）；桌面另有 wss 兜底
 //! - 虎牙：WebSocket + Tars 编码
 //! - 快手：移动端网页评论 feed 的 HTTP 轮询（桌面 WebSocket 要签名与登录态）
+//! - 抖音：WebSocket + protobuf，握手签名由 WebView 侧计算（见 `douyin_im`）
 //!
-//! 只读不写：本项目不实现发送弹幕。
+//! 弹幕发送只实现了哔哩哔哩。
 
 use crate::error::LiveError;
 use crate::http::HttpSession;
@@ -300,7 +301,7 @@ pub(crate) fn should_report(failures: u32) -> bool {
 /// 给 WebSocket 底层 TCP 设读超时：房间安静时 `read()` 会永久阻塞，
 /// 切房后线程退不出去，socket 与缓冲区一起泄漏。
 ///
-/// 三站都走 rustls（斗鱼另包 native-tls），正常路径命中 `Rustls`，其余分支只打日志。
+/// 各站都走 rustls（斗鱼另包 native-tls），正常路径命中 `Rustls`，其余分支只打日志。
 pub(crate) fn set_read_timeout(
     socket: &mut tungstenite::WebSocket<tungstenite::stream::MaybeTlsStream<std::net::TcpStream>>,
 ) {

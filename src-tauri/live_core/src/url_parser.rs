@@ -120,7 +120,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn 解析三站房间链接() {
+    fn 解析五站房间链接() {
         let bili = parse("https://live.bilibili.com/21452505").unwrap();
         assert_eq!(bili.platform, Platform::Bilibili);
         assert_eq!(bili.room_id, "21452505");
@@ -132,6 +132,14 @@ mod tests {
         let huya = parse("https://www.huya.com/998?foo=1").unwrap();
         assert_eq!(huya.platform, Platform::Huya);
         assert_eq!(huya.room_id, "998");
+
+        let douyin = parse("https://live.douyin.com/524557724459").unwrap();
+        assert_eq!(douyin.platform, Platform::Douyin);
+        assert_eq!(douyin.room_id, "524557724459");
+
+        let kuaishou = parse("https://live.kuaishou.com/u/3xrtyiaanrmtd5c").unwrap();
+        assert_eq!(kuaishou.platform, Platform::Kuaishou);
+        assert_eq!(kuaishou.room_id, "3xrtyiaanrmtd5c");
     }
 
     #[test]
@@ -161,15 +169,7 @@ mod tests {
     }
 
     #[test]
-    fn 解析抖音与快手房间链接() {
-        let douyin = parse("https://live.douyin.com/524557724459").unwrap();
-        assert_eq!(douyin.platform, Platform::Douyin);
-        assert_eq!(douyin.room_id, "524557724459");
-
-        let kuaishou = parse("https://live.kuaishou.com/u/3xrtyiaanrmtd5c").unwrap();
-        assert_eq!(kuaishou.platform, Platform::Kuaishou);
-        assert_eq!(kuaishou.room_id, "3xrtyiaanrmtd5c");
-
+    fn 解析短链房间链接() {
         // 分享短链要先跟随跳转，这里只标记出来。
         assert!(parse("https://v.douyin.com/iRxk8Qm/").unwrap().is_short_link);
         assert!(parse("https://v.kuaishou.com/abcd").unwrap().is_short_link);

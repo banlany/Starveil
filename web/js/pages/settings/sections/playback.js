@@ -68,7 +68,7 @@ export function playbackSection(ctx, repaint) {
             smooth: '流畅优先',
           },
           onChange: () => {
-            // 改默认清晰度时清掉各平台记住的档位；键面前缀与 room.js 一致。
+            // 改默认清晰度时清掉各平台记住的档位；键面前缀与 room/config.js 的 QUALITY_KEY 一致。
             for (const key of Object.keys(localStorage)) {
               if (key.startsWith('simple-live.quality.')) localStorage.removeItem(key);
             }
@@ -117,7 +117,7 @@ export function playbackSection(ctx, repaint) {
     },
     {
       label: '提示',
-      rows: [{ type: 'info', title: '平台差异', desc: '虎牙不提供贡献榜；抖音、快手已支持观看与账号登录，快手弹幕只取评论，快手搜索暂不可用', value: '五站可选' }],
+      rows: [{ type: 'info', title: '平台差异', desc: '虎牙不提供贡献榜；抖音搜索需要登录；快手弹幕只有评论，快手搜索可能暂时不可用，且不支持按昵称搜索主播', value: '五站可选' }],
     },
   ];
 }

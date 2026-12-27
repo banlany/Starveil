@@ -1,10 +1,10 @@
-// 外壳：导航栏图标、主题按钮、顶栏刷新与搜索、平台锁定提示。
+// 外壳：导航栏图标、主题按钮、顶栏刷新与搜索。
 
 import { setRoomSystemBar, state, skinLockedMode, toggleTheme } from '../../data/store/index.js';
 import { IS_MOBILE } from '../../core/platform.js';
 import { scrollBehavior } from '../../core/motion.js';
-import { PLATFORM_META, icon } from '../../ui/icons.js';
-import { openModal, showToast } from '../../ui/components/index.js';
+import { icon } from '../../ui/icons.js';
+import { showToast } from '../../ui/components/index.js';
 import { PAGES } from '../entries.js';
 import { currentHomeRefresh } from '../handlers.js';
 import { syncPlatformTabs } from './tabs.js';
@@ -132,14 +132,4 @@ export function refreshThemeButton() {
     return;
   }
   button.title = mode === 'light' ? '当前浅色，点击跟随系统' : mode === 'system' ? '当前跟随系统，点击深色' : '当前深色，点击浅色';
-}
-
-/// 切平台/进未接入平台时的提示框。
-export function showPlatformLocked(platform) {
-  openModal({
-    title: `${PLATFORM_META[platform]?.name || platform} 接口接入中`,
-    subtitle: '当前版本先完成三站核心体验',
-    body: `<p class="modal-text">这一版先接入哔哩哔哩、斗鱼、虎牙的推荐、分类、搜索、取流与弹幕；抖音和快手的接口（签名、protobuf 弹幕、播放地址）还在移植中。</p><p class="modal-text" style="margin-top:10px">界面已经预留平台入口，接入后不需要再改导航结构。</p>`,
-    actions: [{ label: '知道了', kind: 'primary' }],
-  });
 }

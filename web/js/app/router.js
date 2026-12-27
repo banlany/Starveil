@@ -1,5 +1,5 @@
 // 路由核心：页面栈与层级地址、页面挂载与缓存、唯一的返回出口。
-import { isPlatformEnabled } from '../data/api/index.js';
+import { ALL_PLATFORMS } from '../data/api/index.js';
 import { categorySlot, homeSlot, resetSearchState, state } from '../data/store/index.js';
 import { buttonHtml, dismissOverlays, escapeHtml } from '../ui/components/index.js';
 import { icon } from '../ui/icons.js';
@@ -34,7 +34,6 @@ import {
   selectCategoryPlatform,
   selectPlatform,
   setHomeRefreshing,
-  showPlatformLocked,
   syncPlatformTabs,
 } from './chrome/index.js';
 
@@ -185,10 +184,7 @@ function exitRoom() {
 }
 
 function openRoom(platform, roomId) {
-  if (!isPlatformEnabled(platform)) {
-    showPlatformLocked(platform);
-    return;
-  }
+  if (!ALL_PLATFORMS.includes(platform)) return;
   // 只有从非直播间页面进来时才更新根页面；直播间之间跳转保持原来的根。
   if (state.page && state.page !== 'room') {
     roomRoot = state.page;

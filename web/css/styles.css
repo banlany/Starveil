@@ -319,21 +319,6 @@ img {
   z-index: var(--z-raised);
 }
 
-.nav-tab.is-disabled {
-  opacity: 0.55;
-}
-
-.nav-tab.is-disabled::before {
-  content: "即将支持";
-  position: absolute;
-  top: 7px;
-  right: 4px;
-  font-size: calc(9px * var(--font-scale, 1));
-  line-height: 1;
-  color: var(--dim);
-  transform: scale(0.9);
-}
-
 .platform-img {
   border-radius: var(--platform-logo-radius);
   object-fit: cover;
@@ -949,7 +934,7 @@ textarea.input {
 }
 
 .avatar-text {
-  /* 色相是按用户名算出来的数据（room.js / ui.js 写 --avatar-hue），不是调色板 */
+  /* 色相是按用户名算出来的数据（ui/components/media.js 写 --avatar-hue），不是调色板 */
   background: hsl(var(--avatar-hue, 320) var(--avatar-sat) var(--avatar-light)); /* skin:allow 头像色相是数据 */
   color: var(--avatar-fg);
 }

@@ -1,6 +1,6 @@
 //! 聚合直播协议层。
 //!
-//! 本 crate 不依赖任何 UI 框架：它只把三个直播平台各自的私有接口收敛成
+//! 本 crate 不依赖任何 UI 框架：它只把五个直播平台各自的私有接口收敛成
 //! [`LiveSite`](site::LiveSite) 一个抽象，供 GUI / CLI / TUI 复用。
 
 pub mod bilibili;

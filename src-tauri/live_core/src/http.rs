@@ -6,7 +6,7 @@ use reqwest::header::{HeaderMap, HeaderName, HeaderValue};
 use serde_json::Value;
 use std::time::Duration;
 
-/// 桌面 Chrome UA。三个平台对移动/桌面 UA 的返回差异很大，
+/// 桌面 Chrome UA。各平台对移动 / 桌面 UA 的返回差异很大，
 /// 默认值只在站点没有显式指定时使用。
 pub const DEFAULT_UA: &str =
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36";

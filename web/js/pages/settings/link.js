@@ -4,7 +4,7 @@ export function paintLink(content, ctx) {
   const card = document.createElement('div');
   card.className = 'tool-card';
   card.innerHTML = `
-    <p>粘贴哔哩哔哩、斗鱼、虎牙的直播间链接，或直接输入房间号，解析后进入直播间。</p>
+    <p>粘贴哔哩哔哩、斗鱼、虎牙、抖音、快手的直播间链接，或直接输入房间号，解析后进入直播间。</p>
     <input class="input" id="link-input" placeholder="粘贴直播间链接或输入房间号" />
     <div class="tool-actions">
       ${buttonHtml({ label: '解析并进入', variant: 'primary', icon: 'link', iconSize: 16, id: 'link-go' })}

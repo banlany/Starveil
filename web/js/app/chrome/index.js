@@ -1,14 +1,14 @@
 // 外壳装配入口：注入导航、编排切平台与槽位、把兄弟模块接到一起。
 
-import { isPlatformEnabled } from '../../data/api/index.js';
+import { ALL_PLATFORMS } from '../../data/api/index.js';
 import { resetSearchState, state } from '../../data/store/index.js';
 import { FAVORITES_SLOT } from '../../ui/page-slide.js';
-import { initShell, refreshThemeButton, renderChrome, setHomeRefreshing, showPlatformLocked } from './shell.js';
+import { initShell, refreshThemeButton, renderChrome, setHomeRefreshing } from './shell.js';
 import { endTabSlide, initTabs, syncPlatformTabs, syncTabProgress } from './tabs.js';
 import { cachedPageOf, canSlidePlatform, glideToSlot, initPageSlider, resetSlide, slotDirection } from './slide.js';
 
 // 对外仍是同一个外壳模块：公开动作在这里汇总，调用方不用关心拆分。
-export { refreshThemeButton, renderChrome, resetSlide, setHomeRefreshing, showPlatformLocked, syncPlatformTabs };
+export { refreshThemeButton, renderChrome, resetSlide, setHomeRefreshing, syncPlatformTabs };
 
 // 导航动作由 router 注入。
 let renderPage = () => {};
@@ -22,10 +22,7 @@ export function bindNavigation({ render, go }) {
 // ------------------------------------------------------------ 切平台
 
 export function selectPlatform(platform, options = {}) {
-  if (!isPlatformEnabled(platform)) {
-    if (!options.silent) showPlatformLocked(platform);
-    return false;
-  }
+  if (!ALL_PLATFORMS.includes(platform)) return false;
   if (state.platform === platform) return true;
   if (options.slide && canSlidePlatform()) {
     const direction = slotDirection(platform);
@@ -76,10 +73,7 @@ export function selectCategoryFavorites() {
 /// 从书签切回某个平台的分区树。分类页里点当前平台的标签时，
 /// selectPlatform 会因为平台没变而直接返回，所以这里单独处理。
 export function selectCategoryPlatform(platform) {
-  if (!isPlatformEnabled(platform)) {
-    showPlatformLocked(platform);
-    return;
-  }
+  if (!ALL_PLATFORMS.includes(platform)) return;
   if (state.page === 'category' && state.categoryView === 'favorites') {
     // 书签不属于任何平台，点标签直接落到该平台的分区树，不走横滑。
     state.categoryView = 'platform';

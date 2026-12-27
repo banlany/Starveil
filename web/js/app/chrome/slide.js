@@ -1,6 +1,6 @@
 // 整页横滑层与槽位：相邻页计算、能否切页、移动端手势与落位。
 
-import { ALL_PLATFORMS, isPlatformEnabled } from '../../data/api/index.js';
+import { ALL_PLATFORMS } from '../../data/api/index.js';
 import { state } from '../../data/store/index.js';
 import { currentMotion } from '../../core/motion.js';
 import { IS_MOBILE } from '../../core/platform.js';
@@ -33,8 +33,7 @@ export function activeSlot() {
 
 /// 标签条上的槽位顺序：分类页的书签固定在最左边。
 function slotOrder() {
-  const platforms = ALL_PLATFORMS.filter((item) => isPlatformEnabled(item));
-  return state.page === 'category' ? [FAVORITES_SLOT, ...platforms] : platforms;
+  return state.page === 'category' ? [FAVORITES_SLOT, ...ALL_PLATFORMS] : [...ALL_PLATFORMS];
 }
 
 /// 相邻槽位：按槽位顺序取前一个/后一个，到两端返回空串。

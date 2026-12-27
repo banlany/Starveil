@@ -61,7 +61,7 @@ cargo tauri build --no-bundle      # 产物：target/release/starveil.exe
 ## 功能
 
 - **平台**：五站推荐 / 分类 / 搜索 / 直播间 / 播放。五站都有弹幕，
-  快手走移动端评论 feed 轮询（只有评论）；抖音的搜索与快手的搜索需要额外签名或注册流程，界面会给出提示。
+  快手走移动端评论 feed 轮询（只有评论）；抖音搜索需要先登录，快手不支持按昵称搜索主播。
 - **播放**：FLV 走 mpegts.js、HLS 走 hls.js，线路菜单标出协议；清晰度与线路切换、
   断流自动换线重连；另有**只播放音频**、**延迟播放**（0 ~ 20 秒抗抖动缓冲）、
   **同屏播放**（B 铺满画面、当前房间缩为小窗，可互换主次）。
@@ -215,7 +215,7 @@ Starveil/
 │  │  │                     2D / DOM 后端、webgpu/（入口 / 管线 / 图集）、Worker
 │  │  ├─ theme/             皮肤注册、皮肤包、覆盖项、皮肤图标
 │  │  └─ sync/              同步包（bundle/：打包、清单与导入）与「数据同步」页（五节各一份）
-│  └─ vendor/               mpegts.js、hls.js、cryptojs、qrcode
+│  └─ vendor/               mpegts.js、hls.js、cryptojs、qrcode、douyin-sign / douyin-abogus
 ├─ tools/                   check-skin / serve / cdp / shot / make_icon
 ├─ docs/                    前端要素命名、代码取名、皮肤协议与组件变量、弹幕引擎设计、平台协议
 ├─ dist/                    本机发布产物（可执行文件不入库）
@@ -231,19 +231,20 @@ Starveil/
 | --- | --- |
 | `recommend` / `search` / `search_anchors` | 推荐、搜索直播间、搜索主播 |
 | `categories` / `category_rooms` | 分类树、分类下直播间 |
-| `open_room` / `play` | 房间详情与清晰度、按清晰度取直链与请求头 |
+| `open_room` / `play` / `probe_rooms` / `leave_room` | 房间详情与清晰度、按清晰度取直链与请求头、批量刷新房间状态、离开房间释放会话 |
 | `douyu_qualities` / `douyu_play` | 斗鱼：提交 WebView 算好的签名换取清晰度列表与直链 |
 | `douyin_query` | 抖音列表接口的签名串拼装（签名在 WebView 里算） |
 | `start_danmaku` / `stop_danmaku` / `send_danmaku` | 弹幕订阅、停止与发送；消息走 `danmaku-batch`，状态走 `danmaku-status` |
 | `resolve_input` | 链接 / 房间号解析 |
 | `set_cookie` / `clear_cookie` / `login_status` | 登录态注入、清除与校验 |
-| `open_login_window` / `capture_login` / `bili_qr_*` | 独立登录窗口、读取 Cookie、B 站扫码 |
+| `open_login_window` / `capture_login` / `login_qr_generate` / `login_qr_poll` | 独立登录窗口、读取 Cookie、应用内扫码（B 站 / 斗鱼） |
 | `webdav_test` / `webdav_upload` / `webdav_download` | WebDAV 探活与整包收发 |
 | `lan_sync_*` | 局域网同步服务的启停、设备发现、收件箱、对端推送与观看统计互同步 |
 | `set_gpu_mode` / `gpu_mode` | 显卡加速模式（切换后需重启） |
-| `set_screen_orientation` / `set_system_bar` / `set_immersive` / `enter_picture_in_picture` | 安卓方向、系统栏、沉浸模式、小窗 |
-| `log_level` / `set_log_level` / `read_log` / `clear_log` / `share_log_text` / `open_log_dir` / `log_enabled` / `set_log_enabled` | 运行日志的读取、清空、分享、级别与记录开关 |
-| `app_platform` / `list_fonts` / `copy_text` / `open_url` | 平台判断、字体列表、剪贴板与外部链接 |
+| `set_screen_orientation` / `set_system_bar` / `set_immersive` / `enter_picture_in_picture` / `in_picture_in_picture` | 安卓方向、系统栏、沉浸模式与小窗 |
+| `log_level` / `set_log_level` / `log_path` / `read_log` / `clear_log` / `share_log_text` / `open_log_dir` / `log_enabled` / `set_log_enabled` / `frontend_log` | 运行日志的读取、清空、分享、路径、级别、记录开关与前端写入 |
+| `app_platform` / `list_fonts` / `copy_text` / `open_url` / `save_export_file` | 平台判断、字体列表、剪贴板、外部链接与导出文件保存 |
+| `quit_app` / `exit_app` | 退出应用（`exit_app` 在安卓上走系统结束流程） |
 
 ## 文档
 
@@ -260,7 +261,9 @@ Starveil/
 - **HLS 线路**：m3u8 与分片直接交给 hls.js，不带 Referer / UA。B 站与抖音实测不校验，
   照常播放；校验 Referer 的平台只提供 FLV，所以影响面有限。
 - **快手弹幕**走移动端评论 feed 轮询：有评论与在线人数，没有礼物、醒目留言与进房公告；
-  匿名即可，不需要登录态。快手搜索需要 did 注册，暂不可用。
+  匿名即可，不需要登录态。
+- **搜索**：抖音房间搜索需要先登录抖音账号；快手搜索调 `search/liveStream`，接口异常时提示
+  「快手搜索暂时不可用」，且不支持按昵称搜索主播，可直接粘贴直播间链接。
 - **本地弹幕**只在本机显示：不进平台弹幕系统，也不会出现在别人的屏幕或平台侧。
 - **抖音**：列表接口的在线人数是「1.2 万」这类展示串，解析不出数字时卡片人气留空；
   某个档位缺直链时回退到同一清晰度的其它档，档位名与实际码流可能不一致。
@@ -296,8 +299,9 @@ Starveil/
 ## 许可与致谢
 
 本项目是独立仓库，不是原项目的官方分支。界面结构、交互与平台图标参考
-[`dart_simple_live`](https://github.com/xiaoyaocz/dart_simple_live)（GPL-3.0）；
-各平台的房间信息、清晰度、取流签名与弹幕编解码移植自其 `simple_live_core`，
+[`dart_simple_live`](https://github.com/xiaoyaocz/dart_simple_live)（GPL-3.0），
+五站取流相关实现另参考 [June6699 的 fork](https://github.com/June6699/dart_simple_live)；
+各平台的房间信息、清晰度、取流签名与弹幕编解码移植自 `simple_live_core`，
 因此本项目属于衍生作品，沿用 **GPL-3.0**，完整源码见 [LICENSE](LICENSE)。
 协议层各文件的来源、素材与商标说明见 [THANKS.md](THANKS.md)。
 

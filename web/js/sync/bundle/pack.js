@@ -135,9 +135,6 @@ export async function buildBundle() {
   // 关闭时摘掉外观段：导入侧没有这一段就不动本机皮肤与高级外观。
   if (!includeAppearance) {
     delete settings.appearance;
-    // 顶层 theme / accent 只是外观的镜像，一并摘掉。
-    delete settings.theme;
-    delete settings.accent;
   }
   // 弹幕显示设置与屏蔽词各自成段：关掉哪段就摘掉哪段的字段，
   // 导入侧没收到这些字段就保留本机值。

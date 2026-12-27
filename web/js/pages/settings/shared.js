@@ -327,10 +327,10 @@ export function describeImport(summary) {
   if (summary.stats) parts.push(`观看统计 ${summary.stats} 个主播`);
   if (summary.settings) parts.push(`设置 ${summary.settings} 项`);
   if (summary.accounts?.length) parts.push(`登录 ${summary.accounts.length} 个平台`);
-  // `skin` 这个键不是平台，单独说一句，别混进「尚未支持该平台」里。
+  // `skin` 这个键不是平台，单独说一句，别混进「未知平台」里。
   const skipped = Object.entries(summary.skipped || {}).filter(([key]) => key !== 'skin');
   if (skipped.length) {
-    parts.push(`跳过 ${skipped.map(([platform, count]) => `${PLATFORM_META[platform]?.name || platform} ${count} 条`).join('、')}（尚未支持该平台）`);
+    parts.push(`跳过 ${skipped.map(([platform, count]) => `${PLATFORM_META[platform]?.name || platform} ${count} 条`).join('、')}（未知平台）`);
   }
   if (summary.skipped?.skin) parts.push('本机没装包里的皮肤，已保留原皮肤');
   if (summary.truncated) parts.push(`超出上限丢弃 ${summary.truncated} 条`);
@@ -364,18 +364,20 @@ export function webdavUrl(config) {
 
 export const LICENSE_UPSTREAM = [
   ['dart_simple_live', 'xiaoyaocz · GPL-3.0', '界面与交互的参照物'],
-  ['simple_live_core', 'xiaoyaocz · GPL-3.0', '三站取流与弹幕协议的主要来源'],
+  ['dart_simple_live（June6699 fork）', 'June6699 · GPL-3.0', '五站取流相关实现来源'],
+  ['simple_live_core', 'xiaoyaocz · GPL-3.0', '五站取流与弹幕协议的主要来源'],
   ['AllLive', 'AllLive', '多平台聚合的早期思路'],
-  ['simple-live-kuaishou', 'xuanxuan123xuan', '快手取流与弹幕的来源'],
+  ['simple-live-kuaishou', 'xuanxuan123xuan', '快手取流与弹幕的补充来源'],
 ];
 
 export const LICENSE_LIBS = [
   ['Tauri 2', 'MIT / Apache-2.0', '桌面外壳与 IPC'],
   ['mpegts.js 4.2.8', 'Apache-2.0', 'FLV 解封装 + MSE 播放'],
   ['hls.js 1.x', 'Apache-2.0', 'HLS（m3u8）播放'],
-  ['CryptoJS', 'MIT', '斗鱼 / 抖音签名计算'],
+  ['CryptoJS', 'MIT', '斗鱼签名脚本与抖音签名计算'],
   ['douyin-sign.js', '字节跳动 webmssdk（仅本地随包，非商用）', '抖音弹幕握手签名'],
-  ['qrcode', 'MIT', '扫码登录二维码'],
+  ['douyin-abogus.js', '仅本地随包（非商用）', '抖音列表接口的 a_bogus 签名'],
+  ['qrcode', 'MIT', '哔哩哔哩 / 斗鱼扫码登录二维码'],
   ['reqwest / tungstenite / rustls', 'MIT / Apache-2.0', 'HTTP 与弹幕 WebSocket'],
   ['serde / brotli / flate2 / md5', 'MIT / Apache-2.0', '序列化与签名工具'],
 ];

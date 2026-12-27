@@ -78,8 +78,8 @@ export function paintAbout(content, ctx) {
   const stack = document.createElement('div');
   stack.className = 'settings-group';
   for (const [title, desc] of [
-    ['协议层', '哔哩哔哩 / 斗鱼 / 虎牙（Rust live_core）'],
-    ['播放', 'mpegts.js · FLV over MSE'],
+    ['协议层', '哔哩哔哩 / 斗鱼 / 虎牙 / 抖音 / 快手（Rust live_core）'],
+    ['播放', 'mpegts.js · FLV over MSE / hls.js · HLS'],
     ['界面', 'HTML / CSS / ES Modules，无前端框架'],
     ['致敬', '界面与交互参考 dart_simple_live（xiaoyaocz）'],
   ]) {
@@ -94,7 +94,7 @@ export function paintAbout(content, ctx) {
   links.className = 'settings-group';
   for (const config of [
     { icon: 'github', title: '项目主页', desc: '本项目的源码、更新日志与问题反馈', kind: 'external', onClick: () => api.openUrl(PROJECT_REPO) },
-    { icon: 'github', title: '参考项目', desc: 'dart_simple_live —— 界面与协议层的来源', kind: 'external', onClick: () => api.openUrl(REFERENCE_REPO) },
+    { icon: 'github', title: '参考项目', desc: 'dart_simple_live（June6699 fork）—— 界面与五站取流实现来源', kind: 'external', onClick: () => api.openUrl(REFERENCE_REPO) },
     { icon: 'shield', title: '许可与致谢', desc: '协议层来源、第三方开源库与素材署名', onClick: (ctx) => openSection('licenses', ctx) },
     { icon: 'shield', title: '免责声明', desc: '数据来源、使用范围与责任边界', onClick: (ctx) => openSection('disclaimer', ctx) },
   ]) {

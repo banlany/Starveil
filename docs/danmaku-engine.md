@@ -9,7 +9,10 @@
 | 文件 | 职责 |
 | --- | --- |
 | `danmaku/index.js` | 主线程：画布、尺寸、指针、表情加载、帧驱动、Worker 生命周期 |
-| `danmaku/worker.js` | 渲染线程：串行消息分发、后端选择 |
+| `danmaku/runtime.js` | 渲染路径选择：DOM 合成 / 离屏画布 Worker / 主线程画布，含启动、回退与配置下发 |
+| `danmaku/worker.js` | 渲染线程：串行消息分发、后端选择、主线程停顿时自行补帧 |
+| `danmaku/clock.js` | 帧时钟：墙钟换算连续帧时钟、单帧推进钳制 |
+| `danmaku/images.js` | 表情图缓存：主线程加载位图并转交渲染线程 |
 | `danmaku/engine/index.js` | 引擎入口：tick / render 编排与对外 API（无 DOM） |
 | `danmaku/engine/items.js` | 成条：样式与尺寸快照、表情分段、位图准备、重复合并计数 |
 | `danmaku/engine/layout.js` | 设置 → 轨道高、显示区域、轨道间距、位图/画布像素比 |
@@ -21,10 +24,13 @@
 | `danmaku/scheduler/stats.js` | 上屏延迟与丢弃率 |
 | `danmaku/tex.js` | 文本与表情位图、LRU 缓存、每帧光栅化预算 |
 | `danmaku/backend-2d.js` | Canvas 2D 清屏与 `drawImage` |
+| `danmaku/backend-dom.js` | DOM 合成后端：每条弹幕一个节点，位移由 Web Animations 交给合成器 |
 | `danmaku/webgpu/index.js` | 设备/格式/时间戳、render 入口 |
 | `danmaku/webgpu/pipeline.js` | 着色器、管线、实例缓冲 |
 | `danmaku/webgpu/atlas.js` | 1024² 起步、按需扩容的图集与纹理上传 |
 | `danmaku/config.js` | 默认值、档位表、性能档、数值夹取 |
+| `danmaku/metrics.js` | 性能面板统计口径：间隔抖动、响应延迟分位与单次采样 |
+| `danmaku/repeat.js` | 重复合并与重复过滤互斥规则 |
 | `danmaku/emoticon-text.js` | 关闭表情时的正文回退文本 |
 
 `web/js/room/` 负责安全边距（`.danmaku-layer` 的 `top` / `bottom`）、去重、屏蔽与消息转发；
@@ -334,7 +340,7 @@ v = 档位 px/s * (1 + 0.2 * min(1, w / (0.6 * W)))
   p95 ≤200 ms 且丢弃率 ≤1% 为「顺畅」，次档「偶有迟到」，否则「明显拥塞」。
 
 **当前屏上没有弹幕时没有「弹幕流」可评价**，两组都不参与判级，流畅度显示「无弹幕」、
-拥塞程度显示「—」，避免旧数据把面板一直钉在红色。渲染后端、画布尺寸、缓存与渲染线程耗时
+拥塞程度显示「—」，避免过期统计把面板一直钉在红色。渲染后端、画布尺寸、缓存与渲染线程耗时
 放在分隔线以下作技术细节。主线程回退路径每秒直接同步 `engine.stats()`，与 Worker 路径一致。
 - 主线程回退时 `engine.clock` 是最近一帧的时间戳；命中判定按它计算，限帧时与 `performance.now()` 有偏差。
 - `node tools/check-skin.mjs --verbose` 校验组件 CSS 变量契约，弹幕改动不影响它。

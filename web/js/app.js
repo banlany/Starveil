@@ -1,5 +1,5 @@
 // 应用入口：装配外壳与路由，启动时的一次性任务都在这里。
-import { api, isPlatformEnabled, listFonts } from './data/api/index.js';
+import { ALL_PLATFORMS, api, listFonts } from './data/api/index.js';
 import { ACCOUNT_PLATFORMS, applyTheme, categorySlot, loadFollow, loadLogin, loadSkinIcons, saveSettings, state } from './data/store/index.js';
 import { showToast } from './ui/components/index.js';
 import { webdavUrl } from './pages/settings/shared.js';
@@ -73,7 +73,7 @@ function init() {
   }
   // 写一行运行日志，便于确认页面真的执行了（出问题时看 starveil.log）。
   api.frontendLog('info', 'web', `页面已初始化，rail=${document.querySelectorAll('.rail-btn').length}`);
-  state.platform = state.settings.home?.platform && isPlatformEnabled(state.settings.home.platform) ? state.settings.home.platform : 'bilibili';
+  state.platform = ALL_PLATFORMS.includes(state.settings.home?.platform) ? state.settings.home.platform : 'bilibili';
   // 外壳与路由互相调用，动作在这里接上。
   bindNavigation({ render, go });
   initChrome();

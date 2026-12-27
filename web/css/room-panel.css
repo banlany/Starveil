@@ -62,7 +62,7 @@
   white-space: nowrap;
 }
 
-/* 直播间设置面板全部使用下拉框（见 room.js 的 CS_PRESETS）。 */
+/* 直播间设置面板全部使用下拉框（见 room/config.js 的 CS_PRESETS）。 */
 
 /* 开关开态色由 --switch-on 决定。 */
 

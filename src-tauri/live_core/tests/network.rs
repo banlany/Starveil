@@ -12,10 +12,10 @@ fn core() -> LiveCore {
     LiveCore::new()
 }
 
-/// 三站搜索都要能返回结构化结果。
+/// 五站搜索都要能返回结构化结果。
 #[test]
 #[ignore]
-fn 三站搜索都能返回结果() {
+fn 五站搜索都能返回结果() {
     let core = core();
     for platform in Platform::ALL {
         let started = std::time::Instant::now();
@@ -39,7 +39,7 @@ fn 三站搜索都能返回结果() {
     }
 }
 
-/// 三站房间头都要能读出来。
+/// 三个站点（B 站 / 斗鱼 / 虎牙）的房间头都要能读出来。
 #[test]
 #[ignore]
 fn 三站房间头可读() {

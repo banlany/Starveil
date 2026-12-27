@@ -67,7 +67,7 @@ export const roomApi = {
     }
     return call('play', { key, index, audioOnly, forceHttps });
   },
-  // 抖音的弹幕握手要带 webmssdk 签名，由 room.js 算好后传进来；其余平台忽略这两个参数。
+  // 抖音的弹幕握手要带 webmssdk 签名，由 room/danmaku-source.js 算好后传进来；其余平台忽略这两个参数。
   startDanmaku(key, options = {}) {
     return call('start_danmaku', {
       key,

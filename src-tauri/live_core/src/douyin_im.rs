@@ -1,6 +1,6 @@
 //! 抖音弹幕（`webcast/im/push/v2`）。
 //!
-//! 与另外三站最大的不同：WebSocket 握手必须带 webmssdk 生成的 `signature`，
+//! 与另外四站最大的不同：WebSocket 握手必须带 webmssdk 生成的 `signature`，
 //! 而那个脚本是 600 KB 的混淆代码，只能在 JS 引擎里跑。本 crate 不内嵌 JS 引擎，
 //! 所以签名由 WebView 侧算好后随 `start_danmaku` 传进来（见 `RoomExtra::Douyin`
 //! 的 `signature` 字段），这里只负责「拿签名 → 连 → 解 protobuf」。

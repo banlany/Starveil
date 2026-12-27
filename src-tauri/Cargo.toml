@@ -13,7 +13,7 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 
 # 排查用：带 `devtools` 特性出包，release 也能用 WebView 远程调试
 # （`cargo tauri android build --features devtools` / `cargo build --features devtools`）。
-# 不加这个特性时行为和以前完全一样。
+# 不带该特性时与默认构建一致。
 [features]
 devtools = ["tauri/devtools"]
 

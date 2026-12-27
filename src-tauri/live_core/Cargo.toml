@@ -10,11 +10,6 @@ license = "MIT"
 name = "live_core"
 path = "src/lib.rs"
 
-# Tauri 版不需要在 Rust 侧执行斗鱼签名（签名在 WebView 里完成），
-# 因此不引入 boa，保持依赖精简。
-[features]
-default = []
-
 [dependencies]
 base64 = "0.22"
 brotli = "7"

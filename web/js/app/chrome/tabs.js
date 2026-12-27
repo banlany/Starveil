@@ -1,6 +1,6 @@
 // 平台标签条与顶栏下划线：渲染标签、同步选中态、滑动中的进度插值与收尾。
 
-import { ALL_PLATFORMS, ENABLED_PLATFORMS } from '../../data/api/index.js';
+import { ALL_PLATFORMS } from '../../data/api/index.js';
 import { state } from '../../data/store/index.js';
 import { IS_MOBILE } from '../../core/platform.js';
 import { scrollBehavior } from '../../core/motion.js';
@@ -109,12 +109,11 @@ function syncFavoritesTab(active) {
 
 function renderPlatformTabs() {
   platformTabs.innerHTML = ALL_PLATFORMS.map((platform) => {
-    const envEnabled = ENABLED_PLATFORMS.includes(platform);
     const active = platform === state.platform;
     const meta = PLATFORM_META[platform];
     const label = meta.tab || meta.name;
     // 平台标签只放文字。
-    return `<button class="nav-tab${active ? ' active' : ''}${envEnabled ? '' : ' is-disabled'}" data-platform="${platform}" role="tab" aria-selected="${active}" title="${escapeHtml(meta.name)}${envEnabled ? '' : '（即将支持）'}"><span>${escapeHtml(label)}</span></button>`;
+    return `<button class="nav-tab${active ? ' active' : ''}" data-platform="${platform}" role="tab" aria-selected="${active}" title="${escapeHtml(meta.name)}"><span>${escapeHtml(label)}</span></button>`;
   }).join('');
   for (const tab of platformTabs.querySelectorAll('.nav-tab')) {
     tab.addEventListener('click', () => pickTab(tab.dataset.platform));
