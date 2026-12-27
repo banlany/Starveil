@@ -178,7 +178,7 @@ export function paintLicenses(content, ctx) {
        本项目仅用于指示所对接的平台，与各公司无隶属或合作关系。</p>
     <p>抖音游戏分类的封面素材来自 dart_simple_live 的 DouyinGameArtwork，
        原始来源含 App Store / Steam / FLATICON 等，<b>仅限非商业使用</b>，不并入 GPL-3.0 授权。</p>
-    <p>抖音取流所需的 a_bogus 签名脚本沿用 dart 版内置内容，
+    <p>抖音列表接口的 a_bogus 签名与弹幕握手签名沿用 dart 版内置脚本，
        原作者声明为「仅供学习交流，禁止商业与违法用途」，著作权归原作者所有。</p>`;
   appendSection(content, '素材、商标与签名脚本', assets);
 }
