@@ -94,6 +94,9 @@ pub struct SuperChatMessage {
     pub background_bottom_color: String,
     pub start_time: u64,
     pub end_time: u64,
+    /// 来源标记：`gift` 表示平台大礼物（斗鱼飞机 / 火箭 / 超级火箭），平台 SC 留空。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kind: Option<String>,
 }
 
 /// 舰长 / 钻粉播报：只出现在聊天区。

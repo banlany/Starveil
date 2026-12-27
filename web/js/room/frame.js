@@ -106,7 +106,7 @@ export function initFrame(S) {
         <div class="sc-sheet" id="sc-sheet" role="dialog" aria-modal="true" aria-label="醒目留言" hidden></div>
       </aside>
     </div>
-    <button class="chat-expand hidden" id="chat-expand" title="展开聊天区"><span class="dir-landscape">${icon('back', 18)}</span><span class="dir-portrait">${icon('chevronUp', 16)}</span><span class="ce-label">聊天</span></button>`;
+    <button class="chat-expand hidden" id="chat-expand" title="展开聊天区"><span class="dir-landscape">${icon('chevronLeft', 17)}</span><span class="dir-portrait">${icon('chevronUp', 16)}</span><span class="ce-label">聊天</span></button>`;
 
   S.$ = (id) => S.page.querySelector(`#${id}`);
   S.stage = S.$('stage');

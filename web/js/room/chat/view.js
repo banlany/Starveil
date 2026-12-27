@@ -87,7 +87,7 @@ export function registerChatView(S) {
             <span class="superchat-history-time" title="${message.reason === 'manual' ? '手动结束' : '到期自动结束'}">${clock}</span>
             <span class="superchat-history-main">
               <b>${escapeHtml(message.user || '用户')}</b>
-              <em>¥${Number(message.sc?.price) || 0}</em>
+              <em>${S.scPrice(message.sc)}</em>
               <span class="superchat-history-text">${escapeHtml(message.text)}</span>
             </span>`;
             target.appendChild(row);
@@ -106,7 +106,7 @@ export function registerChatView(S) {
           <div class="superchat-card-head">
             ${avatarHtml(message.user, message.sc.avatar, 32)}
             <b>${escapeHtml(message.user || '用户')}</b>
-            <span class="superchat-price">¥${Number(message.sc.price) || 0}</span>
+            <span class="superchat-price">${S.scPrice(message.sc)}</span>
             <button class="superchat-card-close" title="结束这条 SC">${icon('close', 13)}</button>
           </div>
           <div class="superchat-card-text">${escapeHtml(message.text)}</div>`;

@@ -36,7 +36,9 @@ export function registerSc(S) {
   function paintScChatLine(line, sc) {
     setScColors(line, sc);
   }
+  /// 徽标：真实 SC 与大礼物显示金额，舰长 / 钻粉补贴的 SC 显示角色名。
   function scPrice(sc) {
+    if (sc?.label) return String(sc.label);
     return `¥${Number(sc?.price) || 0}`;
   }
   function clearScTimer(entry) {
@@ -150,6 +152,38 @@ export function registerSc(S) {
       entry,
       setTimeout(() => expireScFloat(entry), Math.min(delay, 24 * 60 * 60 * 1000))
     );
+  }
+  /// 把已带 sc 的条目登记进 SC 页签、撤下计时与浮层。
+  function registerScEntry(entry) {
+    if (!entry?.sc || S.session.scMessages.includes(entry)) return;
+    S.session.scMessages.push(entry);
+    if (S.session.scMessages.length > 100) S.session.scMessages.shift();
+    const counter = S.$('superchat-count');
+    if (counter) counter.textContent = String(S.session.scMessages.length);
+    scheduleScRemoval(entry);
+    addScFloat(entry);
+    scheduleScFloatHide(entry);
+    renderScOverlay();
+    if (S.session.tab === 'sc') {
+      S.renderChatTab();
+      S.syncChatTabUnderline();
+    }
+  }
+  /// 从 SC 页签、计时器与浮层中撤出，不写归档；切换「视为 SC」开关时用。
+  function dropScEntry(entry) {
+    clearScTimer(entry);
+    clearScFloatTimer(entry);
+    collapseScCapsule(entry);
+    entry.floatUntil = 0;
+    S.session.scFloats = S.session.scFloats.filter((item) => item !== entry);
+    S.session.scMessages = S.session.scMessages.filter((item) => item !== entry);
+    const counter = S.$('superchat-count');
+    if (counter) counter.textContent = String(S.session.scMessages.length);
+    renderScOverlay();
+    if (S.session.tab === 'sc') {
+      S.renderChatTab();
+      S.syncChatTabUnderline();
+    }
   }
   function purgeExpiredSc() {
     if (!state.settings.player.superChatAutoRemove) return;
@@ -275,7 +309,7 @@ export function registerSc(S) {
       <div class="superchat-float-head" role="button" tabindex="0" title="展开 / 收起" aria-expanded="${expanded ? 'true' : 'false'}">
         ${avatarHtml(entry.user, entry.sc.avatar, 28)}
         <b>${escapeHtml(entry.user || '用户')}</b>
-        <span>¥${Number(entry.sc.price) || 0}</span>
+        <span>${scPrice(entry.sc)}</span>
         <i class="superchat-caret">${icon('chevronDown', 11)}</i>
         <button class="superchat-delete" title="从浮动层撤下（SC 页签仍保留）">${icon('close', 12)}</button>
       </div>
@@ -339,7 +373,7 @@ export function registerSc(S) {
     sheet.innerHTML = `
       <div class="sc-sheet-head">
         ${avatarHtml(entry.user, entry.sc?.avatar, 34)}
-        <div class="sc-sheet-who"><b>${escapeHtml(entry.user || '用户')}</b><span>醒目留言</span></div>
+        <div class="sc-sheet-who"><b>${escapeHtml(entry.user || '用户')}</b><span>${escapeHtml(entry.sc?.kind === 'guard' ? '舰长 / 钻粉播报' : '醒目留言')}</span></div>
         <span class="sc-sheet-price">${scPrice(entry.sc)}</span>
         <button type="button" class="sc-sheet-close" title="收起" aria-label="收起">${icon('close', 16)}</button>
       </div>
@@ -432,6 +466,9 @@ export function registerSc(S) {
   }
   Object.assign(S, {
     scTierColors,
+    scPrice,
+    registerScEntry,
+    dropScEntry,
     paintScChatLine,
     clearScTimer,
     removeScMessage,

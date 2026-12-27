@@ -168,6 +168,8 @@ export function registerChatPanel(S) {
     bindPlayerSwitch('cs-sc-float', 'superChatOverlay');
     bindPlayerSwitch('cs-sc-fold', 'superChatFold');
     bindPlayerSwitch('cs-sc-balance', 'superChatBalance');
+    bindPlayerSwitch('cs-sc-guard', 'superChatGuardAsSc');
+    bindPlayerSwitch('cs-sc-gift', 'superChatGiftAsSc');
   }
   function setPlayerConfig(key, value) {
     state.settings.player[key] = value;
@@ -184,6 +186,7 @@ export function registerChatPanel(S) {
       for (const entry of S.session.scFloats) S.scheduleScFloatHide(entry);
       S.renderScOverlay();
     }
+    if (key === 'superChatGuardAsSc' || key === 'superChatGiftAsSc') S.syncScSourceFilters();
   }
   function setChatConfig(key, value) {
     state.settings.chat[key] = value;

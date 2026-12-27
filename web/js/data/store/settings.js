@@ -67,6 +67,10 @@ export const DEFAULT_SETTINGS = {
     superChatBalance: true,
     // 均衡化时的上限（秒），档位 15 / 20 / 30 / 60。
     superChatMax: 30,
+    // 舰长 / 钻粉播报同时进入 SC 页签与浮层。
+    superChatGuardAsSc: false,
+    // 斗鱼大礼物（飞机 / 火箭 / 超级火箭）按 SC 处理。
+    superChatGiftAsSc: true,
   },
   live: {
     // 进入直播间自动全屏。

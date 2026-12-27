@@ -28,10 +28,32 @@ export function registerChatCore(S) {
   function showChatBroadcasts() {
     return state.settings.chat?.showScInChat !== false;
   }
-  /// 关闭聊天区播报时，把已插入的 SC、舰长 / 钻粉行从聊天记录里移除并重排窗口。
+  function guardAsSc() {
+    return state.settings.player.superChatGuardAsSc === true;
+  }
+  function giftAsSc() {
+    return state.settings.player.superChatGiftAsSc !== false;
+  }
+  let guardScSeq = 0;
+  /// 舰长 / 钻粉没有平台 SC 数据，按播报补贴一份：角色名当徽标，60 秒后随 SC 计时归档。
+  function guardScOf(entry) {
+    const start = Math.floor((entry.at || Date.now()) / 1000);
+    return {
+      id: `guard-${start}-${++guardScSeq}`,
+      price: 0,
+      label: entry.guard?.role || '舰长',
+      avatar: '',
+      background_color: '',
+      background_bottom_color: '',
+      start_time: start,
+      end_time: start + 60,
+      kind: 'guard',
+    };
+  }
+  /// 关闭聊天区播报时，把已插入的 SC、舰长 / 钻粉行及停用的礼物行从聊天记录里移除并重排窗口。
   function pruneChatBroadcastLines() {
     if (showChatBroadcasts()) return;
-    const kept = S.session.messages.filter((entry) => !entry.sc && !entry.guard);
+    const kept = S.session.messages.filter((entry) => !entry.sc && !entry.guard && !entry.gift);
     if (kept.length === S.session.messages.length) return;
     S.session.messages = kept;
     S.resetChatWindow();
@@ -53,6 +75,7 @@ export function registerChatCore(S) {
       position: Number(message.position) || 0,
       sc: message.sc || null,
       guard: message.guard || null,
+      gift: null,
       // 表情信息需带到弹幕层与聊天栏；抖音小表情按本地表情表补齐。
       // 按弹幕来源平台判断：B 路接抖音时主平台仍是 B 站。
       emoticons:
@@ -67,7 +90,14 @@ export function registerChatCore(S) {
     };
     // 同一条 SC 可能既在进房快照里、又被 WS 推一次（两边是同一套 id）。
     if (entry.sc?.id && S.session.scMessages.some((item) => item.sc?.id === entry.sc.id)) return;
-    const inChat = !(entry.sc || entry.guard) || showChatBroadcasts();
+    // 大礼物按开关决定是否视为 SC：关闭时退成普通聊天消息，不进 SC 页签与浮层。
+    if (entry.sc?.kind === 'gift' && !giftAsSc()) {
+      entry.gift = entry.sc;
+      entry.sc = null;
+    }
+    // 舰长 / 钻粉按开关并入 SC 页签与浮层；聊天行仍按舰长胶囊渲染。
+    if (entry.guard && guardAsSc() && !entry.sc) entry.sc = guardScOf(entry);
+    const inChat = !(entry.sc || entry.guard || entry.gift) || showChatBroadcasts();
     // 补进来的历史 SC 只进 SC 页签，不进聊天流；关闭聊天区播报时 SC 与舰长 / 钻粉也不进聊天记录。
     if (!entry.historical && inChat) {
       S.session.messages.push(entry);
@@ -75,22 +105,10 @@ export function registerChatCore(S) {
       if (S.session.messages.length > messageLimit()) S.trimMessages();
     }
     if (entry.sc) {
-      S.session.scMessages.push(entry);
-      if (S.session.scMessages.length > 100) S.session.scMessages.shift();
-      const counter = S.$('superchat-count');
-      if (counter) counter.textContent = String(S.session.scMessages.length);
-      S.scheduleScRemoval(entry);
-      S.addScFloat(entry);
-      S.scheduleScFloatHide(entry);
-      S.renderScOverlay();
-      if (S.session.tab === 'sc') {
-        S.renderChatTab();
-        // 计数位数变了（9 → 10）标签会变宽，色条得跟着重新对齐。
-        S.syncChatTabUnderline();
-      }
+      S.registerScEntry(entry);
       if (entry.historical) return;
     }
-    if (!entry.system && !entry.sc && !entry.guard) S.spawnDanmaku(entry);
+    if (!entry.system && !entry.sc && !entry.guard && !entry.gift) S.spawnDanmaku(entry);
     if (inChat && S.session.tab === 'chat') S.queueChatLine(entry);
   }
   /// 本地弹幕的主题色：从界面变量取，弹幕层在 Worker 里跑，取不到 DOM 计算值，
@@ -112,6 +130,49 @@ export function registerChatCore(S) {
     if (S.session.messages.length > messageLimit()) S.trimMessages();
     S.danmaku?.send({ ...entry, box: accentColor() });
     if (S.session.tab === 'chat') S.queueChatLine(entry);
+  }
+  /// 切换「视为 SC」开关后，把本场已有的舰长 / 钻粉与礼物在聊天与 SC 之间同步。
+  function syncScSourceFilters() {
+    const guardOn = guardAsSc();
+    const giftOn = giftAsSc();
+    const now = Date.now();
+    let changed = false;
+    for (const entry of S.session.messages) {
+      if (entry.guard) {
+        if (guardOn && !entry.sc && now - (entry.at || 0) < 60_000) {
+          entry.sc = guardScOf(entry);
+          S.registerScEntry(entry);
+          changed = true;
+        } else if (!guardOn && entry.sc?.kind === 'guard') {
+          S.dropScEntry(entry);
+          entry.sc = null;
+          changed = true;
+        }
+      }
+      if (entry.gift || entry.sc?.kind === 'gift') {
+        if (!giftOn && entry.sc) {
+          S.dropScEntry(entry);
+          entry.gift = entry.sc;
+          entry.sc = null;
+          changed = true;
+        } else if (giftOn && entry.gift && !entry.sc) {
+          const end = Number(entry.gift.end_time) * 1000;
+          if (end > now) {
+            entry.sc = entry.gift;
+            delete entry.gift;
+            S.registerScEntry(entry);
+            changed = true;
+          }
+        }
+      }
+    }
+    if (changed && S.session.tab === 'chat') {
+      S.resetChatWindow();
+      S.renderChatTab();
+    } else if (changed && S.session.tab === 'sc') {
+      S.renderChatTab();
+    }
+    S.renderScOverlay();
   }
   /// 进房补齐尚未到期的 SC（B 站 getInfoByRoom），只进 SC 页签列表。
   function backfillSuperChats(list) {
@@ -170,21 +231,10 @@ export function registerChatCore(S) {
   }
   function buildChatLine(message) {
     const line = document.createElement('div');
-    line.className = `chat-line${message.system ? ' system' : ''}${message.sc ? ' sc' : ''}${message.guard ? ' guard' : ''}`;
+    const scLine = Boolean(message.sc) && !message.guard;
+    line.className = `chat-line${message.system ? ' system' : ''}${scLine ? ' sc' : ''}${message.guard ? ' guard' : ''}`;
     if (!message.system) {
-      if (message.sc) {
-        const tag = document.createElement('span');
-        tag.className = 'superchat-tag';
-        tag.textContent = `SC ¥${Number(message.sc.price) || 0}`;
-        const who = document.createElement('span');
-        who.className = 'who';
-        who.textContent = `${message.user}：`;
-        const text = document.createElement('span');
-        text.className = 'text';
-        fillChatText(text, message);
-        line.append(tag, who, text);
-        S.paintScChatLine(line, message.sc);
-      } else if (message.guard) {
+      if (message.guard) {
         const fan = message.guard.role === '钻粉';
         const tag = document.createElement('span');
         tag.className = 'guard-tag';
@@ -199,6 +249,18 @@ export function registerChatCore(S) {
         text.className = 'text';
         fillChatText(text, message);
         line.append(tag, who, text);
+      } else if (message.sc) {
+        const tag = document.createElement('span');
+        tag.className = 'superchat-tag';
+        tag.textContent = `SC ${S.scPrice(message.sc)}`;
+        const who = document.createElement('span');
+        who.className = 'who';
+        who.textContent = `${message.user}：`;
+        const text = document.createElement('span');
+        text.className = 'text';
+        fillChatText(text, message);
+        line.append(tag, who, text);
+        S.paintScChatLine(line, message.sc);
       } else {
         const who = document.createElement('span');
         who.className = 'who';
@@ -221,5 +283,5 @@ export function registerChatCore(S) {
     }
     return line;
   }
-  Object.assign(S, { pushMessage, pushLocalDanmaku, accentColor, backfillSuperChats, escapeRegExp, chatEmojiImage, fillChatText, buildChatLine, pruneChatBroadcastLines });
+  Object.assign(S, { pushMessage, pushLocalDanmaku, accentColor, backfillSuperChats, syncScSourceFilters, escapeRegExp, chatEmojiImage, fillChatText, buildChatLine, pruneChatBroadcastLines });
 }

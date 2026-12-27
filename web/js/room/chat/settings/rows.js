@@ -31,10 +31,10 @@ export function settingPickerHtml(pickers, id, key, choices, numeric = true, sco
 
 export function danmakuDisplayGroupHtml(S, config, pickers) {
   return settingGroupHtml('弹幕显示', [
-    settingRowHtml({ title: '弹幕开关', desc: '修改立即保存并作用于当前弹幕；轨道按实际位置避让，不叠字。', control: `<button class="switch" id="cs-enabled" aria-checked="${S.session.danmakuEnabled}"></button>` }),
+    settingRowHtml({ title: '弹幕开关', desc: '关闭后不显示滚动弹幕', control: `<button class="switch" id="cs-enabled" aria-checked="${S.session.danmakuEnabled}"></button>` }),
     settingRowHtml({ title: '显示区域', control: settingPickerHtml(pickers, 'cs-area', 'area', presetChoices(CS_PRESETS.area, config.area, (value) => `${value}%`)) }),
     settingRowHtml({ title: '显示几行', control: settingPickerHtml(pickers, 'cs-lines', 'lines', presetChoices(CS_PRESETS.lines, config.lines, (value) => `${value} 行`)) }),
-    settingRowHtml({ title: '显示弹幕表情', desc: '关闭后按带中括号的表情代码显示；Unicode emoji 不受影响', control: `<button class="switch" id="cs-emoji" aria-checked="${config.emoji !== false}"></button>` }),
+    settingRowHtml({ title: '显示弹幕表情', desc: '关闭后显示表情代码', control: `<button class="switch" id="cs-emoji" aria-checked="${config.emoji !== false}"></button>` }),
     settingRowHtml({ title: '大表情大小', control: settingPickerHtml(pickers, 'cs-big-emoji', 'bigEmojiLines', presetChoices(CS_PRESETS.bigEmoji, config.bigEmojiLines, (value) => `${value} 行`)) }),
     settingRowHtml({ title: '滚动速度', control: settingPickerHtml(pickers, 'cs-speed', 'speed', fixedChoices(DANMAKU_SPEED_OPTIONS.map(({ value, label }) => [value, label]), config.speed), false) }),
     settingRowHtml({ title: '不透明度', control: settingPickerHtml(pickers, 'cs-opacity', 'opacity', presetChoices(CS_PRESETS.opacity, config.opacity, (value) => `${value}%`)) }),
@@ -60,17 +60,17 @@ export function performanceGroupHtml(config, pickers) {
 
 export function sendGroupHtml(config) {
   return settingGroupHtml('发送弹幕', [
-    settingRowHtml({ title: '本地弹幕', desc: '打开后所有平台的聊天栏底部都有输入框，发出的内容只在本机显示，不会发到平台。', control: `<button class="switch" id="cs-local" aria-checked="${config.localSend === true}"></button>` }),
+    settingRowHtml({ title: '本地弹幕', desc: '只在本机显示，不发送到平台', control: `<button class="switch" id="cs-local" aria-checked="${config.localSend === true}"></button>` }),
   ]);
 }
 
 export function blockGroupHtml(config) {
   return settingGroupHtml('弹幕屏蔽', [
-    settingRowHtml({ title: '启用弹幕屏蔽', desc: '关闭后，关键词屏蔽会暂时失效', control: `<button class="switch" id="cs-block" aria-checked="${config.block}"></button>` }),
+    settingRowHtml({ title: '启用弹幕屏蔽', desc: '关闭后关键词屏蔽不生效', control: `<button class="switch" id="cs-block" aria-checked="${config.block}"></button>` }),
     settingRowHtml({
       id: 'cs-block-keywords-row',
       title: '关键词屏蔽',
-      desc: '弹幕内容包含其中任意一个词就不显示',
+      desc: '内容包含任一词语就不显示',
       clickable: true,
       control: `<span class="value-text" id="cs-block-keywords-value"></span><span class="chev">${icon('chevron', 17)}</span>`,
     }),
@@ -82,18 +82,18 @@ export function repeatGroupHtml(config, pickers) {
     settingRowHtml({
       id: 'cs-merge-row',
       title: '重复弹幕合并',
-      desc: '同一条弹幕在屏上只留一条，尾部标 ×N 并随新消息增长；与重复过滤互斥，开启时判定模式、判定窗口与过滤步长都不生效',
+      desc: '同一条只留一条并标 ×N；与重复过滤互斥',
       control: `<button class="switch" id="cs-merge" aria-checked="${config.merge}"></button>`,
     }),
     settingRowHtml({
       id: 'cs-dedupe-row',
       title: '重复过滤',
-      desc: '窗口内重复到第 N 条起直接丢弃，不上屏；与重复弹幕合并互斥',
+      desc: '窗口内重复到第 N 条起丢弃；与重复合并互斥',
       control: `<button class="switch" id="cs-dedupe" aria-checked="${config.dedupe}"></button>`,
     }),
-    settingRowHtml({ id: 'cs-dedupe-mode-row', title: '判定模式', desc: '按内容只比正文，按用户只比昵称；重复弹幕合并固定按内容合并', control: settingPickerHtml(pickers, 'cs-dedupe-mode', 'dedupeMode', fixedChoices([['content', '按内容'], ['user', '按用户']], config.dedupeMode), false) }),
-    settingRowHtml({ id: 'cs-dedupe-window-row', title: '判定窗口', desc: '重复判定的时间范围，超出后重新计数', control: settingPickerHtml(pickers, 'cs-dedupe-window', 'dedupeWindow', presetChoices(CS_PRESETS.dedupeWindow, config.dedupeWindow, (value) => `${value} 秒`)) }),
-    settingRowHtml({ id: 'cs-dedupe-step-row', title: '过滤步长', desc: '窗口内重复到第几条开始丢，2 表示第二条就丢', control: settingPickerHtml(pickers, 'cs-dedupe-step', 'dedupeStep', presetChoices(CS_PRESETS.dedupeStep, config.dedupeStep, (value) => `${value} 条`)) }),
+    settingRowHtml({ id: 'cs-dedupe-mode-row', title: '判定模式', desc: '按内容只比正文，按用户只比昵称', control: settingPickerHtml(pickers, 'cs-dedupe-mode', 'dedupeMode', fixedChoices([['content', '按内容'], ['user', '按用户']], config.dedupeMode), false) }),
+    settingRowHtml({ id: 'cs-dedupe-window-row', title: '判定窗口', desc: '重复判定的时间范围', control: settingPickerHtml(pickers, 'cs-dedupe-window', 'dedupeWindow', presetChoices(CS_PRESETS.dedupeWindow, config.dedupeWindow, (value) => `${value} 秒`)) }),
+    settingRowHtml({ id: 'cs-dedupe-step-row', title: '过滤步长', desc: '窗口内重复到第几条开始丢', control: settingPickerHtml(pickers, 'cs-dedupe-step', 'dedupeStep', presetChoices(CS_PRESETS.dedupeStep, config.dedupeStep, (value) => `${value} 条`)) }),
   ]);
 }
 
@@ -101,12 +101,12 @@ export function chatHistoryGroupHtml(pickers) {
   return settingGroupHtml('聊天区', [
     settingRowHtml({
       title: '在聊天区显示 SC 与礼物',
-      desc: '统一控制 B 站 SC、斗鱼大礼物与舰长 / 钻粉播报；关闭后聊天区不插入这类行，SC 页签、浮动卡与弹幕层不受影响',
+      desc: '控制 SC、大礼物与舰长 / 钻粉播报是否显示在聊天区',
       control: `<button class="switch" id="cs-show-sc" aria-checked="${state.settings.chat?.showScInChat !== false}"></button>`,
     }),
     settingRowHtml({
       title: '聊天记录上限',
-      desc: '本次进房保留的消息条数，翻记录时用；超出后成批丢弃最早的',
+      desc: '本次进房保留的消息条数',
       control: settingPickerHtml(pickers, 'cs-max-messages', 'maxMessages', fixedChoices(MESSAGE_LIMIT_OPTIONS.map((value) => [value, value >= 10000 ? `${value / 10000} 万条` : `${value} 条`]), state.settings.chat?.maxMessages), true, 'chat'),
     }),
   ]);
@@ -115,9 +115,11 @@ export function chatHistoryGroupHtml(pickers) {
 export function superChatGroupHtml(pickers) {
   return settingGroupHtml('SC 设置', [
     settingRowHtml({ title: '到期自动消失', control: `<button class="switch" id="cs-sc-auto" aria-checked="${state.settings.player.superChatAutoRemove}"></button>` }),
-    settingRowHtml({ title: 'SC 浮动显示', desc: '横屏浮在画面左下角，竖屏浮在聊天区顶部、压在聊天文字上层，翻页时随聊天一起滑动。浮层上的 × 只撤下那条；SC 页签里的 × 会同时撤下并归档。', control: `<button class="switch" id="cs-sc-float" aria-checked="${state.settings.player.superChatOverlay}"></button>` }),
-    settingRowHtml({ title: '浮动卡默认折叠', desc: '横屏浮动卡的初始状态，点头部可来回切换。', control: `<button class="switch" id="cs-sc-fold" aria-checked="${state.settings.player.superChatFold !== false}"></button>` }),
-    settingRowHtml({ title: '浮动时长均衡', desc: '开启时按金额独立计时（12 秒～上限，金额越高越久），SC 页签归档不影响它；关掉则跟随平台到期时间。', control: `<button class="switch" id="cs-sc-balance" aria-checked="${state.settings.player.superChatBalance !== false}"></button>` }),
-    settingRowHtml({ title: '最长停留', desc: '均衡开启时的计时上限，金额最高的卡也停到这里为止。', control: settingPickerHtml(pickers, 'cs-sc-max', 'superChatMax', fixedChoices(SC_FLOAT_MAX_CHOICES, state.settings.player.superChatMax || SC_FLOAT_MAX_DEFAULT), true, 'player') }),
+    settingRowHtml({ title: 'SC 浮动显示', desc: '横屏浮在画面左下角，竖屏浮在聊天区顶部', control: `<button class="switch" id="cs-sc-float" aria-checked="${state.settings.player.superChatOverlay}"></button>` }),
+    settingRowHtml({ title: '浮动卡默认折叠', desc: '横屏浮动卡的初始状态', control: `<button class="switch" id="cs-sc-fold" aria-checked="${state.settings.player.superChatFold !== false}"></button>` }),
+    settingRowHtml({ title: '浮动时长均衡', desc: '按金额独立计时（12 秒至上限）', control: `<button class="switch" id="cs-sc-balance" aria-checked="${state.settings.player.superChatBalance !== false}"></button>` }),
+    settingRowHtml({ title: '最长停留', desc: '金额最高时的停留上限', control: settingPickerHtml(pickers, 'cs-sc-max', 'superChatMax', fixedChoices(SC_FLOAT_MAX_CHOICES, state.settings.player.superChatMax || SC_FLOAT_MAX_DEFAULT), true, 'player') }),
+    settingRowHtml({ title: '将舰长 / 钻粉消息视为 SC', desc: '舰长 / 钻粉播报同时进入 SC 页签与浮层', control: `<button class="switch" id="cs-sc-guard" aria-checked="${state.settings.player.superChatGuardAsSc === true}"></button>` }),
+    settingRowHtml({ title: '将礼物视为 SC', desc: '飞机、火箭等大礼物按 SC 显示；关闭后只作为普通消息', control: `<button class="switch" id="cs-sc-gift" aria-checked="${state.settings.player.superChatGiftAsSc !== false}"></button>` }),
   ]);
 }

@@ -423,6 +423,7 @@ fn douyu_announce(
             background_bottom_color: String::new(),
             start_time: now,
             end_time: now + DOUYU_GIFT_SECONDS,
+            kind: Some("gift".to_string()),
         }),
         guard: None,
         emoticons: None,
@@ -592,6 +593,7 @@ mod tests {
         assert!(sc.id.starts_with("douyu-"));
         assert_eq!(sc.end_time - sc.start_time, 60);
         assert_eq!(sc.avatar, "");
+        assert_eq!(sc.kind.as_deref(), Some("gift"));
     }
 
     #[test]

@@ -250,6 +250,7 @@ pub fn bilibili_super_chat(data: &serde_json::Value) -> Option<DanmakuMessage> {
             background_bottom_color,
             start_time: data.get("start_time").and_then(|v| v.as_u64()).unwrap_or(0),
             end_time: data.get("end_time").and_then(|v| v.as_u64()).unwrap_or(0),
+            kind: None,
         }),
         guard: None,
         emoticons: None,

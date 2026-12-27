@@ -28,6 +28,7 @@ const PATHS = {
   search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/>',
   back: '<path d="m14.5 5-7 7 7 7"/><path d="M20 12H7.5"/>',
   chevron: '<path d="m9 5 7 7-7 7"/>',
+  chevronLeft: '<path d="m15 5-7 7 7 7"/>',
   chevronDown: '<path d="m5 9 7 7 7-7"/>',
   chevronUp: '<path d="m5 15 7-7 7 7"/>',
   refresh: '<path d="M20 11a8 8 0 1 0 .6 4"/><path d="M20 4v7h-7"/>',
