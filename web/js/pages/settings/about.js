@@ -127,8 +127,6 @@ export function paintAbout(content, ctx) {
       icon: 'trash',
       title: '清除本机信息',
       desc: '删除登录、关注、历史、设置、统计、日志与缓存等全部本机数据',
-      kind: 'run',
-      actionIcon: 'trash',
       onClick: async () => {
         const ok = await confirmDialog({
           title: '清除本机信息',
