@@ -206,6 +206,7 @@ export function registerChatView(S) {
     const slide = S.chatSlide;
     if (!slide) return;
     slide.cancel?.();
+    S.chat.classList.remove('is-chat-sliding');
     const { peek } = slide;
     // 先锁住过渡再复位，主层不要从上一格滑回来。
     S.chatPane.style.transition = 'none';
@@ -255,6 +256,8 @@ export function registerChatView(S) {
     renderChatTab(inner, tab, { scroll: false });
     S.chatList.appendChild(peek);
     S.chatPane.style.willChange = 'transform';
+    // 滑动期间裁剪聊天栏，发送框与回到底部按钮跟出边界时不压到画面上。
+    S.chat.classList.add('is-chat-sliding');
     S.chatSlide = {
       peek, tab, width, sign, progress: 0, cancel: null, settling: false,
       composer,

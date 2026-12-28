@@ -12,6 +12,11 @@
   position: relative;
 }
 
+/* 翻页滑动期间整栏裁剪，避免滑出的发送框、回到底部按钮盖到画面上。 */
+.room-chat.is-chat-sliding {
+  overflow: hidden;
+}
+
 /* 聊天栏左边的拖拽把手：叠在边框上，不占布局宽度。 */
 .chat-resizer {
   position: absolute;
@@ -898,6 +903,7 @@ body.is-resizing-chat .room-chat {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  overflow-x: hidden;
   position: relative;
   /* 行高由脚本统一维护，关掉浏览器自带的滚动锚定，避免缩放时二次补偿。 */
   overflow-anchor: none;
