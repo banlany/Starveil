@@ -156,25 +156,5 @@ export function registerRoomInfo(S) {
   function copyRoomLink() {
     copyText(S.session.detail?.url || roomUrl(S.session.platform, S.session.roomId), '直播间链接已复制');
   }
-  async function copyStream() {
-    const current = S.session.lines[S.session.lineIndex]?.url;
-    if (!current) {
-      showToast('还没有取到直播流地址');
-      return;
-    }
-    if (!S.session.audioOnly) {
-      copyText(current, '直播流地址已复制');
-      return;
-    }
-    try {
-      const payload = await api.play(S.session.key, S.session.qualityIndex, {
-        audioOnly: false,
-        forceHttps: state.settings.player.forceHttps,
-      });
-      copyText(payload?.urls?.[0] || current, '直播流地址已复制');
-    } catch {
-      copyText(current, '直播流地址已复制（只有声音）');
-    }
-  }
-  Object.assign(S, { audienceStat, renderRoomHeader, renderChatMeta, renderChatStats, applyRoomStats, switchToNextRoom, refreshRoomInfo, renderFollowState, onFollowClick, copyText, openExternal, copyRoomLink, copyStream });
+  Object.assign(S, { audienceStat, renderRoomHeader, renderChatMeta, renderChatStats, applyRoomStats, switchToNextRoom, refreshRoomInfo, renderFollowState, onFollowClick, copyText, openExternal, copyRoomLink });
 }

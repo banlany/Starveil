@@ -31,6 +31,12 @@ export function registerBoot(S) {
       S.session.qualities = payload.qualities || [];
       const detailPlatform = normalizePlatform(payload.detail.platform || S.platform);
       S.session.platform = detailPlatform;
+      // 斗鱼靓号等别名进房后以平台返回的真实房间号为准，关注、历史与统计共用同一个键。
+      const resolvedId = String(payload.detail.room_id || '');
+      if (resolvedId && resolvedId !== S.session.roomId) {
+        S.session.roomId = resolvedId;
+        S.roomId = resolvedId;
+      }
       const rememberedRaw = localStorage.getItem(`${QUALITY_KEY}${detailPlatform}`);
       // getItem 缺键返回 null，Number(null) 是 0，会被当成「记住第 0 档」，默认清晰度就永远不生效。
       const remembered = rememberedRaw === null || rememberedRaw === '' ? NaN : Number(rememberedRaw);

@@ -2,6 +2,7 @@
 // 命令名是前后端契约，移动文件不改名字。
 
 mod catalog;
+mod cleanup;
 mod clipboard;
 mod danmaku;
 mod files;
@@ -13,6 +14,7 @@ mod stats;
 mod sync;
 
 pub(crate) use catalog::*;
+pub(crate) use cleanup::*;
 pub(crate) use clipboard::*;
 pub(crate) use danmaku::*;
 pub(crate) use files::*;

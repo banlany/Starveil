@@ -33,7 +33,7 @@ async function parseDualTarget(currentPlatform, input) {
   if (!result?.platform || !result?.room_id) {
     throw new Error(
       /^https?:\/\//i.test(value)
-        ? '这个地址播不了：要 .flv / .m3u8 直链，或者「更多 → 复制直播流」给出的本机地址'
+        ? '这个地址播不了：要 .flv / .m3u8 直链，或者本机代理地址'
         : '没认出这个链接属于哪个平台'
     );
   }

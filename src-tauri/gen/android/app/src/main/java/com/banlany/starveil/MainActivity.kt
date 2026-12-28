@@ -421,7 +421,7 @@ class MainActivity : TauriActivity() {
             }
         }
 
-        /** 写系统剪贴板（「复制链接」「复制直播流」用）。 */
+        /** 写系统剪贴板（复制直播间链接等用）。 */
         @JvmStatic
         fun copyText(text: String): Boolean {
             val activity = instance ?: return false

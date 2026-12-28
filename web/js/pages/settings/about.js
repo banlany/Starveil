@@ -123,6 +123,34 @@ export function paintAbout(content, ctx) {
         ctx.go('settings', {}, { replace: true });
       },
     },
+    {
+      icon: 'trash',
+      title: '清除本机信息',
+      desc: '删除登录、关注、历史、设置、统计、日志与缓存等全部本机数据',
+      kind: 'run',
+      actionIcon: 'trash',
+      onClick: async () => {
+        const ok = await confirmDialog({
+          title: '清除本机信息',
+          text: '将删除本机的登录状态、关注与标签、观看记录、搜索记录、屏蔽名单、分类书签、设置与皮肤包、设备信息、观看统计、运行日志、WebView Cookie 与缓存。此操作无法撤销，确定继续吗？',
+          okLabel: '清除',
+          danger: true,
+        });
+        if (!ok) return;
+        try {
+          await api.clearLocalData();
+        } catch (error) {
+          showToast(`清除失败：${error}`, 'error');
+          return;
+        }
+        for (const key of Object.keys(localStorage)) {
+          if (key.startsWith('simple-live.') || key.startsWith('starveil.')) localStorage.removeItem(key);
+        }
+        // WebView 的浏览数据由后端异步清理，稍等再重载，回到首次启动状态。
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        location.reload();
+      },
+    },
   ]) {
     maintenance.appendChild(createActionRow(config, ctx));
   }

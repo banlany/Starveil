@@ -120,6 +120,16 @@ pub(crate) fn read_gpu_mode() -> String {
     "auto".to_string()
 }
 
+/// 删除 GPU 模式文件，回到 `auto`。
+#[cfg(windows)]
+pub(crate) fn reset_mode() {
+    let _ = std::fs::remove_file(gpu_mode_path());
+}
+
+/// GPU 模式只在 Windows 保存。
+#[cfg(not(windows))]
+pub(crate) fn reset_mode() {}
+
 /// 按模式追加 WebView2 启动参数：`low` 走核显，`high` 走独显，`off` 关掉 GPU 进程。
 #[cfg(windows)]
 pub(crate) fn apply_gpu_mode() {

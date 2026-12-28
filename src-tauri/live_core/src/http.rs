@@ -2,14 +2,38 @@
 
 use crate::error::LiveError;
 use reqwest::blocking::{Client, RequestBuilder, Response};
+use reqwest::dns::{Addrs, Name, Resolve, Resolving};
 use reqwest::header::{HeaderMap, HeaderName, HeaderValue};
 use serde_json::Value;
+use std::net::{SocketAddr, ToSocketAddrs};
+use std::sync::Arc;
 use std::time::Duration;
 
 /// 桌面 Chrome UA。各平台对移动 / 桌面 UA 的返回差异很大，
 /// 默认值只在站点没有显式指定时使用。
 pub const DEFAULT_UA: &str =
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36";
+
+/// 优先 IPv4 的 DNS 解析：有 A 记录时不再使用 AAAA，没有时才退回 IPv6。
+///
+/// 快手对匿名 IPv6 请求直接返回风控（「请求过快」），移动网络与开启 IPv6
+/// 的宽带走 IPv6，桌面常常走 IPv4，两端表现因此不一致。
+struct Ipv4First;
+
+impl Resolve for Ipv4First {
+    fn resolve(&self, name: Name) -> Resolving {
+        let host = name.as_str().to_string();
+        Box::pin(async move {
+            let addrs = (host.as_str(), 0u16)
+                .to_socket_addrs()
+                .map(|iter| iter.collect::<Vec<SocketAddr>>())
+                .map_err(|error| Box::new(error) as Box<dyn std::error::Error + Send + Sync>)?;
+            let ipv4: Vec<SocketAddr> = addrs.iter().copied().filter(SocketAddr::is_ipv4).collect();
+            let list = if ipv4.is_empty() { addrs } else { ipv4 };
+            Ok(Box::new(list.into_iter()) as Addrs)
+        })
+    }
+}
 
 /// 一次抓取会话。`Clone` 只是共享同一个连接池。
 #[derive(Clone)]
@@ -30,6 +54,7 @@ impl HttpSession {
             .timeout(Duration::from_secs(15))
             .connect_timeout(Duration::from_secs(8))
             .user_agent(DEFAULT_UA)
+            .dns_resolver(Arc::new(Ipv4First))
             .build()
             .expect("HTTP 客户端初始化失败");
         Self {

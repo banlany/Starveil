@@ -109,6 +109,19 @@ impl AppState {
             cores.insert(platform, core);
         }
     }
+
+    /// 清除登录态、平台核心与房间会话等内存数据。
+    fn clear_local_session(&self) {
+        if let Ok(mut cookies) = self.cookies.lock() {
+            cookies.clear();
+        }
+        if let Ok(mut cores) = self.cores.lock() {
+            cores.clear();
+        }
+        if let Ok(mut sessions) = self.sessions.lock() {
+            sessions.clear();
+        }
+    }
 }
 
 fn strip_em(value: &str) -> String {
@@ -298,6 +311,7 @@ pub fn run() {
             gpu_mode,
             set_gpu_mode,
             exit_app,
+            clear_local_data,
             open_room,
             probe_rooms,
             douyu_qualities,

@@ -32,6 +32,9 @@ const PATHS = {
   chevronDown: '<path d="m5 9 7 7 7-7"/>',
   chevronUp: '<path d="m5 15 7-7 7 7"/>',
   refresh: '<path d="M20 11a8 8 0 1 0 .6 4"/><path d="M20 4v7h-7"/>',
+  // 垃圾桶：清除本机信息。
+  trash:
+    '<path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="M6 7l1 12.2A1.8 1.8 0 0 0 8.8 21h6.4a1.8 1.8 0 0 0 1.8-1.8L18 7"/><path d="M9 7V4.8A1.3 1.3 0 0 1 10.3 3.5h3.4A1.3 1.3 0 0 1 15 4.8V7"/>',
   play: '<path d="M8 5.5v13l10-6.5-10-6.5Z" fill="currentColor" stroke="none"/>',
   pause: '<path d="M8.5 5.5v13M15.5 5.5v13"/>',
   volume: '<path d="M4 9.5v5h3.4L12 19V5L7.4 9.5H4Z"/><path d="M15.6 8.4a5 5 0 0 1 0 7.2"/><path d="M18.2 5.8a8.6 8.6 0 0 1 0 12.4"/>',

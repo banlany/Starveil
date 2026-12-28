@@ -159,6 +159,16 @@ pub fn parse_categories(value: &Value) -> Vec<LiveCategory> {
     categories
 }
 
+/// 从 `m.douyu.com/api/room/info` 的返回里取真实 room_id。
+/// 靓号 / 短号只是展示号，`roomInfo.rid` 才是 betard 与取流用的房间号。
+pub fn parse_real_room_id(value: &Value, requested: &str) -> Option<String> {
+    if value.get("code").and_then(Value::as_i64) != Some(0) {
+        return None;
+    }
+    let rid = text(value, "data.roomInfo.rid")?;
+    (!rid.is_empty() && rid != requested).then_some(rid)
+}
+
 pub fn parse_detail(value: &Value, fallback_room_id: &str) -> Result<LiveRoomDetail, LiveError> {
     let room = dig(value, "room")
         .ok_or_else(|| LiveError::protocol("斗鱼 betard 缺少 room 字段"))?;
@@ -299,6 +309,32 @@ impl DouyuSite {
             .unwrap_or_else(|| self.device_id.clone())
     }
 
+    /// 拉一次 betard 详情。
+    fn fetch_detail(&self, http: &HttpSession, room_id: &str) -> Result<LiveRoomDetail, LiveError> {
+        let headers = self.headers(http, room_id);
+        let value = http.get_json(
+            &format!("https://www.douyu.com/betard/{room_id}"),
+            &[],
+            &Self::header_pairs(&headers),
+        )?;
+        parse_detail(&value, room_id)
+    }
+
+    /// 靓号 / 短号换成真实 room_id；查不到或本来就是真实号时返回 `None`。
+    fn real_room_id(&self, http: &HttpSession, room_id: &str) -> Option<String> {
+        let value = http
+            .get_json(
+                "https://m.douyu.com/api/room/info",
+                &[("rid", room_id)],
+                &[
+                    ("referer", "https://m.douyu.com/"),
+                    ("user-agent", DESKTOP_UA),
+                ],
+            )
+            .ok()?;
+        parse_real_room_id(&value, room_id)
+    }
+
     fn header_pairs(headers: &[(String, String)]) -> Vec<(&str, &str)> {
         headers
             .iter()
@@ -400,13 +436,16 @@ impl LiveSite for DouyuSite {
     }
 
     fn detail(&self, http: &HttpSession, room_id: &str) -> Result<LiveRoomDetail, LiveError> {
-        let headers = self.headers(http, room_id);
-        let value = http.get_json(
-            &format!("https://www.douyu.com/betard/{room_id}"),
-            &[],
-            &Self::header_pairs(&headers),
-        )?;
-        parse_detail(&value, room_id)
+        let room_id = room_id.trim();
+        let first = self.fetch_detail(http, room_id);
+        let Err(error) = first else {
+            return first;
+        };
+        // betard 只认真实 room_id，靓号 / 短号拿到的是关闭页；换成真实号再取一次。
+        let Some(real) = self.real_room_id(http, room_id) else {
+            return Err(error);
+        };
+        self.fetch_detail(http, &real)
     }
 
     fn qualities(
@@ -505,5 +544,28 @@ impl LiveSite for DouyuSite {
         Ok(PlayUrls::new(urls)
             .header("referer", REFERER)
             .header("user-agent", DESKTOP_UA))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn 靓号返回真实房间号() {
+        let value = json!({"code": 0, "data": {"roomInfo": {"rid": 6979222, "vipId": 6657}}});
+        assert_eq!(
+            parse_real_room_id(&value, "6657").as_deref(),
+            Some("6979222")
+        );
+        // 输入就是真实号时不需要再换。
+        assert_eq!(parse_real_room_id(&value, "6979222"), None);
+    }
+
+    #[test]
+    fn 查不到房间时不返回房间号() {
+        let value = json!({"code": 3, "data": {}});
+        assert_eq!(parse_real_room_id(&value, "123456789"), None);
     }
 }

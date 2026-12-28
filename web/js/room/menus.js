@@ -33,7 +33,6 @@ export function registerMenus(S) {
     items.push(
       { label: '刷新直播流', icon: 'refresh', onClick: () => S.manualRefreshStream() },
       { label: '在浏览器打开', icon: 'link', onClick: () => S.openExternal(S.session.detail?.url || roomUrl(S.session.platform, S.session.roomId)) },
-      { label: '复制直播流', icon: 'copy', onClick: S.copyStream },
       { label: '复制直播间链接', icon: 'copy', onClick: S.copyRoomLink },
       { separator: true },
       { label: '房间信息', icon: 'info', onClick: showRoomInfo },

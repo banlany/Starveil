@@ -99,6 +99,10 @@ export const systemApi = {
   resolveInput(current, input) {
     return call('resolve_input', { current, input });
   },
+  /// 清除后端保存的本机数据：登录态、统计、日志、GPU 模式与 WebView 浏览数据。
+  clearLocalData() {
+    return call('clear_local_data');
+  },
   quitApp() {
     return call('quit_app');
   },
