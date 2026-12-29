@@ -127,9 +127,15 @@ async function importBundle(data, options = {}) {
       }
       const key = followKey(platform, roomId);
       const base = followMap.get(key) || {};
-      const tags = Array.isArray(item.tags)
-        ? [...new Set(item.tags.map((tag) => String(tag).trim()).filter(Boolean))]
+      // 标签取并集：两台设备各自加的标签都保留，本机顺序在前。
+      const baseTags = Array.isArray(base.tags)
+        ? base.tags.map((tag) => String(tag).trim()).filter(Boolean)
         : [];
+      const incomingTags = Array.isArray(item.tags)
+        ? item.tags.map((tag) => String(tag).trim()).filter(Boolean)
+        : [];
+      const baseAdded = Number(base.added_at) || 0;
+      const incomingAdded = Number(item.addedAt) || Number(item.added_at) || 0;
       followMap.set(key, {
         ...base,
         platform,
@@ -141,11 +147,13 @@ async function importBundle(data, options = {}) {
         online: Number(item.online) || Number(base.online) || 0,
         live: Boolean(base.live),
         area: item.area || base.area || '',
-        tags,
-        starred: item.starred === undefined ? Boolean(base.starred) : Boolean(item.starred),
-        added_at: Number(item.addedAt) || Number(item.added_at) || Number(base.added_at) || Date.now(),
-        clicks: Number(item.clicks) || Number(base.clicks) || 0,
-        lastVisit: Number(item.lastVisit) || Number(base.lastVisit) || 0,
+        tags: [...new Set([...baseTags, ...incomingTags])],
+        // 收藏、点击数、最近访问取并集或较大值，不因较旧的包回退。
+        starred: Boolean(base.starred) || Boolean(item.starred),
+        added_at:
+          baseAdded && incomingAdded ? Math.min(baseAdded, incomingAdded) : baseAdded || incomingAdded || Date.now(),
+        clicks: Math.max(Number(base.clicks) || 0, Number(item.clicks) || 0),
+        lastVisit: Math.max(Number(base.lastVisit) || 0, Number(item.lastVisit) || 0),
         url: base.url || roomUrl(platform, roomId),
       });
       followCount += 1;
@@ -166,19 +174,36 @@ async function importBundle(data, options = {}) {
         continue;
       }
       const key = followKey(platform, roomId);
-      const base = historyMap.get(key) || {};
-      historyMap.set(key, {
-        ...base,
+      const base = historyMap.get(key);
+      const incoming = {
         platform,
         room_id: roomId,
-        title: item.title || item.userName || item.user_name || base.title || '',
-        user_name: item.userName || item.user_name || base.user_name || '',
-        cover: canonicalImage(item.face || item.cover || base.cover || ''),
-        online: Number(item.online) || Number(base.online) || 0,
-        area: item.area || base.area || '',
-        device: item.device || base.device || '',
-        watched_at: Number(item.updatedAt) || Number(item.watched_at) || Number(base.watched_at) || 0,
-      });
+        title: item.title || item.userName || item.user_name || '',
+        user_name: item.userName || item.user_name || '',
+        cover: canonicalImage(item.face || item.cover || ''),
+        online: Number(item.online) || 0,
+        area: item.area || '',
+        device: item.device || '',
+        watched_at: Number(item.updatedAt) || Number(item.watched_at) || 0,
+      };
+      if (!base) {
+        historyMap.set(key, incoming);
+      } else {
+        // 同一房间保留最近看的那条，平手保留本机；较旧的一条只用来补空缺字段。
+        const baseAt = Number(base.watched_at) || 0;
+        const newer = incoming.watched_at > baseAt ? incoming : base;
+        const older = incoming.watched_at > baseAt ? base : incoming;
+        historyMap.set(key, {
+          ...newer,
+          title: newer.title || older.title || '',
+          user_name: newer.user_name || older.user_name || '',
+          cover: canonicalImage(newer.cover || older.cover || ''),
+          online: Number(newer.online) || Number(older.online) || 0,
+          area: newer.area || older.area || '',
+          device: newer.device || older.device || '',
+          watched_at: Math.max(baseAt, incoming.watched_at),
+        });
+      }
       historyCount += 1;
     }
     const merged = [...historyMap.values()].sort(

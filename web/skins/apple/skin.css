@@ -201,7 +201,7 @@ html[data-skin="apple"][data-theme="light"] {
   --room-bg: #f2f2f7;
   --room-panel: #ffffff;
   /* 直播间顶部那条状态栏（安卓）：始终按深色档铺，浅色主题下也不跟 --bg。 */
-  --room-status-bar: #101014;
+  --room-status-bar: #000000;
   --room-line: rgba(0, 0, 0, 0.07);
   --room-float-bg: rgba(255, 255, 255, 0.94);
   --room-float-fg: #1d1d1f;

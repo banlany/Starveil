@@ -24,7 +24,7 @@ export function paintAccount(content, ctx) {
   intro.className = 'tool-card';
   intro.innerHTML = `
     <p>登录后可以使用账号 Cookie 获取更高画质，并让取流带上登录态。Cookie 只保存在本机 WebView 存储中，不会上传。</p>
-    <div class="pill-note">${icon('info', 16)}<div>哔哩哔哩与斗鱼支持扫码登录，五个平台都提供内嵌登录窗口与 Cookie 登录：内嵌窗口登录完成后会自动读取并保存，不需要手动复制 Cookie。</div></div>`;
+    <div class="pill-note">${icon('info', 16)}<div>哔哩哔哩、斗鱼、虎牙与快手支持扫码登录，五个平台都提供内嵌登录窗口与 Cookie 登录：内嵌窗口登录完成后会自动读取并保存，不需要手动复制 Cookie。虎牙登录后解锁 HDR / 原画等会员清晰度档位。</div></div>`;
   appendSection(content, '登录说明', intro);
 
   const rows = ACCOUNT_PLATFORMS.map((platform) => ({

@@ -373,7 +373,7 @@ mod tests {
     #[ignore]
     pub(crate) fn fetch_real_token() {
         let stream = "78941969-2559461593-10992803837303062528-2693342886-10057-A-0-1-imgplus";
-        let token = super::fetch_token(stream).expect("虎牙 token");
+        let token = super::fetch_token(stream, None).expect("虎牙 token");
         println!("{token}");
         assert!(token.contains("wsSecret="));
         assert!(token.contains("wsTime="));
@@ -381,12 +381,13 @@ mod tests {
 }
 
 /// 拿一条新的 FLV anti-code；失败时由调用方回退到页面里的 anti-code。
-pub fn fetch_token(stream: &str) -> Result<String, String> {
+/// 登录态 Cookie 会一并带上，会员清晰度需要用它换 token。
+pub fn fetch_token(stream: &str, cookie: Option<&str>) -> Result<String, String> {
     let client = Client::builder()
         .timeout(Duration::from_secs(8))
         .build()
         .map_err(|error| format!("虎牙 token 客户端创建失败：{error}"))?;
-    let response = client
+    let mut request = client
         .post("http://wup.huya.com")
         .header("Content-Type", "application/x-wup")
         .header("Origin", "https://m.huya.com/")
@@ -394,7 +395,11 @@ pub fn fetch_token(stream: &str) -> Result<String, String> {
         .header(
             "User-Agent",
             "Mozilla/5.0 (Linux; Android 10; SM-G9730) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36",
-        )
+        );
+    if let Some(cookie) = cookie.filter(|value| !value.trim().is_empty()) {
+        request = request.header("Cookie", cookie);
+    }
+    let response = request
         .body(build_request(stream))
         .send()
         .map_err(|error| format!("虎牙 token 请求失败：{error}"))?;

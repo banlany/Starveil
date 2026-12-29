@@ -1,11 +1,13 @@
 // 账号与登录。
 use crate::*;
 
+use base64::Engine as _;
 use reqwest::header::HeaderMap;
 use reqwest::redirect::Policy;
 use serde::Serialize;
 use std::sync::Arc;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::sync::OnceLock;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use url::Url;
 
 #[derive(Serialize)]
@@ -21,6 +23,9 @@ pub(crate) struct LoginUser {
 pub(crate) struct QrPayload {
     url: String,
     key: String,
+    /// 平台直接下发二维码图片（data URL）时非空，前端直接展示，不再本地生成。
+    #[serde(skip_serializing_if = "String::is_empty")]
+    image: String,
 }
 
 #[derive(Serialize)]
@@ -29,6 +34,9 @@ pub(crate) struct QrPollResult {
     message: String,
     cookie: Option<String>,
     user: Option<LoginUser>,
+    /// 轮询过程中需要换下一阶段的 key（快手扫码后进入确认长轮询）。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    key: Option<String>,
 }
 
 async fn build_core(cookie: String) -> Result<Arc<LiveCore>, String> {
@@ -324,6 +332,14 @@ fn qr_state(status: &str, message: &str) -> QrPollResult {
         message: message.to_string(),
         cookie: None,
         user: None,
+        key: None,
+    }
+}
+
+fn qr_state_with_key(status: &str, message: &str, key: String) -> QrPollResult {
+    QrPollResult {
+        key: Some(key),
+        ..qr_state(status, message)
     }
 }
 
@@ -417,6 +433,7 @@ fn douyu_qr_generate() -> Result<QrPayload, String> {
     Ok(QrPayload {
         url: url.to_string(),
         key: code.to_string(),
+        image: String::new(),
     })
 }
 
@@ -476,6 +493,7 @@ fn douyu_qr_poll(code: &str) -> Result<QrPollResult, String> {
                     message: "登录成功".to_string(),
                     ..user
                 }),
+                key: None,
             })
         }
         1 => Ok(qr_state("scanned", "已扫码，请在手机上确认")),
@@ -516,41 +534,55 @@ pub(crate) async fn clear_cookie(
     Ok(())
 }
 
-/// 打开独立登录窗口，与主窗口共享 WebView2 用户数据目录与 Cookie。
+/// 打开独立登录窗口：桌面用 WebView2 窗口，安卓用原生居中弹窗，
+/// 都与主 WebView 共享 Cookie 存储。
 #[tauri::command]
 pub(crate) async fn open_login_window(app: AppHandle, platform: String) -> Result<(), String> {
     let platform = parse_platform(&platform)?;
     let (url, title, _) =
         login_page(platform).ok_or_else(|| format!("{}暂不支持账号登录", platform.name()))?;
-    let label = login_window_label(platform);
-    // 同一 label 只能有一个窗口，先关掉旧的那个。
-    if let Some(existing) = app.get_webview_window(&label) {
-        let _ = existing.close();
-    }
-    let parsed: tauri::Url = url
-        .parse()
-        .map_err(|error| format!("登录地址无效：{error}"))?;
-    // 虎牙是桌面版整页，窄窗口里登录入口会被挤到屏幕外。
-    let (width, height) = if platform == Platform::Huya {
-        (960.0, 760.0)
-    } else {
-        (520.0, 800.0)
-    };
-    // `additional_browser_args` 与 `center` 只在桌面端存在，按平台分别加。
-    #[allow(unused_mut)]
-    let mut builder =
-        tauri::WebviewWindowBuilder::new(&app, label, tauri::WebviewUrl::External(parsed))
-            .title(title)
-            .inner_size(width, height)
-            .min_inner_size(400.0, 560.0);
-    #[cfg(desktop)]
+    #[cfg(target_os = "android")]
     {
-        builder = builder.additional_browser_args(LOGIN_BROWSER_ARGS).center();
+        let result = crate::android::run_on_main_activity(&app, move || {
+            crate::android::call_activity_static_text2("openLoginDialog", url, title)
+        })?;
+        if result.is_empty() {
+            return Ok(());
+        }
+        return Err(result);
     }
-    builder
-        .build()
-        .map_err(|error| format!("打开登录窗口失败：{error}"))?;
-    Ok(())
+    #[cfg(not(target_os = "android"))]
+    {
+        let label = login_window_label(platform);
+        // 同一 label 只能有一个窗口，先关掉旧的那个。
+        if let Some(existing) = app.get_webview_window(&label) {
+            let _ = existing.close();
+        }
+        let parsed: tauri::Url = url
+            .parse()
+            .map_err(|error| format!("登录地址无效：{error}"))?;
+        // 虎牙是桌面版整页，窄窗口里登录入口会被挤到屏幕外。
+        let (width, height) = if platform == Platform::Huya {
+            (960.0, 760.0)
+        } else {
+            (520.0, 800.0)
+        };
+        // `additional_browser_args` 与 `center` 只在桌面端存在，按平台分别加。
+        #[allow(unused_mut)]
+        let mut builder =
+            tauri::WebviewWindowBuilder::new(&app, label, tauri::WebviewUrl::External(parsed))
+                .title(title)
+                .inner_size(width, height)
+                .min_inner_size(400.0, 560.0);
+        #[cfg(desktop)]
+        {
+            builder = builder.additional_browser_args(LOGIN_BROWSER_ARGS).center();
+        }
+        builder
+            .build()
+            .map_err(|error| format!("打开登录窗口失败：{error}"))?;
+        Ok(())
+    }
 }
 
 /// 从登录窗口（`window_only` 为 false 时未开则回退主窗口）读取该平台 Cookie。
@@ -563,70 +595,116 @@ pub(crate) async fn capture_login(
     let platform = parse_platform(&platform)?;
     let (_, _, cookie_urls) =
         login_page(platform).ok_or_else(|| format!("{}暂不支持账号登录", platform.name()))?;
-    let label = login_window_label(platform);
-    let login_window = app.get_webview_window(&label);
-    let window_open = login_window.is_some();
-    let window = match (login_window.clone(), window_only) {
-        (Some(window), _) => Some(window),
-        (None, true) => None,
-        (None, false) => app.get_webview_window("main"),
-    };
-    let Some(window) = window else {
-        return Ok(LoginCapture {
-            user: not_logged("登录窗口已关闭"),
-            cookie: String::new(),
-            window_open: false,
-        });
-    };
-    let mut pairs: Vec<(String, String)> = Vec::new();
-    for cookie_url in cookie_urls {
-        let url: tauri::Url = cookie_url
-            .parse()
-            .map_err(|error| format!("读取地址无效：{error}"))?;
-        let cookies = window
-            .cookies_for_url(url)
-            .map_err(|error| format!("读取 Cookie 失败：{error}"))?;
-        for item in cookies {
-            let (name, value) = (item.name(), item.value());
-            if name.is_empty() || value.is_empty() || name.contains(['\r', '\n']) {
-                continue;
-            }
-            // 剔除 Cookie 值里的换行：它会破坏 HTTP 头。
-            if value.contains(['\r', '\n']) {
-                continue;
-            }
-            // 靠前地址优先，避免父域与子域的重复字段互相覆盖。
-            if pairs.iter().any(|(existing, _)| existing == name) {
-                continue;
-            }
-            pairs.push((name.to_string(), value.to_string()));
-        }
-    }
-    let cookie = join_cookie_pairs(&pairs);
-    let user = if platform == Platform::Bilibili && cookie_has_field(&cookie, "SESSDATA") {
-        // B 站有 nav 接口，能顺便把昵称和头像带出来。
-        tauri::async_runtime::spawn_blocking({
-            let cookie = cookie.clone();
-            move || bili_user(&cookie)
+    #[cfg(target_os = "android")]
+    {
+        let window_open = crate::android::run_on_main_activity(&app, || {
+            crate::android::call_activity_static("isLoginDialogOpen", &[])
         })
-        .await
-        .map_err(|error| format!("验证登录态失败：{error}"))?
-        .unwrap_or_else(|_| web_login_user(platform, &cookie))
-    } else {
-        web_login_user(platform, &cookie)
-    };
-    if user.logged_in {
-        // 只收掉独立登录窗口。回退到主窗口时读到的是共享 Cookie，
-        // 这里关窗会把整个界面关掉。
-        if let Some(window) = login_window {
-            let _ = window.close();
+        .unwrap_or(false);
+        if window_only && !window_open {
+            return Ok(LoginCapture {
+                user: not_logged("登录窗口已关闭"),
+                cookie: String::new(),
+                window_open: false,
+            });
         }
+        let urls = cookie_urls.join("\n");
+        let cookie = crate::android::run_on_main_activity(&app, move || {
+            crate::android::call_activity_static_text("captureLoginCookies", &urls)
+        })
+        .unwrap_or_default()
+        .trim()
+        .to_string();
+        let user = if platform == Platform::Bilibili && cookie_has_field(&cookie, "SESSDATA") {
+            // B 站有 nav 接口，能顺便把昵称和头像带出来。
+            tauri::async_runtime::spawn_blocking({
+                let cookie = cookie.clone();
+                move || bili_user(&cookie)
+            })
+            .await
+            .map_err(|error| format!("验证登录态失败：{error}"))?
+            .unwrap_or_else(|_| web_login_user(platform, &cookie))
+        } else {
+            web_login_user(platform, &cookie)
+        };
+        if user.logged_in && window_open {
+            let _ = crate::android::run_on_main_activity(&app, || {
+                crate::android::call_activity_static("closeLoginDialog", &[])
+            });
+        }
+        return Ok(LoginCapture {
+            user,
+            cookie,
+            window_open,
+        });
     }
-    Ok(LoginCapture {
-        user,
-        cookie,
-        window_open,
-    })
+    #[cfg(not(target_os = "android"))]
+    {
+        let label = login_window_label(platform);
+        let login_window = app.get_webview_window(&label);
+        let window_open = login_window.is_some();
+        let window = match (login_window.clone(), window_only) {
+            (Some(window), _) => Some(window),
+            (None, true) => None,
+            (None, false) => app.get_webview_window("main"),
+        };
+        let Some(window) = window else {
+            return Ok(LoginCapture {
+                user: not_logged("登录窗口已关闭"),
+                cookie: String::new(),
+                window_open: false,
+            });
+        };
+        let mut pairs: Vec<(String, String)> = Vec::new();
+        for cookie_url in cookie_urls {
+            let url: tauri::Url = cookie_url
+                .parse()
+                .map_err(|error| format!("读取地址无效：{error}"))?;
+            let cookies = window
+                .cookies_for_url(url)
+                .map_err(|error| format!("读取 Cookie 失败：{error}"))?;
+            for item in cookies {
+                let (name, value) = (item.name(), item.value());
+                if name.is_empty() || value.is_empty() || name.contains(['\r', '\n']) {
+                    continue;
+                }
+                // 剔除 Cookie 值里的换行：它会破坏 HTTP 头。
+                if value.contains(['\r', '\n']) {
+                    continue;
+                }
+                // 靠前地址优先，避免父域与子域的重复字段互相覆盖。
+                if pairs.iter().any(|(existing, _)| existing == name) {
+                    continue;
+                }
+                pairs.push((name.to_string(), value.to_string()));
+            }
+        }
+        let cookie = join_cookie_pairs(&pairs);
+        let user = if platform == Platform::Bilibili && cookie_has_field(&cookie, "SESSDATA") {
+            // B 站有 nav 接口，能顺便把昵称和头像带出来。
+            tauri::async_runtime::spawn_blocking({
+                let cookie = cookie.clone();
+                move || bili_user(&cookie)
+            })
+            .await
+            .map_err(|error| format!("验证登录态失败：{error}"))?
+            .unwrap_or_else(|_| web_login_user(platform, &cookie))
+        } else {
+            web_login_user(platform, &cookie)
+        };
+        if user.logged_in {
+            // 只收掉独立登录窗口。回退到主窗口时读到的是共享 Cookie，
+            // 这里关窗会把整个界面关掉。
+            if let Some(window) = login_window {
+                let _ = window.close();
+            }
+        }
+        Ok(LoginCapture {
+            user,
+            cookie,
+            window_open,
+        })
+    }
 }
 
 #[tauri::command]
@@ -687,7 +765,11 @@ fn bili_qr_generate() -> Result<QrPayload, String> {
             })
         })
         .ok_or_else(|| "B 站没有返回二维码 key".to_string())?;
-    Ok(QrPayload { url, key })
+    Ok(QrPayload {
+        url,
+        key,
+        image: String::new(),
+    })
 }
 
 fn bili_qr_poll(key: &str) -> Result<QrPollResult, String> {
@@ -730,6 +812,7 @@ fn bili_qr_poll(key: &str) -> Result<QrPollResult, String> {
                 message: "登录成功".to_string(),
                 cookie: Some(cookie),
                 user: Some(user),
+                key: None,
             })
         }
         86101 => Ok(qr_state("waiting", "等待扫码")),
@@ -744,12 +827,625 @@ fn bili_qr_poll(key: &str) -> Result<QrPollResult, String> {
     }
 }
 
+
+// ---------------------------------------------------------------- 虎牙 / 快手扫码登录
+
+fn scalar_text(value: Option<&Value>) -> String {
+    match value {
+        Some(Value::String(text)) => text.clone(),
+        Some(Value::Number(number)) => number.to_string(),
+        Some(Value::Bool(flag)) => flag.to_string(),
+        _ => String::new(),
+    }
+}
+
+fn scalar_i64(value: Option<&Value>) -> Option<i64> {
+    match value {
+        Some(Value::Number(number)) => number.as_i64().or_else(|| number.as_f64().map(|v| v as i64)),
+        Some(Value::String(text)) => text.trim().parse().ok(),
+        _ => None,
+    }
+}
+
+fn random_hex32() -> String {
+    let nanos = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|duration| duration.as_nanos())
+        .unwrap_or(0);
+    let mut state = (nanos as u64) ^ ((nanos >> 64) as u64) ^ (std::process::id() as u64).rotate_left(17);
+    if state == 0 {
+        state = 0x9e37_79b9_7f4a_7c15;
+    }
+    let mut out = String::with_capacity(32);
+    for _ in 0..32 {
+        state ^= state << 13;
+        state ^= state >> 7;
+        state ^= state << 17;
+        out.push(char::from_digit((state as u32) & 0xF, 16).unwrap_or('0'));
+    }
+    out
+}
+
+const HUYA_QR_APP_ID: &str = "5002";
+const HUYA_QR_VERSION: &str = "2.6";
+const HUYA_QR_APP_KEY: &str = "bfd434f70d40433c6b57a781dbcee91a";
+const HUYA_QR_BEHAVIOR: &str = "%7B%22user_action%22%3A%5B%5D%2C%22enterTime%22%3A0%7D";
+
+fn huya_qr_jars() -> &'static std::sync::Mutex<std::collections::HashMap<String, Vec<(String, String)>>> {
+    static JARS: OnceLock<std::sync::Mutex<std::collections::HashMap<String, Vec<(String, String)>>>> =
+        OnceLock::new();
+    JARS.get_or_init(|| std::sync::Mutex::new(std::collections::HashMap::new()))
+}
+
+fn huya_qr_app_sign() -> String {
+    let digest = md5::compute(format!(
+        "{HUYA_QR_APP_ID}_{HUYA_QR_VERSION}_{HUYA_QR_APP_KEY}"
+    ));
+    format!("{digest:x}")
+}
+
+/// 按虎牙网页 UDB SDK 的签名 JSON 协议发请求，返回响应里的 data 对象。
+fn huya_qr_post_signed(
+    path: &str,
+    uri: &str,
+    data: Value,
+    jar: &mut Vec<(String, String)>,
+) -> Result<Value, String> {
+    let guid = random_hex32();
+    let request_id = random_hex32();
+    let context = format!("{uri}-{guid}--{guid}");
+    let url = format!("https://udblgn.huya.com{path}");
+    let body = serde_json::json!({
+        "url": url,
+        "method": "post",
+        "uri": uri,
+        "version": HUYA_QR_VERSION,
+        "context": context,
+        "appId": HUYA_QR_APP_ID,
+        "appSign": huya_qr_app_sign(),
+        "authId": "",
+        "sdid": "",
+        "lcid": 2052,
+        "byPass": 3,
+        "requestId": request_id,
+        "data": data,
+    });
+    let client = reqwest::blocking::Client::builder()
+        .timeout(Duration::from_secs(15))
+        .connect_timeout(Duration::from_secs(8))
+        .redirect(Policy::none())
+        .user_agent(DESKTOP_UA)
+        .build()
+        .map_err(|error| format!("初始化虎牙登录客户端失败：{error}"))?;
+    let mut request = client
+        .post(&url)
+        .header("content-type", "application/json")
+        .header("referer", "https://www.huya.com/")
+        .header("lcid", "2052")
+        .header("uri", uri)
+        .header("reqid", request_id)
+        .header("context", context)
+        .body(body.to_string());
+    if !jar.is_empty() {
+        request = request.header("cookie", join_cookie_pairs(jar));
+    }
+    let response = request
+        .send()
+        .map_err(|error| format!("请求虎牙登录接口失败：{error}"))?;
+    merge_cookie_pairs(jar, &response_cookie_pairs(response.headers()));
+    let status = response.status();
+    let text = response
+        .text()
+        .map_err(|error| format!("读取虎牙登录响应失败：{error}"))?;
+    if !status.is_success() {
+        return Err(format!("虎牙登录接口返回 HTTP {}", status.as_u16()));
+    }
+    let raw: Value = serde_json::from_str(&text)
+        .map_err(|_| "虎牙登录接口返回的不是 JSON".to_string())?;
+    let return_code = scalar_text(raw.get("returnCode"));
+    if return_code != "0" {
+        let message = scalar_text(raw.get("description"));
+        let fallback = scalar_text(raw.get("message"));
+        let text = if !message.is_empty() {
+            message
+        } else if !fallback.is_empty() {
+            fallback
+        } else {
+            format!("虎牙登录接口返回异常（{return_code}）")
+        };
+        return Err(text);
+    }
+    raw.get("data")
+        .filter(|value| value.is_object())
+        .cloned()
+        .ok_or_else(|| "虎牙登录接口未返回数据".to_string())
+}
+
+fn huya_qr_generate() -> Result<QrPayload, String> {
+    let mut jar: Vec<(String, String)> = Vec::new();
+    let data = huya_qr_post_signed(
+        "/qrLgn/getQrId",
+        "70001",
+        serde_json::json!({
+            "behavior": HUYA_QR_BEHAVIOR,
+            "type": "",
+            "domainList": "",
+            "page": "https://www.huya.com/",
+        }),
+        &mut jar,
+    )?;
+    let qr_id = scalar_text(data.get("qrId"));
+    if qr_id.is_empty() {
+        return Err("虎牙未返回二维码标识".to_string());
+    }
+    let client = reqwest::blocking::Client::builder()
+        .timeout(Duration::from_secs(15))
+        .connect_timeout(Duration::from_secs(8))
+        .user_agent(DESKTOP_UA)
+        .build()
+        .map_err(|error| format!("初始化虎牙二维码客户端失败：{error}"))?;
+    let response = client
+        .get("https://udblgn.huya.com/qrLgn/getQrImg")
+        .query(&[("k", qr_id.as_str()), ("appId", HUYA_QR_APP_ID)])
+        .header("referer", "https://www.huya.com/")
+        .send()
+        .map_err(|error| format!("获取虎牙登录二维码失败：{error}"))?;
+    let status = response.status();
+    let bytes = response
+        .bytes()
+        .map_err(|error| format!("读取虎牙登录二维码失败：{error}"))?;
+    if !status.is_success() {
+        return Err(format!("虎牙二维码接口返回 HTTP {}", status.as_u16()));
+    }
+    if bytes.len() < 8 || bytes[0] != 0x89 || bytes[1] != 0x50 {
+        return Err("获取虎牙登录二维码失败：图片数据异常".to_string());
+    }
+    if let Ok(mut jars) = huya_qr_jars().lock() {
+        jars.insert(qr_id.clone(), jar);
+    }
+    let image = format!(
+        "data:image/png;base64,{}",
+        base64::engine::general_purpose::STANDARD.encode(&bytes)
+    );
+    Ok(QrPayload {
+        url: String::new(),
+        key: qr_id,
+        image,
+    })
+}
+
+fn huya_complete_login(
+    login_time: &str,
+    sign: &str,
+    jar: &mut Vec<(String, String)>,
+) -> Result<String, String> {
+    let mut current = Url::parse("https://l.huya.com/udb_web/udbport2.php")
+        .map_err(|error| format!("虎牙登录回调地址无效：{error}"))?;
+    current
+        .query_pairs_mut()
+        .append_pair("m", "HuyaLogin")
+        .append_pair("do", "huyaCallback")
+        .append_pair("loginTime", login_time)
+        .append_pair("sign", sign);
+    let client = login_client()?;
+    for _ in 0..6 {
+        let mut request = client
+            .get(current.clone())
+            .header("referer", "https://www.huya.com/");
+        if !jar.is_empty() {
+            request = request.header("cookie", join_cookie_pairs(jar));
+        }
+        let response = request
+            .send()
+            .map_err(|error| format!("完成虎牙登录回调失败：{error}"))?;
+        let status = response.status();
+        merge_cookie_pairs(jar, &response_cookie_pairs(response.headers()));
+        if status.is_redirection() {
+            let next = response
+                .headers()
+                .get("location")
+                .and_then(|value| value.to_str().ok())
+                .and_then(|location| current.join(location).ok())
+                .ok_or_else(|| "虎牙登录回调缺少跳转地址".to_string())?;
+            current = next;
+            continue;
+        }
+        if status.is_client_error() || status.is_server_error() {
+            return Err(format!("虎牙登录回调返回 HTTP {}", status.as_u16()));
+        }
+        let _ = response.bytes();
+        break;
+    }
+    let cookie = join_cookie_pairs(jar);
+    let has_login = ["udb_uid", "udb_biztoken", "udb_cred", "yyuid", "udb_passport"]
+        .iter()
+        .any(|field| cookie_has_field(&cookie, field));
+    if !has_login {
+        return Err("虎牙登录回调未返回登录凭证，请重试或改用 Cookie 登录".to_string());
+    }
+    Ok(cookie)
+}
+
+fn huya_qr_poll(qr_id: &str) -> Result<QrPollResult, String> {
+    if qr_id.is_empty() {
+        return Err("虎牙二维码标识无效".to_string());
+    }
+    let stored = huya_qr_jars()
+        .lock()
+        .ok()
+        .and_then(|mut jars| jars.remove(qr_id))
+        .unwrap_or_default();
+    let mut jar = stored;
+    let data = match huya_qr_post_signed(
+        "/qrLgn/tryQrLogin",
+        "70003",
+        serde_json::json!({
+            "qrId": qr_id,
+            "remember": 1,
+            "domainList": "",
+            "behavior": HUYA_QR_BEHAVIOR,
+            "page": "https://www.huya.com/",
+        }),
+        &mut jar,
+    ) {
+        Ok(data) => data,
+        Err(error) => return Err(error),
+    };
+    let stage = scalar_i64(data.get("stage")).unwrap_or(-1);
+    match stage {
+        0 | 4 => {
+            if let Ok(mut jars) = huya_qr_jars().lock() {
+                jars.insert(qr_id.to_string(), jar);
+            }
+            Ok(qr_state("waiting", "等待扫码"))
+        }
+        1 | 10 => {
+            if let Ok(mut jars) = huya_qr_jars().lock() {
+                jars.insert(qr_id.to_string(), jar);
+            }
+            Ok(qr_state("scanned", "已扫码，请在手机上确认"))
+        }
+        2 | 3 => {
+            let login_time = scalar_text(data.get("loginTime"));
+            let sign = scalar_text(data.get("sign"));
+            let cookie = huya_complete_login(&login_time, &sign, &mut jar)?;
+            let user = web_login_user(Platform::Huya, &cookie);
+            if !user.logged_in {
+                return Err(format!("虎牙登录 Cookie 缺少登录凭据：{}", user.message));
+            }
+            Ok(QrPollResult {
+                status: "authorized".to_string(),
+                message: "登录成功".to_string(),
+                cookie: Some(cookie),
+                user: Some(LoginUser {
+                    message: "登录成功".to_string(),
+                    ..user
+                }),
+                key: None,
+            })
+        }
+        5 | 6 => Ok(qr_state("expired", "二维码已过期，请刷新")),
+        7 => Ok(qr_state("error", "已取消登录授权")),
+        8 => Ok(qr_state("error", "扫码账号异常")),
+        _ => {
+            let message = format!("虎牙扫码登录失败（stage={stage}）");
+            Ok(qr_state("error", &message))
+        }
+    }
+}
+
+const KUAISHOU_QR_SID: &str = "kuaishou.live.web";
+
+fn kuaishou_post_form(
+    url: &str,
+    form: &[(&str, &str)],
+    timeout: Duration,
+    cookie: Option<&str>,
+) -> Result<(u16, Value, HeaderMap), String> {
+    let client = reqwest::blocking::Client::builder()
+        .timeout(timeout)
+        .connect_timeout(Duration::from_secs(8))
+        .redirect(Policy::none())
+        .user_agent(DESKTOP_UA)
+        .build()
+        .map_err(|error| format!("初始化快手登录客户端失败：{error}"))?;
+    let mut request = client
+        .post(url)
+        .form(form)
+        .header("referer", "https://live.kuaishou.com/")
+        .header("origin", "https://live.kuaishou.com");
+    if let Some(cookie) = cookie.filter(|value| !value.trim().is_empty()) {
+        request = request.header("cookie", cookie);
+    }
+    let response = request
+        .send()
+        .map_err(|error| format!("请求快手登录接口失败：{error}"))?;
+    let status = response.status().as_u16();
+    let headers = response.headers().clone();
+    let text = response
+        .text()
+        .map_err(|error| format!("读取快手登录响应失败：{error}"))?;
+    if !(200..300).contains(&status) {
+        return Err(format!("快手登录接口返回 HTTP {status}"));
+    }
+    let value: Value = serde_json::from_str(&text)
+        .map_err(|_| "快手登录接口返回的不是 JSON".to_string())?;
+    Ok((status, value, headers))
+}
+
+fn kuaishou_error_message(value: &Value, fallback: &str) -> String {
+    let message = scalar_text(value.get("error_msg"));
+    if message.is_empty() {
+        fallback.to_string()
+    } else {
+        message
+    }
+}
+
+fn kuaishou_format_image(raw: &str) -> String {
+    if raw.starts_with("data:") {
+        raw.to_string()
+    } else {
+        format!("data:image/png;base64,{raw}")
+    }
+}
+
+fn kuaishou_qr_generate() -> Result<QrPayload, String> {
+    let (_, data, _) = kuaishou_post_form(
+        "https://id.kuaishou.com/rest/c/infra/ks/qr/start",
+        &[("sid", KUAISHOU_QR_SID)],
+        Duration::from_secs(15),
+        None,
+    )?;
+    if scalar_i64(data.get("result")) != Some(1) {
+        return Err(kuaishou_error_message(&data, "生成快手登录二维码失败"));
+    }
+    let token = scalar_text(data.get("qrLoginToken"));
+    let sign = scalar_text(data.get("qrLoginSignature"));
+    let image = scalar_text(data.get("imageData"));
+    if token.is_empty() || sign.is_empty() || image.is_empty() {
+        return Err("快手二维码响应缺少必要字段".to_string());
+    }
+    Ok(QrPayload {
+        url: String::new(),
+        key: format!("scan|{token}|{sign}"),
+        image: kuaishou_format_image(&image),
+    })
+}
+
+fn kuaishou_jar_cookie(jar: &[(String, String)], names: &[&str]) -> String {
+    names
+        .iter()
+        .filter_map(|name| {
+            jar.iter()
+                .find(|(key, _)| key == name)
+                .map(|(key, value)| format!("{key}={value}"))
+        })
+        .collect::<Vec<_>>()
+        .join("; ")
+}
+
+fn kuaishou_exchange_callback(qr_token: &str) -> Result<String, String> {
+    let mut jar: Vec<(String, String)> = Vec::new();
+    let (status, callback, headers) = kuaishou_post_form(
+        "https://id.kuaishou.com/pass/kuaishou/login/qr/callback",
+        &[("qrToken", qr_token), ("sid", KUAISHOU_QR_SID)],
+        Duration::from_secs(15),
+        None,
+    )?;
+    if status != 200 {
+        return Err(format!("快手登录回调请求失败：HTTP {status}"));
+    }
+    merge_cookie_pairs(&mut jar, &response_cookie_pairs(&headers));
+    if let Some(result) = callback.get("result").and_then(|value| scalar_i64(Some(value)))
+        && result != 1
+    {
+        return Err(kuaishou_error_message(&callback, "快手登录确认失败，请重新扫码"));
+    }
+    if !jar.iter().any(|(key, _)| key == "passToken") {
+        let token = scalar_text(callback.get("passToken"));
+        if !token.is_empty() {
+            jar.push(("passToken".to_string(), token));
+        }
+    }
+    if !jar.iter().any(|(key, _)| key == "passToken") {
+        return Err("快手登录回调未返回登录态 Cookie，请重新扫码".to_string());
+    }
+
+    // 访问直播首页，补齐 live 域基础 Cookie。
+    let page_client = reqwest::blocking::Client::builder()
+        .timeout(Duration::from_secs(15))
+        .connect_timeout(Duration::from_secs(8))
+        .user_agent(DESKTOP_UA)
+        .build()
+        .map_err(|error| format!("初始化快手首页客户端失败：{error}"))?;
+    let homepage = page_client
+        .get("https://live.kuaishou.com/")
+        .header("referer", "https://live.kuaishou.com/")
+        .send()
+        .map_err(|error| format!("访问快手直播首页失败：{error}"))?;
+    merge_cookie_pairs(&mut jar, &response_cookie_pairs(homepage.headers()));
+
+    // passToken 换 authToken。
+    let cookie_header = kuaishou_jar_cookie(&jar, &["did", "passToken", "userId", "kpn"]);
+    let (_, token_data, token_headers) = kuaishou_post_form(
+        "https://id.kuaishou.com/pass/kuaishou/login/passToken",
+        &[("sid", KUAISHOU_QR_SID)],
+        Duration::from_secs(15),
+        Some(&cookie_header),
+    )?;
+    merge_cookie_pairs(&mut jar, &response_cookie_pairs(&token_headers));
+    if scalar_i64(token_data.get("result")) != Some(1) {
+        return Err(kuaishou_error_message(
+            &token_data,
+            "快手登录态校验失败，请重新扫码",
+        ));
+    }
+    let mut auth_token = scalar_text(token_data.get("authToken"));
+    if auth_token.is_empty() {
+        auth_token = scalar_text(token_data.get("kuaishou.live.web.at"));
+    }
+    if auth_token.is_empty() {
+        if let Some(object) = token_data.as_object() {
+            for (key, value) in object {
+                if key.ends_with(".at") {
+                    let text = scalar_text(Some(value));
+                    if !text.is_empty() {
+                        auth_token = text;
+                        break;
+                    }
+                }
+            }
+        }
+    }
+    if auth_token.is_empty() {
+        return Err("快手登录态未返回 authToken，请重新扫码".to_string());
+    }
+    let sts_base = {
+        let raw = scalar_text(token_data.get("stsUrl"));
+        if raw.is_empty() {
+            "https://live.kuaishou.com/rest/infra/sts".to_string()
+        } else {
+            raw
+        }
+    };
+    let mut sts_url =
+        Url::parse(&sts_base).map_err(|error| format!("快手 sts 地址无效：{error}"))?;
+    sts_url
+        .query_pairs_mut()
+        .append_pair("authToken", &auth_token)
+        .append_pair("sid", KUAISHOU_QR_SID);
+
+    let cookie_header = kuaishou_jar_cookie(
+        &jar,
+        &["did", "passToken", "userId", "kpn", "clientid", "client_key"],
+    );
+    let empty: [(&str, &str); 0] = [];
+    let (_, sts_data, sts_headers) = kuaishou_post_form(
+        sts_url.as_str(),
+        &empty,
+        Duration::from_secs(15),
+        Some(&cookie_header),
+    )?;
+    merge_cookie_pairs(&mut jar, &response_cookie_pairs(&sts_headers));
+    let st_key = format!("{KUAISHOU_QR_SID}_st");
+    let cookie = join_cookie_pairs(&jar);
+    if !cookie_has_field(&cookie, &st_key) {
+        let body_st = scalar_text(sts_data.get(&st_key));
+        if !body_st.is_empty() {
+            jar.push((st_key.clone(), body_st));
+        }
+    }
+    let cookie = join_cookie_pairs(&jar);
+    if !cookie_has_field(&cookie, &st_key) {
+        return Err("快手 web_st 换取失败：接口未下发凭证".to_string());
+    }
+    Ok(cookie)
+}
+
+fn kuaishou_qr_poll(key: &str) -> Result<QrPollResult, String> {
+    let mut parts = key.splitn(3, '|');
+    let stage = parts.next().unwrap_or("");
+    let token = parts.next().unwrap_or("");
+    let sign = parts.next().unwrap_or("");
+    if token.is_empty() || sign.is_empty() {
+        return Err("快手二维码标识无效".to_string());
+    }
+    let long_poll = Duration::from_secs(75);
+    let timeout_state = qr_state("expired", "二维码已过期，请刷新");
+    if stage == "accept" {
+        let result = kuaishou_post_form(
+            "https://id.kuaishou.com/rest/c/infra/ks/qr/acceptResult",
+            &[
+                ("qrLoginToken", token),
+                ("qrLoginSignature", sign),
+                ("sid", KUAISHOU_QR_SID),
+            ],
+            long_poll,
+            None,
+        );
+        let (_, data, _) = match result {
+            Ok(data) => data,
+            Err(error) if error.contains("timed out") || error.contains("超时") => {
+                return Ok(timeout_state);
+            }
+            Err(error) => return Err(error),
+        };
+        return match scalar_i64(data.get("result")) {
+            Some(1) => {
+                let qr_token = scalar_text(data.get("qrToken"));
+                if qr_token.is_empty() {
+                    return Ok(qr_state_with_key(
+                        "scanned",
+                        "已扫码，请在手机上确认",
+                        key.to_string(),
+                    ));
+                }
+                let cookie = kuaishou_exchange_callback(&qr_token)?;
+                let user = web_login_user(Platform::Kuaishou, &cookie);
+                if !user.logged_in {
+                    return Err(format!("快手登录 Cookie 缺少登录凭据：{}", user.message));
+                }
+                Ok(QrPollResult {
+                    status: "authorized".to_string(),
+                    message: "登录成功".to_string(),
+                    cookie: Some(cookie),
+                    user: Some(LoginUser {
+                        message: "登录成功".to_string(),
+                        ..user
+                    }),
+                    key: None,
+                })
+            }
+            Some(707) => Ok(timeout_state),
+            other => {
+                let fallback = format!("快手扫码接口返回 result={}", other.unwrap_or(-1));
+                let message = kuaishou_error_message(&data, &fallback);
+                Ok(qr_state("error", &message))
+            }
+        };
+    }
+
+    let result = kuaishou_post_form(
+        "https://id.kuaishou.com/rest/c/infra/ks/qr/scanResult",
+        &[
+            ("qrLoginToken", token),
+            ("qrLoginSignature", sign),
+            ("sid", KUAISHOU_QR_SID),
+        ],
+        long_poll,
+        None,
+    );
+    let (_, data, _) = match result {
+        Ok(data) => data,
+        Err(error) if error.contains("timed out") || error.contains("超时") => {
+            return Ok(timeout_state);
+        }
+        Err(error) => return Err(error),
+    };
+    match scalar_i64(data.get("result")) {
+        Some(1) => Ok(qr_state_with_key(
+            "scanned",
+            "已扫码，请在手机上确认",
+            format!("accept|{token}|{sign}"),
+        )),
+        Some(707) => Ok(timeout_state),
+        other => {
+            let fallback = format!("快手扫码接口返回 result={}", other.unwrap_or(-1));
+            let message = kuaishou_error_message(&data, &fallback);
+            Ok(qr_state("error", &message))
+        }
+    }
+}
+
 #[tauri::command]
 pub(crate) async fn login_qr_generate(platform: String) -> Result<QrPayload, String> {
     let platform = parse_platform(&platform)?;
     tauri::async_runtime::spawn_blocking(move || match platform {
         Platform::Bilibili => bili_qr_generate(),
         Platform::Douyu => douyu_qr_generate(),
+        Platform::Huya => huya_qr_generate(),
+        Platform::Kuaishou => kuaishou_qr_generate(),
         _ => Err(format!("{}暂不支持应用内扫码", platform.name())),
     })
     .await
@@ -762,6 +1458,8 @@ pub(crate) async fn login_qr_poll(platform: String, key: String) -> Result<QrPol
     tauri::async_runtime::spawn_blocking(move || match platform {
         Platform::Bilibili => bili_qr_poll(&key),
         Platform::Douyu => douyu_qr_poll(&key),
+        Platform::Huya => huya_qr_poll(&key),
+        Platform::Kuaishou => kuaishou_qr_poll(&key),
         _ => Err(format!("{}暂不支持应用内扫码", platform.name())),
     })
     .await

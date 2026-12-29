@@ -1,5 +1,6 @@
 package com.banlany.starveil
 
+import android.app.Dialog
 import android.app.PictureInPictureParams
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -10,16 +11,25 @@ import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
 import android.provider.MediaStore
 import android.util.Rational
+import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
+import android.webkit.CookieManager
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
 import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.TextView
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -97,6 +107,8 @@ class MainActivity : TauriActivity() {
     }
 
     override fun onDestroy() {
+        loginDialog?.dismiss()
+        loginDialog = null
         if (instance === this) {
             instance = null
         }
@@ -432,6 +444,132 @@ class MainActivity : TauriActivity() {
             } catch (error: Throwable) {
                 false
             }
+        }
+
+        /**
+         * 内嵌登录弹窗：居中、限宽限高，带标题栏与关闭按钮。
+         * 与主 WebView 共用 CookieManager，登录完成后由前端轮询读取 Cookie。
+         */
+        private var loginDialog: Dialog? = null
+
+        @JvmStatic
+        fun openLoginDialog(url: String, title: String): String {
+            val activity = instance ?: return "应用还没准备好"
+            activity.runOnUiThread {
+                try {
+                    activity.loginDialog?.dismiss()
+                    val density = activity.resources.displayMetrics.density
+                    fun dp(value: Int) = (value * density + 0.5f).toInt()
+
+                    val dialog = Dialog(activity, android.R.style.Theme_DeviceDefault_Dialog_NoActionBar)
+                    dialog.setCancelable(true)
+                    dialog.setCanceledOnTouchOutside(true)
+
+                    val root = LinearLayout(activity).apply {
+                        orientation = LinearLayout.VERTICAL
+                        background = GradientDrawable().apply {
+                            setColor(Color.WHITE)
+                            cornerRadius = dp(16).toFloat()
+                        }
+                        clipToOutline = true
+                    }
+
+                    val header = LinearLayout(activity).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.CENTER_VERTICAL
+                        setBackgroundColor(Color.parseColor("#1c1c22"))
+                        setPadding(dp(16), 0, dp(8), 0)
+                    }
+                    val titleView = TextView(activity).apply {
+                        text = title
+                        setTextColor(Color.WHITE)
+                        textSize = 16f
+                        layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                    }
+                    val closeButton = Button(activity).apply {
+                        text = "关闭"
+                        setTextColor(Color.WHITE)
+                        textSize = 14f
+                        isAllCaps = false
+                        background = ColorDrawable(Color.TRANSPARENT)
+                        setPadding(dp(12), 0, dp(12), 0)
+                        setOnClickListener { dialog.dismiss() }
+                    }
+                    header.addView(titleView)
+                    header.addView(closeButton, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(48)))
+                    root.addView(header, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)))
+
+                    val webView = WebView(activity).apply {
+                        settings.javaScriptEnabled = true
+                        settings.domStorageEnabled = true
+                        settings.databaseEnabled = true
+                        settings.javaScriptCanOpenWindowsAutomatically = true
+                        settings.setSupportMultipleWindows(false)
+                        webViewClient = object : WebViewClient() {
+                            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                                return false
+                            }
+                        }
+                        webChromeClient = WebChromeClient()
+                    }
+                    CookieManager.getInstance().setAcceptCookie(true)
+                    CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true)
+                    root.addView(webView, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+
+                    dialog.setContentView(root)
+                    dialog.setOnDismissListener {
+                        CookieManager.getInstance().flush()
+                        if (activity.loginDialog === dialog) activity.loginDialog = null
+                    }
+                    activity.loginDialog = dialog
+                    webView.loadUrl(url)
+                    dialog.show()
+                    val metrics = activity.resources.displayMetrics
+                    val width = (metrics.widthPixels * 0.92f).toInt()
+                    val height = (metrics.heightPixels * 0.8f).toInt()
+                    dialog.window?.let { window ->
+                        window.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+                        window.setLayout(width, height)
+                        window.setGravity(Gravity.CENTER)
+                    }
+                } catch (error: Throwable) {
+                    loginDialog?.dismiss()
+                    loginDialog = null
+                }
+            }
+            return ""
+        }
+
+        @JvmStatic
+        fun closeLoginDialog(): Boolean {
+            val activity = instance ?: return false
+            activity.runOnUiThread { activity.loginDialog?.dismiss() }
+            return true
+        }
+
+        @JvmStatic
+        fun isLoginDialogOpen(): Boolean = instance?.loginDialog?.isShowing ?: false
+
+        /** 按地址列表（换行分隔）读取共享 WebView 的 Cookie，同名取靠前地址的值。 */
+        @JvmStatic
+        fun captureLoginCookies(urls: String): String {
+            val manager = CookieManager.getInstance()
+            val pairs = LinkedHashMap<String, String>()
+            for (raw in urls.split('\n')) {
+                val url = raw.trim()
+                if (url.isEmpty()) continue
+                val text = manager.getCookie(url) ?: continue
+                for (part in text.split(';')) {
+                    val index = part.indexOf('=')
+                    if (index <= 0) continue
+                    val name = part.substring(0, index).trim()
+                    val value = part.substring(index + 1).trim()
+                    if (name.isEmpty() || value.isEmpty()) continue
+                    if (name.contains('\r') || name.contains('\n') || value.contains('\r') || value.contains('\n')) continue
+                    if (!pairs.containsKey(name)) pairs[name] = value
+                }
+            }
+            return pairs.entries.joinToString("; ") { "${it.key}=${it.value}" }
         }
 
         /** 进入系统画中画（小窗）。API 26 以下没有这个能力，直接返回 false。 */

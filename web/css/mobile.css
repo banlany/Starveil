@@ -94,8 +94,7 @@ html.is-portrait .rail {
   justify-content: space-between;
   gap: 2px;
   padding: 0 6px var(--safe-bottom);
-  border-top: 1px solid var(--line);
-  background: var(--bg-elev);
+  background: var(--bg);
 }
 
 html.is-portrait .rail-top {
@@ -146,7 +145,6 @@ html.is-mobile.is-landscape .rail {
   margin-top: var(--safe-top);
   padding: 10px 0 12px var(--safe-left);
   border-top: none;
-  border-right: 1px solid var(--line);
 }
 
 html.is-mobile.is-landscape .rail-top {

@@ -1,4 +1,4 @@
-// WebDAV 同步：整包上传/下载，不做字段级合并。
+// WebDAV 同步：与云端的同步包互相合并（字段级合并规则见 bundle/unpack.js）。
 import {
   appendSection,
   buttonHtml,
@@ -38,8 +38,8 @@ export function paintWebdav(content) {
     </div>
     <div class="tool-actions">
       ${buttonHtml({ label: '测试连接', icon: 'link', iconSize: 16, id: 'dav-test' })}
-      ${buttonHtml({ label: '上传覆盖云端', variant: 'primary', icon: 'upload', iconSize: 16, id: 'dav-upload' })}
-      ${buttonHtml({ label: '下载覆盖本机', icon: 'download', iconSize: 16, id: 'dav-download' })}
+      ${buttonHtml({ label: '合并并上传', variant: 'primary', icon: 'upload', iconSize: 16, id: 'dav-upload' })}
+      ${buttonHtml({ label: '下载并合并', icon: 'download', iconSize: 16, id: 'dav-download' })}
     </div>
     <div id="dav-state"></div>`;
   appendSection(content, 'WebDAV 同步', sync);
@@ -95,16 +95,56 @@ export function paintWebdav(content) {
 
   sync.querySelector('#dav-upload').addEventListener('click', async (event) => {
     const cfg = readForm();
-    paintNote(davState, '正在上传…', 'pending');
+    const button = event.currentTarget;
+    let merged = false;
     try {
+      // 先读云端文件：存在就先合并进本机，再把合并结果写回云端；不存在则直接上传本机。
+      paintNote(davState, '正在读取云端文件…', 'pending');
+      let remote = null;
+      try {
+        const payload = await withBusy(button, '读取中…', () =>
+          api.webdavDownload(target(), cfg.username, cfg.password, cfg.insecureTls)
+        );
+        if (!payload) throw new Error('浏览器演示模式没有后端，WebDAV 只能在应用内使用');
+        try {
+          remote = JSON.parse(payload.content);
+        } catch {
+          throw new Error('云端文件内容不是 JSON，可能被网盘改写成了网页');
+        }
+      } catch (error) {
+        // 云端还没有同步文件（404）不算失败，跳过合并直接上传。
+        if (!failureReason(error).includes('路径不存在')) throw error;
+      }
+      if (remote) {
+        const ok = await confirmDialog({
+          title: '合并并上传到云端',
+          text: `云端已有${describeBundleContents(remote)}。会先把云端数据合并进本机，再把合并结果上传覆盖云端：关注、书签、观看记录与统计两边独有的都保留；设置、外观与登录信息按云端覆盖。`,
+          okLabel: '合并并上传',
+        });
+        if (!ok) {
+          paintNote(davState, '已取消，本机与云端都没有改动');
+          return;
+        }
+        paintNote(davState, '正在合并云端数据…', 'pending');
+        await applyImport(remote, 'merge');
+        merged = true;
+      }
+      paintNote(davState, '正在上传…', 'pending');
       const bundle = await buildBundle();
-      await withBusy(event.currentTarget, '上传中…', () =>
+      await withBusy(button, '上传中…', () =>
         api.webdavUpload(target(), cfg.username, cfg.password, JSON.stringify(bundle, null, 2), cfg.insecureTls)
       );
       setSetting('sync.lastSyncAt', Date.now());
-      paintNote(davState, '已上传，云端文件被本机数据覆盖', 'success');
+      if (remote) {
+        paintNote(davState, '已合并云端与本机数据并上传，正在重新载入…', 'success');
+        setTimeout(() => location.reload(), 900);
+      } else {
+        paintNote(davState, '云端还没有同步文件，已上传本机数据', 'success');
+      }
     } catch (error) {
       paintNote(davState, `上传失败：${failureReason(error)}`, 'error');
+      // 云端数据已经合并进本机，上传失败也要重载页面让界面跟上。
+      if (merged) setTimeout(() => location.reload(), 1500);
     }
   });
 
@@ -125,10 +165,9 @@ export function paintWebdav(content) {
         return;
       }
       const ok = await confirmDialog({
-        title: '下载覆盖本机',
-        text: `云端的${describeBundleContents(incoming)}会合并进本机：同名条目以对方为准，本机独有的保留（设置整段按对方覆盖）。`,
-        okLabel: '覆盖',
-        danger: true,
+        title: '下载并合并到本机',
+        text: `云端的${describeBundleContents(incoming)}会合并进本机：关注、书签、观看记录与统计取并集或较新值，本机独有的保留；设置、外观与登录信息按云端覆盖。本机的改动不会上传到云端。`,
+        okLabel: '合并',
       });
       if (!ok) {
         paintNote(davState, '已取消，本机数据没有改动');
@@ -147,7 +186,8 @@ export function paintWebdav(content) {
   tip.className = 'pill-note';
   tip.style.marginTop = '14px';
   tip.innerHTML = `${icon('info', 16)}<div>账号密码以明文存在本机设置里，别在公用电脑上保存。
-    冲突处理只有「整包覆盖」，不做字段级合并；自动拉取只在云端比本机新时才应用。</div>`;
+    「合并并上传」先读云端与本机合并，再把合并结果写回云端；「下载并合并」只合并进本机，不回传。
+    启动时自动拉取只在云端比本机新时才合并，同样不会回传。</div>`;
   sync.appendChild(tip);
 
   const syncScope = document.createElement('div');

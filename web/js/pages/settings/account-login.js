@@ -14,8 +14,8 @@ export const LOGIN_METHODS = {
   bilibili: ['qr', 'web', 'cookie'],
   douyu: ['qr', 'web', 'cookie'],
   douyin: ['web', 'cookie'],
-  kuaishou: ['web', 'cookie'],
-  huya: ['web', 'cookie'],
+  kuaishou: ['qr', 'web', 'cookie'],
+  huya: ['qr', 'web', 'cookie'],
 };
 
 const METHOD_SHORT = { qr: '扫码', web: '内嵌', cookie: 'Cookie' };
@@ -34,6 +34,8 @@ const WEB_HINTS = {
 const QR_HINTS = {
   bilibili: '请使用哔哩哔哩手机客户端扫码',
   douyu: '请使用斗鱼手机客户端扫码',
+  kuaishou: '请使用快手手机客户端扫码',
+  huya: '请使用虎牙手机客户端扫码',
 };
 
 const COOKIE_HINTS = {
@@ -170,31 +172,40 @@ export function openAccountLogin(platform, onDone) {
     }
   }
 
-  function startQrPolling() {
+  function scheduleQrPoll(delay = 1500) {
     stopQr();
     if (state.stopped || state.finishing || qrDone || !qrKey || state.active !== 'qr') return;
-    qrTimer = setInterval(pollQr, 1500);
+    qrTimer = setTimeout(pollQr, delay);
+  }
+
+  function startQrPolling() {
+    scheduleQrPoll(1500);
   }
 
   async function pollQr() {
-    if (state.stopped || qrDone || !qrKey) {
-      stopQr();
-      return;
-    }
+    qrTimer = 0;
+    if (state.stopped || qrDone || !qrKey || state.active !== 'qr') return;
     try {
       const result = await api.loginQrPoll(platform, qrKey);
-      if (state.stopped || qrDone) return;
+      if (state.stopped || qrDone || state.active !== 'qr') return;
+      if (result.key) qrKey = result.key;
       qrStatus.textContent = result.message;
       if (result.status === 'authorized' && result.cookie) {
         qrDone = true;
+        stopQr();
         await finish(result.cookie, result.user);
       } else if (result.status === 'expired' || result.status === 'error') {
         qrDone = true;
         stopQr();
         qrRefresh?.classList.add('primary');
+      } else {
+        // 上一次请求返回后再发下一次：快手扫码是长轮询，不能用固定间隔叠请求。
+        scheduleQrPoll(1500);
       }
     } catch (error) {
+      if (state.stopped || qrDone || state.active !== 'qr') return;
       qrStatus.textContent = `轮询失败：${error}`;
+      scheduleQrPoll(2500);
     }
   }
 
@@ -209,11 +220,18 @@ export function openAccountLogin(platform, onDone) {
       const payload = await api.loginQrGenerate(platform);
       if (state.stopped) return;
       qrKey = payload.key;
-      if (!window.qrcode) throw new Error('二维码组件未加载');
-      const qr = window.qrcode(0, 'M');
-      qr.addData(payload.url);
-      qr.make();
-      qrBox.innerHTML = qr.createSvgTag({ cellSize: 4, margin: 8 });
+      if (payload.image) {
+        const image = document.createElement('img');
+        image.src = payload.image;
+        image.alt = '登录二维码';
+        qrBox.replaceChildren(image);
+      } else {
+        if (!window.qrcode) throw new Error('二维码组件未加载');
+        const qr = window.qrcode(0, 'M');
+        qr.addData(payload.url);
+        qr.make();
+        qrBox.innerHTML = qr.createSvgTag({ cellSize: 4, margin: 8 });
+      }
       qrStatus.textContent = QR_HINTS[platform] || '请使用手机客户端扫码';
       startQrPolling();
     } catch (error) {

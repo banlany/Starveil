@@ -30,10 +30,15 @@
   box-shadow: var(--shadow-2);
 }
 
-.login-qr-box svg {
+.login-qr-box svg,
+.login-qr-box img {
   width: 100%;
   height: 100%;
   display: block;
+}
+
+.login-qr-box img {
+  object-fit: contain;
 }
 
 .login-status {

@@ -40,6 +40,14 @@ export const systemApi = {
   lanSyncPush(address, port, token, bundle, applyMode) {
     return call('lan_sync_push', { address, port, token, bundle, applyMode });
   },
+  /// 把本机同步包交给局域网服务缓存，供对端拉取。
+  lanSyncPublish(content) {
+    return call('lan_sync_publish', { content });
+  },
+  /// 拉取对端发布的同步包原文（JSON 文本）。
+  lanSyncPull(address, port, token) {
+    return call('lan_sync_pull', { address, port, token });
+  },
   /// 与对端互相合并观看统计：本机统计推给对端，对端合并后返回结果，再由后端并回本机。
   lanSyncStats(address, port, token, localDeviceId) {
     return call('lan_sync_stats', { address, port, token, localDeviceId });

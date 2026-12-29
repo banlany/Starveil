@@ -484,6 +484,7 @@ async fn douyu_play_task(
             urls,
             referer,
             audio_only.unwrap_or(false),
+            None,
         ),
         hls_urls: Vec::new(),
         headers: Vec::new(),
@@ -557,6 +558,14 @@ async fn play_task(
         .iter()
         .filter_map(|url| url_expire_secs(url))
         .min();
+    // 虎牙会员清晰度拉流需要登录态 Cookie；浏览器的 fetch/XHR 不能设 Cookie 头，
+    // 统一由本机流代理转发。
+    let proxy_cookie = if platform == Platform::Huya {
+        let cookie = state.cookie(platform.id());
+        (!cookie.trim().is_empty()).then_some(cookie)
+    } else {
+        None
+    };
     Ok(PlayPayload {
         urls: proxy_play_urls(
             &state,
@@ -565,6 +574,7 @@ async fn play_task(
             flv_urls,
             referer.clone(),
             audio_only.unwrap_or(false),
+            proxy_cookie,
         ),
         hls_urls,
         headers: play_headers,

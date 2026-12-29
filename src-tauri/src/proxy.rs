@@ -25,6 +25,8 @@ pub(crate) struct ProxyTarget {
     url: String,
     referer: String,
     user_agent: String,
+    /// 上游需要的 Cookie（目前只有虎牙登录态会员清晰度会用到）。
+    cookie: Option<String>,
     /// 只往下游送音频 tag。同屏播放时 A 那一路上台的是 B 的画面，
     /// A 只贡献声音，没必要再传一遍视频（也省掉一次解码）。
     audio_only: bool,
@@ -207,11 +209,14 @@ fn proxy_connection_inner(stream: TcpStream, targets: Arc<Mutex<HashMap<String, 
         return;
     };
     let fetch = || {
-        client
+        let mut request = client
             .get(&target.url)
             .header("referer", &target.referer)
-            .header("user-agent", &target.user_agent)
-            .send()
+            .header("user-agent", &target.user_agent);
+        if let Some(cookie) = &target.cookie {
+            request = request.header("cookie", cookie);
+        }
+        request.send()
     };
     // 抖音/快手 CDN 偶发 403：签名刚下发、同一路流被并发拉取时都会这样，
     // 停 300ms 再要一次多半就正常了。只重试一次，别把「真的拉不到」拖成卡顿。
@@ -334,11 +339,14 @@ fn proxy_connection_inner(stream: TcpStream, targets: Arc<Mutex<HashMap<String, 
         // 让新签名的 CDN 缓存稍微缓一下，紧接着连多半会 403。
         std::thread::sleep(Duration::from_millis(200));
         let Some(client) = upstream_client() else { break };
-        let fetched = client
+        let mut request = client
             .get(&next.url)
             .header("referer", &next.referer)
-            .header("user-agent", &next.user_agent)
-            .send();
+            .header("user-agent", &next.user_agent);
+        if let Some(cookie) = &next.cookie {
+            request = request.header("cookie", cookie);
+        }
+        let fetched = request.send();
         match fetched {
             Ok(next_response) if next_response.status().is_success() => {
                 logging::info("proxy", format!("地址已续签，静默接上第 {reconnects} 次"));
@@ -393,6 +401,7 @@ pub(crate) fn proxy_play_urls(
     urls: Vec<String>,
     referer: String,
     audio_only: bool,
+    cookie: Option<String>,
 ) -> Vec<String> {
     let mut proxied = Vec::with_capacity(urls.len());
     // 锁中毒时继续取内部值，避免静默返回空地址列表。
@@ -419,6 +428,7 @@ pub(crate) fn proxy_play_urls(
                     url,
                     referer: referer.clone(),
                     user_agent: DESKTOP_UA.to_string(),
+                    cookie: cookie.clone(),
                     audio_only,
                 },
             );
