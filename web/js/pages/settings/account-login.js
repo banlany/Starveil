@@ -26,8 +26,8 @@ const WEB_HINTS = {
     '在独立窗口中打开哔哩哔哩登录页，完成扫码或账号登录后会自动读取登录状态并保存。',
   douyu: '在独立窗口中打开斗鱼登录页，完成扫码或账号登录后会自动读取登录状态并保存。',
   douyin:
-    '在独立窗口中打开抖音直播页，点页面右上角「登录」完成扫码或验证码登录，登录成功后会自动保存。',
-  kuaishou: '在独立窗口中打开快手登录页，完成扫码或验证码登录后会自动读取登录状态并保存。',
+    '在独立窗口中打开抖音首页，点页面右上角「登录」完成扫码或验证码登录；登录成功后会读取完整 Cookie 并自动保存。',
+  kuaishou: '在独立窗口中打开快手直播页，点页面右上角「登录」完成扫码或验证码登录，登录成功后会自动读取 Cookie 与 kwfv1 并保存。',
   huya: '在独立窗口中打开虎牙网页，点页面右上角「登录」完成扫码或账号登录，登录成功后会自动保存。',
 };
 
@@ -44,9 +44,9 @@ const COOKIE_HINTS = {
   douyu:
     '在浏览器登录 www.douyu.com，复制完整 Cookie，至少包含 <strong>acf_auth</strong>、<strong>acf_uid</strong>、<strong>acf_did</strong>。',
   douyin:
-    '在浏览器登录 live.douyin.com，复制完整 Cookie，至少包含 <strong>sessionid</strong> 或 <strong>sessionid_ss</strong>。',
+    '在浏览器登录 www.douyin.com，复制完整 Cookie（含 www.douyin.com 的 ttwid、msToken 等），至少包含 <strong>sessionid</strong> 或 <strong>sessionid_ss</strong>；只填 ttwid 无法搜索。',
   kuaishou:
-    '在浏览器登录 live.kuaishou.com，复制完整 Cookie，至少包含 <strong>userId</strong> 与 <strong>kuaishou.live.web_st</strong>。',
+    '在浏览器登录 live.kuaishou.com，复制完整 Cookie，至少包含 <strong>userId</strong>、<strong>kuaishou.live.web_st</strong> 与 <strong>kwfv1</strong>（可在 localStorage 里复制）。',
   huya: '在浏览器登录 www.huya.com，复制完整 Cookie，至少包含 <strong>udb_biztoken</strong> 与 <strong>yyuid</strong>。',
 };
 
@@ -61,7 +61,7 @@ const COOKIE_PLACEHOLDERS = {
 const WEB_URLS = {
   bilibili: 'https://www.bilibili.com/',
   douyu: 'https://www.douyu.com/',
-  douyin: 'https://live.douyin.com/',
+  douyin: 'https://www.douyin.com/',
   kuaishou: 'https://live.kuaishou.com/',
   huya: 'https://www.huya.com/',
 };

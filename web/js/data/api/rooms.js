@@ -3,17 +3,22 @@ import { normalizePlatform } from './platforms.js';
 import { call, listCall, douyinSign, hasTauri, rememberDouyuSession, signDouyuKey, TAURI } from './bridge.js';
 import { startDemoDanmaku } from './demo.js';
 
+/// 后端枚举序列化成 PascalCase（`Bilibili`），列表里的平台统一收敛成小写 id。
+function normalizeRooms(items) {
+  return (items || []).map((item) => ({ ...item, platform: normalizePlatform(item.platform) }));
+}
+
 export const roomApi = {
   async recommend(platform, page = 1) {
     if (platform === 'douyin') {
       const sign = await douyinSign({ kind: 'recommend', page });
-      return listCall('recommend', { platform, page, ...sign }, platform);
+      return normalizeRooms(await listCall('recommend', { platform, page, ...sign }, platform));
     }
-    return listCall('recommend', { platform, page }, platform);
+    return normalizeRooms(await listCall('recommend', { platform, page }, platform));
   },
-  search(platform, keyword) {
+  async search(platform, keyword) {
     // 抖音搜索不需要 a_bogus（实测带了也一样），但要登录态。
-    return listCall('search', { platform, keyword }, platform);
+    return normalizeRooms(await listCall('search', { platform, keyword }, platform));
   },
   searchAnchors(platform, keyword, page = 1) {
     return listCall('search_anchors', { platform, keyword, page }, platform);
@@ -24,13 +29,17 @@ export const roomApi = {
   async categoryRooms(platform, parentId, subId, name, page = 1) {
     if (platform === 'douyin') {
       const sign = await douyinSign({ kind: 'category', page, partition: subId });
-      return listCall(
-        'category_rooms',
-        { platform, parentId, subId, name, page, ...sign },
-        platform
+      return normalizeRooms(
+        await listCall(
+          'category_rooms',
+          { platform, parentId, subId, name, page, ...sign },
+          platform
+        )
       );
     }
-    return listCall('category_rooms', { platform, parentId, subId, name, page }, platform);
+    return normalizeRooms(
+      await listCall('category_rooms', { platform, parentId, subId, name, page }, platform)
+    );
   },
   async openRoom(platform, roomId) {
     const normalized = normalizePlatform(platform);

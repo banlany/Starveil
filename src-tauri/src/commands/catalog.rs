@@ -21,6 +21,27 @@ pub(crate) struct AnchorItem {
     uid: String,
 }
 
+/// 快手主播搜索条目：`id` 既是主播 id 也是直播间 id（`/u/{id}`）。
+fn kuaishou_anchor(item: &Value) -> Option<AnchorItem> {
+    let room_id = value_text(item.get("id"));
+    if room_id.is_empty() {
+        return None;
+    }
+    let name = value_text(item.get("name"));
+    Some(AnchorItem {
+        platform: "kuaishou".to_string(),
+        user_name: if name.is_empty() {
+            "快手主播".to_string()
+        } else {
+            name
+        },
+        avatar: value_text(item.get("avatar")),
+        live: value_bool(item.get("living")),
+        uid: room_id.clone(),
+        room_id,
+    })
+}
+
 #[tauri::command]
 pub(crate) async fn search_anchors(
     state: State<'_, AppState>,
@@ -299,11 +320,74 @@ pub(crate) async fn search_anchors(
                 })
                 .collect())
         }
-        // 快手没有公开的主播搜索接口。
-        Platform::Kuaishou => Err(format!(
-            "{}暂不支持按昵称搜索主播，请直接粘贴直播间链接",
-            platform.name()
-        )),
+        // 快手主播搜索：与 SimpleLive 一致走 search/author，空结果退回 overview 的 authors。
+        Platform::Kuaishou => {
+            let http = HttpSession::new().with_cookie(cookie);
+            let referer = format!(
+                "https://live.kuaishou.com/search?keyword={}",
+                url::form_urlencoded::byte_serialize(keyword.as_bytes()).collect::<String>()
+            );
+            let headers = [
+                ("user-agent", DESKTOP_UA),
+                ("referer", referer.as_str()),
+                ("accept", "application/json, text/plain, */*"),
+            ];
+            let mut items = Vec::new();
+            let value = http
+                .get_json(
+                    "https://live.kuaishou.com/live_api/search/author",
+                    &[
+                        ("key", keyword.as_str()),
+                        ("keyword", keyword.as_str()),
+                        ("page", &page.to_string()),
+                        ("count", "15"),
+                        ("ussid", ""),
+                        ("lssid", ""),
+                    ],
+                    &headers,
+                )
+                .map_err(fail)?;
+            let data = value.get("data").unwrap_or(&Value::Null);
+            if data.get("result").and_then(Value::as_i64) == Some(1) {
+                for entry in data
+                    .get("list")
+                    .and_then(Value::as_array)
+                    .into_iter()
+                    .flatten()
+                {
+                    if let Some(item) = kuaishou_anchor(entry) {
+                        items.push(item);
+                    }
+                }
+            }
+            if items.is_empty()
+                && let Ok(overview) = http.get_json(
+                    "https://live.kuaishou.com/live_api/search/overview",
+                    &[("keyword", keyword.as_str()), ("ussid", "")],
+                    &headers,
+                )
+            {
+                let sections = overview
+                    .get("data")
+                    .and_then(|data| data.get("list"))
+                    .and_then(Value::as_array);
+                if let Some(section) = sections.into_iter().flatten().find(|section| {
+                    section.get("type").and_then(Value::as_str) == Some("authors")
+                }) {
+                    for entry in section
+                        .get("list")
+                        .and_then(Value::as_array)
+                        .into_iter()
+                        .flatten()
+                    {
+                        if let Some(item) = kuaishou_anchor(entry) {
+                            items.push(item);
+                        }
+                    }
+                }
+            }
+            Ok(items)
+        }
     })
     .await
     .map_err(|error| format!("任务执行失败：{error}"))?

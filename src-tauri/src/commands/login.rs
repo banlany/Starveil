@@ -61,14 +61,14 @@ fn login_page(platform: Platform) -> Option<(&'static str, &'static str, &'stati
             &["https://www.douyu.com", "https://passport.douyu.com"],
         )),
         Platform::Douyin => Some((
-            "https://live.douyin.com/",
+            "https://www.douyin.com/",
             "登录抖音",
-            &["https://live.douyin.com"],
+            &["https://www.douyin.com", "https://douyin.com", "https://live.douyin.com"],
         )),
         Platform::Kuaishou => Some((
-            "https://passport.kuaishou.com/pc/account/login/?sid=kuaishou.live.web",
+            "https://live.kuaishou.com/",
             "登录快手",
-            &["https://live.kuaishou.com", "https://passport.kuaishou.com"],
+            &["https://live.kuaishou.com", "https://kuaishou.com", "https://www.kuaishou.com"],
         )),
         Platform::Huya => Some((
             "https://www.huya.com/",
@@ -134,7 +134,10 @@ fn decode_cookie_text(raw: &str) -> String {
 /// 按登录凭据是否存在判断是否已登录，不做在线校验：Cookie 是否可用由取流与平台行为决定。
 fn web_login_user(platform: Platform, cookie: &str) -> LoginUser {
     let (fields, fallback_name): (&[&str], &str) = match platform {
-        Platform::Douyin => (&["sessionid", "sessionid_ss", "sid_guard"], "抖音账号"),
+        Platform::Douyin => (
+            &["sessionid", "sessionid_ss", "sid_guard", "sid_tt", "uid_tt"],
+            "抖音账号",
+        ),
         Platform::Kuaishou => (
             &["userId", "kuaishou.live.web_st", "kuaishou.web.cp.api_st"],
             "快手账号",
@@ -143,7 +146,8 @@ fn web_login_user(platform: Platform, cookie: &str) -> LoginUser {
         Platform::Bilibili => (&["SESSDATA"], "B 站用户"),
         Platform::Huya => (&["udb_biztoken"], "虎牙账号"),
     };
-    let logged_in = fields.iter().any(|field| cookie_has_field(cookie, field));
+    let logged_in = fields.iter().any(|field| cookie_has_field(cookie, field))
+        || (platform == Platform::Douyin && cookie_field(cookie, "login_status") == Some("1"));
     if !logged_in {
         return not_logged(if cookie.trim().is_empty() {
             "登录窗口里还没有 Cookie，请先完成扫码或账号登录"
@@ -586,6 +590,38 @@ pub(crate) async fn open_login_window(app: AppHandle, platform: String) -> Resul
     }
 }
 
+/// 读出窗口在给定地址上的全部 Cookie，靠前地址优先（与 SimpleLive 一致）。
+#[cfg(not(target_os = "android"))]
+fn window_cookies(
+    window: &tauri::WebviewWindow,
+    cookie_urls: &[&str],
+) -> Result<Vec<(String, String)>, String> {
+    let mut pairs: Vec<(String, String)> = Vec::new();
+    for cookie_url in cookie_urls {
+        let url: tauri::Url = cookie_url
+            .parse()
+            .map_err(|error| format!("读取地址无效：{error}"))?;
+        let cookies = window
+            .cookies_for_url(url)
+            .map_err(|error| format!("读取 Cookie 失败：{error}"))?;
+        for item in cookies {
+            let (name, value) = (item.name(), item.value());
+            if name.is_empty() || value.is_empty() || name.contains(['\r', '\n']) {
+                continue;
+            }
+            // Cookie 值里的换行会破坏 HTTP 头。
+            if value.contains(['\r', '\n']) {
+                continue;
+            }
+            if pairs.iter().any(|(existing, _)| existing == name) {
+                continue;
+            }
+            pairs.push((name.to_string(), value.to_string()));
+        }
+    }
+    Ok(pairs)
+}
+
 /// 从登录窗口（`window_only` 为 false 时未开则回退主窗口）读取该平台 Cookie。
 #[tauri::command]
 pub(crate) async fn capture_login(
@@ -656,29 +692,17 @@ pub(crate) async fn capture_login(
                 window_open: false,
             });
         };
-        let mut pairs: Vec<(String, String)> = Vec::new();
-        for cookie_url in cookie_urls {
-            let url: tauri::Url = cookie_url
-                .parse()
-                .map_err(|error| format!("读取地址无效：{error}"))?;
-            let cookies = window
-                .cookies_for_url(url)
-                .map_err(|error| format!("读取 Cookie 失败：{error}"))?;
-            for item in cookies {
-                let (name, value) = (item.name(), item.value());
-                if name.is_empty() || value.is_empty() || name.contains(['\r', '\n']) {
-                    continue;
-                }
-                // 剔除 Cookie 值里的换行：它会破坏 HTTP 头。
-                if value.contains(['\r', '\n']) {
-                    continue;
-                }
-                // 靠前地址优先，避免父域与子域的重复字段互相覆盖。
-                if pairs.iter().any(|(existing, _)| existing == name) {
-                    continue;
-                }
-                pairs.push((name.to_string(), value.to_string()));
-            }
+        let mut pairs = window_cookies(&window, cookie_urls)?;
+        // 快手网页把 kwfv1 放在 localStorage，部分情况下不同步成 Cookie；
+        // 搜索与弹幕都认它，缺了就从页面存储补写一份再来读（SimpleLive 同款处理）。
+        if platform == Platform::Kuaishou
+            && window_open
+            && !pairs.iter().any(|(name, _)| name == "kwfv1")
+        {
+            let script = "try{var v=localStorage.getItem('kwfv1');if(v){document.cookie='kwfv1='+encodeURIComponent(v)+'; path=/; domain=.kuaishou.com; max-age=31536000';}}catch(e){}";
+            let _ = window.eval(script);
+            std::thread::sleep(Duration::from_millis(60));
+            pairs = window_cookies(&window, cookie_urls)?;
         }
         let cookie = join_cookie_pairs(&pairs);
         let user = if platform == Platform::Bilibili && cookie_has_field(&cookie, "SESSDATA") {

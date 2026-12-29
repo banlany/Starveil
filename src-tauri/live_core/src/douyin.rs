@@ -26,6 +26,8 @@ use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 const UA: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36";
+/// 移动端 reflow 用 SimpleLive 同款 QQBrowser UA（DouyinLiveRecorder 也在用）。
+const MOBILE_UA: &str = "Mozilla/5.0 (Windows NT 10.0; WOW64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/116.0.5845.97 Safari/537.36 Core/1.116.567.400 QQBrowser/19.7.6764.400";
 const REFERER: &str = "https://live.douyin.com";
 
 /// 匿名 `ttwid` 的进程内缓存：`(cookie, 取到的时刻)`。
@@ -226,17 +228,42 @@ impl DouyinSite {
             ],
             &borrowed,
         )?;
-        let room = value
-            .get("data")
-            .and_then(|data| data.get("data"))
-            .and_then(Value::as_array)
-            .and_then(|rooms| rooms.first())
+        match parse_enter_result(&value) {
+            EnterResult::Room(room) => Ok(room),
+            // 登录墙（enter_mode=1）：网页端不下发房间，只给主播 sec_uid，
+            // 改走移动端 reflow 不带 Cookie 取房间与流地址（SimpleLive 同款兜底）。
+            EnterResult::SecUid(sec_uid) => Self::mobile_reflow(&sec_uid),
+            EnterResult::Missing => Err(LiveError::risk_control(
+                "抖音没有返回房间数据，可能是房间不存在、未开播，或者短时限流",
+            )),
+        }
+    }
+
+    /// 移动端 reflow：凭主播 sec_uid 取房间，不携带登录 Cookie。
+    fn mobile_reflow(sec_uid: &str) -> Result<Value, LiveError> {
+        let http = HttpSession::new();
+        let value = http.get_json(
+            "https://webcast.amemv.com/webcast/room/reflow/info/",
+            &[
+                ("app_id", "1128"),
+                ("live_id", "1"),
+                ("verifyFp", ""),
+                ("room_id", "2"),
+                ("type_id", "0"),
+                ("sec_user_id", sec_uid),
+            ],
+            &[
+                ("user-agent", MOBILE_UA),
+                ("referer", "https://webcast.amemv.com/"),
+            ],
+        )?;
+        value
+            .pointer("/data/room")
+            .filter(|room| room.is_object())
+            .cloned()
             .ok_or_else(|| {
-                LiveError::risk_control(
-                    "抖音没有返回房间数据，可能是房间不存在、未开播，或者短时限流",
-                )
-            })?;
-        Ok(room.clone())
+                LiveError::risk_control("抖音没有返回房间数据（移动端 reflow 为空，可能被限流）")
+            })
     }
 
     /// 通过一次性 room_id（19 位）进房；reflow 接口对已下播的房间也能返回主播信息。
@@ -793,6 +820,34 @@ fn url_of(value: &Value, key: &str) -> String {
         .and_then(Value::as_str)
         .unwrap_or("")
         .to_string()
+}
+
+/// 网页 enter 接口的三种结果：正常房间、登录墙（只给 sec_uid）、什么都没有。
+enum EnterResult {
+    Room(Value),
+    SecUid(String),
+    Missing,
+}
+
+fn parse_enter_result(value: &Value) -> EnterResult {
+    let data = value.get("data").unwrap_or(&Value::Null);
+    if let Some(room) = data
+        .get("data")
+        .and_then(Value::as_array)
+        .and_then(|rooms| rooms.first())
+        .filter(|room| room.is_object())
+    {
+        return EnterResult::Room(room.clone());
+    }
+    let enter_mode = data.get("enter_mode").and_then(Value::as_i64).unwrap_or(0);
+    let sec_uid = data
+        .pointer("/user/sec_uid")
+        .and_then(Value::as_str)
+        .unwrap_or("");
+    if enter_mode == 1 && !sec_uid.is_empty() {
+        return EnterResult::SecUid(sec_uid.to_string());
+    }
+    EnterResult::Missing
 }
 
 impl LiveSite for DouyinSite {
@@ -1529,5 +1584,17 @@ mod tests {
         assert_eq!(tree[1].children[1].id, "1011032,1");
         assert_eq!(tree[1].children[1].parent_id, "103,4");
         assert_eq!(tree[1].children[1].name, "三角洲行动");
+    }
+
+    #[test]
+    fn 进房登录墙取出主播sec_uid() {
+        let wall = serde_json::json!({
+            "data": {"enter_mode": 1, "data": [], "user": {"sec_uid": "MS4wLjAB"}}
+        });
+        assert!(matches!(parse_enter_result(&wall), EnterResult::SecUid(uid) if uid == "MS4wLjAB"));
+        let ok = serde_json::json!({"data": {"data": [{"id_str": "123", "title": "房间"}]}});
+        assert!(matches!(parse_enter_result(&ok), EnterResult::Room(room) if room["id_str"] == "123"));
+        let empty = serde_json::json!({"data": {"data": []}});
+        assert!(matches!(parse_enter_result(&empty), EnterResult::Missing));
     }
 }

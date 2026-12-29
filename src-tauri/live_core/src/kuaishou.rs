@@ -296,30 +296,31 @@ impl LiveSite for KuaishouSite {
         keyword: &str,
         _sign: &QuerySign,
     ) -> Result<Vec<LiveRoomItem>, LiveError> {
-        let referer = format!("{REFERER}/search?keyword={keyword}");
-        let value = Self::json(
+        let referer = format!("{REFERER}/search?keyword={}", encode_component(keyword));
+        // 结果为空（接口繁忙 result=10 或未登录）时和 SimpleLive 一样再查 overview。
+        let live = Self::json(
             http,
             &format!("{API}/search/liveStream"),
             &[("keyword", keyword), ("page", "1"), ("ussid", "")],
             &referer,
+        );
+        let items = live
+            .as_ref()
+            .map(|value| parse_search_rooms(value.get("data").unwrap_or(&Value::Null)))
+            .unwrap_or_default();
+        if !items.is_empty() {
+            return Ok(items);
+        }
+        let overview = Self::json(
+            http,
+            &format!("{API}/search/overview"),
+            &[("keyword", keyword), ("ussid", "")],
+            &referer,
         )?;
-        let data = value.get("data").unwrap_or(&Value::Null);
-        let result = data.get("result").and_then(Value::as_i64).unwrap_or(0);
-        if result != 0 {
-            let message = text_of(data, "error_msg");
-            return Err(LiveError::protocol(if message.is_empty() {
-                "快手搜索暂时不可用（接口返回异常）".to_string()
-            } else {
-                format!("快手搜索暂时不可用：{message}")
-            }));
-        }
-        let mut items = Vec::new();
-        for entry in data.get("list").and_then(Value::as_array).into_iter().flatten() {
-            if let Some(item) = room_item(entry) {
-                items.push(item);
-            }
-        }
-        Ok(items)
+        Ok(parse_overview_rooms(
+            overview.get("data").unwrap_or(&Value::Null),
+            "liveStreams",
+        ))
     }
 
     fn detail(&self, http: &HttpSession, room_id: &str) -> Result<LiveRoomDetail, LiveError> {
@@ -646,39 +647,81 @@ fn sort_by_online(mut items: Vec<LiveRoomItem>) -> Vec<LiveRoomItem> {
     items
 }
 
+/// 等价于 JS 的 `encodeURIComponent`（空格编码成 `%20` 而不是 `+`）。
+fn encode_component(text: &str) -> String {
+    form_urlencoded::byte_serialize(text.as_bytes()).collect()
+}
+
+fn first_text(values: &[String]) -> String {
+    values
+        .iter()
+        .find(|value| !value.is_empty())
+        .cloned()
+        .unwrap_or_default()
+}
+
+/// 搜索结果（`liveStream` 接口）：`data.result == 1` 才是成功，其余（如 10 繁忙）当空。
+fn parse_search_rooms(data: &Value) -> Vec<LiveRoomItem> {
+    if data.get("result").and_then(Value::as_i64) != Some(1) {
+        return Vec::new();
+    }
+    data.get("list")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(room_item)
+        .collect()
+}
+
+/// overview 接口按 `type` 分区（`liveStreams` / `authors`），取对应数组解析。
+fn parse_overview_rooms(data: &Value, kind: &str) -> Vec<LiveRoomItem> {
+    data.get("list")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .find(|section| section.get("type").and_then(Value::as_str) == Some(kind))
+        .and_then(|section| section.get("list"))
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(room_item)
+        .collect()
+}
+
 fn room_item(entry: &Value) -> Option<LiveRoomItem> {
-    let author = entry.get("author")?;
-    let room_id = text_of(author, "id");
+    let author = entry.get("author").cloned().unwrap_or(Value::Null);
+    // 推荐/分类里的字段在 author.id；搜索结果偶尔只带 authorId / userId。
+    let room_id = first_text(&[
+        text_of(&author, "id"),
+        text_of(entry, "authorId"),
+        text_of(entry, "userId"),
+    ]);
     if room_id.is_empty() {
         return None;
     }
     let stream = entry.get("liveStream").cloned().unwrap_or(Value::Null);
     let game = entry.get("gameInfo").cloned().unwrap_or(Value::Null);
-    let title = {
-        let mut title = text_of(entry, "caption");
-        if title.is_empty() {
-            title = text_of(&stream, "caption");
-        }
-        if title.is_empty() {
-            title = text_of(&game, "name");
-        }
-        title
-    };
-    // 首页卡片用游戏封面，房间页用直播截图；两处都要兼容。
-    let cover = {
-        let game_cover = text_of(&game, "poster");
-        if game_cover.is_empty() {
-            normalize_image(&text_of(&stream, "poster"))
-        } else {
-            normalize_image(&game_cover)
-        }
-    };
+    let title = first_text(&[
+        text_of(entry, "caption"),
+        text_of(entry, "title"),
+        text_of(&stream, "caption"),
+        text_of(&stream, "title"),
+        text_of(&game, "name"),
+        text_of(&author, "name"),
+    ]);
+    // 首页卡片用游戏封面，房间页用直播截图，搜索结果还可能是 poster/coverUrl。
+    let cover = normalize_image(&first_text(&[
+        text_of(entry, "poster"),
+        text_of(entry, "coverUrl"),
+        text_of(&game, "poster"),
+        text_of(&stream, "poster"),
+    ]));
     Some(LiveRoomItem {
         platform: Platform::Kuaishou,
         room_id,
         title,
-        user_name: text_of(author, "name"),
-        avatar: normalize_image(&text_of(author, "avatar")),
+        user_name: first_text(&[text_of(&author, "name"), text_of(entry, "userName")]),
+        avatar: normalize_image(&text_of(&author, "avatar")),
         cover,
         online: number_of(entry, "watchingCount"),
     })
@@ -772,5 +815,36 @@ mod tests {
         assert!(
             check_rate_limit(&serde_json::json!({"errorType": {"type": 0, "title": ""}})).is_ok()
         );
+    }
+
+    #[test]
+    fn 搜索结果按result1判成功并解析字段() {
+        let data = serde_json::json!({
+            "result": 1,
+            "list": [{
+                "author": {"id": "3xabc", "name": "主播", "avatar": "https://a/avatar"},
+                "caption": "标题",
+                "poster": "https://a/cover",
+                "watchingCount": "1.2万"
+            }]
+        });
+        let items = parse_search_rooms(&data);
+        assert_eq!(items.len(), 1);
+        assert_eq!(items[0].room_id, "3xabc");
+        assert_eq!(items[0].title, "标题");
+        assert_eq!(items[0].user_name, "主播");
+        assert_eq!(items[0].cover, "https://a/cover.jpg");
+        // result=10（服务器繁忙）是失败，不能当结果。
+        assert!(parse_search_rooms(&serde_json::json!({"result": 10, "list": []})).is_empty());
+        // 缺 author 时退到 authorId / userId。
+        let items = parse_overview_rooms(
+            &serde_json::json!({"list": [{"type": "liveStreams", "list": [{
+                "authorId": "3xdef", "title": "只有作者ID"
+            }]}]}),
+            "liveStreams",
+        );
+        assert_eq!(items.len(), 1);
+        assert_eq!(items[0].room_id, "3xdef");
+        assert_eq!(items[0].title, "只有作者ID");
     }
 }
