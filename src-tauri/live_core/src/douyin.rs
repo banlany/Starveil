@@ -77,36 +77,90 @@ impl DouyinSite {
     ///
     /// 房间/取流接口只认 `ttwid`，登录 Cookie 未必带它。另外补上首页下发的
     /// `__ac_nonce` / `msToken`，缺这两项时接口容易回 200 + 空 body。
-    /// 从匿名 Cookie 补值时剔掉它那份 `ttwid`，避免同名重复。
+    /// 登录 Cookie 已有的字段保持原值，只补缺的，避免同名重复干扰风控校验。
     fn cookie(http: &HttpSession) -> Result<String, LiveError> {
         let Some(login) = http.cookie().map(str::trim).filter(|text| !text.is_empty()) else {
             return Self::anonymous_cookie(http);
         };
-        let anon = Self::anonymous_cookie(http).ok();
-        if login.to_ascii_lowercase().contains("ttwid=") {
-            let extra: String = anon
-                .as_deref()
-                .map(|text| {
-                    text.split(';')
-                        .map(str::trim)
-                        .filter(|pair| {
-                            !pair.is_empty() && !pair.to_ascii_lowercase().starts_with("ttwid=")
-                        })
-                        .collect::<Vec<_>>()
-                        .join("; ")
-                })
-                .unwrap_or_default();
-            return Ok(if extra.is_empty() {
-                login.to_string()
-            } else {
-                format!("{login}; {extra}")
-            });
+        let Ok(anon) = Self::anonymous_cookie(http) else {
+            return Ok(login.to_string());
+        };
+        let mut merged = login.to_string();
+        for part in anon.split(';').map(str::trim).filter(|part| !part.is_empty()) {
+            let Some((name, value)) = part.split_once('=') else {
+                continue;
+            };
+            let (name, value) = (name.trim(), value.trim());
+            if name.is_empty() || value.is_empty() || Self::has_field(&merged, name) {
+                continue;
+            }
+            merged.push_str("; ");
+            merged.push_str(&format!("{name}={value}"));
         }
-        Ok(match anon {
-            Some(anon) => format!("{login}; {anon}"),
-            // 拿不到匿名 ttwid 时至少带上登录 Cookie，别让登录态白丢。
-            None => login.to_string(),
-        })
+        Ok(merged)
+    }
+
+    fn has_field(cookie: &str, name: &str) -> bool {
+        cookie
+            .split(';')
+            .filter_map(|part| part.trim().split_once('=').map(|(key, _)| key.trim()))
+            .any(|key| key.eq_ignore_ascii_case(name))
+    }
+
+    /// 用新值覆盖 Cookie 串里的同名字段，没有就追加。
+    fn set_field(cookie: &mut String, name: &str, value: &str) {
+        let mut parts: Vec<String> = cookie
+            .split(';')
+            .map(str::trim)
+            .filter(|part| !part.is_empty())
+            .map(str::to_string)
+            .collect();
+        let pair = format!("{name}={value}");
+        match parts.iter_mut().find(|part| {
+            part.split_once('=')
+                .is_some_and(|(key, _)| key.trim().eq_ignore_ascii_case(name))
+        }) {
+            Some(existing) => *existing = pair,
+            None => parts.push(pair),
+        }
+        *cookie = parts.join("; ");
+    }
+
+    /// 搜索用的完整 Cookie：带登录态，再请求一次直播页把响应里新下发的
+    /// `ttwid` / `__ac_nonce` 覆盖进去（SimpleLive 同款）；预请求失败沿用已有值。
+    fn search_cookie(http: &HttpSession) -> Result<String, LiveError> {
+        let base = match http.cookie().map(str::trim).filter(|text| !text.is_empty()) {
+            Some(login) => login.to_string(),
+            None => Self::anonymous_cookie(http)?,
+        };
+        let mut cookie = base.clone();
+        if let Ok(headers) = http.head_headers(
+            REFERER,
+            &[
+                ("referer", REFERER),
+                ("user-agent", UA),
+                ("cookie", base.as_str()),
+            ],
+        ) {
+            for value in headers.get_all("set-cookie") {
+                let Ok(text) = value.to_str() else { continue };
+                let Some((name, value)) = text
+                    .split(';')
+                    .next()
+                    .and_then(|pair| pair.split_once('='))
+                else {
+                    continue;
+                };
+                let (name, value) = (name.trim(), value.trim());
+                if value.is_empty() {
+                    continue;
+                }
+                if name.eq_ignore_ascii_case("ttwid") || name.eq_ignore_ascii_case("__ac_nonce") {
+                    Self::set_field(&mut cookie, name, value);
+                }
+            }
+        }
+        Ok(cookie)
     }
 
     /// 匿名 `ttwid`。抖音要求浏览器先落一个 ttwid 才认后续请求，
@@ -864,7 +918,7 @@ impl LiveSite for DouyinSite {
         // 搜索走的是 `www.douyin.com` 的 web 接口，实测不验 `a_bogus`
         // （dart 版那行 `getAbogusUrl` 也是注释掉的），但**要求登录态**：
         // 匿名请求一律回 `status_code: 2483`。
-        let cookie = Self::cookie(http)?;
+        let cookie = Self::search_cookie(http)?;
         let keyword = keyword.trim();
         let referer = format!("https://www.douyin.com/search/{}?type=live", urlencode(keyword));
         let offset = 0u32.to_string();
@@ -1596,5 +1650,17 @@ mod tests {
         assert!(matches!(parse_enter_result(&ok), EnterResult::Room(room) if room["id_str"] == "123"));
         let empty = serde_json::json!({"data": {"data": []}});
         assert!(matches!(parse_enter_result(&empty), EnterResult::Missing));
+    }
+
+    #[test]
+    fn cookie字段覆盖与查重不区分大小写() {
+        let mut cookie = "ttwid=old; sessionid=abc; __AC_nononce=keep".to_string();
+        assert!(DouyinSite::has_field(&cookie, "TTWID"));
+        assert!(DouyinSite::has_field(&cookie, "sessionid"));
+        assert!(!DouyinSite::has_field(&cookie, "__ac_nonce"));
+        DouyinSite::set_field(&mut cookie, "ttwid", "new");
+        assert_eq!(cookie, "ttwid=new; sessionid=abc; __AC_nononce=keep");
+        DouyinSite::set_field(&mut cookie, "__ac_nonce", "n1");
+        assert!(cookie.ends_with("; __AC_nononce=keep; __ac_nonce=n1"));
     }
 }

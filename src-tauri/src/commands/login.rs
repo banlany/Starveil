@@ -134,10 +134,9 @@ fn decode_cookie_text(raw: &str) -> String {
 /// 按登录凭据是否存在判断是否已登录，不做在线校验：Cookie 是否可用由取流与平台行为决定。
 fn web_login_user(platform: Platform, cookie: &str) -> LoginUser {
     let (fields, fallback_name): (&[&str], &str) = match platform {
-        Platform::Douyin => (
-            &["sessionid", "sessionid_ss", "sid_guard", "sid_tt", "uid_tt"],
-            "抖音账号",
-        ),
+        // 只认会话 Cookie。扫码过程中页面会先写入 sid_guard、passport_assist_user
+        // 等中间态字段，拿它当已登录会在流程走完前就保存并关窗。
+        Platform::Douyin => (&["sessionid", "sessionid_ss"], "抖音账号"),
         Platform::Kuaishou => (
             &["userId", "kuaishou.live.web_st", "kuaishou.web.cp.api_st"],
             "快手账号",
@@ -146,8 +145,7 @@ fn web_login_user(platform: Platform, cookie: &str) -> LoginUser {
         Platform::Bilibili => (&["SESSDATA"], "B 站用户"),
         Platform::Huya => (&["udb_biztoken"], "虎牙账号"),
     };
-    let logged_in = fields.iter().any(|field| cookie_has_field(cookie, field))
-        || (platform == Platform::Douyin && cookie_field(cookie, "login_status") == Some("1"));
+    let logged_in = fields.iter().any(|field| cookie_has_field(cookie, field));
     if !logged_in {
         return not_logged(if cookie.trim().is_empty() {
             "登录窗口里还没有 Cookie，请先完成扫码或账号登录"
@@ -622,6 +620,47 @@ fn window_cookies(
     Ok(pairs)
 }
 
+/// 登录成功后 Cookie 仍会被后续跳转与页面脚本补齐，连续读到同一份值才收窗口。
+/// 每平台记录「上一份 Cookie 与连续相同次数」，第三次相同即视为稳定。
+#[cfg(not(target_os = "android"))]
+static LOGIN_SETTLE: OnceLock<std::sync::Mutex<std::collections::HashMap<Platform, (String, u8)>>> =
+    OnceLock::new();
+
+#[cfg(not(target_os = "android"))]
+fn login_cookie_settled(platform: Platform, cookie: &str) -> bool {
+    let Ok(mut seen) = LOGIN_SETTLE
+        .get_or_init(|| std::sync::Mutex::new(std::collections::HashMap::new()))
+        .lock()
+    else {
+        return true;
+    };
+    match seen.get_mut(&platform) {
+        Some((last, count)) if last == cookie => {
+            *count = count.saturating_add(1);
+            if *count >= 3 {
+                seen.remove(&platform);
+                true
+            } else {
+                false
+            }
+        }
+        _ => {
+            seen.insert(platform, (cookie.to_string(), 1));
+            false
+        }
+    }
+}
+
+#[cfg(not(target_os = "android"))]
+fn reset_login_settle(platform: Platform) {
+    if let Ok(mut seen) = LOGIN_SETTLE
+        .get_or_init(|| std::sync::Mutex::new(std::collections::HashMap::new()))
+        .lock()
+    {
+        seen.remove(&platform);
+    }
+}
+
 /// 从登录窗口（`window_only` 为 false 时未开则回退主窗口）读取该平台 Cookie。
 #[tauri::command]
 pub(crate) async fn capture_login(
@@ -717,6 +756,19 @@ pub(crate) async fn capture_login(
         } else {
             web_login_user(platform, &cookie)
         };
+        if user.logged_in && window_open && !login_cookie_settled(platform, &cookie) {
+            return Ok(LoginCapture {
+                user: not_logged("检测到登录成功，正在读取完整 Cookie…"),
+                cookie,
+                window_open,
+            });
+        }
+        if !user.logged_in {
+            reset_login_settle(platform);
+        }
+        if user.logged_in && window_open {
+            reset_login_settle(platform);
+        }
         if user.logged_in {
             // 只收掉独立登录窗口。回退到主窗口时读到的是共享 Cookie，
             // 这里关窗会把整个界面关掉。
@@ -1537,5 +1589,14 @@ mod tests {
             cookie_field("acf_uid=42; acf_auth=abc", "acf_uid"),
             Some("42")
         );
+    }
+
+    #[test]
+    fn douyin_login_requires_session_cookie() {
+        let scan_stage = "sid_guard=abc|1|2|3; passport_assist_user=u; UIFID=x; login_time=1";
+        assert!(!web_login_user(Platform::Douyin, scan_stage).logged_in);
+        assert!(!web_login_user(Platform::Douyin, "ttwid=t; __ac_nonce=n").logged_in);
+        assert!(web_login_user(Platform::Douyin, "sid_guard=abc; sessionid=0123").logged_in);
+        assert!(web_login_user(Platform::Douyin, "sessionid_ss=0123").logged_in);
     }
 }

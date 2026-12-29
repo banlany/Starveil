@@ -277,6 +277,8 @@ export function openAccountLogin(platform, onDone) {
         if (!result.window_open) {
           stopWeb();
           webStatus.textContent = '登录窗口已关闭，可重新打开窗口或改用 Cookie 登录';
+        } else if (result.user?.message) {
+          webStatus.textContent = result.user.message;
         }
       } else {
         webStatus.textContent = result.user?.message || '没有读到登录状态';

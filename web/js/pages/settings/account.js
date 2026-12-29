@@ -77,4 +77,21 @@ export function paintAccount(content, ctx) {
     group.appendChild(row);
   }
   appendSection(content, '平台登录', group);
+
+  // 已保存的 Cookie 按现行规则校验一次，失效的清掉，避免显示「已登录」却无法搜索。
+  for (const { platform, login } of rows) {
+    if (!login?.cookie) continue;
+    api
+      .loginStatus(platform, login.cookie)
+      .then((user) => {
+        if (user?.logged_in || loadLogin(platform)?.cookie !== login.cookie) return undefined;
+        clearLogin(platform);
+        return api.clearCookie(platform).catch(() => {});
+      })
+      .then(() => {
+        if (loadLogin(platform)?.cookie === login.cookie || !content.isConnected) return;
+        repaint();
+      })
+      .catch(() => {});
+  }
 }
