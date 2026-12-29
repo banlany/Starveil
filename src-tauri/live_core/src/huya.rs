@@ -196,18 +196,6 @@ fn visible_bitrates(bitrates: &[HuyaBitrate], logged_in: bool) -> Vec<HuyaBitrat
         .collect()
 }
 
-/// 登录后 HDR / 蓝光 / 原画等高档位走 H.265，其余与未登录保持 H.264。
-fn resolve_codec_for_quality(name: &str, logged_in: bool) -> u32 {
-    if !logged_in {
-        return 264;
-    }
-    if ["HDR", "蓝光", "原画"].iter().any(|mark| name.contains(mark)) {
-        265
-    } else {
-        264
-    }
-}
-
 /// 由码率表生成清晰度；表为空时退回「原画 / 高清」两档。
 pub fn parse_qualities(bitrates: &[HuyaBitrate], has_lines: bool) -> Result<Vec<PlayQuality>, LiveError> {
     if !has_lines {
@@ -425,8 +413,6 @@ impl LiveSite for HuyaSite {
             .cookie()
             .map(str::trim)
             .filter(|value| !value.is_empty());
-        let logged_in = cookie.is_some();
-        let codec = resolve_codec_for_quality(&quality.name, logged_in);
 
         let mut token_cache: BTreeMap<String, String> = BTreeMap::new();
         // 换 token 失败一次就整场退回页面 anti-code，不按线路重复等超时。
@@ -455,7 +441,7 @@ impl LiveSite for HuyaSite {
             };
             let mut fresh = line.clone();
             fresh.anti_code = token;
-            if let Some(url) = build_play_url(&fresh, *presenter_uid, bitrate, now_ms, codec) {
+            if let Some(url) = build_play_url(&fresh, *presenter_uid, bitrate, now_ms) {
                 urls.push(url);
             }
         }
@@ -559,17 +545,16 @@ fn build_play_query(
     Some(query)
 }
 
-/// 重算 anticode 并拼出 flv 地址。
+/// 重算 anticode 并拼出 flv 地址。播放器只解 H.264（mpegts.js），地址固定 `codec=264`。
 pub fn build_play_url(
     line: &HuyaLine,
     presenter_uid: u64,
     bitrate: u32,
     now_ms: u64,
-    codec: u32,
 ) -> Option<String> {
     let query = build_play_query(&line.anti_code, &line.stream_name, presenter_uid, now_ms)?;
     let mut url = format!(
-        "{}/{}.flv?{query}&codec={codec}",
+        "{}/{}.flv?{query}&codec=264",
         line.flv_url, line.stream_name
     );
     if bitrate > 0 {
@@ -677,7 +662,7 @@ mod tests {
             anti_code: "wsSecret=abc&wsTime=6ade1c89&fm=RFdxOEJjSjNoNkRKdDZUWV8kMF8kMV8kMl8kMw%3D%3D&ctype=tars_mobile&fs=bgct&t=103".to_string(),
             ..Default::default()
         };
-        let url = build_play_url(&line, 294636272, 0, 1_700_000_000_000, 264).unwrap();
+        let url = build_play_url(&line, 294636272, 0, 1_700_000_000_000).unwrap();
         assert!(url.starts_with("http://al.flv.huya.com/src/294636272-294636272-1.flv?"));
         for key in [
             "wsSecret=",
@@ -693,15 +678,6 @@ mod tests {
             assert!(url.contains(key), "缺少 {key}：{url}");
         }
         assert!(!url.contains("ratio="), "原画不该带 ratio");
-    }
-
-    #[test]
-    fn 登录后高档位用265() {
-        assert_eq!(resolve_codec_for_quality("原画", false), 264);
-        assert_eq!(resolve_codec_for_quality("原画", true), 265);
-        assert_eq!(resolve_codec_for_quality("HDR 蓝光", true), 265);
-        assert_eq!(resolve_codec_for_quality("蓝光", true), 265);
-        assert_eq!(resolve_codec_for_quality("高清", true), 264);
     }
 
     #[test]
@@ -733,7 +709,7 @@ mod tests {
             anti_code: "wsTime=6ade1c89&fm=RFdxOEJjSjNoNkRKdDZUWV8kMF8kMV8kMl8kMw%3D%3D&ctype=tars_mobile&fs=bgct&t=103".to_string(),
             ..Default::default()
         };
-        let url = build_play_url(&line, 1, 8000, 1, 264).unwrap();
+        let url = build_play_url(&line, 1, 8000, 1).unwrap();
         assert!(url.contains("&ratio=8000"));
     }
 }
