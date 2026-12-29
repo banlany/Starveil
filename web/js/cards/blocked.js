@@ -1,5 +1,5 @@
 // 屏蔽主播：主页与分区直播不再出现，搜索仍能搜到。只存本机，随备份/同步包一起走。
-import { canonicalImage, normalizePlatform } from '../data/api/index.js';
+import { normalizePlatform } from '../data/api/index.js';
 
 const BLOCKED_KEY = 'simple-live.blocked.v1';
 /// 上限：屏蔽是低频操作，留够用又不至于把 localStorage 撑满。
@@ -26,13 +26,10 @@ function readBlocked() {
         const name = String(item.name ?? item.user_name ?? '').trim();
         const roomId = String(item.roomId ?? item.room_id ?? '');
         return {
-          ...item,
           key: blockKey(platform, name, roomId),
           platform,
           name,
           roomId,
-          avatar: String(item.avatar || ''),
-          cover: String(item.cover || ''),
           blockedAt: Number(item.blockedAt) || 0,
         };
       })
@@ -79,7 +76,7 @@ export function filterBlocked(rooms, platform) {
   return rooms.filter((room) => !isBlocked(room, platform || room.platform));
 }
 
-/// 加入或移除屏蔽；返回加入后的状态。房间信息一并存下来，设置页要显示头像与平台。
+/// 加入或移除屏蔽；返回加入后的状态。只存识别主播所需的平台、名字、房间号与时间。
 export function toggleBlock(room) {
   const platform = normalizePlatform(room?.platform);
   if (!platform) return false;
@@ -98,8 +95,6 @@ export function toggleBlock(room) {
     platform,
     name,
     roomId,
-    avatar: canonicalImage(room.avatar || ''),
-    cover: canonicalImage(room.cover || ''),
     blockedAt: Date.now(),
   });
   writeBlocked(list);
@@ -115,7 +110,7 @@ export function clearBlocked() {
   return writeBlocked([]);
 }
 
-/// 同步包合并：按平台 + 主播名去重，本机没有的补进来，已有的只补空缺字段。
+/// 同步包合并：按平台 + 主播名去重，本机没有的补进来。
 /// 返回包里的条数；全都已经在名单里时不写盘，免得白派发一次变更事件。
 /// `replace` 为 true 时以空名单为底，等于用包里的名单整份替换本机那份。
 export function mergeBlocked(incoming, options = {}) {
@@ -132,25 +127,12 @@ export function mergeBlocked(incoming, options = {}) {
     if (!platform || (!name && !roomId)) continue;
     count += 1;
     const key = blockKey(platform, name, roomId);
-    const base = index.get(key);
-    if (base) {
-      if (!base.avatar && item.avatar) {
-        base.avatar = canonicalImage(item.avatar);
-        changed = true;
-      }
-      if (!base.cover && item.cover) {
-        base.cover = canonicalImage(item.cover);
-        changed = true;
-      }
-      continue;
-    }
+    if (index.has(key)) continue;
     index.set(key, {
       key,
       platform,
       name,
       roomId,
-      avatar: canonicalImage(item.avatar || ''),
-      cover: canonicalImage(item.cover || ''),
       blockedAt: Number(item.blockedAt) || Date.now(),
     });
     changed = true;

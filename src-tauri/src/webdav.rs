@@ -117,7 +117,7 @@ pub fn probe(
     Ok(info)
 }
 
-/// 上传整包 JSON（覆盖同名文件）。
+/// 上传整包：内容 gzip 压缩后覆盖同名文件。
 pub fn upload(
     url: &str,
     username: &str,
@@ -125,12 +125,13 @@ pub fn upload(
     allow_insecure_tls: bool,
     content: &str,
 ) -> Result<WebdavInfo, String> {
+    let body = crate::wire::gzip(content.as_bytes())?;
     let client = build_client(allow_insecure_tls)?;
     let response = client
         .put(url)
         .basic_auth(username, Some(password))
-        .header("Content-Type", "application/json; charset=utf-8")
-        .body(content.to_string())
+        .header("Content-Type", "application/gzip")
+        .body(body.clone())
         .send()
         .map_err(|error| join_error(url, error))?;
     let status = response.status().as_u16();
@@ -140,12 +141,12 @@ pub fn upload(
     let headers = response.headers().clone();
     let mut info = headers_to_info(url, status, &headers);
     if info.size.is_none() {
-        info.size = Some(content.len() as u64);
+        info.size = Some(body.len() as u64);
     }
     Ok(info)
 }
 
-/// 下载整包 JSON，返回文本内容。
+/// 下载整包：gzip 自动解压，旧版明文 JSON 原样返回。
 pub fn download(
     url: &str,
     username: &str,
@@ -164,7 +165,8 @@ pub fn download(
     }
     let headers = response.headers().clone();
     let info = headers_to_info(url, status, &headers);
-    let content = response.text().map_err(|error| format!("读取响应失败：{error}"))?;
+    let bytes = response.bytes().map_err(|error| format!("读取响应失败：{error}"))?;
+    let content = crate::wire::decode_text(&bytes)?;
     Ok(WebdavDownload { info, content })
 }
 
@@ -198,7 +200,7 @@ mod tests {
 
         let listener = TcpListener::bind("127.0.0.1:0").expect("绑定端口失败");
         let port = listener.local_addr().expect("读取端口失败").port();
-        let stored = Arc::new(Mutex::new(String::new()));
+        let stored: Arc<Mutex<Vec<u8>>> = Arc::new(Mutex::new(Vec::new()));
         let writer = stored.clone();
 
         let server = thread::spawn(move || {
@@ -213,14 +215,18 @@ mod tests {
                         break;
                     }
                     buffer.extend_from_slice(&chunk[..read]);
-                    let text = String::from_utf8_lossy(&buffer);
-                    if let Some(head_end) = text.find("\r\n\r\n") {
-                        let length = text[..head_end]
+                    let head_end = buffer
+                        .windows(4)
+                        .position(|window| window == b"\r\n\r\n");
+                    if let Some(head_end) = head_end {
+                        let head = String::from_utf8_lossy(&buffer[..head_end]);
+                        let length = head
                             .lines()
                             .find_map(|line| {
-                                line.to_ascii_lowercase()
-                                    .strip_prefix("content-length:")
-                                    .and_then(|value| value.trim().parse::<usize>().ok())
+                                let (name, value) = line.split_once(':')?;
+                                name.trim()
+                                    .eq_ignore_ascii_case("content-length")
+                                    .then(|| value.trim().parse::<usize>().ok())?
                             })
                             .unwrap_or(0);
                         if buffer.len() >= head_end + 4 + length {
@@ -228,24 +234,31 @@ mod tests {
                         }
                     }
                 }
-                let request = String::from_utf8_lossy(&buffer).to_string();
-                let first = request.lines().next().unwrap_or("").to_string();
+                let first = String::from_utf8_lossy(&buffer)
+                    .lines()
+                    .next()
+                    .unwrap_or("")
+                    .to_string();
                 if first.starts_with("PROPFIND") {
                     let _ = stream.write_all(
                         b"HTTP/1.1 207 Multi-Status\r\nLast-Modified: Wed, 21 Oct 2026 07:28:00 GMT\r\nContent-Length: 0\r\n\r\n",
                     );
                 } else if first.starts_with("PUT") {
-                    let body = request.split("\r\n\r\n").nth(1).unwrap_or("").to_string();
-                    *writer.lock().unwrap() = body;
+                    let head_end = buffer
+                        .windows(4)
+                        .position(|window| window == b"\r\n\r\n")
+                        .expect("PUT 请求缺少头结束标记");
+                    *writer.lock().unwrap() = buffer[head_end + 4..].to_vec();
                     let _ = stream.write_all(b"HTTP/1.1 201 Created\r\nContent-Length: 0\r\n\r\n");
                 } else {
                     let body = writer.lock().unwrap().clone();
-                    let response = format!(
-                        "HTTP/1.1 200 OK\r\nContent-Length: {}\r\n\r\n{}",
-                        body.len(),
-                        body
-                    );
-                    let _ = stream.write_all(response.as_bytes());
+                    let mut response = format!(
+                        "HTTP/1.1 200 OK\r\nContent-Length: {}\r\n\r\n",
+                        body.len()
+                    )
+                    .into_bytes();
+                    response.extend_from_slice(&body);
+                    let _ = stream.write_all(&response);
                 }
             }
         });
@@ -256,11 +269,13 @@ mod tests {
         assert!(info.exists);
         assert_eq!(info.modified.as_deref(), Some("Wed, 21 Oct 2026 07:28:00 GMT"));
 
-        let uploaded = upload(&url, "user", "pass", false, r#"{"version":1}"#).expect("PUT 失败");
+        let payload = r#"{"v":3,"s":{"theme":"dark"}}"#;
+        let uploaded = upload(&url, "user", "pass", false, payload).expect("PUT 失败");
         assert_eq!(uploaded.status, 201);
+        assert!(crate::wire::is_gzip(&stored.lock().unwrap()), "上传内容应经过 gzip 压缩");
 
         let downloaded = download(&url, "user", "pass", false).expect("GET 失败");
-        assert_eq!(downloaded.content, r#"{"version":1}"#);
+        assert_eq!(downloaded.content, payload);
         assert_eq!(downloaded.info.status, 200);
 
         server.join().expect("服务线程异常");

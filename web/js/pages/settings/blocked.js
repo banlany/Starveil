@@ -1,8 +1,6 @@
 // 我的 → 数据 → 屏蔽设置：列出被屏蔽的主播，支持单个解除与全部解除。
 import {
   PLATFORM_META,
-  avatarHtml,
-  bindImageFallback,
   buttonHtml,
   confirmDialog,
   createEmptyState,
@@ -49,7 +47,7 @@ export function paintBlocked(content, ctx) {
     const row = document.createElement('div');
     row.className = 'setting-row';
     row.innerHTML = `
-      <span class="row-avatar">${avatarHtml(name, item.avatar || item.cover, 32)}</span>
+      <span class="row-icon">${icon('ban', 20)}</span>
       <div class="setting-info"><div class="setting-title">${escapeHtml(name)}</div><div class="setting-desc">${escapeHtml(platform)}${date ? ` · 屏蔽于 ${date}` : ''}</div></div>
       ${buttonHtml({ label: '解除屏蔽', variant: 'ghost', small: true })}`;
     row.querySelector('button').addEventListener('click', () => {
@@ -60,7 +58,6 @@ export function paintBlocked(content, ctx) {
     group.appendChild(row);
   }
   appendSection(content, `已屏蔽的主播（${list.length} 位）`, group);
-  bindImageFallback(content);
 
   const footer = document.createElement('div');
   footer.className = 'settings-group';

@@ -25,7 +25,7 @@ import {
   saveSettings,
   state,
 } from '../../data/store/index.js';
-import { BUNDLE_VERSION } from './version.js';
+import { decodeBundle } from './codec.js';
 
 /// 主题色只收十六进制色值：非法值写进 `--accent` 会让 color-mix 与派生色一起失效。
 function sanitizeAccent(value) {
@@ -34,22 +34,9 @@ function sanitizeAccent(value) {
   return /^#(?:[0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(text) ? text : '';
 }
 
-/// 判断一份 JSON 属于哪种格式，认不出来返回 null。
-function detectFormat(data) {
-  if (!data || typeof data !== 'object' || Array.isArray(data)) return null;
-  if (Array.isArray(data.follows) || Array.isArray(data.accounts)) return 'starveil-backup';
-  // 所有内容开关都关掉的同步包只剩 settings 与搜索历史，也要能认出来。
-  if (
-    Array.isArray(data.follow) ||
-    Array.isArray(data.history) ||
-    Array.isArray(data.categoryFavorites) ||
-    Array.isArray(data.blocked) ||
-    Array.isArray(data.search) ||
-    (data.settings && typeof data.settings === 'object')
-  ) {
-    return 'bundle';
-  }
-  return null;
+/// 本机备份与单独导出的关注列表：旧版字段名映射到规范结构。
+function isBackup(data) {
+  return Array.isArray(data.follows) || Array.isArray(data.accounts);
 }
 
 /**
@@ -60,9 +47,10 @@ function detectFormat(data) {
  *            accounts:string[], skipped:Object<string,number>, truncated:number}}
  */
 export async function importData(data, mode = 'merge') {
-  const format = detectFormat(data);
-  if (!format) throw new Error('无法识别的文件格式');
-  if (format === 'starveil-backup') {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) {
+    throw new Error('无法识别的文件格式');
+  }
+  if (isBackup(data)) {
     return importBundle(
       {
         settings: data.settings,
@@ -74,10 +62,10 @@ export async function importData(data, mode = 'merge') {
         categoryFavorites: data.categoryFavorites,
         blocked: data.blocked,
       },
-      { accounts: data.accounts, format, mode }
+      { accounts: data.accounts, format: 'starveil-backup', mode }
     );
   }
-  return importBundle(data, { format, mode });
+  return importBundle(decodeBundle(data), { format: 'bundle', mode });
 }
 
 /// 屏蔽词表是换行分隔的文本：合并时按行取并集，本机顺序在前。
@@ -103,14 +91,6 @@ async function importBundle(data, options = {}) {
   let truncated = 0;
   let followCount = 0;
   let historyCount = 0;
-
-  // 更高版本的包可能带本机不认识的语义，拒绝比静默合并安全。
-  const version = Number(data.version) || 1;
-  if (version > BUNDLE_VERSION) {
-    throw new Error(
-      `同步包版本 ${version} 高于本机支持的 ${BUNDLE_VERSION}，请先升级应用`
-    );
-  }
 
   if (Array.isArray(data.follow)) {
     const followMap = new Map(

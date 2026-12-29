@@ -133,10 +133,10 @@ pub(crate) fn lan_sync_publish(state: State<'_, AppState>, content: String) -> R
     state.lan.publish(content)
 }
 
-/// 取走对端推过来的包（取走即清空，前端确认后再决定要不要应用）。
+/// 取走对端推过来最早的一条包（每次只取一条，避免连同排队中的其它包一起丢掉）。
 #[tauri::command]
 pub(crate) fn lan_sync_inbox(state: State<'_, AppState>) -> Vec<lan_sync::InboxItem> {
-    state.lan.take_inbox()
+    state.lan.take_inbox_head()
 }
 
 #[tauri::command]
@@ -149,17 +149,17 @@ pub(crate) async fn lan_sync_pull(address: String, port: u16, token: String) -> 
     traced(&tag, result.and_then(std::convert::identity))
 }
 
-/// 推送同步包：前端传解析好的对象与推送形式，由后端补上 `applyMode` 后序列化发送。
+/// 推送同步包：前端传真编码后的 v3 文本与推送形式，由后端补上 `applyMode` 后压缩发送。
 #[tauri::command]
 pub(crate) async fn lan_sync_push(
     address: String,
     port: u16,
     token: String,
-    bundle: Value,
+    content: String,
     apply_mode: Option<String>,
 ) -> Result<lan_sync::PushResult, String> {
     let tag = format!("lan_sync_push {address}:{port}");
-    let content = attach_push_mode(bundle, apply_mode.as_deref())?;
+    let content = attach_push_mode(&content, apply_mode.as_deref())?;
     let result = tauri::async_runtime::spawn_blocking(move || {
         lan_sync::push(&address, port, &token, &content)
     })
@@ -168,14 +168,16 @@ pub(crate) async fn lan_sync_push(
     traced(&tag, result.and_then(std::convert::identity))
 }
 
-fn attach_push_mode(mut bundle: Value, apply_mode: Option<&str>) -> Result<String, String> {
+fn attach_push_mode(content: &str, apply_mode: Option<&str>) -> Result<String, String> {
+    let mut bundle: Value =
+        serde_json::from_str(content).map_err(|_| "同步包不是合法 JSON".to_string())?;
     let Some(object) = bundle.as_object_mut() else {
         return Err("同步包必须是 JSON 对象".to_string());
     };
-    let mode = if apply_mode == Some("replace") {
-        "replace"
-    } else {
-        "merge"
+    let mode = match apply_mode {
+        Some("replace") => "replace",
+        Some("history") => "history",
+        _ => "merge",
     };
     object.insert("applyMode".to_string(), Value::String(mode.to_string()));
     serde_json::to_string(&bundle).map_err(|error| format!("同步包序列化失败：{error}"))

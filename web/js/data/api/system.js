@@ -37,14 +37,14 @@ export const systemApi = {
   lanSyncInbox() {
     return call('lan_sync_inbox');
   },
-  lanSyncPush(address, port, token, bundle, applyMode) {
-    return call('lan_sync_push', { address, port, token, bundle, applyMode });
+  lanSyncPush(address, port, token, content, applyMode) {
+    return call('lan_sync_push', { address, port, token, content, applyMode });
   },
   /// 把本机同步包交给局域网服务缓存，供对端拉取。
   lanSyncPublish(content) {
     return call('lan_sync_publish', { content });
   },
-  /// 拉取对端发布的同步包原文（JSON 文本）。
+  /// 拉取对端发布的同步包原文（v3 JSON 文本；传输压缩由后端处理）。
   lanSyncPull(address, port, token) {
     return call('lan_sync_pull', { address, port, token });
   },

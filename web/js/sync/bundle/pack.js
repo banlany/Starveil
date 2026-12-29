@@ -99,6 +99,31 @@ export function bundleManifest() {
   return { included, excluded };
 }
 
+/// 观看记录导出为中立结构；统计与历史共用设备表。
+function historyEntries() {
+  return loadHistory().map((item) => ({
+    platform: item.platform,
+    roomId: String(item.room_id ?? ''),
+    userName: item.user_name || '',
+    title: item.title || '',
+    face: item.cover || '',
+    area: item.area || '',
+    // 记录是哪台设备看的：统计按设备分开，对端也能标出设备名。
+    device: item.device || '',
+    updatedAt: Number(item.watched_at) || 0,
+  }));
+}
+
+/// 只带观看记录与设备表的同步包：局域网「同步观看记录」专用，不受同步内容开关影响。
+export function buildHistoryBundle() {
+  return {
+    version: BUNDLE_VERSION,
+    exportedAt: new Date().toISOString(),
+    history: historyEntries(),
+    devices: loadDeviceNames(),
+  };
+}
+
 /// 参与同步与导出的本机数据（中立格式，驼峰字段）。
 /// `history` / `accounts` 由同步内容开关决定，关闭时整段不写。
 export async function buildBundle() {
@@ -189,13 +214,12 @@ export async function buildBundle() {
   }
 
   // 屏蔽主播：按同步内容开关决定带不带；不带时对端保持自己的列表。
+  // 只带识别主播所需的字段，不同步头像与封面。
   if (includeBlocked) {
     bundle.blocked = loadBlocked().map((item) => ({
       platform: item.platform,
       name: item.name || '',
       roomId: item.roomId || '',
-      avatar: item.avatar || '',
-      cover: item.cover || '',
       blockedAt: Number(item.blockedAt) || 0,
     }));
   }
@@ -203,17 +227,7 @@ export async function buildBundle() {
   // 关闭时整段不写，导入侧据此保持本机原样。
   if (includeHistory) {
     bundle.stats = await loadStats();
-    bundle.history = loadHistory().map((item) => ({
-      platform: item.platform,
-      roomId: String(item.room_id ?? ''),
-      userName: item.user_name || '',
-      title: item.title || '',
-      face: item.cover || '',
-      area: item.area || '',
-      // 记录是哪台设备看的：统计按设备分开，对端也能标出设备名。
-      device: item.device || '',
-      updatedAt: Number(item.watched_at) || 0,
-    }));
+    bundle.history = historyEntries();
   }
   if (includeAccounts) {
     const accounts = collectAccounts();

@@ -22,7 +22,7 @@ pub const UDP_PORT: u16 = 23245;
 const APP_NAME: &str = "Starveil";
 /// 同步协议版本。同步包结构与 HTTP 接口不变时保持不变；改到旧版无法解析时递增，
 /// 两端不一致就拒绝互推，而不是把解析错误抛给用户。
-pub const SYNC_PROTOCOL: u32 = 1;
+pub const SYNC_PROTOCOL: u32 = 2;
 const ANNOUNCE_INTERVAL: Duration = Duration::from_secs(3);
 /// 超过这个时间没再收到广播就把对方从列表里去掉（广播每 3 秒一次）。
 const PEER_TTL: Duration = Duration::from_secs(16);
@@ -323,6 +323,16 @@ impl LanSync {
         self.inner.lock().unwrap().inbox.clone()
     }
 
+    /// 取走最早的一条，保留后面排队收到的包（前一条确认或自动合并后再处理）。
+    pub fn take_inbox_head(&self) -> Vec<InboxItem> {
+        let mut inner = self.inner.lock().unwrap();
+        if inner.inbox.is_empty() {
+            Vec::new()
+        } else {
+            vec![inner.inbox.remove(0)]
+        }
+    }
+
     /// 同步页轮询快照。
     pub fn snapshot(&self) -> Snapshot {
         let devices = self.inner.lock().unwrap().devices.clone();
@@ -419,7 +429,7 @@ impl LanSync {
                 }
                 let bundle = self.inner.lock().unwrap().bundle.as_ref().map(|item| item.content.clone());
                 match bundle {
-                    Some(content) => respond(&mut stream, 200, "OK", &content, origin),
+                    Some(content) => respond_gzip(&mut stream, 200, "OK", &content, origin),
                     None => respond(
                         &mut stream,
                         409,
@@ -443,7 +453,20 @@ impl LanSync {
                     return;
                 }
                 let size = request.body.len();
-                let text = match String::from_utf8(request.body) {
+                let body = match request_body(&request) {
+                    Ok(body) => body,
+                    Err(message) => {
+                        respond(
+                            &mut stream,
+                            400,
+                            "Bad Request",
+                            &json!({ "status": false, "message": message }).to_string(),
+                            origin,
+                        );
+                        return;
+                    }
+                };
+                let text = match String::from_utf8(body) {
                     Ok(text) => text,
                     Err(_) => {
                         respond(
@@ -498,7 +521,20 @@ impl LanSync {
                     respond(&mut stream, 426, "Upgrade Required", &protocol_mismatch(), origin);
                     return;
                 }
-                let value: Value = match serde_json::from_slice(&request.body) {
+                let body = match request_body(&request) {
+                    Ok(body) => body,
+                    Err(message) => {
+                        respond(
+                            &mut stream,
+                            400,
+                            "Bad Request",
+                            &json!({ "status": false, "message": message }).to_string(),
+                            origin,
+                        );
+                        return;
+                    }
+                };
+                let value: Value = match serde_json::from_slice(&body) {
                     Ok(value) => value,
                     Err(_) => {
                         respond(
@@ -551,7 +587,7 @@ impl LanSync {
                     "deviceName": self.display_name(),
                 })
                 .to_string();
-                respond(&mut stream, 200, "OK", &body, origin);
+                respond_gzip(&mut stream, 200, "OK", &body, origin);
             }
             _ => respond(
                 &mut stream,
@@ -740,6 +776,8 @@ struct Request {
     token: Option<String>,
     /// 对端声明的同步协议版本。
     protocol: Option<String>,
+    /// 请求体压缩方式；目前只认 gzip。
+    encoding: Option<String>,
 }
 
 fn header_value(head: &str, name: &str) -> Option<String> {
@@ -816,6 +854,7 @@ fn read_request(stream: &mut TcpStream) -> Option<Request> {
         origin: header_value(&head, "origin"),
         token: header_value(&head, "x-starveil-token"),
         protocol: header_value(&head, "x-starveil-protocol"),
+        encoding: header_value(&head, "x-starveil-encoding"),
     })
 }
 
@@ -829,7 +868,7 @@ fn cors_headers(origin: Option<&str>) -> String {
         Some(origin) if ALLOWED_ORIGINS.contains(&origin) => format!(
             "Access-Control-Allow-Origin: {origin}\r\n\
              Access-Control-Allow-Methods: GET, POST, OPTIONS\r\n\
-             Access-Control-Allow-Headers: content-type, x-starveil-token, x-starveil-protocol\r\n\
+             Access-Control-Allow-Headers: content-type, x-starveil-token, x-starveil-protocol, x-starveil-encoding\r\n\
              Access-Control-Max-Age: 600\r\n\
              Vary: Origin\r\n"
         ),
@@ -837,14 +876,43 @@ fn cors_headers(origin: Option<&str>) -> String {
     }
 }
 
-fn respond(stream: &mut TcpStream, code: u16, reason: &str, body: &str, origin: Option<&str>) {
-    let response = format!(
-        "HTTP/1.1 {code} {reason}\r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: {}\r\n{}Connection: close\r\n\r\n{body}",
-        body.as_bytes().len(),
+/// 请求体按 `X-Starveil-Encoding` 解压；缺省视为明文。
+fn request_body(request: &Request) -> Result<Vec<u8>, String> {
+    match request.encoding.as_deref() {
+        Some(value) if value.eq_ignore_ascii_case("gzip") => crate::wire::gunzip(&request.body),
+        _ => Ok(request.body.clone()),
+    }
+}
+
+fn respond_bytes(
+    stream: &mut TcpStream,
+    code: u16,
+    reason: &str,
+    body: &[u8],
+    gzip: bool,
+    origin: Option<&str>,
+) {
+    let encoding = if gzip { "X-Starveil-Encoding: gzip\r\n" } else { "" };
+    let head = format!(
+        "HTTP/1.1 {code} {reason}\r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: {}\r\n{encoding}{}Connection: close\r\n\r\n",
+        body.len(),
         cors_headers(origin)
     );
-    let _ = stream.write_all(response.as_bytes());
+    let _ = stream.write_all(head.as_bytes());
+    let _ = stream.write_all(body);
     let _ = stream.flush();
+}
+
+fn respond(stream: &mut TcpStream, code: u16, reason: &str, body: &str, origin: Option<&str>) {
+    respond_bytes(stream, code, reason, body.as_bytes(), false, origin);
+}
+
+/// 同步包与统计的响应统一 gzip 压缩。
+fn respond_gzip(stream: &mut TcpStream, code: u16, reason: &str, body: &str, origin: Option<&str>) {
+    match crate::wire::gzip(body.as_bytes()) {
+        Ok(bytes) => respond_bytes(stream, code, reason, &bytes, true, origin),
+        Err(_) => respond(stream, code, reason, body, origin),
+    }
 }
 
 // ---------------------------------------------------------------- 客户端
@@ -858,6 +926,15 @@ fn build_client() -> Result<reqwest::blocking::Client, String> {
         // 局域网里没有证书这回事，走的是明文 http://<ip>:23244。
         .build()
         .map_err(|error| format!("创建 HTTP 客户端失败：{error}"))
+}
+
+/// 读响应状态与文本：gzip 响应按魔数自动解压，错误响应仍是明文 JSON。
+fn response_text(response: reqwest::blocking::Response) -> Result<(u16, String), String> {
+    let status = response.status().as_u16();
+    let bytes = response
+        .bytes()
+        .map_err(|error| format!("读取响应失败：{error}"))?;
+    Ok((status, crate::wire::decode_text(&bytes)?))
 }
 
 fn base_url(address: &str, port: u16) -> String {
@@ -892,8 +969,7 @@ pub fn pull(address: &str, port: u16, token: &str) -> Result<String, String> {
         .header("X-Starveil-Protocol", SYNC_PROTOCOL.to_string())
         .send()
         .map_err(|error| explain(error, &url))?;
-    let status = response.status().as_u16();
-    let text = response.text().map_err(|error| format!("读取响应失败：{error}"))?;
+    let (status, text) = response_text(response)?;
     if status == 409 {
         return Err("对方还没有准备好数据，请让对方停留在「数据同步」页面".to_string());
     }
@@ -930,16 +1006,17 @@ pub fn push(address: &str, port: u16, token: &str, content: &str) -> Result<Push
     }
     let url = format!("{base}/sync/bundle");
     let client = build_client()?;
+    let body = crate::wire::gzip(content.as_bytes())?;
     let response = client
         .post(&url)
         .header("Content-Type", "application/json; charset=utf-8")
+        .header("X-Starveil-Encoding", "gzip")
         .header("X-Starveil-Token", token)
         .header("X-Starveil-Protocol", SYNC_PROTOCOL.to_string())
-        .body(content.to_string())
+        .body(body.clone())
         .send()
         .map_err(|error| explain(error, &url))?;
-    let status = response.status().as_u16();
-    let text = response.text().map_err(|error| format!("读取响应失败：{error}"))?;
+    let (status, text) = response_text(response)?;
     if status == 401 {
         return Err("对方不认这个配对令牌：请重新搜索设备后再试".to_string());
     }
@@ -955,9 +1032,7 @@ pub fn push(address: &str, port: u16, token: &str, content: &str) -> Result<Push
     if !(200..300).contains(&status) {
         return Err(format!("对方拒绝了这次发送（{status}）：{text}"));
     }
-    Ok(PushResult {
-        bytes: content.len(),
-    })
+    Ok(PushResult { bytes: body.len() })
 }
 
 /// 把本机统计推给对端互相同步：对端合并后返回它合并后的统计与设备信息，
@@ -976,16 +1051,17 @@ pub fn push_stats(address: &str, port: u16, token: &str, content: &str) -> Resul
     }
     let url = format!("{base}/sync/stats");
     let client = build_client()?;
+    let body = crate::wire::gzip(content.as_bytes())?;
     let response = client
         .post(&url)
         .header("Content-Type", "application/json; charset=utf-8")
+        .header("X-Starveil-Encoding", "gzip")
         .header("X-Starveil-Token", token)
         .header("X-Starveil-Protocol", SYNC_PROTOCOL.to_string())
-        .body(content.to_string())
+        .body(body)
         .send()
         .map_err(|error| explain(error, &url))?;
-    let status = response.status().as_u16();
-    let text = response.text().map_err(|error| format!("读取响应失败：{error}"))?;
+    let (status, text) = response_text(response)?;
     if status == 401 {
         return Err("对方不认这个配对令牌：请重新搜索设备后再试".to_string());
     }
@@ -1101,7 +1177,7 @@ mod tests {
         let sync = new_sync();
         let token = sync.device.token.clone();
         sync.publish(r#"{"version":2}"#.to_string()).expect("发布失败");
-        for (header, expect) in [(None, 426), (Some("1"), 200), (Some("2"), 426)] {
+        for (header, expect) in [(None, 426), (Some("1"), 426), (Some("2"), 200)] {
             let port = serve_once(&sync);
             let mut request = reqwest::blocking::Client::new()
                 .get(format!("http://127.0.0.1:{port}/sync/bundle"))
@@ -1138,18 +1214,50 @@ mod tests {
         // 取走即清空，下一次轮询不会重复弹窗。
         assert!(sync.take_inbox().is_empty());
 
-        // 本机发布后，对端拉到的应是同一份内容。
+        // 本机发布后，对端拉到的应是同一份内容（gzip 响应）。
         sync.publish(body.to_string()).expect("发布失败");
         let port = serve_once(&sync);
-        let text = reqwest::blocking::Client::new()
+        let response = reqwest::blocking::Client::new()
             .get(format!("http://127.0.0.1:{port}/sync/bundle"))
             .header("X-Starveil-Token", &token)
             .header("X-Starveil-Protocol", SYNC_PROTOCOL.to_string())
             .send()
-            .expect("拉取失败")
-            .text()
-            .expect("读取失败");
+            .expect("拉取失败");
+        assert_eq!(
+            response.headers().get("x-starveil-encoding").and_then(|value| value.to_str().ok()),
+            Some("gzip")
+        );
+        let text = crate::wire::decode_text(&response.bytes().expect("读取失败")).expect("解压失败");
         assert_eq!(text, body);
+    }
+
+    /// gzip 请求体解压后进收件箱；收件箱按先进先出逐条取走。
+    #[test]
+    fn accepts_gzip_bundle_and_pops_inbox_in_order() {
+        let sync = new_sync();
+        let token = sync.device.token.clone();
+        let bodies = [r#"{"v":3,"s":{"theme":"dark"}}"#, r#"{"v":3,"h":[]}"#];
+        for body in bodies {
+            let port = serve_once(&sync);
+            let compressed = crate::wire::gzip(body.as_bytes()).expect("压缩");
+            let response = reqwest::blocking::Client::new()
+                .post(format!("http://127.0.0.1:{port}/sync/bundle"))
+                .header("X-Starveil-Token", &token)
+                .header("X-Starveil-Protocol", SYNC_PROTOCOL.to_string())
+                .header("X-Starveil-Encoding", "gzip")
+                .body(compressed.clone())
+                .send()
+                .expect("推送失败");
+            assert_eq!(response.status().as_u16(), 200);
+            let inbox = sync.peek_inbox();
+            assert_eq!(inbox.last().expect("收到包").bytes, compressed.len());
+        }
+        assert_eq!(sync.peek_inbox().len(), 2);
+        let first = sync.take_inbox_head();
+        assert_eq!(first.len(), 1);
+        assert_eq!(first[0].payload, bodies[0]);
+        assert_eq!(sync.peek_inbox().len(), 1);
+        assert_eq!(sync.peek_inbox()[0].payload, bodies[1]);
     }
 
     #[test]
@@ -1300,11 +1408,11 @@ mod tests {
         let sync = new_sync();
         let token = sync.device.token.clone();
         for (token_header, protocol_header, body, expect) in [
-            (None, Some("1"), r#"{"stats":{"rooms":{}}}"#, 401),
-            (Some("wrong"), Some("1"), r#"{"stats":{"rooms":{}}}"#, 401),
-            (Some(token.as_str()), Some("2"), r#"{"stats":{"rooms":{}}}"#, 426),
-            (Some(token.as_str()), Some("1"), "not json", 400),
-            (Some(token.as_str()), Some("1"), r#"{"stats":{}}"#, 400),
+            (None, Some("2"), r#"{"stats":{"rooms":{}}}"#, 401),
+            (Some("wrong"), Some("2"), r#"{"stats":{"rooms":{}}}"#, 401),
+            (Some(token.as_str()), Some("1"), r#"{"stats":{"rooms":{}}}"#, 426),
+            (Some(token.as_str()), Some("2"), "not json", 400),
+            (Some(token.as_str()), Some("2"), r#"{"stats":{}}"#, 400),
         ] {
             let port = serve_once(&sync);
             let mut request = reqwest::blocking::Client::new()

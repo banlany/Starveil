@@ -3,7 +3,7 @@ import { ALL_PLATFORMS, api, listFonts } from './data/api/index.js';
 import { ACCOUNT_PLATFORMS, applyTheme, categorySlot, loadFollow, loadLogin, loadSkinIcons, saveSettings, state } from './data/store/index.js';
 import { showToast } from './ui/components/index.js';
 import { webdavUrl } from './pages/settings/shared.js';
-import { applyImport } from './sync/bundle/index.js';
+import { applyImport, decodeBundle } from './sync/bundle/index.js';
 import { refreshFollowStatus } from './cards/follow-refresh.js';
 import { installLogForwarding } from './core/log.js';
 import { initTitlebar } from './ui/titlebar.js';
@@ -27,7 +27,7 @@ async function autoPullSync() {
   const url = webdavUrl(config);
   try {
     const payload = await api.webdavDownload(url, config.username, config.password, config.insecureTls);
-    const bundle = JSON.parse(payload.content);
+    const bundle = decodeBundle(JSON.parse(payload.content));
     const remoteAt = Date.parse(bundle.exportedAt || '') || 0;
     if (!remoteAt || remoteAt <= (Number(state.settings.sync.lastSyncAt) || 0)) return;
     // applyImport 会把包内的登录 Cookie 一并注回后端。

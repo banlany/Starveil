@@ -40,6 +40,7 @@ use proxy::*;
 mod stats;
 
 mod webdav;
+mod wire;
 // 剪贴板与「用浏览器打开」在安卓上走 JNI（见 `MainActivity`），不需要这套 Win32 壳。
 #[cfg(not(target_os = "android"))]
 mod win32;

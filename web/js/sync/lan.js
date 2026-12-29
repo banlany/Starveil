@@ -1,4 +1,4 @@
-// 局域网同步：同一 Wi-Fi 下自动发现，通过本机 HTTP 服务推送（src-tauri/src/lan_sync.rs）。
+// 局域网同步：同一 Wi-Fi 下自动发现，通过本机 HTTP 服务收发（src-tauri/src/lan_sync.rs）。
 import {
   appendSection,
   buttonHtml,
@@ -15,7 +15,12 @@ import {
 import { api } from '../data/api/index.js';
 import { localDeviceId, localDeviceName, mergeDeviceNames } from '../data/device.js';
 import { createSegGroup } from '../ui/controls/index.js';
-import { applyImport } from './bundle/index.js';
+import {
+  applyImport,
+  buildHistoryBundle,
+  decodeBundle,
+  encodeBundle,
+} from './bundle/index.js';
 import { failureReason, paintNote } from './notes.js';
 
 // 页面级单例：进页启动、离页停掉。
@@ -37,13 +42,24 @@ export function stopLanSync() {
   api.lanSyncStop().catch(() => {});
 }
 
-// 同步形式：合并双向取并集，覆盖单向整份替换对方那份。
+// 推送配置的落地方式：覆盖整份替换开关打开的类别，合并只覆盖单值类、合并多条类。
 const MODE_HINTS = {
-  merge:
-    '合并（双向）：先拉取对方的同步包与本机合并，再把合并结果推给对端确认应用；关注、分类书签、屏蔽主播、屏蔽词、观看记录、搜索历史与观看统计两边独有的都保留，设置、外观与登录信息按对方覆盖。',
   replace:
-    '覆盖（单向）：本机的关注、分类书签、屏蔽主播、屏蔽词、观看记录与统计整份替换对方，对方独有的条目会消失，无法撤销。',
+    '覆盖：「同步内容」开关打开的类别整份覆盖对方，开关关闭的类别保持对方原样；登录信息按平台覆盖。',
+  merge:
+    '合并：开关打开的类别里，设置、外观、弹幕显示设置、登录信息等单值信息覆盖对方；关注、书签、屏蔽名单、屏蔽词、观看记录、观看统计与搜索历史等多条信息取并集或较新值；开关关闭的类别保持对方原样。登录信息按平台覆盖。',
 };
+
+const HISTORY_SCOPE = 'history';
+
+/// 只含观看记录与设备表的规范包，用于双向合并时只落地历史。
+function historyOnly(bundle) {
+  return {
+    version: 3,
+    history: Array.isArray(bundle?.history) ? bundle.history : [],
+    devices: bundle?.devices || {},
+  };
+}
 
 export function paintLan(content) {
   // 重画前先清旧定时器，并作废上一轮尚未返回的请求。
@@ -54,11 +70,10 @@ export function paintLan(content) {
   const lan = document.createElement('div');
   lan.className = 'tool-card';
   lan.innerHTML = `
-    <p>同一 Wi-Fi 下打开了本页的设备会自动互相发现。可以选择与对方双向合并配置，或把本机整份覆盖给对方，
-       也可以只同步观看统计：两台设备的统计互相合并（同一主播、同一天、同一设备取较大值），不改动关注、设置与登录信息。
-       数据只在两台设备之间传输。</p>
+    <p>同一 Wi-Fi 下打开了本页的设备会自动互相发现。「推送配置」把本机的同步包单向推给所选设备；
+       「同步观看记录」把两台设备的观看记录与观看统计双向合并。数据只在两台设备之间传输。</p>
     <div class="lan-mode">
-      <span>同步形式</span>
+      <span>推送配置</span>
     </div>
     <p class="lan-mode-hint" id="lan-mode-hint"></p>
     <div class="lan-self" id="lan-self"></div>
@@ -78,15 +93,15 @@ export function paintLan(content) {
   const lanPeers = lan.querySelector('#lan-peers');
   const lanState = lan.querySelector('#lan-state');
 
-  // 同步形式只在本次会话里记着。
+  // 推送方式只在本次会话里记着。
   let pushMode = 'merge';
   const modeHint = lan.querySelector('#lan-mode-hint');
   const modeGroup = createSegGroup({
-    label: '同步形式',
+    label: '推送配置',
     active: pushMode,
     items: [
-      { value: 'merge', label: '合并' },
       { value: 'replace', label: '覆盖' },
+      { value: 'merge', label: '合并' },
     ],
     onPick: (value) => {
       pushMode = value;
@@ -100,15 +115,19 @@ export function paintLan(content) {
   let localProtocol = 0;
   /// 一轮轮询尚未结束时跳过下一轮，避免慢请求与确认框叠出两份。
   let ticking = false;
-  /// 观看统计互同步进行中，忽略重复点击。
-  let statsBusy = false;
-  /// 配置同步进行中，忽略重复点击。
-  let syncBusy = false;
-  /// 手动填地址连上的设备：广播发现不到它，但要能对它推送。
+  /// 观看记录互同步进行中，忽略重复点击。
+  let historyBusy = false;
+  /// 推送配置进行中，忽略重复点击。
+  let pushBusy = false;
+  /// 手动填地址连上的设备：广播发现不到它，但要能对它操作。
   let manualPeers = [];
   /// 列表内容的摘要：轮询结果没变就不重建节点，按钮焦点与悬停不闪。
   let peersDigest = '';
   let selfHtml = '';
+
+  /// 发布本机观看记录包，供对端「同步观看记录」拉取；覆盖同步内容开关，该操作始终可用。
+  const publishHistory = () =>
+    api.lanSyncPublish(encodeBundle(buildHistoryBundle())).catch(() => {});
 
   const paintPeersNotice = (html) => {
     peersDigest = '';
@@ -156,89 +175,81 @@ export function paintLan(content) {
           }
         </div>
         <div class="lan-peer-actions">
-          ${buttonHtml({ label: '同步配置', variant: 'primary', small: true, attrs: 'data-act="push"', disabled: !compatible })}
-          ${buttonHtml({ label: '同步观看统计', small: true, attrs: 'data-act="stats"', disabled: !compatible })}
+          ${buttonHtml({ label: '推送配置', variant: 'primary', small: true, attrs: 'data-act="push"', disabled: !compatible })}
+          ${buttonHtml({ label: '同步观看记录', small: true, attrs: 'data-act="history"', disabled: !compatible })}
         </div>`;
       const peerLabel = peer.name || `${peer.address}:${peer.port}`;
-      row.querySelector('[data-act="stats"]').addEventListener('click', async (event) => {
-        if (statsBusy) return;
-        statsBusy = true;
+      row.querySelector('[data-act="history"]').addEventListener('click', async (event) => {
+        if (historyBusy) return;
+        historyBusy = true;
         const button = event.currentTarget;
         button.disabled = true;
-        paintNote(lanState, `正在与「${peerLabel}」互相合并观看统计…`, 'pending');
+        paintNote(lanState, `正在与「${peerLabel}」双向合并观看记录…`, 'pending');
         try {
-          const result = await api.lanSyncStats(peer.address, peer.port, peer.token, localDeviceId());
-          if (!result) throw new Error('浏览器演示模式没有局域网服务');
-          if (!alive()) return;
-          if (result.peer_device_id && result.peer_device_name) {
-            mergeDeviceNames({ [result.peer_device_id]: result.peer_device_name });
+          const stats = await api.lanSyncStats(peer.address, peer.port, peer.token, localDeviceId());
+          if (!stats) throw new Error('浏览器演示模式没有局域网服务');
+          if (stats.peer_device_id && stats.peer_device_name) {
+            mergeDeviceNames({ [stats.peer_device_id]: stats.peer_device_name });
           }
+          const raw = await api.lanSyncPull(peer.address, peer.port, peer.token);
+          if (raw == null) throw new Error('浏览器演示模式没有局域网服务');
+          if (!raw) throw new Error('对方还没有准备好数据，请让对方停留在「数据同步」页面');
+          let remote;
+          try {
+            remote = decodeBundle(JSON.parse(raw));
+          } catch {
+            throw new Error('对方返回的同步包格式不正确');
+          }
+          await applyImport(historyOnly(remote), 'merge');
+          const merged = buildHistoryBundle();
+          const wire = encodeBundle(merged);
+          await api.lanSyncPublish(wire).catch(() => {});
+          await api.lanSyncPush(peer.address, peer.port, peer.token, wire, HISTORY_SCOPE);
           setSetting('sync.lastSyncAt', Date.now());
+          if (!alive()) return;
           paintNote(
             lanState,
-            `已与「${peerLabel}」互相合并观看统计：本机现有 ${Number(result.rooms) || 0} 个主播的记录`,
+            `已与「${peerLabel}」双向合并观看记录与观看统计：本机现有 ${merged.history.length} 条记录、${Number(stats.rooms) || 0} 个主播统计`,
             'success'
           );
         } catch (error) {
-          if (alive()) paintNote(lanState, `同步观看统计失败：${failureReason(error)}`, 'error');
+          if (alive()) paintNote(lanState, `同步观看记录失败：${failureReason(error)}`, 'error');
         } finally {
-          statsBusy = false;
+          historyBusy = false;
           if (button?.isConnected) button.disabled = false;
         }
       });
       row.querySelector('[data-act="push"]').addEventListener('click', async () => {
-        if (syncBusy) return;
+        if (pushBusy) return;
         const replace = pushMode === 'replace';
         const outgoing = await buildBundle();
+        const encoded = encodeBundle(outgoing);
         const localLabel = describeBundleContents(outgoing);
         const ok = await confirmDialog({
-          title: replace ? '覆盖对方的数据' : '与对方双向合并',
+          title: replace ? '推送配置（覆盖）' : '推送配置（合并）',
           text: replace
-            ? `本机的${localLabel}会推送给「${peerLabel}」。对方的关注、分类书签、屏蔽主播、屏蔽词、观看记录与统计会被整份替换，对方独有的条目会消失，无法撤销。设置、外观与登录信息按本机覆盖。`
-            : `本机的${localLabel}会与「${peerLabel}」互相合并：先拉取对方的同步包合并进本机，再把合并结果推给对方确认应用。关注、书签、屏蔽名单、关键词、观看记录与统计两边独有的都保留；设置、外观与登录信息按对方覆盖。`,
-          okLabel: replace ? '覆盖推送' : '开始合并',
+            ? `本机的${localLabel}会推送给「${peerLabel}」。对方对应类别会被整份替换：本机「同步内容」开关已打开的类别覆盖对方，开关关闭的类别保持对方原样；登录信息按平台覆盖。无法撤销。`
+            : `本机的${localLabel}会推送给「${peerLabel}」。本机「同步内容」开关已打开的类别里，设置、外观、弹幕显示设置、登录信息等单值信息覆盖对方；关注、书签、屏蔽名单、屏蔽词、观看记录、观看统计与搜索历史等多条信息取并集或较新值；开关关闭的类别保持对方原样。`,
+          okLabel: replace ? '覆盖推送' : '合并推送',
           danger: replace,
         });
         if (!ok) return;
-        syncBusy = true;
-        paintNote(lanState, replace ? `正在推送给「${peerLabel}」…` : `正在与「${peerLabel}」互相合并…`, 'pending');
+        pushBusy = true;
+        paintNote(lanState, `正在推送给「${peerLabel}」…`, 'pending');
         try {
-          if (replace) {
-            // 覆盖是单向的：直接把本机整包推给对端整份替换。
-            const size = await api.lanSyncPush(peer.address, peer.port, peer.token, outgoing, 'replace');
-            setSetting('sync.lastSyncAt', Date.now());
-            if (alive()) paintNote(lanState, `已推送，对端收到 ${formatBytes(size?.bytes)}`, 'success');
-            return;
-          }
-          // 合并是双向的：发布本机包供对端拉取，拉取对方的包合并进本机，再把合并结果推回对方确认。
-          await api.lanSyncPublish(JSON.stringify(outgoing));
-          const raw = await api.lanSyncPull(peer.address, peer.port, peer.token);
-          if (raw == null) throw new Error('浏览器演示模式没有局域网服务');
-          if (!raw) throw new Error('对方还没有准备好数据，请让对方停留在「数据同步」页面');
-          let incoming;
-          try {
-            incoming = JSON.parse(raw);
-          } catch {
-            throw new Error('对方返回的同步包不是 JSON');
-          }
-          await applyImport(incoming, 'merge');
-          const merged = await buildBundle();
-          await api.lanSyncPublish(JSON.stringify(merged));
-          const size = await api.lanSyncPush(peer.address, peer.port, peer.token, merged, 'merge');
+          const size = await api.lanSyncPush(peer.address, peer.port, peer.token, encoded, pushMode);
           setSetting('sync.lastSyncAt', Date.now());
-          if (!alive()) return;
-          paintNote(
-            lanState,
-            `已与「${peerLabel}」合并，合并结果已推送给对方（${formatBytes(size?.bytes)}），等待对方确认；正在重新载入…`,
-            'success'
-          );
-          setTimeout(() => {
-            if (alive()) location.reload();
-          }, 900);
+          if (alive()) {
+            paintNote(
+              lanState,
+              `已推送给「${peerLabel}」（压缩后 ${formatBytes(size?.bytes)}），等待对方确认应用`,
+              'success'
+            );
+          }
         } catch (error) {
-          if (alive()) paintNote(lanState, `${replace ? '推送' : '同步'}失败：${failureReason(error)}`, 'error');
+          if (alive()) paintNote(lanState, `推送失败：${failureReason(error)}`, 'error');
         } finally {
-          syncBusy = false;
+          pushBusy = false;
         }
       });
       lanPeers.appendChild(row);
@@ -284,7 +295,7 @@ export function paintLan(content) {
         lanSelf.innerHTML = '';
         return;
       }
-      // 设备清单与自身地址每 2 秒刷新；本机数据在进入本页与同步时打包发布，不随轮询反复打包。
+      // 设备清单与自身地址每 2 秒刷新；本机数据在进页与同步时打包发布，不随轮询反复打包。
       localProtocol = Number(status.device?.protocol) || 0;
       // 对端统计互同步时传来的设备名补进本机设备表，统计页的设备筛选才显示名字。
       if (snapshot.devices) mergeDeviceNames(snapshot.devices);
@@ -292,33 +303,59 @@ export function paintLan(content) {
       renderPeers(snapshot.peers || []);
       const inbox = snapshot.inbox || [];
       if (!inbox.length) return;
-      const item = inbox[inbox.length - 1];
+      const item = inbox[0];
       // 先解包：解析失败要在这里就露出来，别让这一轮停在异常上。
-      let incoming;
+      let raw;
       try {
-        incoming = JSON.parse(item.payload);
+        raw = JSON.parse(item.payload);
       } catch {
         await api.lanSyncInbox().catch(() => {});
-        paintNote(lanState, '收到的配置包内容不是 JSON，已丢弃', 'error');
+        paintNote(lanState, '收到的同步包内容不是 JSON，已丢弃', 'error');
         return;
       }
-      // 对端推送时选了哪种形式，包里的 applyMode 说了算。
-      const mode = incoming.applyMode === 'replace' ? 'replace' : 'merge';
+      const mode =
+        raw?.applyMode === 'replace' ? 'replace' : raw?.applyMode === HISTORY_SCOPE ? HISTORY_SCOPE : 'merge';
+      let incoming;
+      try {
+        incoming = decodeBundle(raw);
+      } catch (error) {
+        await api.lanSyncInbox().catch(() => {});
+        paintNote(lanState, `收到的同步包无法解析：${failureReason(error)}`, 'error');
+        return;
+      }
+      // 对方发起的「同步观看记录」回推：只合并观看记录，双向握手不需要再确认。
+      if (mode === HISTORY_SCOPE) {
+        await api.lanSyncInbox().catch(() => {});
+        try {
+          const summary = await applyImport(historyOnly(incoming), 'merge');
+          await publishHistory();
+          setSetting('sync.lastSyncAt', Date.now());
+          if (!alive()) return;
+          paintNote(
+            lanState,
+            `已合并「${item.from || item.address}」的观看记录：${describeImport(summary)}`,
+            'success'
+          );
+        } catch (error) {
+          if (alive()) paintNote(lanState, `合并观看记录失败：${failureReason(error)}`, 'error');
+        }
+        return;
+      }
       const ok = await confirmDialog({
-        title: mode === 'replace' ? '收到覆盖包' : '收到合并包',
-        text: `「${item.from || item.address}」推来一份配置（${formatBytes(item.bytes)}）：${describeBundleContents(
+        title: mode === 'replace' ? '收到覆盖配置' : '收到合并配置',
+        text: `「${item.from || item.address}」推来一份配置（压缩后 ${formatBytes(item.bytes)}）：${describeBundleContents(
           incoming
         )}。${
           mode === 'replace'
-            ? '对方选择的是覆盖：本机的同类列表会被整份替换。'
-            : '对方选择的是合并：同类列表取并集。'
-        }设置、外观与登录信息按对方覆盖。`,
+            ? '对方选择覆盖：包内类别整份替换本机，未包含的类别保持本机原样；登录信息按平台覆盖。'
+            : '对方选择合并：包内单值信息覆盖本机，多条信息取并集或较新值，未包含的类别保持本机原样；登录信息按平台覆盖。'
+        }`,
         okLabel: '应用',
-        danger: true,
+        danger: mode === 'replace',
       });
       // 确认框开着时离开页面或重画：不取走收件箱，下次进来再提示。
       if (!alive()) return;
-      // 用户给出决定后才取走，离页或刷新不会把收到的配置丢掉。
+      // 用户给出决定后才取走这一条，排队中的其它包留到下一轮处理。
       await api.lanSyncInbox().catch(() => {});
       if (!ok) {
         paintNote(lanState, '已忽略这次收到的配置');
@@ -363,7 +400,7 @@ export function paintLan(content) {
       paintNote(
         lanState,
         protocol === localProtocol
-          ? `已找到「${peer.name || address}」，可以在它下面同步配置`
+          ? `已找到「${peer.name || address}」，可以在它下面推送配置或同步观看记录`
           : `「${peer.name || address}」的同步协议是 ${protocol}，本机是 ${localProtocol}，请把两台设备升级到同一版本`,
         protocol === localProtocol ? 'success' : 'error'
       );
@@ -383,8 +420,8 @@ export function paintLan(content) {
       if (alive()) paintNote(lanState, `局域网服务启动失败：${failureReason(error)}`, 'error');
     });
     if (!alive()) return;
-    // 先把本机当前数据发布出去，对端点「同步配置」时就能直接拉取。
-    await api.lanSyncPublish(JSON.stringify(await buildBundle())).catch(() => {});
+    // 先把本机观看记录发布出去，对端点「同步观看记录」时就能直接拉取。
+    await publishHistory();
     if (!alive()) return;
     await tick();
     if (!alive()) return;

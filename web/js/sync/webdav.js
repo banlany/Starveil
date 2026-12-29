@@ -15,7 +15,7 @@ import {
   webdavUrl,
 } from '../pages/settings/shared.js';
 import { api } from '../data/api/index.js';
-import { applyImport } from './bundle/index.js';
+import { applyImport, decodeBundle, encodeBundle } from './bundle/index.js';
 import { failureReason, paintNote, withBusy } from './notes.js';
 
 export function paintWebdav(content) {
@@ -23,7 +23,7 @@ export function paintWebdav(content) {
   const sync = document.createElement('div');
   sync.className = 'tool-card';
   sync.innerHTML = `
-    <p>把整份同步包（内容见本节末尾的清单）传到自己的 WebDAV（群晖、坚果云、Nextcloud 等），
+    <p>把整份同步包（v3 紧凑格式，gzip 压缩；内容见本节末尾的清单）传到自己的 WebDAV（群晖、坚果云、Nextcloud 等），
        多台机器共用同一份数据；跨网络也能用。</p>
     <div class="sync-form">
       <label class="sync-field"><span>服务器地址</span>
@@ -107,9 +107,12 @@ export function paintWebdav(content) {
         );
         if (!payload) throw new Error('浏览器演示模式没有后端，WebDAV 只能在应用内使用');
         try {
-          remote = JSON.parse(payload.content);
-        } catch {
-          throw new Error('云端文件内容不是 JSON，可能被网盘改写成了网页');
+          remote = decodeBundle(JSON.parse(payload.content));
+        } catch (error) {
+          if (/Unexpected token|not valid JSON/i.test(String(error?.message || ''))) {
+            throw new Error('云端文件内容不是 JSON，可能被网盘改写成了网页');
+          }
+          throw error;
         }
       } catch (error) {
         // 云端还没有同步文件（404）不算失败，跳过合并直接上传。
@@ -130,9 +133,9 @@ export function paintWebdav(content) {
         merged = true;
       }
       paintNote(davState, '正在上传…', 'pending');
-      const bundle = await buildBundle();
+      const content = encodeBundle(await buildBundle());
       await withBusy(button, '上传中…', () =>
-        api.webdavUpload(target(), cfg.username, cfg.password, JSON.stringify(bundle, null, 2), cfg.insecureTls)
+        api.webdavUpload(target(), cfg.username, cfg.password, content, cfg.insecureTls)
       );
       setSetting('sync.lastSyncAt', Date.now());
       if (remote) {
@@ -159,9 +162,12 @@ export function paintWebdav(content) {
       if (!payload) throw new Error('浏览器演示模式没有后端，WebDAV 只能在应用内使用');
       let incoming;
       try {
-        incoming = JSON.parse(payload.content);
-      } catch {
-        paintNote(davState, '云端文件内容不是 JSON，可能被网盘改写成了网页', 'error');
+        incoming = decodeBundle(JSON.parse(payload.content));
+      } catch (error) {
+        const reason = /Unexpected token|not valid JSON/i.test(String(error?.message || ''))
+          ? '云端文件内容不是 JSON，可能被网盘改写成了网页'
+          : failureReason(error);
+        paintNote(davState, reason, 'error');
         return;
       }
       const ok = await confirmDialog({
@@ -185,7 +191,7 @@ export function paintWebdav(content) {
   const tip = document.createElement('div');
   tip.className = 'pill-note';
   tip.style.marginTop = '14px';
-  tip.innerHTML = `${icon('info', 16)}<div>账号密码以明文存在本机设置里，别在公用电脑上保存。
+  tip.innerHTML = `${icon('info', 16)}<div>账号密码以明文存在本机设置里，别在公用电脑上保存。云端文件是 gzip 压缩的 v3 同步包，旧版 v2 明文包仍可读取。
     「合并并上传」先读云端与本机合并，再把合并结果写回云端；「下载并合并」只合并进本机，不回传。
     启动时自动拉取只在云端比本机新时才合并，同样不会回传。</div>`;
   sync.appendChild(tip);

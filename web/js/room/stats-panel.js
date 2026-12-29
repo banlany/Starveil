@@ -75,10 +75,19 @@ export function registerStatsPanels(S) {
 
     // hls.js 按分片加载，单次采样常为 0，取最近 5 秒的字节增量换算速率。
     const byteWindow = [];
+    // FLV 的 mpegts.speed 是上一秒瞬时值，CDN 突发会让它跳动，取最近 5 秒平均。
+    const speedSamples = [];
+    let speedSeen = false;
 
-    /// 码率：FLV 取 mpegts 的 speed（KB/s），HLS 取分片字节增量。
+    /// 码率：FLV 取 mpegts 的 speed（KB/s）做 5 秒滑动平均，HLS 取分片字节增量。
     function currentBitrate(speedKb, nowAt) {
-      if (speedKb > 0) return `${((speedKb * 8) / 1024).toFixed(2)} Mbps`;
+      if (speedKb > 0) speedSeen = true;
+      if (speedSeen) {
+        speedSamples.push(speedKb);
+        if (speedSamples.length > 5) speedSamples.shift();
+        const average = speedSamples.reduce((sum, value) => sum + value, 0) / speedSamples.length;
+        return `${((average * 8) / 1024).toFixed(2)} Mbps`;
+      }
       if (!S.session.bytesLoaded) return '—';
       byteWindow.push({ at: nowAt, bytes: S.session.bytesLoaded });
       while (byteWindow.length > 1 && nowAt - byteWindow[0].at > 5000) byteWindow.shift();
@@ -130,7 +139,7 @@ export function registerStatsPanels(S) {
         <div><span>分辨率</span><b>${escapeHtml(resolution)}</b></div>
         <div><span>视频编码</span><b>${escapeHtml(codecs.video || '—')}</b></div>
         <div><span>音频编码</span><b>${escapeHtml(codecs.audio || '—')}</b></div>
-        <div><span>码率</span><b>${escapeHtml(bitrate)}</b></div>
+        <div><span>码率（近 5 秒）</span><b>${escapeHtml(bitrate)}</b></div>
         <div><span>帧率</span><b>${escapeHtml(frameRate)}</b></div>
         <div><span>播放状态</span><b>${escapeHtml(playState)}</b></div>
         <div><span>缓冲</span><b>${ahead.toFixed(1)} 秒</b></div>

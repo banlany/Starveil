@@ -29,6 +29,7 @@ chrono = { version = "0.4", default-features = false, features = ["clock", "std"
 url = "2"
 base64 = "0.22"
 md5 = "0.7"
+flate2 = "1"
 live_core = { path = "live_core" }
 
 # TLS 后端按平台分流：
