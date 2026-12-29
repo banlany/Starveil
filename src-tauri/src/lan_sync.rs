@@ -313,11 +313,6 @@ impl LanSync {
         Ok(bytes)
     }
 
-    /// 取走尚未处理的包（取走即清空，避免前端每轮轮询都重复弹窗）。
-    pub fn take_inbox(&self) -> Vec<InboxItem> {
-        std::mem::take(&mut self.inner.lock().unwrap().inbox)
-    }
-
     /// 尚未取走的包：只读一份给轮询判断，避免页面离开时丢掉收到的配置。
     pub fn peek_inbox(&self) -> Vec<InboxItem> {
         self.inner.lock().unwrap().inbox.clone()
@@ -1207,12 +1202,12 @@ mod tests {
             .send()
             .expect("推送失败");
         assert_eq!(response.status().as_u16(), 200);
-        let inbox = sync.take_inbox();
+        let inbox = sync.take_inbox_head();
         assert_eq!(inbox.len(), 1);
         assert_eq!(inbox[0].payload, body);
         assert_eq!(inbox[0].bytes, body.len());
         // 取走即清空，下一次轮询不会重复弹窗。
-        assert!(sync.take_inbox().is_empty());
+        assert!(sync.take_inbox_head().is_empty());
 
         // 本机发布后，对端拉到的应是同一份内容（gzip 响应）。
         sync.publish(body.to_string()).expect("发布失败");
@@ -1283,7 +1278,7 @@ mod tests {
             .send()
             .expect("推送失败");
         assert_eq!(response.status().as_u16(), 401);
-        assert!(sync.take_inbox().is_empty());
+        assert!(sync.take_inbox_head().is_empty());
     }
 
     #[test]
@@ -1329,7 +1324,7 @@ mod tests {
             .send()
             .expect("推送失败");
         assert_eq!(response.status().as_u16(), 400);
-        assert!(sync.take_inbox().is_empty());
+        assert!(sync.take_inbox_head().is_empty());
         assert!(sync.publish("{oops".to_string()).is_err());
     }
 
