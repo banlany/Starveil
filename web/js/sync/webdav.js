@@ -28,7 +28,7 @@ export function paintWebdav(content) {
       <label class="sync-field"><span>服务器地址</span>
         <input class="input" id="dav-url" placeholder="https://nas.local:5006/dav/starveil/" value="${escapeHtml(config.url)}" /></label>
       <label class="sync-field"><span>文件名</span>
-        <input class="input" id="dav-path" placeholder="starveil-sync.json" value="${escapeHtml(config.path)}" /></label>
+        <input class="input" id="dav-path" placeholder="starveil-sync.json.gz" value="${escapeHtml(config.path)}" /></label>
       <label class="sync-field"><span>用户名</span>
         <input class="input" id="dav-user" value="${escapeHtml(config.username)}" autocomplete="off" /></label>
       <label class="sync-field"><span>密码</span>
@@ -47,7 +47,7 @@ export function paintWebdav(content) {
   const readForm = () => {
     const next = {
       url: sync.querySelector('#dav-url').value.trim(),
-      path: sync.querySelector('#dav-path').value.trim() || 'starveil-sync.json',
+      path: sync.querySelector('#dav-path').value.trim() || 'starveil-sync.json.gz',
       username: sync.querySelector('#dav-user').value.trim(),
       password: sync.querySelector('#dav-pass').value,
       insecureTls: sync.querySelector('#dav-insecure').getAttribute('aria-checked') === 'true',

@@ -220,6 +220,9 @@ pub(crate) struct PlayPayload {
     /// 视频编码提示（如 `h264` / `bytevc1`），HLS 清单没有 CODECS 时前端据此显示。
     #[serde(default, skip_serializing_if = "String::is_empty")]
     video_codec: String,
+    /// HLS 线路的视频编码；为空时前端退回 `video_codec`。
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    hls_codec: String,
 }
 
 fn douyu_referer(room_id: &str) -> String {
@@ -526,6 +529,7 @@ async fn douyu_play_task(
         headers: Vec::new(),
         expires_in,
         video_codec: String::new(),
+        hls_codec: String::new(),
     })
 }
 
@@ -564,6 +568,7 @@ async fn play_task(
     let core = state.core(platform);
     let play = blocking(move || core.play(&detail, &quality, hevc.unwrap_or(false))).await?;
     let video_codec = play.video_codec;
+    let hls_codec = play.hls_codec;
     let play_headers = play.headers;
     let mut hls_urls = play.hls_urls;
     let mut flv_urls = Vec::with_capacity(play.urls.len());
@@ -630,5 +635,6 @@ async fn play_task(
         headers: play_headers,
         expires_in,
         video_codec,
+        hls_codec,
     })
 }

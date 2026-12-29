@@ -358,7 +358,7 @@ export function describeBundleContents(bundle) {
 export function webdavUrl(config) {
   const base = String(config.url || '').trim();
   if (!base) throw new Error('请先填写 WebDAV 服务器地址');
-  const path = String(config.path || 'starveil-sync.json').trim().replace(/^\/+/, '');
+  const path = String(config.path || 'starveil-sync.json.gz').trim().replace(/^\/+/, '');
   return base.endsWith('/') ? `${base}${path}` : `${base}/${path}`;
 }
 

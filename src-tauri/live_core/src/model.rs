@@ -287,6 +287,9 @@ pub struct PlayUrls {
     /// 当前清晰度的视频编码（如 `h264` / `bytevc1`）；清单没带 CODECS 时前端用它显示。
     #[serde(default)]
     pub video_codec: String,
+    /// HLS 线路的视频编码；为空时前端退回 `video_codec`。
+    #[serde(default)]
+    pub hls_codec: String,
 }
 
 impl PlayUrls {
@@ -296,6 +299,7 @@ impl PlayUrls {
             hls_urls: Vec::new(),
             headers: Vec::new(),
             video_codec: String::new(),
+            hls_codec: String::new(),
         }
     }
 
@@ -312,6 +316,11 @@ impl PlayUrls {
 
     pub fn with_video_codec(mut self, codec: impl Into<String>) -> Self {
         self.video_codec = codec.into();
+        self
+    }
+
+    pub fn with_hls_codec(mut self, codec: impl Into<String>) -> Self {
+        self.hls_codec = codec.into();
         self
     }
 }

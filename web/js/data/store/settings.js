@@ -152,7 +152,7 @@ export const DEFAULT_SETTINGS = {
     // WebDAV 配置；密码明文存于本机 localStorage。
     webdav: {
       url: '',
-      path: 'starveil-sync.json',
+      path: 'starveil-sync.json.gz',
       username: '',
       password: '',
       insecureTls: false,
@@ -228,6 +228,8 @@ export function loadSettings() {
   if (!appearance.accents || typeof appearance.accents !== 'object' || Array.isArray(appearance.accents)) {
     appearance.accents = {};
   }
+  // 同步包改为 gzip 压缩上传，沿用旧默认文件名的配置跟着改名。
+  if (settings.sync.webdav?.path === 'starveil-sync.json') settings.sync.webdav.path = 'starveil-sync.json.gz';
   // 缓冲档位只认低延迟与标准。
   if (settings.player?.buffer !== 'low') settings.player.buffer = 'normal';
   // 重复合并与重复过滤互斥，判定模式归到两档。

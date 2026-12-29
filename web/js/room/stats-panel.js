@@ -32,7 +32,7 @@ function audioCodecLabel(raw) {
 }
 
 /// 当前编码：FLV 取 mpegts.mediaInfo，HLS 取 hls.js 当前 level / 音轨的 CODECS；
-/// 清单没写 CODECS（抖音 HLS）时退回协议层随线路带来的编码。
+/// 清单没写 CODECS 时退回协议层随线路带来的编码。
 function currentCodecs(player, line) {
   if (!player) return { video: line?.codec ? videoCodecLabel(line.codec) : '', audio: '' };
   const info = player.mediaInfo || {};

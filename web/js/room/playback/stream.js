@@ -277,10 +277,11 @@ export function registerStream(S) {
   }
   function buildLines(payload) {
     const lines = [];
-    // 抖音的 m3u8 清单不带 CODECS，编码由协议层从 sdk_params 带过来。
+    // 多数平台的 m3u8 清单不带 CODECS，编码由协议层随线路带过来。
     const codec = payload.video_codec || '';
+    const hlsCodec = payload.hls_codec || codec;
     for (const url of payload.urls || []) lines.push({ url, protocol: 'flv', codec });
-    for (const url of payload.hls_urls || []) lines.push({ url, protocol: 'hls', codec });
+    for (const url of payload.hls_urls || []) lines.push({ url, protocol: 'hls', codec: hlsCodec });
     return lines;
   }
   async function refreshStream() {

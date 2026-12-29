@@ -170,8 +170,8 @@ fn check_rate_limit(room: &Value) -> Result<(), LiveError> {
 }
 
 /// 把 `playUrls` 里所有码率抽出来。结构可能是数组，也可能是按编码分组的对象，
-/// 所以不写死路径，递归找 `representation` 列表。
-fn collect_representations(node: &Value, out: &mut Vec<(String, i64, String)>) {
+/// 所以不写死路径，递归找 `representation` 列表；编码取自条目字段或外层的分组键。
+fn collect_representations(node: &Value, out: &mut Vec<KuaishouStream>, inherited_codec: &str) {
     match node {
         Value::Object(map) => {
             if let Some(list) = map.get("representation").and_then(Value::as_array) {
@@ -189,41 +189,95 @@ fn collect_representations(node: &Value, out: &mut Vec<(String, i64, String)>) {
                         }
                     };
                     let level = item.get("level").and_then(Value::as_i64).unwrap_or(0);
-                    out.push((name, level, url));
+                    let own = ["codec", "videoCodec", "codecName"]
+                        .iter()
+                        .map(|field| normalize_codec(&text_of(item, field)))
+                        .find(|codec| !codec.is_empty())
+                        .unwrap_or_default();
+                    out.push(KuaishouStream {
+                        name,
+                        level,
+                        url,
+                        codec: if own.is_empty() {
+                            inherited_codec.to_string()
+                        } else {
+                            own
+                        },
+                    });
                 }
             }
-            for value in map.values() {
-                collect_representations(value, out);
+            for (key, value) in map {
+                let keyed = normalize_codec(key);
+                let next = if keyed.is_empty() {
+                    inherited_codec
+                } else {
+                    keyed.as_str()
+                };
+                collect_representations(value, out, next);
             }
         }
         Value::Array(list) => {
             for value in list {
-                collect_representations(value, out);
+                collect_representations(value, out, inherited_codec);
             }
         }
         _ => {}
     }
 }
 
+struct KuaishouStream {
+    name: String,
+    level: i64,
+    url: String,
+    codec: String,
+}
+
+/// 把 `h264` / `h265` / `hevc` / `avc1.*` 之类的写法归一成播放统计认的编码名。
+fn normalize_codec(raw: &str) -> String {
+    let lower = raw.trim().to_ascii_lowercase();
+    if lower.is_empty() {
+        return String::new();
+    }
+    if lower.contains("265") || lower.contains("hevc") || lower.contains("hvc1") || lower.contains("hev1") {
+        "hevc".to_string()
+    } else if lower.contains("264") || lower.contains("avc") {
+        "h264".to_string()
+    } else if lower.contains("av1") || lower.contains("av01") {
+        "av1".to_string()
+    } else {
+        String::new()
+    }
+}
+
+/// 某条地址对应的视频编码。
+fn url_codec(play_urls: &Value, url: &str) -> String {
+    let mut flat = Vec::new();
+    collect_representations(play_urls, &mut flat, "");
+    flat.into_iter()
+        .find(|item| item.url == url)
+        .map(|item| item.codec)
+        .unwrap_or_default()
+}
+
 /// 按清晰度名归并：同一档位可能有多条线路（不同 CDN），都保留。
 fn group_qualities(play_urls: &Value) -> Vec<(String, i64, Vec<String>)> {
     let mut flat = Vec::new();
-    collect_representations(play_urls, &mut flat);
+    collect_representations(play_urls, &mut flat, "");
     let mut groups: Vec<(String, i64, Vec<String>)> = Vec::new();
-    for (name, level, url) in flat {
-        match groups.iter_mut().find(|(existing, _, _)| *existing == name) {
+    for item in flat {
+        match groups.iter_mut().find(|(existing, _, _)| *existing == item.name) {
             Some((_, _, urls)) => {
-                if !urls.contains(&url) {
-                    urls.push(url);
+                if !urls.contains(&item.url) {
+                    urls.push(item.url);
                 }
             }
             None => {
-                let label = if name.is_empty() {
+                let label = if item.name.is_empty() {
                     format!("线路 {}", groups.len() + 1)
                 } else {
-                    name
+                    item.name
                 };
-                groups.push((label, level, vec![url]));
+                groups.push((label, item.level, vec![item.url]));
             }
         }
     }
@@ -550,7 +604,7 @@ impl LiveSite for KuaishouSite {
     fn play(
         &self,
         _http: &HttpSession,
-        _detail: &LiveRoomDetail,
+        detail: &LiveRoomDetail,
         quality: &PlayQuality,
         _hevc: bool,
     ) -> Result<PlayUrls, LiveError> {
@@ -571,8 +625,13 @@ impl LiveSite for KuaishouSite {
         }
         // 同抖音：HLS 需要 Referer，WebView 里补不上，只在没有 FLV 时兜底。
         let hls = if flv.is_empty() { hls } else { Vec::new() };
+        let hls_codec = match (&detail.extra, hls.first()) {
+            (RoomExtra::Kuaishou { play_urls, .. }, Some(url)) => url_codec(play_urls, url),
+            _ => String::new(),
+        };
         Ok(PlayUrls::new(flv)
             .with_hls(hls)
+            .with_hls_codec(hls_codec)
             .header("referer", REFERER)
             .header("user-agent", UA))
     }
@@ -664,6 +723,27 @@ mod tests {
         assert_eq!(groups[0].0, "蓝光");
         assert_eq!(groups[0].2.len(), 2);
         assert_eq!(groups[1].0, "标清");
+    }
+
+    #[test]
+    fn 取地址对应的视频编码() {
+        let grouped = serde_json::json!({
+            "h265": {"adaptationSet": {"representation": [
+                {"name": "原画", "level": 50, "url": "https://a/1.m3u8"}
+            ]}},
+            "h264": {"adaptationSet": {"representation": [
+                {"name": "原画", "level": 50, "url": "https://a/2.flv"}
+            ]}}
+        });
+        assert_eq!(url_codec(&grouped, "https://a/1.m3u8"), "hevc");
+        assert_eq!(url_codec(&grouped, "https://a/2.flv"), "h264");
+
+        let field = serde_json::json!([{
+            "adaptationSet": {"representation": [
+                {"name": "高清", "level": 30, "url": "https://a/3.m3u8", "codec": "avc1.640028"}
+            ]}
+        }]);
+        assert_eq!(url_codec(&field, "https://a/3.m3u8"), "h264");
     }
 
     #[test]

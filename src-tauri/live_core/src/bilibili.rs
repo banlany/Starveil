@@ -180,6 +180,29 @@ pub fn parse_qualities(playurl: &Value) -> Result<Vec<PlayQuality>, LiveError> {
         .collect())
 }
 
+#[derive(Default)]
+struct PlayBucket {
+    flv: Vec<String>,
+    hls: Vec<String>,
+    /// 第一条 HLS 地址对应的视频编码。
+    hls_codec: String,
+}
+
+/// 码流条目的视频编码：优先取 `codecs`（RFC 6381），没有时按 `codecid` 映射。
+fn codec_name(codec: &Value) -> String {
+    if let Some(codecs) = codec.get("codecs").and_then(Value::as_str) {
+        if !codecs.is_empty() {
+            return codecs.to_string();
+        }
+    }
+    match codec.get("codecid").and_then(Value::as_u64) {
+        Some(7) => "h264".to_string(),
+        Some(12) => "hevc".to_string(),
+        Some(13) => "av1".to_string(),
+        _ => String::new(),
+    }
+}
+
 /// 解析 `playurl_info.playurl`，拼出直链（非 mcdn 节点优先）。
 ///
 /// `protocol=0,1` 同时要了 http_stream(FLV) 与 http_hls，两者的直链混在
@@ -189,8 +212,8 @@ pub fn parse_play_urls(playurl: &Value, expected_qn: Option<u32>) -> Result<Play
     // 同一份响应里会同时带 AVC / HEVC、FLV / HLS 好几套码流，各自的 `current_qn`
     // 可能不一样：选 4K 时如果只挑到 1080P 那套，画面就降级了（统计里看得见）。
     // 所以先按请求的 qn 过滤，过滤后为空再退回全部，至少保证能播。
-    let mut matched: (Vec<String>, Vec<String>) = (Vec::new(), Vec::new());
-    let mut fallback: (Vec<String>, Vec<String>) = (Vec::new(), Vec::new());
+    let mut matched = PlayBucket::default();
+    let mut fallback = PlayBucket::default();
     for stream in array_of(playurl, "stream") {
         let protocol = stream
             .get("protocol_name")
@@ -207,6 +230,7 @@ pub fn parse_play_urls(playurl: &Value, expected_qn: Option<u32>) -> Result<Play
                 } else {
                     &mut fallback
                 };
+                let name = codec_name(codec);
                 let base = codec
                     .get("base_url")
                     .and_then(Value::as_str)
@@ -220,19 +244,23 @@ pub fn parse_play_urls(playurl: &Value, expected_qn: Option<u32>) -> Result<Play
                     }
                     let is_hls = protocol == "http_hls" || url.contains(".m3u8");
                     if is_hls {
-                        bucket.1.push(url);
+                        if bucket.hls_codec.is_empty() {
+                            bucket.hls_codec = name.clone();
+                        }
+                        bucket.hls.push(url);
                     } else {
-                        bucket.0.push(url);
+                        bucket.flv.push(url);
                     }
                 }
             }
         }
     }
-    let (mut urls, mut hls_urls) = if matched.0.is_empty() && matched.1.is_empty() {
+    let bucket = if matched.flv.is_empty() && matched.hls.is_empty() {
         fallback
     } else {
         matched
     };
+    let (mut urls, mut hls_urls, hls_codec) = (bucket.flv, bucket.hls, bucket.hls_codec);
     // HLS 只作为兜底线路，去重后限几条就够，避免线路列表被刷屏。
     hls_urls.dedup();
     if urls.is_empty() && hls_urls.is_empty() {
@@ -241,6 +269,7 @@ pub fn parse_play_urls(playurl: &Value, expected_qn: Option<u32>) -> Result<Play
     urls.sort_by_key(|url| url.contains("mcdn"));
     Ok(PlayUrls::new(urls)
         .with_hls(hls_urls)
+        .with_hls_codec(hls_codec)
         .header("referer", REFERER)
         .header("user-agent", ROOM_UA))
 }
@@ -724,4 +753,45 @@ fn cookie_value(cookie: &str, key: &str) -> Option<String> {
         .find(|(name, _)| *name == key)
         .map(|(_, value)| value.trim().to_string())
         .filter(|value| !value.is_empty())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn hls线路带上码流编码() {
+        let playurl = json!({
+            "stream": [
+                {
+                    "protocol_name": "http_hls",
+                    "format": [{
+                        "codec": [{
+                            "codecid": 12,
+                            "codecs": "hvc1.1.6.L150.90",
+                            "current_qn": 10000,
+                            "base_url": "/live-bvc/a.m3u8",
+                            "url_info": [{"host": "https://cdn.example", "extra": "?k=1"}]
+                        }]
+                    }]
+                },
+                {
+                    "protocol_name": "http_stream",
+                    "format": [{
+                        "codec": [{
+                            "codecid": 7,
+                            "current_qn": 10000,
+                            "base_url": "/live-bvc/a.flv",
+                            "url_info": [{"host": "https://cdn.example", "extra": ""}]
+                        }]
+                    }]
+                }
+            ]
+        });
+        let urls = parse_play_urls(&playurl, Some(10000)).expect("解析失败");
+        assert_eq!(urls.urls, vec!["https://cdn.example/live-bvc/a.flv"]);
+        assert_eq!(urls.hls_urls, vec!["https://cdn.example/live-bvc/a.m3u8?k=1"]);
+        assert_eq!(urls.hls_codec, "hvc1.1.6.L150.90");
+    }
 }
