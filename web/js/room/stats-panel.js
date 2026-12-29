@@ -10,10 +10,10 @@ function videoCodecLabel(raw) {
   if (!raw) return '';
   const value = String(raw);
   const lower = value.toLowerCase();
-  if (lower.startsWith('hvc1') || lower.startsWith('hev1') || lower.includes('hevc') || lower.includes('h265')) {
+  if (lower === 'bytevc1' || lower.startsWith('hvc1') || lower.startsWith('hev1') || lower.includes('hevc') || lower.includes('h265')) {
     return 'H.265（HEVC）';
   }
-  if (lower.startsWith('avc1') || lower.includes('avc')) return 'H.264（AVC）';
+  if (lower === 'h264' || lower.startsWith('avc1') || lower.includes('avc')) return 'H.264（AVC）';
   if (lower.startsWith('av01') || lower.includes('av1')) return 'AV1';
   return value;
 }
@@ -31,9 +31,10 @@ function audioCodecLabel(raw) {
   return value;
 }
 
-/// 当前播放器上报的编码：FLV 取 mpegts.mediaInfo，HLS 取 hls.js 当前 level / 音轨的 CODECS。
-function currentCodecs(player) {
-  if (!player) return { video: '', audio: '' };
+/// 当前编码：FLV 取 mpegts.mediaInfo，HLS 取 hls.js 当前 level / 音轨的 CODECS；
+/// 清单没写 CODECS（抖音 HLS）时退回协议层随线路带来的编码。
+function currentCodecs(player, line) {
+  if (!player) return { video: line?.codec ? videoCodecLabel(line.codec) : '', audio: '' };
   const info = player.mediaInfo || {};
   let video = info.videoCodec || '';
   let audio = info.audioCodec || '';
@@ -51,6 +52,7 @@ function currentCodecs(player) {
       else if (/^(mp4a|aac|opus|flac|mp3|ac-3|ec-3)/i.test(codec)) audio ||= codec;
     }
   }
+  if (!video && line?.codec) video = line.codec;
   return {
     video: video ? videoCodecLabel(video) : '',
     audio: audio ? audioCodecLabel(audio) : '',
@@ -102,7 +104,7 @@ export function registerStatsPanels(S) {
       const quality = S.session.qualities[S.session.qualityIndex] || '未知';
       const lines = S.session.lines.length ? `线路 ${S.session.lineIndex + 1} / 共 ${S.session.lines.length} 条` : '未取到直播流';
       const resolution = S.video.videoWidth && S.video.videoHeight ? `${S.video.videoWidth} × ${S.video.videoHeight}` : '未知';
-      const codecs = currentCodecs(S.session.player);
+      const codecs = currentCodecs(S.session.player, S.session.lines[S.session.lineIndex]);
       const playState = S.video.paused
         ? '已暂停'
         : S.video.readyState >= 3

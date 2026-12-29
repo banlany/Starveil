@@ -3,7 +3,6 @@ import {
   appendSection,
   buttonHtml,
   buildBundle,
-  bundleManifestNote,
   confirmDialog,
   describeBundleContents,
   describeImport,
@@ -44,10 +43,9 @@ export function stopLanSync() {
 
 // 推送配置的落地方式：覆盖整份替换开关打开的类别，合并只覆盖单值类、合并多条类。
 const MODE_HINTS = {
-  replace:
-    '覆盖：「同步内容」开关打开的类别整份覆盖对方，开关关闭的类别保持对方原样；登录信息按平台覆盖。',
+  replace: '覆盖：开关打开的类别整份替换对方，关闭的类别保持对方原样；登录信息按平台覆盖。',
   merge:
-    '合并：开关打开的类别里，设置、外观、弹幕显示设置、登录信息等单值信息覆盖对方；关注、书签、屏蔽名单、屏蔽词、观看记录、观看统计与搜索历史等多条信息取并集或较新值；开关关闭的类别保持对方原样。登录信息按平台覆盖。',
+    '合并：开关打开的类别里，设置、外观、弹幕显示设置与登录信息覆盖对方；关注、书签、屏蔽名单与屏蔽词、观看记录、统计与搜索历史取并集或较新值；关闭的类别保持对方原样。',
 };
 
 const HISTORY_SCOPE = 'history';
@@ -70,8 +68,8 @@ export function paintLan(content) {
   const lan = document.createElement('div');
   lan.className = 'tool-card';
   lan.innerHTML = `
-    <p>同一 Wi-Fi 下打开了本页的设备会自动互相发现。「推送配置」把本机的同步包单向推给所选设备；
-       「同步观看记录」把两台设备的观看记录与观看统计双向合并。数据只在两台设备之间传输。</p>
+    <p>同一 Wi-Fi 下打开本页的设备会自动发现。「推送配置」单向推给所选设备，由对方确认后应用；
+       「同步观看记录」双向合并两台的观看记录与统计。数据只在两台设备之间传输。</p>
     <div class="lan-mode">
       <span>推送配置</span>
     </div>
@@ -84,10 +82,6 @@ export function paintLan(content) {
     </div>
     <div id="lan-state"></div>`;
   appendSection(content, '局域网同步', lan);
-  const lanScope = document.createElement('div');
-  lanScope.style.marginTop = '14px';
-  lanScope.innerHTML = bundleManifestNote();
-  lan.appendChild(lanScope);
 
   const lanSelf = lan.querySelector('#lan-self');
   const lanPeers = lan.querySelector('#lan-peers');
@@ -227,9 +221,7 @@ export function paintLan(content) {
         const localLabel = describeBundleContents(outgoing);
         const ok = await confirmDialog({
           title: replace ? '推送配置（覆盖）' : '推送配置（合并）',
-          text: replace
-            ? `本机的${localLabel}会推送给「${peerLabel}」。对方对应类别会被整份替换：本机「同步内容」开关已打开的类别覆盖对方，开关关闭的类别保持对方原样；登录信息按平台覆盖。无法撤销。`
-            : `本机的${localLabel}会推送给「${peerLabel}」。本机「同步内容」开关已打开的类别里，设置、外观、弹幕显示设置、登录信息等单值信息覆盖对方；关注、书签、屏蔽名单、屏蔽词、观看记录、观看统计与搜索历史等多条信息取并集或较新值；开关关闭的类别保持对方原样。`,
+          text: `本机的${localLabel}会推送给「${peerLabel}」。${MODE_HINTS[pushMode]}${replace ? '无法撤销。' : ''}`,
           okLabel: replace ? '覆盖推送' : '合并推送',
           danger: replace,
         });
@@ -347,8 +339,8 @@ export function paintLan(content) {
           incoming
         )}。${
           mode === 'replace'
-            ? '对方选择覆盖：包内类别整份替换本机，未包含的类别保持本机原样；登录信息按平台覆盖。'
-            : '对方选择合并：包内单值信息覆盖本机，多条信息取并集或较新值，未包含的类别保持本机原样；登录信息按平台覆盖。'
+            ? '对方选择覆盖：包内类别整份替换本机，未包含的类别保持原样；登录信息按平台覆盖。'
+            : '对方选择合并：包内单值信息覆盖本机，多条信息取并集或较新值，未包含的类别保持原样；登录信息按平台覆盖。'
         }`,
         okLabel: '应用',
         danger: mode === 'replace',

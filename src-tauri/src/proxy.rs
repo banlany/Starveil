@@ -398,6 +398,7 @@ pub(crate) fn proxy_play_urls(
     state: &AppState,
     key: &str,
     index: usize,
+    stream: usize,
     urls: Vec<String>,
     referer: String,
     audio_only: bool,
@@ -410,18 +411,18 @@ pub(crate) fn proxy_play_urls(
         Ok(guard) => guard,
         Err(poisoned) => poisoned.into_inner(),
     };
-    // 同一房间换档/换线路后旧 token 不会被再访问，先清掉同前缀的条目，
-    // 否则切台越多这张表越大。
-    let prefix = format!("{}-", key.replace(':', "_"));
+    // 同一房间同一路换档/换线路后旧 token 不会再被访问，先清掉同前缀的条目，
+    // 否则切台越多这张表越大。前缀带画面序号，多路窗口与主画面互不清理。
+    let prefix = format!("{}-s{}-", key.replace(':', "_"), stream);
     targets.retain(|token, _| !token.starts_with(&prefix));
     {
         for (line, url) in urls.into_iter().enumerate() {
             // 纯音频是同一个清晰度的另一种取法，token 必须区分开，
             // 否则两个播放器会抢同一个条目（后写的把先写的地址换掉）。
             let token = if audio_only {
-                format!("{}-{}-{line}-a", key.replace(':', "_"), index)
+                format!("{}-s{}-{}-{line}-a", key.replace(':', "_"), stream, index)
             } else {
-                format!("{}-{}-{line}", key.replace(':', "_"), index)
+                format!("{}-s{}-{}-{line}", key.replace(':', "_"), stream, index)
             };
             targets.insert(
                 token.clone(),

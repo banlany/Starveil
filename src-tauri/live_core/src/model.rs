@@ -165,6 +165,9 @@ pub enum RoomExtra {
         web_rid: String,
         /// 进房接口下发的 `stream_url`，里面是带签名的 FLV/HLS 地址。
         stream_url: Value,
+        /// 网页侧下发的 `web_stream_url`，多路画面可能只在这里；不下发前端。
+        #[serde(default, skip_serializing)]
+        web_stream_url: Value,
         /// 弹幕握手要用的 Cookie（登录态，缺 ttwid 时已补匿名值）。
         /// 不下发给前端：SESSDATA 之类的凭据不出进程。
         #[serde(default, skip_serializing)]
@@ -234,6 +237,17 @@ pub struct LiveSubCategory {
     pub pic: String,
 }
 
+/// 同一房间的额外画面（抖音多机位 / 多路推流）；主画面单独放在 `qualities`。
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct ExtraStream {
+    /// 画面名，如「游戏画面」「解说席」，取自 `pull_datas` 的 `extension`。
+    pub label: String,
+    /// 这一路的清晰度列表（高 → 低）。
+    pub qualities: Vec<PlayQuality>,
+    /// 默认档位在 `qualities` 里的下标。
+    pub default_quality: usize,
+}
+
 /// 一档清晰度。
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct PlayQuality {
@@ -248,7 +262,12 @@ pub enum QualityData {
     Huya { bitrate: u32 },
     Douyu { rate: u32, cdns: Vec<String> },
     /// 抖音的档位键：`FULL_HD1` / `HD1` / `SD1` / `SD2`。
-    Douyin { key: String },
+    /// `stream` 是画面序号：0 是主画面，1 起是多路画面的 `pull_datas` 项。
+    Douyin {
+        key: String,
+        #[serde(default)]
+        stream: usize,
+    },
     /// 快手的清晰度直接用地址列表表示（每档可能有多条同码率线路）。
     Kuaishou { urls: Vec<String> },
 }
@@ -265,6 +284,9 @@ pub struct PlayUrls {
     pub hls_urls: Vec<String>,
     /// 播放器需要的请求头，如 `Referer` / `User-Agent`。
     pub headers: Vec<(String, String)>,
+    /// 当前清晰度的视频编码（如 `h264` / `bytevc1`）；清单没带 CODECS 时前端用它显示。
+    #[serde(default)]
+    pub video_codec: String,
 }
 
 impl PlayUrls {
@@ -273,6 +295,7 @@ impl PlayUrls {
             urls,
             hls_urls: Vec::new(),
             headers: Vec::new(),
+            video_codec: String::new(),
         }
     }
 
@@ -284,6 +307,11 @@ impl PlayUrls {
 
     pub fn header(mut self, key: &str, value: &str) -> Self {
         self.headers.push((key.to_string(), value.to_string()));
+        self
+    }
+
+    pub fn with_video_codec(mut self, codec: impl Into<String>) -> Self {
+        self.video_codec = codec.into();
         self
     }
 }

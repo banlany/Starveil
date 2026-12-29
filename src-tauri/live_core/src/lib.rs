@@ -25,8 +25,8 @@ pub use danmaku::{DanmakuMessage, DanmakuSession, DanmakuStatus};
 pub use error::LiveError;
 pub use http::HttpSession;
 pub use model::{
-    LiveCategory, LiveRoomDetail, LiveRoomItem, LiveSubCategory, Platform, PlayQuality, PlayUrls,
-    QualityData, QuerySign,
+    ExtraStream, LiveCategory, LiveRoomDetail, LiveRoomItem, LiveSubCategory, Platform,
+    PlayQuality, PlayUrls, QualityData, QuerySign,
 };
 pub use site::{LiveCore, LiveSite};
 

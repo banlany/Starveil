@@ -915,7 +915,13 @@ body.is-resizing-chat .room-chat {
   flex-direction: column;
   gap: 2px;
   min-height: 100%;
-  padding: 8px 13px 14px;
+  padding: 0 13px 14px;
+}
+
+/* 顶部留白只给聊天记录；吸顶栏必须在滚动容器顶边，父层 padding-top 会让它起始先上移。 */
+.chat-pane:has(> .chat-spacer),
+.chat-pane.chat-pane-snapshot {
+  padding-top: 8px;
 }
 
 /* 虚拟滚动的占位块：撑出未渲染行的长度，高度由脚本写入。 */
@@ -941,6 +947,7 @@ body.is-resizing-chat .room-chat {
   right: 0;
   bottom: 0;
   min-height: 0;
+  padding-top: 8px;
 }
 
 /* 弹幕连接状态条：浮在聊天区上方，出现与收起都不挤动消息列表。 */

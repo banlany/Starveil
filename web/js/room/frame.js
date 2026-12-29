@@ -137,6 +137,8 @@ export function initFrame(S) {
     key: '',
     detail: null,
     qualities: [],
+    // 多路画面（抖音多机位）：[{ index, label, qualities, default_quality }]。
+    streams: [],
     qualityIndex: 0,
     headers: [],
     lineIndex: 0,

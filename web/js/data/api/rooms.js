@@ -62,11 +62,13 @@ export const roomApi = {
     const audioOnly = Boolean(options.audioOnly);
     const forceHttps = Boolean(options.forceHttps);
     const hevc = Boolean(options.hevc);
+    // 抖音多路画面：0 是主画面，1 起对应 openRoom 返回的 streams[].index。
+    const stream = Number(options.streamIndex) || 0;
     if (key.startsWith('douyu:')) {
       const signed = signDouyuKey(key);
       return call('douyu_play', { key, index, signedArgs: signed, audioOnly, forceHttps });
     }
-    return call('play', { key, index, audioOnly, forceHttps, hevc });
+    return call('play', { key, index, audioOnly, forceHttps, hevc, stream });
   },
   // 抖音的弹幕握手要带 webmssdk 签名，由 room/danmaku-source.js 算好后传进来；其余平台忽略这两个参数。
   startDanmaku(key, options = {}) {

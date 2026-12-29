@@ -157,6 +157,14 @@ export const systemApi = {
   loginStatus(platform, cookie) {
     return call('login_status', { platform, cookie });
   },
+  // 抖音多路画面：为指定的一路开独立播放窗口，返回窗口 label。
+  openPlayerWindow(key, stream, quality = 0) {
+    return call('open_player_window', { key, stream, quality });
+  },
+  // 独立播放窗口按自己的 label 取播放参数。
+  playerWindowInfo(label) {
+    return call('player_window_info', { label });
+  },
   // 打开独立的登录窗口（与主窗口共享 Cookie），登录后由后端读出来。
   openLoginWindow(platform) {
     return call('open_login_window', { platform });

@@ -21,8 +21,8 @@ export function paintBackup(content) {
   const backup = document.createElement('div');
   backup.className = 'tool-card';
   backup.innerHTML = `
-    <p>导出设置、关注列表、分类书签、屏蔽主播、观看记录、搜索历史、观看统计和登录信息为一个 JSON 文件；
-       换机器或重装时可以再导入回来。</p>
+    <p>导出设置、关注列表、分类书签、屏蔽主播、观看记录、搜索历史、观看统计与登录信息为一个 JSON 文件，
+       换机器或重装时导入恢复。</p>
     <div class="tool-actions">
       ${buttonHtml({ label: '导出备份', variant: 'primary', icon: 'upload', iconSize: 16, id: 'sync-export' })}
       ${buttonHtml({ label: '导入备份', icon: 'download', iconSize: 16, id: 'sync-import' })}
@@ -31,8 +31,8 @@ export function paintBackup(content) {
   const backupNote = document.createElement('div');
   backupNote.className = 'pill-note';
   backupNote.style.marginTop = '14px';
-  backupNote.innerHTML = `${icon('info', 16)}<div>备份文件存在你自己的磁盘上，所以<b>含登录 Cookie 与 WebDAV 口令</b>（同步包不含这两项）。
-      数据平时只存在本机，不上传服务器；导入会覆盖同名类别的数据。</div>`;
+  backupNote.innerHTML = `${icon('info', 16)}<div>备份文件存在自己的磁盘上，含<b>登录 Cookie 与 WebDAV 口令</b>（同步包不含这两项）。
+      数据平时只存在本机；导入按合并处理，关注、书签、观看记录与统计两边独有的都保留。</div>`;
   backup.appendChild(backupNote);
   appendSection(content, '本机数据备份', backup);
 

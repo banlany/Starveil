@@ -120,7 +120,22 @@ function init() {
   setTimeout(() => listFonts(), 3000);
 }
 
-/// 启动顺序：先加载皮肤图标表，再 init。
-loadSkinIcons()
-  .catch(() => {})
-  .then(init);
+/// 多路画面的独立播放窗口：窗口 label 以 player- 开头，只跑独立播放器，不装配主界面。
+function isPlayerWindow() {
+  const label = window.__TAURI__?.window?.getCurrentWindow?.()?.label || '';
+  return String(label).startsWith('player-');
+}
+
+if (isPlayerWindow()) {
+  import('./player-window.js')
+    .then((module) => module.startPlayerWindow())
+    .catch((error) => {
+      console.error(error);
+      document.body.textContent = `播放窗口启动失败：${error}`;
+    });
+} else {
+  /// 启动顺序：先加载皮肤图标表，再 init。
+  loadSkinIcons()
+    .catch(() => {})
+    .then(init);
+}

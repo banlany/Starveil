@@ -8,8 +8,8 @@ use crate::http::HttpSession;
 use crate::huya::HuyaSite;
 use crate::kuaishou::KuaishouSite;
 use crate::model::{
-    LiveCategory, LiveRoomDetail, LiveRoomItem, LiveSubCategory, Platform, PlayQuality, PlayUrls,
-    QuerySign,
+    ExtraStream, LiveCategory, LiveRoomDetail, LiveRoomItem, LiveSubCategory, Platform, PlayQuality,
+    PlayUrls, QuerySign,
 };
 use crate::url_parser;
 
@@ -38,6 +38,15 @@ pub trait LiveSite: Send + Sync {
         http: &HttpSession,
         detail: &LiveRoomDetail,
     ) -> Result<Vec<PlayQuality>, LiveError>;
+
+    /// 同一房间的额外画面（抖音多机位）；默认没有。
+    fn extra_streams(
+        &self,
+        _http: &HttpSession,
+        _detail: &LiveRoomDetail,
+    ) -> Result<Vec<ExtraStream>, LiveError> {
+        Ok(Vec::new())
+    }
 
     /// 按热度推荐（首页用）。
     fn recommend(
@@ -148,6 +157,11 @@ impl LiveCore {
             return Err(LiveError::parse("房间号不能为空"));
         }
         self.site(platform)?.detail(&self.http, room_id)
+    }
+
+    pub fn extra_streams(&self, detail: &LiveRoomDetail) -> Result<Vec<ExtraStream>, LiveError> {
+        self.site(detail.platform)?
+            .extra_streams(&self.http, detail)
     }
 
     pub fn recommend(

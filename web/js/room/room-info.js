@@ -30,14 +30,11 @@ export function registerRoomInfo(S) {
     if (!detail) return;
     S.$('room-title').textContent = detail.title || '(无标题)';
     const avatar = canonicalImage(detail.avatar || detail.cover);
-    // 顶栏这一格：B 站给的是人气值，用火焰；抖音 / 快手的数字是在看人数，用人群。
-    const onlineIcon = S.AUDIENCE_LABEL[S.session.platform] ? 'users' : 'flame';
     S.$('room-sub').innerHTML = `
       ${avatarHtml(detail.user_name, avatar, 22, 'avatar-mini')}
       <span class="name">${escapeHtml(detail.user_name || '未知主播')}</span>
       <span class="dot">·</span>
-      <span class="area">${escapeHtml(detail.area || PLATFORM_META[S.session.platform]?.short || '直播')}</span>
-      <span class="online">${icon(onlineIcon, 12)}${formatOnline(detail.online)}</span>`;
+      <span class="area">${escapeHtml(detail.area || PLATFORM_META[S.session.platform]?.short || '直播')}</span>`;
     S.$('chat-avatar').innerHTML = avatarHtml(detail.user_name, avatar, 42);
     bindImageFallback(S.page);
     S.$('chat-name').textContent = detail.user_name || '聊天';

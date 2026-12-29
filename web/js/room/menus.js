@@ -1,5 +1,5 @@
 // 控制条与房间头部的弹出菜单。
-import { formatOnline, roomUrl } from '../data/api/index.js';
+import { api, formatOnline, roomUrl } from '../data/api/index.js';
 import { BUFFER_PRESETS } from '../player/buffer.js';
 import { PLATFORM_META } from '../ui/icons.js';
 import { IS_MOBILE } from '../core/platform.js';
@@ -26,6 +26,17 @@ export function registerMenus(S) {
       value: S.session.lines.length ? `${S.session.lineIndex + 1} / ${S.session.lines.length}` : '未取到',
       onClick: () => S.showLineMenu(anchor, 'bottom'),
     });
+    // 多路画面：每路提供单独开窗（桌面端）。
+    if (!IS_MOBILE) {
+      for (const stream of S.session.streams || []) {
+        items.push({
+          label: stream.label || `画面 ${stream.index + 1}`,
+          icon: 'dual',
+          value: '单独开窗',
+          onClick: () => openStreamWindow(stream),
+        });
+      }
+    }
     if (IS_MOBILE) {
       items.push({ label: '小窗播放', icon: 'screen', onClick: S.togglePip });
     }
@@ -40,6 +51,13 @@ export function registerMenus(S) {
       { label: '弹幕性能', icon: 'perf', onClick: S.showDanmakuStats },
     );
     openMenu(anchor, items);
+  }
+  async function openStreamWindow(stream) {
+    try {
+      await api.openPlayerWindow(S.session.key, stream.index, stream.default_quality || 0);
+    } catch (error) {
+      showToast(`打开画面窗口失败：${error}`, 'error');
+    }
   }
   function showRoomInfo() {
     const detail = S.session.detail;

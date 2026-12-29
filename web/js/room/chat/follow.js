@@ -1,7 +1,7 @@
 // 聊天区的关注页签与全屏关注列表弹窗。
 import { PLATFORM_META, icon } from '../../ui/icons.js';
 import { followStatusOf, loadFollow } from '../../data/store/index.js';
-import { followSorter } from '../../cards/follow-sort.js';
+import { followSorter, followSorterSync } from '../../cards/follow-sort.js';
 import { refreshFollowStatus } from '../../cards/follow-refresh.js';
 import { motionDelay } from '../../core/motion.js';
 import { avatarHtml, bindImageFallback, buttonHtml, escapeHtml, openModal, showToast } from '../../ui/components/index.js';
@@ -40,24 +40,28 @@ export function registerChatFollow(S) {
   }
   /// 关注列表：只列确认在直播的关注，排序与关注页一致。
   /// options.onPick 用于弹窗里点卡片：先关弹窗再进房间。
-  async function renderChatFollow(target = S.chatPane, options = {}) {
+  function renderChatFollow(target = S.chatPane, options = {}) {
     const serial = (followSerials.get(target) || 0) + 1;
     followSerials.set(target, serial);
-    const sortFollows = await followSorter();
-    if (serial !== followSerials.get(target)) return;
-    const paint = () => {
-      target.replaceChildren();
+    let painted = '';
+    const paint = (sortFollows) => {
       const all = loadFollow();
       const follows = sortFollows(all.filter((item) => followStatusOf(item) === 'live'));
+      const unknown = all.some((item) => followStatusOf(item) === 'unknown');
+      // 异步排序结果与当前一致时不重建节点，卡片不闪、悬停与焦点也不丢。
+      const signature = `${follows.map((item) => `${item.platform}:${item.room_id}`).join(',')}|${all.length}|${unknown}`;
+      if (signature === painted && target.querySelector('.chat-follow-toolbar')) return;
+      painted = signature;
+      target.replaceChildren();
       const toolbar = document.createElement('div');
       toolbar.className = 'chat-follow-toolbar';
       toolbar.innerHTML = `<span>${follows.length} 位正在直播</span>${buttonHtml({ label: '刷新状态', small: true, nav: true, icon: 'refresh', iconSize: 13, id: 'chat-follow-refresh' })}`;
-      toolbar.querySelector('#chat-follow-refresh').addEventListener('click', () => refreshRoomFollowStatus(target, paint));
+      toolbar.querySelector('#chat-follow-refresh').addEventListener('click', () => refreshRoomFollowStatus(target, () => renderChatFollow(target, options)));
       target.appendChild(toolbar);
       if (!follows.length) {
         const text = !all.length
           ? '你还没有关注其他主播'
-          : all.some((item) => followStatusOf(item) === 'unknown')
+          : unknown
             ? '关注的主播状态还没确认，点「刷新状态」获取'
             : '关注的主播都还没开播';
         target.appendChild(S.placeholder(text, 'follow'));
@@ -84,7 +88,12 @@ export function registerChatFollow(S) {
       target.appendChild(grid);
       bindImageFallback(grid);
     };
-    paint();
+    // 先用上次的观看指数同步画出，页签点击与横滑预览都不会出现空白帧。
+    paint(followSorterSync());
+    followSorter().then((sortFollows) => {
+      if (serial !== followSerials.get(target) || !target.isConnected) return;
+      paint(sortFollows);
+    });
   }
   /// 顶栏关注按钮：非全屏切到聊天区的关注页签，全屏用弹窗居中显示。
   function openFollowList() {

@@ -3,7 +3,6 @@ import {
   appendSection,
   buttonHtml,
   buildBundle,
-  bundleManifestNote,
   confirmDialog,
   describeBundleContents,
   describeImport,
@@ -23,8 +22,8 @@ export function paintWebdav(content) {
   const sync = document.createElement('div');
   sync.className = 'tool-card';
   sync.innerHTML = `
-    <p>把整份同步包（v3 紧凑格式，gzip 压缩；内容见本节末尾的清单）传到自己的 WebDAV（群晖、坚果云、Nextcloud 等），
-       多台机器共用同一份数据；跨网络也能用。</p>
+    <p>把同步包传到自己的 WebDAV（群晖、坚果云、Nextcloud 等），多台设备共用一份数据，跨网络也能用。
+       同步包为 v3 格式，gzip 压缩后上传。</p>
     <div class="sync-form">
       <label class="sync-field"><span>服务器地址</span>
         <input class="input" id="dav-url" placeholder="https://nas.local:5006/dav/starveil/" value="${escapeHtml(config.url)}" /></label>
@@ -121,7 +120,7 @@ export function paintWebdav(content) {
       if (remote) {
         const ok = await confirmDialog({
           title: '合并并上传到云端',
-          text: `云端已有${describeBundleContents(remote)}。会先把云端数据合并进本机，再把合并结果上传覆盖云端：关注、书签、观看记录与统计两边独有的都保留；设置、外观与登录信息按云端覆盖。`,
+          text: `云端已有${describeBundleContents(remote)}。会先合并进本机，再把合并结果覆盖上传：两边独有的关注、书签、观看记录与统计都保留，设置、外观与登录信息按云端覆盖。`,
           okLabel: '合并并上传',
         });
         if (!ok) {
@@ -172,7 +171,7 @@ export function paintWebdav(content) {
       }
       const ok = await confirmDialog({
         title: '下载并合并到本机',
-        text: `云端的${describeBundleContents(incoming)}会合并进本机：关注、书签、观看记录与统计取并集或较新值，本机独有的保留；设置、外观与登录信息按云端覆盖。本机的改动不会上传到云端。`,
+        text: `云端的${describeBundleContents(incoming)}会合并进本机：关注、书签、观看记录与统计取并集或较新值，本机独有的保留；设置、外观与登录信息按云端覆盖。不会上传到云端。`,
         okLabel: '合并',
       });
       if (!ok) {
@@ -191,13 +190,7 @@ export function paintWebdav(content) {
   const tip = document.createElement('div');
   tip.className = 'pill-note';
   tip.style.marginTop = '14px';
-  tip.innerHTML = `${icon('info', 16)}<div>账号密码以明文存在本机设置里，别在公用电脑上保存。云端文件是 gzip 压缩的 v3 同步包，旧版 v2 明文包仍可读取。
-    「合并并上传」先读云端与本机合并，再把合并结果写回云端；「下载并合并」只合并进本机，不回传。
-    启动时自动拉取只在云端比本机新时才合并，同样不会回传。</div>`;
+  tip.innerHTML = `${icon('info', 16)}<div>账号密码明文存在本机设置里，别在公用电脑上保存。云端文件是 gzip 压缩的 v3 同步包，旧版 v2 明文包仍可读取。
+    「合并并上传」先合并云端与本机再覆盖云端；「下载并合并」只合并进本机；启动时自动拉取只在云端较新时合并且不回传。</div>`;
   sync.appendChild(tip);
-
-  const syncScope = document.createElement('div');
-  syncScope.style.marginTop = '10px';
-  syncScope.innerHTML = bundleManifestNote();
-  sync.appendChild(syncScope);
 }

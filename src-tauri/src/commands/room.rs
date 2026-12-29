@@ -175,12 +175,23 @@ pub(crate) async fn play(
     audio_only: Option<bool>,
     force_https: Option<bool>,
     hevc: Option<bool>,
+    stream: Option<usize>,
 ) -> Result<PlayPayload, String> {
-    let tag = format!("play {key} #{index}");
+    let stream = stream.unwrap_or(0);
+    let tag = format!("play {key} #{index} s{stream}");
     traced(
         &tag,
-        play_task(state, key, index, audio_only, force_https, hevc).await,
+        play_task(state, key, index, stream, audio_only, force_https, hevc).await,
     )
+}
+
+/// 多路画面列表项：`index` 就是 `play` 的 `stream` 参数（主画面是 0，不出现在这里）。
+#[derive(Serialize)]
+pub(crate) struct StreamPayload {
+    index: usize,
+    label: String,
+    qualities: Vec<String>,
+    default_quality: usize,
 }
 
 #[derive(Serialize)]
@@ -188,6 +199,8 @@ pub(crate) struct RoomPayload {
     key: String,
     detail: LiveRoomDetail,
     qualities: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    streams: Vec<StreamPayload>,
     #[serde(skip_serializing_if = "Option::is_none")]
     douyu_script: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -204,6 +217,9 @@ pub(crate) struct PlayPayload {
     /// 直链剩余有效期秒数（读地址里的 `expire`），读不到为 None。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     expires_in: Option<u64>,
+    /// 视频编码提示（如 `h264` / `bytevc1`），HLS 清单没有 CODECS 时前端据此显示。
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    video_codec: String,
 }
 
 fn douyu_referer(room_id: &str) -> String {
@@ -313,7 +329,7 @@ async fn open_room_task(
     let login_cookie = state.cookie(platform.id());
     let requested = room_id.clone();
 
-    let (detail, qualities, script, did) = tauri::async_runtime::spawn_blocking(move || {
+    let (detail, qualities, streams, script, did) = tauri::async_runtime::spawn_blocking(move || {
         let detail = core.detail(platform, &requested).map_err(fail)?;
         if platform == Platform::Douyu {
             // 设备号要跟着登录 Cookie 走，否则签名身份和 Cookie 身份对不上（见 `douyu_device_id`）。
@@ -324,14 +340,16 @@ async fn open_room_task(
             } else {
                 None
             };
-            Ok::<_, String>((detail, Vec::new(), script, Some(did)))
+            Ok::<_, String>((detail, Vec::new(), Vec::new(), script, Some(did)))
         } else {
             let qualities = match core.qualities(&detail) {
                 Ok(qualities) => qualities,
                 Err(_) if !detail.live => Vec::new(),
                 Err(error) => return Err(fail(error)),
             };
-            Ok::<_, String>((detail, qualities, None, None))
+            // 多路画面只是附加信息，解析失败不影响主画面进房。
+            let streams = core.extra_streams(&detail).unwrap_or_default();
+            Ok::<_, String>((detail, qualities, streams, None, None))
         }
     })
     .await
@@ -339,10 +357,21 @@ async fn open_room_task(
 
     let key = format!("{}:{}", detail.platform.id(), detail.room_id);
     let names = qualities.iter().map(|quality| quality.name.clone()).collect();
+    let stream_payloads = streams
+        .iter()
+        .enumerate()
+        .map(|(index, stream)| StreamPayload {
+            index: index + 1,
+            label: stream.label.clone(),
+            qualities: stream.qualities.iter().map(|item| item.name.clone()).collect(),
+            default_quality: stream.default_quality,
+        })
+        .collect();
     let payload = RoomPayload {
         key: key.clone(),
         detail: detail.clone(),
         qualities: names,
+        streams: stream_payloads,
         douyu_script: script,
         douyu_did: did.clone(),
     };
@@ -362,6 +391,7 @@ async fn open_room_task(
             Session {
                 detail,
                 qualities,
+                streams,
                 douyu_did: did,
             },
         );
@@ -485,6 +515,7 @@ async fn douyu_play_task(
             &state,
             &key,
             index,
+            0,
             urls,
             referer,
             audio_only.unwrap_or(false),
@@ -494,6 +525,7 @@ async fn douyu_play_task(
         hls_urls: Vec::new(),
         headers: Vec::new(),
         expires_in,
+        video_codec: String::new(),
     })
 }
 
@@ -501,6 +533,7 @@ async fn play_task(
     state: State<'_, AppState>,
     key: String,
     index: usize,
+    stream: usize,
     audio_only: Option<bool>,
     force_https: Option<bool>,
     hevc: Option<bool>,
@@ -513,11 +546,16 @@ async fn play_task(
         let session = sessions
             .get(&key)
             .ok_or_else(|| "房间会话已失效，请重新进房".to_string())?;
-        let quality = session
-            .qualities
-            .get(index)
-            .ok_or_else(|| "清晰度不存在".to_string())?
-            .clone();
+        let quality = if stream == 0 {
+            session.qualities.get(index)
+        } else {
+            session
+                .streams
+                .get(stream - 1)
+                .and_then(|item| item.qualities.get(index))
+        }
+        .ok_or_else(|| "清晰度不存在".to_string())?
+        .clone();
         (session.detail.clone(), quality)
     };
 
@@ -525,6 +563,7 @@ async fn play_task(
     let room_id = detail.room_id.clone();
     let core = state.core(platform);
     let play = blocking(move || core.play(&detail, &quality, hevc.unwrap_or(false))).await?;
+    let video_codec = play.video_codec;
     let play_headers = play.headers;
     let mut hls_urls = play.hls_urls;
     let mut flv_urls = Vec::with_capacity(play.urls.len());
@@ -580,6 +619,7 @@ async fn play_task(
             &state,
             &key,
             index,
+            stream,
             flv_urls,
             referer.clone(),
             audio_only.unwrap_or(false),
@@ -589,5 +629,6 @@ async fn play_task(
         hls_urls,
         headers: play_headers,
         expires_in,
+        video_codec,
     })
 }

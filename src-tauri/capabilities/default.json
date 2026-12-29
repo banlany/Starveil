@@ -3,7 +3,8 @@
   "identifier": "default",
   "description": "Simple Live 默认权限：允许前端监听弹幕后端事件，并使用基础窗口能力。",
   "windows": [
-    "main"
+    "main",
+    "player-*"
   ],
   "permissions": [
     "core:default",

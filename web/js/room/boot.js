@@ -29,6 +29,7 @@ export function registerBoot(S) {
       S.session.key = payload.key;
       S.session.detail = payload.detail;
       S.session.qualities = payload.qualities || [];
+      S.session.streams = payload.streams || [];
       const detailPlatform = normalizePlatform(payload.detail.platform || S.platform);
       S.session.platform = detailPlatform;
       // 斗鱼靓号等别名进房后以平台返回的真实房间号为准，关注、历史与统计共用同一个键。

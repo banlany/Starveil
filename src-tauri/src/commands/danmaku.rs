@@ -44,7 +44,33 @@ pub(crate) async fn stop_danmaku(state: State<'_, AppState>) -> Result<(), Strin
 
 /// 退出直播间：停弹幕线程、释放房间会话与本房间的流代理条目。
 #[tauri::command]
-pub(crate) async fn leave_room(state: State<'_, AppState>, key: String) -> Result<(), String> {
+pub(crate) async fn leave_room(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    key: String,
+) -> Result<(), String> {
+    let key_trimmed = key.trim().to_string();
+    // 主画面离开直播间时，同房间的多路画面窗口一并关掉，不然只会停在报错页上。
+    let labels: Vec<String> = state
+        .player_windows
+        .lock()
+        .ok()
+        .map(|windows| {
+            windows
+                .iter()
+                .filter(|(_, info)| info.key == key_trimmed)
+                .map(|(label, _)| label.clone())
+                .collect()
+        })
+        .unwrap_or_default();
+    for label in labels {
+        if let Some(window) = app.get_webview_window(&label) {
+            let _ = window.close();
+        }
+        if let Ok(mut windows) = state.player_windows.lock() {
+            windows.remove(&label);
+        }
+    }
     let danmaku = state.danmaku.clone();
     let sessions = state.sessions.clone();
     let targets = state.proxy_targets.clone();

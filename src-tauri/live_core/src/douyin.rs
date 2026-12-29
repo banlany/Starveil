@@ -16,8 +16,8 @@
 use crate::error::LiveError;
 use crate::http::HttpSession;
 use crate::model::{
-    LiveCategory, LiveRoomDetail, LiveRoomItem, LiveSubCategory, Platform, PlayQuality, PlayUrls,
-    QualityData, QuerySign, RoomExtra,
+    ExtraStream, LiveCategory, LiveRoomDetail, LiveRoomItem, LiveSubCategory, Platform,
+    PlayQuality, PlayUrls, QualityData, QuerySign, RoomExtra,
 };
 use crate::site::LiveSite;
 use serde_json::Value;
@@ -284,10 +284,15 @@ impl DouyinSite {
             })
     }
 
-    /// 重新取一份 `stream_url`（带新签名）。有网页房间号就走 enter，
-    /// 只有 19 位一次性 room_id 时才走 reflow；拿不到或没地址都返回 None，
-    /// 调用方自己决定要不要退回缓存。
-    fn fresh_stream(http: &HttpSession, room_id: &str, web_rid: &str) -> Option<Value> {
+    /// 重新取一份 `stream_url` 与 `web_stream_url`（带新签名）。有网页房间号就走
+    /// enter，只有 19 位一次性 room_id 时才走 reflow；拿不到或没地址都返回 None，
+    /// 调用方自己决定要不要退回缓存。多路画面在 `stream_url.pull_datas` 里，
+    /// 网页侧的下发在 `web_stream_url.pull_datas`，两份一起留着。
+    fn fresh_stream(
+        http: &HttpSession,
+        room_id: &str,
+        web_rid: &str,
+    ) -> Option<(Value, Value)> {
         let room = if web_rid.is_empty() {
             Self::reflow(http, room_id).ok()?
         } else {
@@ -299,8 +304,17 @@ impl DouyinSite {
                 .get(*field)
                 .and_then(Value::as_object)
                 .is_some_and(|map| !map.is_empty())
-        });
-        has_url.then(|| stream.clone())
+        }) || stream
+            .get("pull_datas")
+            .is_some_and(|value| !value.is_null() && value.as_object().is_none_or(|map| !map.is_empty()));
+        if !has_url {
+            return None;
+        }
+        let web_stream = room
+            .get("web_stream_url")
+            .cloned()
+            .unwrap_or(Value::Null);
+        Some((stream.clone(), web_stream))
     }
 
     /// 网页房间号一般是 11~12 位；19 位那种是一次性 room_id。
@@ -344,8 +358,34 @@ fn sdk_pull_data(stream_url: &Value) -> Option<Value> {
     sdk.get("pull_data").cloned()
 }
 
-/// `pull_data.stream_data` → `{sdk_key: (flv, hls)}`。
-fn sdk_stream_map(pull: &Value) -> HashMap<String, (String, String)> {
+/// 抖音一个 SDK 档位的直链与编码：清单没写 CODECS，`sdk_params.VCodec` 是唯一来源。
+struct SdkStream {
+    flv: String,
+    hls: String,
+    video_codec: String,
+}
+
+/// `sdk_params` 有时是对象、有时是 JSON 字符串，取其中的 `VCodec`。
+fn sdk_video_codec(main: &Value) -> String {
+    let Some(params) = main.get("sdk_params") else {
+        return String::new();
+    };
+    let value = match params {
+        Value::String(text) => serde_json::from_str::<Value>(text).ok(),
+        other => Some(other.clone()),
+    };
+    value
+        .and_then(|value| {
+            value
+                .get("VCodec")
+                .and_then(Value::as_str)
+                .map(str::to_string)
+        })
+        .unwrap_or_default()
+}
+
+/// `pull_data.stream_data` → `{sdk_key: 直链与视频编码}`。
+fn sdk_stream_map(pull: &Value) -> HashMap<String, SdkStream> {
     let mut map = HashMap::new();
     let Some(text) = pull.get("stream_data").and_then(Value::as_str) else {
         return map;
@@ -371,7 +411,14 @@ fn sdk_stream_map(pull: &Value) -> HashMap<String, (String, String)> {
         if flv.is_empty() && hls.is_empty() {
             continue;
         }
-        map.insert(key.clone(), (flv, hls));
+        map.insert(
+            key.clone(),
+            SdkStream {
+                flv,
+                hls,
+                video_codec: sdk_video_codec(main),
+            },
+        );
     }
     map
 }
@@ -397,18 +444,15 @@ fn sdk_label(item: &Value) -> String {
     }
 }
 
-/// 从 SDK 档位表生成清晰度列表（高 → 低），没有直链的档位不列。
-fn sdk_qualities(stream_url: &Value) -> Vec<PlayQuality> {
-    let Some(pull) = sdk_pull_data(stream_url) else {
-        return Vec::new();
-    };
+/// 从一份 pull_data 的档位表生成清晰度列表（高 → 低），没有直链的档位不列。
+fn pull_qualities(pull: &Value, stream: usize) -> Vec<PlayQuality> {
     let Some(list) = pull
         .pointer("/options/qualities")
         .and_then(Value::as_array)
     else {
         return Vec::new();
     };
-    let streams = sdk_stream_map(&pull);
+    let streams = sdk_stream_map(pull);
     let mut items: Vec<(i64, PlayQuality)> = list
         .iter()
         .filter_map(|item| {
@@ -422,7 +466,7 @@ fn sdk_qualities(stream_url: &Value) -> Vec<PlayQuality> {
                 level,
                 PlayQuality {
                     name: sdk_label(item),
-                    data: QualityData::Douyin { key },
+                    data: QualityData::Douyin { key, stream },
                 },
             ))
         })
@@ -431,10 +475,144 @@ fn sdk_qualities(stream_url: &Value) -> Vec<PlayQuality> {
     items.into_iter().map(|(_, quality)| quality).collect()
 }
 
-/// 按 sdk_key 从 `stream_data` 里取直链。
-fn sdk_urls(stream_url: &Value, key: &str) -> Option<(String, String)> {
+/// 从 SDK 档位表生成清晰度列表（高 → 低），没有直链的档位不列。
+fn sdk_qualities(stream_url: &Value) -> Vec<PlayQuality> {
+    let Some(pull) = sdk_pull_data(stream_url) else {
+        return Vec::new();
+    };
+    pull_qualities(&pull, 0)
+}
+
+/// 按 sdk_key 从 `stream_data` 里取直链与视频编码。
+fn sdk_stream(stream_url: &Value, key: &str) -> Option<SdkStream> {
     let pull = sdk_pull_data(stream_url)?;
     sdk_stream_map(&pull).remove(key)
+}
+
+/// `pull_datas` 里的多路画面：对象（以视角 id 为键）或数组，也可能是 JSON 字符串。
+fn pull_datas(value: &Value) -> Vec<Value> {
+    let Some(raw) = value.get("pull_datas") else {
+        return Vec::new();
+    };
+    let parsed = match raw {
+        Value::String(text) => serde_json::from_str::<Value>(text).unwrap_or(Value::Null),
+        other => other.clone(),
+    };
+    match parsed {
+        Value::Array(items) => items.into_iter().filter(Value::is_object).collect(),
+        Value::Object(map) => map.into_values().filter(Value::is_object).collect(),
+        _ => Vec::new(),
+    }
+}
+
+/// `pull_datas` 里的一路画面名：优先取 `extension` 里的展示名。
+fn pull_label(pull: &Value) -> Option<String> {
+    fn text_of_field(node: &Value, keys: &[&str]) -> Option<String> {
+        keys.iter().find_map(|key| {
+            node.get(*key)
+                .and_then(Value::as_str)
+                .map(str::trim)
+                .filter(|text| !text.is_empty())
+                .map(str::to_string)
+        })
+    }
+    let extension = pull.get("extension")?;
+    if let Some(label) = text_of_field(extension, &["name", "title", "label", "desc", "description"]) {
+        return Some(label);
+    }
+    let Some(view) = extension.get("multi_view_data") else {
+        return None;
+    };
+    let view = match view {
+        Value::String(text) => serde_json::from_str::<Value>(text).ok()?,
+        other => other.clone(),
+    };
+    if let Some(label) = text_of_field(&view, &["name", "title", "desc", "label"]) {
+        return Some(label);
+    }
+    view.get("displays")
+        .and_then(Value::as_array)
+        .and_then(|list| list.first())
+        .and_then(|display| text_of_field(display, &["name", "title", "desc", "label"]))
+}
+
+/// 多路画面列表：`stream_url` 与 `web_stream_url` 的 `pull_datas` 合并去重，
+/// 只保留有可播档位的项；下标 + 1 就是 `QualityData::Douyin.stream`。
+fn extra_pulls(stream_url: &Value, web_stream_url: &Value) -> Vec<(String, Value)> {
+    let mut pulls: Vec<Value> = Vec::new();
+    let mut seen: Vec<String> = Vec::new();
+    for source in [stream_url, web_stream_url] {
+        for pull in pull_datas(source) {
+            if pull_qualities(&pull, 0).is_empty() {
+                continue;
+            }
+            let fingerprint = pull
+                .get("stream_data")
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .to_string();
+            if seen.contains(&fingerprint) {
+                continue;
+            }
+            seen.push(fingerprint);
+            pulls.push(pull);
+        }
+    }
+    pulls
+        .into_iter()
+        .enumerate()
+        .map(|(index, pull)| {
+            let label = pull_label(&pull).unwrap_or_else(|| format!("画面 {}", index + 2));
+            (label, pull)
+        })
+        .collect()
+}
+
+/// 把 `pull_datas` 解成多路画面描述（序号从 1 起，与 `QualityData::Douyin.stream` 对齐）。
+fn extra_stream_list(stream_url: &Value, web_stream_url: &Value) -> Vec<ExtraStream> {
+    extra_pulls(stream_url, web_stream_url)
+        .into_iter()
+        .enumerate()
+        .map(|(index, (label, pull))| {
+            let stream = index + 1;
+            let qualities = pull_qualities(&pull, stream);
+            let default_key = pull
+                .pointer("/options/default_quality/sdk_key")
+                .and_then(Value::as_str)
+                .unwrap_or("");
+            let default_quality = qualities
+                .iter()
+                .position(
+                    |quality| matches!(&quality.data, QualityData::Douyin { key, .. } if key == default_key),
+                )
+                .unwrap_or(0);
+            ExtraStream {
+                label,
+                qualities,
+                default_quality,
+            }
+        })
+        .collect()
+}
+
+/// 单路 SDK 直链：按 `key` 从 `pull.stream_data` 取 FLV/HLS 与视频编码。
+fn sdk_play_urls(pull: &Value, key: &str) -> Option<PlayUrls> {
+    let sdk = sdk_stream_map(pull).remove(key)?;
+    Some(
+        PlayUrls::new(if sdk.flv.is_empty() {
+            Vec::new()
+        } else {
+            vec![sdk.flv]
+        })
+        .with_hls(if sdk.hls.is_empty() {
+            Vec::new()
+        } else {
+            vec![sdk.hls]
+        })
+        .with_video_codec(sdk.video_codec)
+        .header("referer", REFERER)
+        .header("user-agent", UA),
+    )
 }
 
 /// 每页条数。分区接口按 15 一页给，翻页靠 `offset`。
@@ -765,6 +943,8 @@ impl LiveSite for DouyinSite {
                 web_rid,
                 // `stream_url` 里是带签名的 FLV/HLS 地址，原样留给 qualities/play 用。
                 stream_url: room.get("stream_url").cloned().unwrap_or(Value::Null),
+                // 网页侧下发的另一份流信息，多路画面可能只出现在这里。
+                web_stream_url: room.get("web_stream_url").cloned().unwrap_or(Value::Null),
                 // 弹幕 WebSocket 要带同一份 Cookie（ttwid 是硬要求），
                 // 这里顺手存下来，省得弹幕线程再去请求一次首页。
                 cookie: Self::cookie(http).unwrap_or_default(),
@@ -810,9 +990,26 @@ impl LiveSite for DouyinSite {
             .into_iter()
             .map(|key| PlayQuality {
                 name: Self::quality_label(&key),
-                data: QualityData::Douyin { key },
+                data: QualityData::Douyin { key, stream: 0 },
             })
             .collect())
+    }
+
+    /// 多路画面：`stream_url.pull_datas` / `web_stream_url.pull_datas` 里的每一路。
+    fn extra_streams(
+        &self,
+        _http: &HttpSession,
+        detail: &LiveRoomDetail,
+    ) -> Result<Vec<ExtraStream>, LiveError> {
+        let RoomExtra::Douyin {
+            stream_url,
+            web_stream_url,
+            ..
+        } = &detail.extra
+        else {
+            return Ok(Vec::new());
+        };
+        Ok(extra_stream_list(stream_url, web_stream_url))
     }
 
     fn recommend(
@@ -869,32 +1066,53 @@ impl LiveSite for DouyinSite {
         let RoomExtra::Douyin {
             room_id,
             web_rid,
-            stream_url,
+            stream_url: cached_stream,
+            web_stream_url: cached_web,
             ..
         } = &detail.extra
         else {
             return Err(LiveError::protocol("抖音房间缺少取流上下文"));
         };
-        let QualityData::Douyin { key } = &quality.data else {
+        let QualityData::Douyin { key, stream } = &quality.data else {
             return Err(LiveError::parse("清晰度与平台不匹配"));
         };
         // 进房时拿到的直链签名只够用一小会儿，抖音 CDN 对过期/并发重复使用的
         // 签名直接回 403（播放器报 HttpStatusCodeInvalid）。所以每次取流都重新
         // 请求一次进房接口换成新签名；失败就退回进房时缓存的那份。
-        let fresh = Self::fresh_stream(http, room_id, web_rid)
-            .filter(|value| value.is_object())
-            .unwrap_or_else(|| stream_url.clone());
-        let stream_url = &fresh;
+        let fresh = Self::fresh_stream(http, room_id, web_rid);
+        let (stream_url, web_stream_url) = match &fresh {
+            Some((stream, web)) => (stream, web),
+            None => (cached_stream, cached_web),
+        };
+        // 多路画面：`pull_datas` 里的第 `stream` 路，各自只有 SDK 档位表。
+        if *stream > 0 {
+            let pull = extra_pulls(stream_url, web_stream_url)
+                .get(stream - 1)
+                .map(|(_, pull)| pull.clone())
+                .or_else(|| {
+                    extra_pulls(cached_stream, cached_web)
+                        .get(stream - 1)
+                        .map(|(_, pull)| pull.clone())
+                });
+            let Some(pull) = pull else {
+                return Err(LiveError::protocol("抖音的这一路画面已不可用，请重新进房"));
+            };
+            return sdk_play_urls(&pull, key)
+                .ok_or_else(|| LiveError::protocol("抖音没有返回这一路画面的播放地址"));
+        }
+        let stream_url = stream_url;
         let mut flv = Vec::new();
         let mut hls = Vec::new();
+        let mut video_codec = String::new();
         // 1) SDK 档位表优先：`origin`（原画）只有这里有，旧结构最高只到 1080P。
-        if let Some((sdk_flv, sdk_hls)) = sdk_urls(stream_url, key) {
-            if !sdk_flv.is_empty() {
-                flv.push(sdk_flv);
+        if let Some(sdk) = sdk_stream(stream_url, key) {
+            if !sdk.flv.is_empty() {
+                flv.push(sdk.flv);
             }
-            if !sdk_hls.is_empty() {
-                hls.push(sdk_hls);
+            if !sdk.hls.is_empty() {
+                hls.push(sdk.hls);
             }
+            video_codec = sdk.video_codec;
         }
         // 2) 旧结构：key 是 `FULL_HD1` 那种旧档位，或 SDK 表里这一档没给地址时兜底。
         let legacy = legacy_key(key).unwrap_or(key);
@@ -931,6 +1149,7 @@ impl LiveSite for DouyinSite {
         // 放心作为额外的兜底线路列在 FLV 后面：FLV 那条约到 403 时用户还有得换。
         Ok(PlayUrls::new(flv)
             .with_hls(hls)
+            .with_video_codec(video_codec)
             .header("referer", REFERER)
             .header("user-agent", UA))
     }
@@ -1145,7 +1364,7 @@ mod tests {
                             {"sdk_key": "ao", "name": "仅音频", "resolution": "", "fps": 0, "level": 0}
                         ]
                     },
-                    "stream_data": "{\"data\":{\"origin\":{\"main\":{\"flv\":\"http://x/_or4.flv\",\"hls\":\"http://x/_or4.m3u8\"}},\"uhd\":{\"main\":{\"flv\":\"http://x/_uhd.flv\"}},\"hd\":{\"main\":{\"flv\":\"http://x/_hd.flv\"}},\"sd\":{\"main\":{\"flv\":\"http://x/_sd.flv\"}},\"ld\":{\"main\":{\"flv\":\"http://x/_ld.flv\"}}}}"
+                    "stream_data": "{\"data\":{\"origin\":{\"main\":{\"flv\":\"http://x/_or4.flv\",\"hls\":\"http://x/_or4.m3u8\",\"sdk_params\":\"{\\\"VCodec\\\":\\\"bytevc1\\\"}\"}},\"uhd\":{\"main\":{\"flv\":\"http://x/_uhd.flv\",\"sdk_params\":{\"VCodec\":\"h264\"}}},\"hd\":{\"main\":{\"flv\":\"http://x/_hd.flv\"}},\"sd\":{\"main\":{\"flv\":\"http://x/_sd.flv\"}},\"ld\":{\"main\":{\"flv\":\"http://x/_ld.flv\"}}}}"
                 }
             }
         });
@@ -1160,17 +1379,93 @@ mod tests {
         let keys: Vec<&str> = qualities
             .iter()
             .map(|item| match &item.data {
-                QualityData::Douyin { key } => key.as_str(),
+                QualityData::Douyin { key, .. } => key.as_str(),
                 _ => "",
             })
             .collect();
         assert_eq!(keys, vec!["origin", "uhd", "hd", "sd", "ld"]);
-        // 原画必须落在 `_or4` 上——旧结构里根本没有这一路。
-        assert_eq!(
-            sdk_urls(&stream_url, "origin").map(|(flv, hls)| (flv, hls)),
-            Some(("http://x/_or4.flv".to_string(), "http://x/_or4.m3u8".to_string()))
+        // 原画必须落在 `_or4` 上——旧结构里根本没有这一路；编码取自 sdk_params。
+        let origin = sdk_stream(&stream_url, "origin").expect("原画档位");
+        assert_eq!(origin.flv, "http://x/_or4.flv");
+        assert_eq!(origin.hls, "http://x/_or4.m3u8");
+        assert_eq!(origin.video_codec, "bytevc1");
+        let uhd = sdk_stream(&stream_url, "uhd").expect("蓝光档位");
+        assert_eq!(uhd.video_codec, "h264");
+        assert!(sdk_stream(&stream_url, "ao").is_none());
+    }
+
+    #[test]
+    fn 多路画面从pull_datas解析() {
+        // 结构与真实响应同构：每路 pull_data 自带 options/qualities 与 stream_data，
+        // extension 里带机位名或 multi_view_data。
+        let pull = |flv: &str, hls: &str, default: &str, extension: Value| {
+            let stream_data = serde_json::json!({
+                "data": {
+                    "origin": { "main": { "flv": flv, "hls": hls, "sdk_params": "{\"VCodec\":\"bytevc1\"}" } },
+                    "sd": { "main": { "flv": format!("{flv}?sd") } }
+                }
+            })
+            .to_string();
+            serde_json::json!({
+                "stream_data": stream_data,
+                "options": {
+                    "default_quality": { "sdk_key": default },
+                    "qualities": [
+                        { "sdk_key": "origin", "name": "原画", "resolution": "", "fps": 60, "level": 3 },
+                        { "sdk_key": "sd", "name": "高清", "resolution": "1280x720", "fps": 30, "level": 2 },
+                        { "sdk_key": "ld", "name": "标清", "resolution": "960x540", "fps": 30, "level": 1 }
+                    ]
+                },
+                "extension": extension
+            })
+        };
+        let game = pull(
+            "http://x/game.flv",
+            "http://x/game.m3u8",
+            "sd",
+            serde_json::json!({"name": "游戏画面", "camera_clip": true}),
         );
-        assert_eq!(sdk_urls(&stream_url, "ao"), None);
+        let view = pull(
+            "http://x/view.flv",
+            "",
+            "origin",
+            serde_json::json!({"multi_view_data": "{\"displays\":[{\"display_id\":1,\"name\":\"解说席\"}]}"}),
+        );
+        let empty = serde_json::json!({
+            "stream_data": "{\"data\":{}}",
+            "options": {"qualities": []}
+        });
+        let stream_url = serde_json::json!({
+            "pull_datas": { "a": game, "b": view.clone(), "c": empty }
+        });
+        // web_stream_url 里重复出现的同一路要按 stream_data 去重。
+        let web_stream_url = serde_json::json!({
+            "pull_datas": serde_json::json!({ "b": view }).to_string()
+        });
+
+        let streams = extra_stream_list(&stream_url, &web_stream_url);
+        assert_eq!(streams.len(), 2);
+        assert_eq!(streams[0].label, "游戏画面");
+        assert_eq!(streams[1].label, "解说席");
+
+        // 没地址的「标清」不列；默认档位按 default_quality.sdk_key 定位。
+        let names: Vec<&str> = streams[0].qualities.iter().map(|item| item.name.as_str()).collect();
+        assert_eq!(names, vec!["原画", "高清 720P30"]);
+        assert_eq!(streams[0].default_quality, 1);
+        assert_eq!(streams[1].default_quality, 0);
+        // 每一档都带着所属画面序号，取流时据此去找对应的 pull_data。
+        let streams_of: Vec<usize> = streams[0]
+            .qualities
+            .iter()
+            .map(|item| match &item.data {
+                QualityData::Douyin { stream, .. } => *stream,
+                _ => 0,
+            })
+            .collect();
+        assert_eq!(streams_of, vec![1, 1]);
+
+        // 无 pull_datas 的房间没有多路画面。
+        assert!(extra_stream_list(&serde_json::json!({}), &Value::Null).is_empty());
     }
 
     #[test]

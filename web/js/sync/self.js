@@ -9,7 +9,7 @@ export function paintDevice(content) {
   card.className = 'tool-card';
   const typedName = localDeviceName();
   card.innerHTML = `
-    <p>给这台设备起个名字。观看记录与统计按设备分开算，同一局域网里的其他设备也会看到这个名字。</p>
+    <p>给这台设备起个名字，观看记录与统计按设备分开算；同一局域网里的设备也会看到这个名字。</p>
     <div class="sync-form">
       <label class="sync-field"><span>设备名</span>
         <input class="input" id="device-name" maxlength="${DEVICE_NAME_LIMIT}" placeholder="例如：宿舍台式、客厅平板" value="${escapeHtml(typedName)}" /></label>

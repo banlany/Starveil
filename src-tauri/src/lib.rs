@@ -9,9 +9,10 @@ use std::thread::JoinHandle;
 use std::time::Duration;
 
 use live_core::{
-    HttpSession, LiveCore, LiveError, LiveRoomDetail, LiveRoomItem, Platform, PlayQuality,
-    QualityData,
+    ExtraStream, HttpSession, LiveCore, LiveError, LiveRoomDetail, LiveRoomItem, Platform,
+    PlayQuality, QualityData,
 };
+use serde::Serialize;
 use serde_json::Value;
 use tauri::{AppHandle, Manager, State};
 
@@ -51,7 +52,18 @@ const BILIBILI_REFERER: &str = "https://www.bilibili.com/";
 struct Session {
     detail: LiveRoomDetail,
     qualities: Vec<PlayQuality>,
+    /// 多路画面（抖音多机位）；下标 0 对应 `play` 的 `stream = 1`。
+    streams: Vec<ExtraStream>,
     douyu_did: Option<String>,
+}
+
+/// 多路画面独立窗口的启动参数，按窗口 label 存在 `AppState::player_windows`。
+#[derive(Clone, Serialize)]
+pub(crate) struct PlayerWindowInfo {
+    pub(crate) key: String,
+    pub(crate) stream: usize,
+    pub(crate) quality: usize,
+    pub(crate) title: String,
 }
 
 struct DanmakuRuntime {
@@ -71,6 +83,8 @@ struct AppState {
     proxy: ProxyRuntime,
     /// 局域网同步（UDP 发现 + 本机 HTTP 服务）。只有打开「数据同步」页时才真的启动。
     lan: Arc<lan_sync::LanSync>,
+    /// 多路画面独立窗口：窗口 label → 启动参数。
+    player_windows: Arc<Mutex<HashMap<String, PlayerWindowInfo>>>,
 }
 
 impl AppState {
@@ -271,6 +285,7 @@ pub fn run() {
                 lan_device_name(),
                 std::env::consts::OS.to_string(),
             )),
+            player_windows: Arc::new(Mutex::new(HashMap::new())),
         })
         .setup(|app| {
             let handle = app.handle().clone();
@@ -314,6 +329,8 @@ pub fn run() {
             exit_app,
             clear_local_data,
             open_room,
+            open_player_window,
+            player_window_info,
             probe_rooms,
             douyu_qualities,
             douyu_play,
