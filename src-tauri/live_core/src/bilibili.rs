@@ -391,12 +391,19 @@ impl BilibiliSite {
     }
 
     fn cookie_header(&self, http: &HttpSession) -> Result<String, LiveError> {
-        let (b3, b4) = self.buvid(http)?;
-        let mut cookie = format!("buvid3={b3};buvid4={b4};");
-        if let Some(extra) = http.cookie() {
-            cookie.push_str(extra);
+        let login = http.cookie().map(str::trim).filter(|text| !text.is_empty());
+        // 登录 Cookie 已带 buvid 时直接用：再拼一份会出现同名 Cookie。
+        if let Some(login) = login
+            && cookie_value(login, "buvid3").is_some()
+        {
+            return Ok(login.to_string());
         }
-        Ok(cookie)
+        let (b3, b4) = self.buvid(http)?;
+        let base = format!("buvid3={b3};buvid4={b4};");
+        Ok(match login {
+            Some(login) => format!("{base}{login}"),
+            None => base,
+        })
     }
 
     /// wbi 密钥（nav 未登录也返回，只是 code=-101）。
@@ -746,7 +753,7 @@ impl LiveSite for BilibiliSite {
 }
 
 /// 从 Cookie 串里取一个键值（`a=1; b=2` 这种格式）。
-fn cookie_value(cookie: &str, key: &str) -> Option<String> {
+pub fn cookie_value(cookie: &str, key: &str) -> Option<String> {
     cookie
         .split(';')
         .filter_map(|part| part.trim().split_once('='))
@@ -793,5 +800,15 @@ mod tests {
         assert_eq!(urls.urls, vec!["https://cdn.example/live-bvc/a.flv"]);
         assert_eq!(urls.hls_urls, vec!["https://cdn.example/live-bvc/a.m3u8?k=1"]);
         assert_eq!(urls.hls_codec, "hvc1.1.6.L150.90");
+    }
+
+    #[test]
+    fn 登录cookie已带buvid时不重复拼接() {
+        let site = BilibiliSite::new();
+        let http = HttpSession::new().with_cookie("SESSDATA=s; buvid3=b3; buvid4=b4");
+        assert_eq!(
+            site.cookie_header(&http).expect("拼接失败"),
+            "SESSDATA=s; buvid3=b3; buvid4=b4"
+        );
     }
 }

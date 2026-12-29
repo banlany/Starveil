@@ -53,12 +53,20 @@ fn login_page(platform: Platform) -> Option<(&'static str, &'static str, &'stati
         Platform::Bilibili => Some((
             "https://passport.bilibili.com/login",
             "登录哔哩哔哩",
-            &["https://www.bilibili.com"],
+            &[
+                "https://www.bilibili.com",
+                "https://passport.bilibili.com",
+                "https://m.bilibili.com",
+            ],
         )),
         Platform::Douyu => Some((
             "https://passport.douyu.com/index/login",
             "登录斗鱼",
-            &["https://www.douyu.com", "https://passport.douyu.com"],
+            &[
+                "https://www.douyu.com",
+                "https://douyu.com",
+                "https://passport.douyu.com",
+            ],
         )),
         Platform::Douyin => Some((
             "https://www.douyin.com/",
@@ -73,7 +81,11 @@ fn login_page(platform: Platform) -> Option<(&'static str, &'static str, &'stati
         Platform::Huya => Some((
             "https://www.huya.com/",
             "登录虎牙",
-            &["https://www.huya.com"],
+            &[
+                "https://www.huya.com",
+                "https://huya.com",
+                "https://du.huya.com",
+            ],
         )),
     }
 }
@@ -138,14 +150,24 @@ fn web_login_user(platform: Platform, cookie: &str) -> LoginUser {
         // 等中间态字段，拿它当已登录会在流程走完前就保存并关窗。
         Platform::Douyin => (&["sessionid", "sessionid_ss"], "抖音账号"),
         Platform::Kuaishou => (
-            &["userId", "kuaishou.live.web_st", "kuaishou.web.cp.api_st"],
+            &[
+                "userId",
+                "kuaishou.live.web_st",
+                "kuaishou.live.web_at",
+                "kuaishou.server.web_st",
+                "kuaishou.web.cp.api_st",
+                "passToken",
+            ],
             "快手账号",
         ),
         Platform::Douyu => (&["acf_auth", "dy_auth"], "斗鱼账号"),
         Platform::Bilibili => (&["SESSDATA"], "B 站用户"),
-        Platform::Huya => (&["udb_biztoken"], "虎牙账号"),
+        Platform::Huya => (&["udb_biztoken", "udb_cred"], "虎牙账号"),
     };
-    let logged_in = fields.iter().any(|field| cookie_has_field(cookie, field));
+    // 虎牙登出后浏览器可能留下 yyuid=0，不能当成登录态。
+    let logged_in = fields.iter().any(|field| cookie_has_field(cookie, field))
+        || (platform == Platform::Huya
+            && cookie_field(cookie, "yyuid").is_some_and(|value| value != "0"));
     if !logged_in {
         return not_logged(if cookie.trim().is_empty() {
             "登录窗口里还没有 Cookie，请先完成扫码或账号登录"
@@ -622,11 +644,9 @@ fn window_cookies(
 
 /// 登录成功后 Cookie 仍会被后续跳转与页面脚本补齐，连续读到同一份值才收窗口。
 /// 每平台记录「上一份 Cookie 与连续相同次数」，第三次相同即视为稳定。
-#[cfg(not(target_os = "android"))]
 static LOGIN_SETTLE: OnceLock<std::sync::Mutex<std::collections::HashMap<Platform, (String, u8)>>> =
     OnceLock::new();
 
-#[cfg(not(target_os = "android"))]
 fn login_cookie_settled(platform: Platform, cookie: &str) -> bool {
     let Ok(mut seen) = LOGIN_SETTLE
         .get_or_init(|| std::sync::Mutex::new(std::collections::HashMap::new()))
@@ -651,7 +671,6 @@ fn login_cookie_settled(platform: Platform, cookie: &str) -> bool {
     }
 }
 
-#[cfg(not(target_os = "android"))]
 fn reset_login_settle(platform: Platform) {
     if let Ok(mut seen) = LOGIN_SETTLE
         .get_or_init(|| std::sync::Mutex::new(std::collections::HashMap::new()))
@@ -703,6 +722,19 @@ pub(crate) async fn capture_login(
         } else {
             web_login_user(platform, &cookie)
         };
+        if user.logged_in && window_open && !login_cookie_settled(platform, &cookie) {
+            return Ok(LoginCapture {
+                user: not_logged("检测到登录成功，正在读取完整 Cookie…"),
+                cookie,
+                window_open,
+            });
+        }
+        if !user.logged_in {
+            reset_login_settle(platform);
+        }
+        if user.logged_in && window_open {
+            reset_login_settle(platform);
+        }
         if user.logged_in && window_open {
             let _ = crate::android::run_on_main_activity(&app, || {
                 crate::android::call_activity_static("closeLoginDialog", &[])
@@ -1598,5 +1630,19 @@ mod tests {
         assert!(!web_login_user(Platform::Douyin, "ttwid=t; __ac_nonce=n").logged_in);
         assert!(web_login_user(Platform::Douyin, "sid_guard=abc; sessionid=0123").logged_in);
         assert!(web_login_user(Platform::Douyin, "sessionid_ss=0123").logged_in);
+    }
+
+    #[test]
+    fn other_platform_login_fields() {
+        assert!(!web_login_user(Platform::Huya, "udb_anobiztoken=a; udb_anouid=1; yyuid=0").logged_in);
+        assert!(web_login_user(Platform::Huya, "udb_biztoken=t").logged_in);
+        assert!(web_login_user(Platform::Huya, "yyuid=12345").logged_in);
+        assert!(web_login_user(Platform::Huya, "udb_cred=c").logged_in);
+        assert!(!web_login_user(Platform::Kuaishou, "did=d; kwfv1=k; clientid=3").logged_in);
+        assert!(web_login_user(Platform::Kuaishou, "passToken=p").logged_in);
+        assert!(!web_login_user(Platform::Douyu, "dy_did=d; acf_ccn=1").logged_in);
+        assert!(web_login_user(Platform::Douyu, "acf_auth=a").logged_in);
+        assert!(!web_login_user(Platform::Bilibili, "buvid3=b; b_nut=1").logged_in);
+        assert!(web_login_user(Platform::Bilibili, "SESSDATA=s").logged_in);
     }
 }

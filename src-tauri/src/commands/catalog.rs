@@ -62,7 +62,9 @@ pub(crate) async fn search_anchors(
         Platform::Bilibili => {
             let http = HttpSession::new();
             let mut cookie_header = cookie.trim().to_string();
-            if let Some((b3, b4)) = bili_buvid() {
+            if live_core::bilibili::cookie_value(&cookie_header, "buvid3").is_none()
+                && let Some((b3, b4)) = bili_buvid()
+            {
                 if !cookie_header.is_empty() {
                     cookie_header.push_str("; ");
                 }
