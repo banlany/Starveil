@@ -36,7 +36,7 @@ fn main() {
                         println!("    - {}", quality.name);
                     }
                     if let Some(quality) = qualities.first() {
-                        match core.play(&detail, quality) {
+                        match core.play(&detail, quality, false) {
                             Ok(play) => {
                                 println!("  FLV {} 条 / HLS {} 条", play.urls.len(), play.hls_urls.len());
                                 for url in play.urls.iter().take(2) {

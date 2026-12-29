@@ -174,9 +174,13 @@ pub(crate) async fn play(
     index: usize,
     audio_only: Option<bool>,
     force_https: Option<bool>,
+    hevc: Option<bool>,
 ) -> Result<PlayPayload, String> {
     let tag = format!("play {key} #{index}");
-    traced(&tag, play_task(state, key, index, audio_only, force_https).await)
+    traced(
+        &tag,
+        play_task(state, key, index, audio_only, force_https, hevc).await,
+    )
 }
 
 #[derive(Serialize)]
@@ -485,6 +489,7 @@ async fn douyu_play_task(
             referer,
             audio_only.unwrap_or(false),
             None,
+            false,
         ),
         hls_urls: Vec::new(),
         headers: Vec::new(),
@@ -498,6 +503,7 @@ async fn play_task(
     index: usize,
     audio_only: Option<bool>,
     force_https: Option<bool>,
+    hevc: Option<bool>,
 ) -> Result<PlayPayload, String> {
     let (detail, quality) = {
         let sessions = state
@@ -518,7 +524,7 @@ async fn play_task(
     let platform = detail.platform;
     let room_id = detail.room_id.clone();
     let core = state.core(platform);
-    let play = blocking(move || core.play(&detail, &quality)).await?;
+    let play = blocking(move || core.play(&detail, &quality, hevc.unwrap_or(false))).await?;
     let play_headers = play.headers;
     let mut hls_urls = play.hls_urls;
     let mut flv_urls = Vec::with_capacity(play.urls.len());
@@ -566,6 +572,9 @@ async fn play_task(
     } else {
         None
     };
+    // 虎牙的 265 流是 Annex-B FLV，代理层转成标准 hvcC/AVCC 后再交给 mpegts.js。
+    let normalize_hevc = platform == Platform::Huya
+        && flv_urls.iter().any(|url| url.contains("codec=265"));
     Ok(PlayPayload {
         urls: proxy_play_urls(
             &state,
@@ -575,6 +584,7 @@ async fn play_task(
             referer.clone(),
             audio_only.unwrap_or(false),
             proxy_cookie,
+            normalize_hevc,
         ),
         hls_urls,
         headers: play_headers,

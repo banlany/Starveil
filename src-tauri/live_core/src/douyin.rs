@@ -864,6 +864,7 @@ impl LiveSite for DouyinSite {
         http: &HttpSession,
         detail: &LiveRoomDetail,
         quality: &PlayQuality,
+        _hevc: bool,
     ) -> Result<PlayUrls, LiveError> {
         let RoomExtra::Douyin {
             room_id,

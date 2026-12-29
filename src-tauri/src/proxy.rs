@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
-use crate::flv::{AudioOnlyFilter, FlvSplicer};
+use crate::flv::{AudioOnlyFilter, FlvSplicer, HevcNormalizer};
 use crate::{logging, AppState, DESKTOP_UA};
 
 /// 本机流代理的停止开关与活跃下游连接。
@@ -30,6 +30,8 @@ pub(crate) struct ProxyTarget {
     /// 只往下游送音频 tag。同屏播放时 A 那一路上台的是 B 的画面，
     /// A 只贡献声音，没必要再传一遍视频（也省掉一次解码）。
     audio_only: bool,
+    /// 上游是虎牙 H.265 的 Annex-B FLV，边转发边转成标准 hvcC/AVCC FLV。
+    normalize_hevc: bool,
 }
 
 /// 代理出错时打印的 URL 片段。完整直链带签名且很长，日志里只留主机与路径开头。
@@ -278,6 +280,8 @@ fn proxy_connection_inner(stream: TcpStream, targets: Arc<Mutex<HashMap<String, 
     let mut spliced = false;
     // 同屏播放时 A 那一路只要声音：视频 tag 在这里就丢掉，下游是纯音频 FLV。
     let mut audio_filter = target.audio_only.then(AudioOnlyFilter::new);
+    // 虎牙 H.265 的 Annex-B FLV 转成播放器认的标准格式。
+    let mut hevc_normalizer = target.normalize_hevc.then(HevcNormalizer::new);
     // 整条响应体收到的字节数：为 0 说明上游给了 200 却什么都没发（抖音限流就是这样）。
     let mut total = 0u64;
     'stream: loop {
@@ -288,33 +292,23 @@ fn proxy_connection_inner(stream: TcpStream, targets: Arc<Mutex<HashMap<String, 
                 Ok(count) => {
                     received += count as u64;
                     let chunk = &buffer[..count];
-                    match audio_filter.as_mut() {
-                        Some(filter) => {
-                            // 先续接（换过地址的字节要重排），再筛掉视频。
-                            let staged = if spliced {
-                                Cow::Owned(splicer.translate(chunk))
-                            } else {
-                                splicer.observe(chunk);
-                                Cow::Borrowed(chunk)
-                            };
-                            let out = filter.translate(staged.as_ref());
-                            if !out.is_empty() && socket.write_all(&out).is_err() {
-                                return;
-                            }
-                        }
-                        None => {
-                            if spliced {
-                                let rewritten = splicer.translate(chunk);
-                                if !rewritten.is_empty() && socket.write_all(&rewritten).is_err() {
-                                    return;
-                                }
-                            } else {
-                                if socket.write_all(chunk).is_err() {
-                                    return;
-                                }
-                                splicer.observe(chunk);
-                            }
-                        }
+                    // 先续接（换过地址的字节要重排），再规范化 HEVC，最后按需筛掉视频。
+                    let staged: Cow<[u8]> = if spliced {
+                        Cow::Owned(splicer.translate(chunk))
+                    } else {
+                        splicer.observe(chunk);
+                        Cow::Borrowed(chunk)
+                    };
+                    let normalized: Cow<[u8]> = match hevc_normalizer.as_mut() {
+                        Some(normalizer) => Cow::Owned(normalizer.translate(staged.as_ref())),
+                        None => staged,
+                    };
+                    let out: Cow<[u8]> = match audio_filter.as_mut() {
+                        Some(filter) => Cow::Owned(filter.translate(normalized.as_ref())),
+                        None => normalized,
+                    };
+                    if !out.is_empty() && socket.write_all(&out).is_err() {
+                        return;
                     }
                 }
                 Err(error) if error.kind() == std::io::ErrorKind::Interrupted => continue,
@@ -352,6 +346,9 @@ fn proxy_connection_inner(stream: TcpStream, targets: Arc<Mutex<HashMap<String, 
                 logging::info("proxy", format!("地址已续签，静默接上第 {reconnects} 次"));
                 current = next;
                 splicer.begin_segment();
+                if let Some(normalizer) = hevc_normalizer.as_mut() {
+                    normalizer.discard_pending();
+                }
                 spliced = true;
                 // 必须换掉外层的 response：不然下一轮读的还是那条已经 EOF 的旧连接。
                 response = next_response;
@@ -389,6 +386,9 @@ fn proxy_connection_inner(stream: TcpStream, targets: Arc<Mutex<HashMap<String, 
     if let Some(filter) = audio_filter.as_ref() {
         logging::info("proxy", format!("纯音频输出 {} 个音频 tag", filter.emitted()));
     }
+    if let Some(normalizer) = hevc_normalizer.as_ref() {
+        logging::info("proxy", format!("HEVC 规范化 {} 个视频 tag", normalizer.converted()));
+    }
     let _ = socket.flush();
 }
 
@@ -402,6 +402,7 @@ pub(crate) fn proxy_play_urls(
     referer: String,
     audio_only: bool,
     cookie: Option<String>,
+    normalize_hevc: bool,
 ) -> Vec<String> {
     let mut proxied = Vec::with_capacity(urls.len());
     // 锁中毒时继续取内部值，避免静默返回空地址列表。
@@ -430,6 +431,7 @@ pub(crate) fn proxy_play_urls(
                     user_agent: DESKTOP_UA.to_string(),
                     cookie: cookie.clone(),
                     audio_only,
+                    normalize_hevc,
                 },
             );
             proxied.push(format!(

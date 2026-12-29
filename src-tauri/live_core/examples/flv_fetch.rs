@@ -47,7 +47,7 @@ fn main() {
         println!("没有清晰度");
         return;
     };
-    let play = match core.play(&detail, quality) {
+    let play = match core.play(&detail, quality, false) {
         Ok(play) => play,
         Err(error) => {
             println!("取流失败：{error}");

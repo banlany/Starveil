@@ -45,6 +45,9 @@ import java.io.File
  * 方法名与 `(I)Z` / `()Z` 签名和那边一一对应，改一处必须改另一处。
  */
 class MainActivity : TauriActivity() {
+    /** 账号管理的内嵌登录弹窗；居中、限宽限高，带标题栏与关闭按钮。 */
+    private var loginDialog: Dialog? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         instance = this
@@ -450,8 +453,6 @@ class MainActivity : TauriActivity() {
          * 内嵌登录弹窗：居中、限宽限高，带标题栏与关闭按钮。
          * 与主 WebView 共用 CookieManager，登录完成后由前端轮询读取 Cookie。
          */
-        private var loginDialog: Dialog? = null
-
         @JvmStatic
         fun openLoginDialog(url: String, title: String): String {
             val activity = instance ?: return "应用还没准备好"
@@ -533,8 +534,8 @@ class MainActivity : TauriActivity() {
                         window.setGravity(Gravity.CENTER)
                     }
                 } catch (error: Throwable) {
-                    loginDialog?.dismiss()
-                    loginDialog = null
+                    activity.loginDialog?.dismiss()
+                    activity.loginDialog = null
                 }
             }
             return ""

@@ -59,12 +59,13 @@ pub trait LiveSite: Send + Sync {
         sign: &QuerySign,
     ) -> Result<Vec<LiveRoomItem>, LiveError>;
 
-    /// 按清晰度取直链。
+    /// 按清晰度取直链。`hevc` 表示播放器能解 H.265，目前只有虎牙用于选择高档位编码。
     fn play(
         &self,
         http: &HttpSession,
         detail: &LiveRoomDetail,
         quality: &PlayQuality,
+        hevc: bool,
     ) -> Result<PlayUrls, LiveError>;
 
     /// 发送一条纯文本弹幕。
@@ -185,9 +186,10 @@ impl LiveCore {
         &self,
         detail: &LiveRoomDetail,
         quality: &PlayQuality,
+        hevc: bool,
     ) -> Result<PlayUrls, LiveError> {
         self.site(detail.platform)?
-            .play(&self.http, detail, quality)
+            .play(&self.http, detail, quality, hevc)
     }
 
     /// 发送一条弹幕（需要该平台已带登录 Cookie）。

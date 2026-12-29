@@ -61,11 +61,12 @@ export const roomApi = {
   async play(key, index, options = {}) {
     const audioOnly = Boolean(options.audioOnly);
     const forceHttps = Boolean(options.forceHttps);
+    const hevc = Boolean(options.hevc);
     if (key.startsWith('douyu:')) {
       const signed = signDouyuKey(key);
       return call('douyu_play', { key, index, signedArgs: signed, audioOnly, forceHttps });
     }
-    return call('play', { key, index, audioOnly, forceHttps });
+    return call('play', { key, index, audioOnly, forceHttps, hevc });
   },
   // 抖音的弹幕握手要带 webmssdk 签名，由 room/danmaku-source.js 算好后传进来；其余平台忽略这两个参数。
   startDanmaku(key, options = {}) {

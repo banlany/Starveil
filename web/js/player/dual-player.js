@@ -1,6 +1,7 @@
 // 同屏播放的 B 路：独立取流与播放，向 A 提供音量、对齐与销毁。
 import { api, normalizePlatform } from '../data/api/index.js';
 import { flvBufferOptions, hlsBufferOptions } from './buffer.js';
+import { supportsHevc } from './codec.js';
 import { state } from '../data/store/index.js';
 
 /// 直链判断：只认 http(s) 且以 .flv / .m3u8 结尾（允许带查询串）。
@@ -290,6 +291,7 @@ export function createDualPlayback(video, onState) {
     try {
       const payload = await api.play(session.key, session.qualityIndex, {
         forceHttps: state.settings.player.forceHttps,
+        hevc: supportsHevc(),
       });
       if (session.destroyed || !session.open) return;
       session.lines = toLines(payload);

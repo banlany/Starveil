@@ -78,6 +78,7 @@ fn login_page(platform: Platform) -> Option<(&'static str, &'static str, &'stati
     }
 }
 
+#[cfg(desktop)]
 fn login_window_label(platform: Platform) -> String {
     format!("login-{}", platform.id())
 }

@@ -5,6 +5,58 @@ import { escapeHtml, openModal, showToast } from '../ui/components/index.js';
 /// 弹幕渲染后端的显示名；后端上报的是短标识。
 const BACKEND_LABELS = { dom: 'DOM 合成', webgpu: 'WebGPU', '2d': 'Canvas 2D' };
 
+/// mpegts 的编码标识（avc1.* / hvc1.* / mp4a.*）翻成可读名称，认不出保留原串。
+function videoCodecLabel(raw) {
+  if (!raw) return '';
+  const value = String(raw);
+  const lower = value.toLowerCase();
+  if (lower.startsWith('hvc1') || lower.startsWith('hev1') || lower.includes('hevc') || lower.includes('h265')) {
+    return 'H.265（HEVC）';
+  }
+  if (lower.startsWith('avc1') || lower.includes('avc')) return 'H.264（AVC）';
+  if (lower.startsWith('av01') || lower.includes('av1')) return 'AV1';
+  return value;
+}
+
+function audioCodecLabel(raw) {
+  if (!raw) return '';
+  const value = String(raw);
+  const lower = value.toLowerCase();
+  if (lower.includes('mp4a.40.5')) return 'AAC（HE-AAC）';
+  if (lower.includes('mp4a') || lower.includes('aac')) return 'AAC';
+  if (lower.startsWith('opus')) return 'Opus';
+  if (lower.includes('mp3')) return 'MP3';
+  if (lower.includes('flac')) return 'FLAC';
+  if (lower.includes('ac-3') || lower.includes('ec-3')) return 'AC-3 / E-AC-3';
+  return value;
+}
+
+/// 当前播放器上报的编码：FLV 取 mpegts.mediaInfo，HLS 取 hls.js 当前 level / 音轨的 CODECS。
+function currentCodecs(player) {
+  if (!player) return { video: '', audio: '' };
+  const info = player.mediaInfo || {};
+  let video = info.videoCodec || '';
+  let audio = info.audioCodec || '';
+  if (!video || !audio) {
+    const level = player.levels?.[Math.max(0, Number(player.currentLevel) || 0)];
+    const tracks = player.audioTracks?.[Number(player.audioTrack) || 0];
+    const list = [level?.attrs?.CODECS, level?.videoCodecSet, tracks?.attrs?.CODECS]
+      .filter(Boolean)
+      .join(',')
+      .split(',')
+      .map((item) => item.trim())
+      .filter(Boolean);
+    for (const codec of list) {
+      if (/^(avc|hvc|hev|av0?1)/i.test(codec)) video ||= codec;
+      else if (/^(mp4a|aac|opus|flac|mp3|ac-3|ec-3)/i.test(codec)) audio ||= codec;
+    }
+  }
+  return {
+    video: video ? videoCodecLabel(video) : '',
+    audio: audio ? audioCodecLabel(audio) : '',
+  };
+}
+
 export function registerStatsPanels(S) {
   // 弹幕性能浮窗拖动后的位置，重开时沿用。
   let perfPos = null;
@@ -41,6 +93,7 @@ export function registerStatsPanels(S) {
       const quality = S.session.qualities[S.session.qualityIndex] || '未知';
       const lines = S.session.lines.length ? `线路 ${S.session.lineIndex + 1} / 共 ${S.session.lines.length} 条` : '未取到直播流';
       const resolution = S.video.videoWidth && S.video.videoHeight ? `${S.video.videoWidth} × ${S.video.videoHeight}` : '未知';
+      const codecs = currentCodecs(S.session.player);
       const playState = S.video.paused
         ? '已暂停'
         : S.video.readyState >= 3
@@ -75,6 +128,8 @@ export function registerStatsPanels(S) {
         <div><span>清晰度</span><b>${escapeHtml(quality)}</b></div>
         <div><span>线路</span><b>${escapeHtml(lines)}</b></div>
         <div><span>分辨率</span><b>${escapeHtml(resolution)}</b></div>
+        <div><span>视频编码</span><b>${escapeHtml(codecs.video || '—')}</b></div>
+        <div><span>音频编码</span><b>${escapeHtml(codecs.audio || '—')}</b></div>
         <div><span>码率</span><b>${escapeHtml(bitrate)}</b></div>
         <div><span>帧率</span><b>${escapeHtml(frameRate)}</b></div>
         <div><span>播放状态</span><b>${escapeHtml(playState)}</b></div>

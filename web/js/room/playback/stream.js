@@ -1,6 +1,7 @@
 // 取流与线路：换线、重连、续签、错误落点。
 import { api, roomUrl } from '../../data/api/index.js';
 import { flvBufferOptions, hlsBufferOptions } from '../../player/buffer.js';
+import { supportsHevc } from '../../player/codec.js';
 import { state } from '../../data/store/index.js';
 import { buttonHtml, showToast } from '../../ui/components/index.js';
 
@@ -290,6 +291,7 @@ export function registerStream(S) {
       const payload = await api.play(S.session.key, S.session.qualityIndex, {
         audioOnly: S.session.audioOnly,
         forceHttps: state.settings.player.forceHttps,
+        hevc: supportsHevc(),
       });
       if (S.session.destroyed || request !== S.streamRequest) return;
       S.session.lines = buildLines(payload);

@@ -232,6 +232,196 @@ impl AudioOnlyFilter {
     }
 }
 
+/// 虎牙 H.265 的 FLV 把 NALU 按 Annex-B（起始码分隔）下发、序列头直接是 VPS/SPS/PPS，
+/// 而 FLV/HEVC 规范与 mpegts.js 认的是 hvcC + 4 字节长度前缀，不解封装会直接报 FormatError。
+/// 代理层把视频 tag 转成规范格式，其余 tag 原样透传。
+#[derive(Default)]
+pub struct HevcNormalizer {
+    pending: Vec<u8>,
+    started: bool,
+    converted: u64,
+}
+
+impl HevcNormalizer {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn translate(&mut self, chunk: &[u8]) -> Vec<u8> {
+        self.pending.extend_from_slice(chunk);
+        if self.pending.len() > MAX_PENDING {
+            self.pending.clear();
+            return Vec::new();
+        }
+        let mut out = Vec::with_capacity(self.pending.len());
+        let mut offset = 0;
+        if !self.started {
+            if let Some(skip) = flv_header_len(&self.pending) {
+                out.extend_from_slice(&self.pending[..skip]);
+                offset = skip;
+                self.started = true;
+            } else if self.pending.len() >= 11 && !self.pending.starts_with(b"FLV") {
+                // 续接时上游给的是不带 FLV 头的 tag 流，直接按 tag 解析。
+                self.started = true;
+            } else {
+                return out;
+            }
+        }
+        while let Some((kind, ts, payload, total)) = tag_at(&self.pending[offset..]) {
+            let rewritten = if kind == TAG_VIDEO {
+                convert_video_payload(payload)
+            } else {
+                None
+            };
+            match rewritten {
+                Some(payload) => {
+                    out.extend_from_slice(&encode_tag(kind, ts, &payload));
+                    self.converted += 1;
+                }
+                None => out.extend_from_slice(&self.pending[offset..offset + total]),
+            }
+            offset += total;
+        }
+        self.pending.drain(..offset);
+        out
+    }
+
+    /// 上游续签换流：旧流没收全的半截 tag 丢掉。
+    pub fn discard_pending(&mut self) {
+        self.pending.clear();
+    }
+
+    pub fn converted(&self) -> u64 {
+        self.converted
+    }
+}
+
+/// 把 H.265 FLV 视频 tag 的负载转成规范格式；不是 Annex-B 或非 H.265 时返回 None（原样透传）。
+fn convert_video_payload(payload: &[u8]) -> Option<Vec<u8>> {
+    if payload.len() < 8 || payload[0] & 0x0f != 12 {
+        return None;
+    }
+    let data = &payload[5..];
+    if !(data.starts_with(&[0, 0, 1]) || data.starts_with(&[0, 0, 0, 1])) {
+        return None;
+    }
+    let nals = split_annexb(data);
+    if nals.is_empty() {
+        return None;
+    }
+    let mut out = Vec::with_capacity(payload.len() + 128);
+    out.extend_from_slice(&payload[..5]);
+    match payload[1] {
+        0 => out.extend_from_slice(&build_hvcc(&nals)?),
+        1 => {
+            for nal in nals {
+                out.extend_from_slice(&(nal.len() as u32).to_be_bytes());
+                out.extend_from_slice(nal);
+            }
+        }
+        _ => return None,
+    }
+    Some(out)
+}
+
+/// 按 Annex-B 起始码拆出 NALU，顺带剪掉下一个起始码前的补零。
+fn split_annexb(data: &[u8]) -> Vec<&[u8]> {
+    let mut out = Vec::new();
+    let mut pos = 0;
+    while let Some(start) = find_start_code(data, pos) {
+        let mut end = find_start_code(data, start).map(|next| next - 3).unwrap_or(data.len());
+        // 三字节起始码后面紧跟的 0 不属于 NALU（四字节起始码的前导零）。
+        while end > start && data[end - 1] == 0 {
+            end -= 1;
+        }
+        if end > start {
+            out.push(&data[start..end]);
+        }
+        pos = end.max(start);
+    }
+    out
+}
+
+/// 从 `from` 起找 `00 00 01`，返回 NALU 起始位置（跳过起始码）。
+fn find_start_code(data: &[u8], from: usize) -> Option<usize> {
+    let mut i = from;
+    while i + 2 < data.len() {
+        if data[i] == 0 && data[i + 1] == 0 && data[i + 2] == 1 {
+            return Some(i + 3);
+        }
+        i += 1;
+    }
+    None
+}
+
+/// 去掉 RBSP 里的防竞争字节 `00 00 03`。
+fn unescape_rbsp(data: &[u8]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(data.len());
+    let mut zeros = 0u8;
+    for &byte in data {
+        if zeros >= 2 && byte == 3 {
+            zeros = 0;
+            continue;
+        }
+        out.push(byte);
+        zeros = if byte == 0 { zeros.saturating_add(1) } else { 0 };
+    }
+    out
+}
+
+/// 用 VPS/SPS/PPS 拼出 HEVCDecoderConfigurationRecord；SPS 不够长或缺少参数集时返回 None。
+fn build_hvcc(nals: &[&[u8]]) -> Option<Vec<u8>> {
+    let mut vps = None;
+    let mut sps = None;
+    let mut pps = None;
+    for nal in nals {
+        if nal.len() < 2 {
+            continue;
+        }
+        match (nal[0] >> 1) & 0x3f {
+            32 if vps.is_none() => vps = Some(*nal),
+            33 if sps.is_none() => sps = Some(*nal),
+            34 if pps.is_none() => pps = Some(*nal),
+            _ => {}
+        }
+    }
+    let (vps, sps, pps) = (vps?, sps?, pps?);
+    let rbsp = unescape_rbsp(sps.get(2..)?);
+    // rbsp[0] 是 SPS 头，紧随其后是 12 字节的 profile_tier_level。
+    if rbsp.len() < 13 {
+        return None;
+    }
+    let mut out = Vec::with_capacity(64 + vps.len() + sps.len() + pps.len());
+    out.push(1);
+    out.extend_from_slice(&rbsp[1..13]);
+    out.extend_from_slice(&[0xF0, 0x00, 0xFC, 0xFD, 0xF8, 0xF8, 0x00, 0x00, 0x0F, 3]);
+    for (kind, nal) in [(32u8, vps), (33, sps), (34, pps)] {
+        out.push(0x80 | kind);
+        out.extend_from_slice(&1u16.to_be_bytes());
+        out.extend_from_slice(&(nal.len() as u16).to_be_bytes());
+        out.extend_from_slice(nal);
+    }
+    Some(out)
+}
+
+/// 拼一个完整 FLV tag（11 字节头 + 负载 + 4 字节 PreviousTagSize）。
+fn encode_tag(kind: u8, ts: u32, payload: &[u8]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(TAG_HEADER + payload.len() + TAG_TRAILER);
+    out.push(kind);
+    let size = payload.len();
+    out.push((size >> 16) as u8);
+    out.push((size >> 8) as u8);
+    out.push(size as u8);
+    out.push((ts >> 16) as u8);
+    out.push((ts >> 8) as u8);
+    out.push(ts as u8);
+    out.push((ts >> 24) as u8);
+    out.extend_from_slice(&[0, 0, 0]);
+    out.extend_from_slice(payload);
+    out.extend_from_slice(&(TAG_HEADER as u32 + size as u32 + TAG_TRAILER as u32).to_be_bytes());
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -399,6 +589,99 @@ mod tests {
             offset += total;
         }
         assert_eq!(count, 2);
+        assert_eq!(offset, out.len());
+    }
+
+    /// 真实虎牙 H.265 序列头的 VPS/SPS/PPS（Annex-B）。
+    const HEVC_VPS: [u8; 6] = [0x40, 0x01, 0x0c, 0x01, 0xff, 0xff];
+    const HEVC_SPS: [u8; 20] = [
+        0x42, 0x01, 0x01, 0x01, 0x60, 0x00, 0x00, 0x03, 0x00, 0x90, 0x00, 0x00, 0x03, 0x00, 0x00,
+        0x03, 0x00, 0x78, 0x98, 0x82,
+    ];
+    const HEVC_PPS: [u8; 4] = [0x44, 0x01, 0xc0, 0xf2];
+
+    fn hevc_sequence_tag(ts: u32) -> Vec<u8> {
+        let mut payload = vec![0x1c, 0, 0, 0, 0];
+        for nal in [&HEVC_VPS[..], &HEVC_SPS, &HEVC_PPS] {
+            payload.extend_from_slice(&[0, 0, 0, 1]);
+            payload.extend_from_slice(nal);
+        }
+        tag(TAG_VIDEO, ts, &payload)
+    }
+
+    fn hevc_frame_tag(ts: u32) -> Vec<u8> {
+        let mut payload = vec![0x1c, 1, 0, 0, 0];
+        payload.extend_from_slice(&[0, 0, 0, 1, 0x26, 0x01, 0xaf, 0x09]);
+        payload.extend_from_slice(&[0, 0, 1, 0x02, 0x01, 0xaa]);
+        tag(TAG_VIDEO, ts, &payload)
+    }
+
+    #[test]
+    fn 虎牙h265序列头转成hvcc() {
+        let mut normalizer = HevcNormalizer::new();
+        let out = normalizer.translate(&stream(&[hevc_sequence_tag(100)]));
+        assert_eq!(normalizer.converted(), 1);
+        let mut offset = 13;
+        let (kind, ts, payload, total) = tag_at(&out[offset..]).expect("输出 tag");
+        offset += total;
+        assert_eq!(kind, TAG_VIDEO);
+        assert_eq!(ts, 100);
+        assert_eq!(offset, out.len());
+        // 视频头保留，负载变成 hvcC。
+        assert_eq!(&payload[..5], &[0x1c, 0, 0, 0, 0]);
+        let hvcc = &payload[5..];
+        assert_eq!(hvcc[0], 1);
+        assert_eq!(
+            &hvcc[1..13],
+            &[0x01, 0x60, 0x00, 0x00, 0x00, 0x90, 0x00, 0x00, 0x00, 0x00, 0x00, 0x78]
+        );
+        assert_eq!(
+            &hvcc[13..23],
+            &[0xF0, 0x00, 0xFC, 0xFD, 0xF8, 0xF8, 0x00, 0x00, 0x0F, 0x03]
+        );
+        assert_eq!(hvcc[23], 0x80 | 32);
+        assert!(hvcc.ends_with(&[0x44, 0x01, 0xc0, 0xf2]));
+        assert!(!hvcc.windows(3).any(|w| w == [0, 0, 1]), "不应残留起始码");
+    }
+
+    #[test]
+    fn 虎牙h265帧转成四字节长度前缀() {
+        let mut normalizer = HevcNormalizer::new();
+        let out = normalizer.translate(&stream(&[hevc_frame_tag(140)]));
+        assert_eq!(normalizer.converted(), 1);
+        let (_, _, payload, _) = tag_at(&out[13..]).expect("输出 tag");
+        let expected = [
+            0x1c, 1, 0, 0, 0, // 头
+            0, 0, 0, 4, 0x26, 0x01, 0xaf, 0x09, // 首个 NALU
+            0, 0, 0, 3, 0x02, 0x01, 0xaa, // 第二个 NALU
+        ];
+        assert_eq!(payload, expected);
+    }
+
+    #[test]
+    fn h265规范化跨分片且原样透传其他tag() {
+        let mut normalizer = HevcNormalizer::new();
+        let script = tag(18, 0, b"onMetaData");
+        let input = stream(&[script.clone(), hevc_sequence_tag(100), hevc_frame_tag(140), audio(160)]);
+        let mut out = Vec::new();
+        for chunk in input.chunks(5) {
+            out.extend_from_slice(&normalizer.translate(chunk));
+        }
+        assert_eq!(normalizer.converted(), 2);
+        assert!(out.starts_with(b"FLV\x01\x05\0\0\0\x09\0\0\0\0"));
+        let mut offset = 13;
+        let (kind, _, payload, total) = tag_at(&out[offset..]).unwrap();
+        assert_eq!(kind, 18);
+        assert_eq!(payload, b"onMetaData");
+        offset += total;
+        for _ in 0..2 {
+            let (kind, _, _, total) = tag_at(&out[offset..]).unwrap();
+            assert_eq!(kind, TAG_VIDEO);
+            offset += total;
+        }
+        let (kind, _, _, total) = tag_at(&out[offset..]).unwrap();
+        assert_eq!(kind, TAG_AUDIO);
+        offset += total;
         assert_eq!(offset, out.len());
     }
 }

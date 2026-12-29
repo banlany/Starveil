@@ -552,6 +552,7 @@ impl LiveSite for KuaishouSite {
         _http: &HttpSession,
         _detail: &LiveRoomDetail,
         quality: &PlayQuality,
+        _hevc: bool,
     ) -> Result<PlayUrls, LiveError> {
         let QualityData::Kuaishou { urls } = &quality.data else {
             return Err(LiveError::parse("清晰度与平台不匹配"));

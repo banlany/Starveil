@@ -95,7 +95,7 @@ fn b站与虎牙取流链路() {
 
             let quality = &qualities[0];
             let urls = core
-                .play(&detail, quality)
+                .play(&detail, quality, false)
                 .unwrap_or_else(|error| panic!("{} 取流失败：{error}", platform.name()));
             println!(
                 "{} #{} 清晰度 {} → {} 条直链，首条：{}",
@@ -131,7 +131,7 @@ fn 斗鱼取流或给出降级提示() {
         match core.qualities(&detail) {
             Ok(qualities) => {
                 assert!(!qualities.is_empty());
-                match core.play(&detail, &qualities[0]) {
+                match core.play(&detail, &qualities[0], false) {
                     Ok(urls) => {
                         println!("斗鱼取流成功：{} 条直链", urls.urls.len());
                         assert!(!urls.urls.is_empty());

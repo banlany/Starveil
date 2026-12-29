@@ -506,6 +506,7 @@ impl LiveSite for DouyuSite {
         http: &HttpSession,
         detail: &LiveRoomDetail,
         quality: &PlayQuality,
+        _hevc: bool,
     ) -> Result<PlayUrls, LiveError> {
         let RoomExtra::Douyu { rid } = &detail.extra else {
             return Err(LiveError::protocol("斗鱼房间缺少取流上下文"));

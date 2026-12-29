@@ -644,6 +644,7 @@ impl LiveSite for BilibiliSite {
         http: &HttpSession,
         detail: &LiveRoomDetail,
         quality: &PlayQuality,
+        _hevc: bool,
     ) -> Result<PlayUrls, LiveError> {
         let QualityData::Bilibili { qn } = quality.data else {
             return Err(LiveError::parse("清晰度句柄与平台不匹配"));
