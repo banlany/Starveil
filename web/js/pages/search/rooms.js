@@ -4,14 +4,17 @@ import { state } from '../../data/store/index.js';
 import { PLATFORM_META } from '../../ui/icons.js';
 import { createEmptyState, createRoomGrid, escapeHtml } from '../../ui/components/index.js';
 import { fitSkeletons, skeletonGrid } from '../../ui/skeleton.js';
-import { paintSearchFailure, paintSearchHint } from './shared.js';
+import { paintSearchFailure, paintSearchHint, showLoadingAfter } from './shared.js';
 
-/// 单平台直播间搜索：骨架先铺，结果落地再换成计数提示与网格。
+/// 单平台直播间搜索：请求期间保留旧结果，超过等待时间才铺骨架。
 /// `view` 是页面入口给的共用上下文（结果容器、存活判定、进房与重试）。
 export async function runRoomSearch(view, { platform, keyword, seq }) {
-  const skeleton = skeletonGrid(10);
-  view.body.replaceChildren(skeleton);
-  fitSkeletons(skeleton);
+  const cancelLoading = showLoadingAfter(view.body, () => {
+    if (!view.isAlive(seq)) return;
+    const skeleton = skeletonGrid(10);
+    view.body.replaceChildren(skeleton);
+    fitSkeletons(skeleton);
+  });
   try {
     const results = await api.search(platform, keyword);
     if (!view.isAlive(seq)) return;
@@ -37,5 +40,7 @@ export async function runRoomSearch(view, { platform, keyword, seq }) {
   } catch (error) {
     if (!view.isAlive(seq)) return;
     paintSearchFailure(view.body, '搜索失败', error, () => view.rerun(keyword));
+  } finally {
+    cancelLoading();
   }
 }

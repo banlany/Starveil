@@ -18,6 +18,22 @@ export function paintSearchFailure(body, title, error, retry) {
   );
 }
 
+/// 请求期间先保留旧内容；超过 delay 仍未返回再换成加载态，避免秒回时骨架闪一下。
+export function showLoadingAfter(body, paintLoading, delay = 180) {
+  let timer = 0;
+  const run = () => {
+    timer = 0;
+    paintLoading();
+  };
+  if (!body.childElementCount) run();
+  else timer = setTimeout(run, delay);
+  return () => {
+    if (!timer) return;
+    clearTimeout(timer);
+    timer = 0;
+  };
+}
+
 /// 分组标题：全平台搜索把主播与直播间分成两段。
 export function createGroupTitle(text) {
   const head = document.createElement('h3');

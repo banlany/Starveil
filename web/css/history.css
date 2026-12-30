@@ -9,8 +9,9 @@
 }
 
 /* 顶栏下的第一组：组名与顶栏之间留出分段组的高度，读起来才属于下面一组。 */
-.history-toolbar + .settings-group-label,
-.history-stats > .settings-group-label:first-child {
+.history-pane > .settings-group-label:first-child,
+.history-stats > .settings-group-label:first-child,
+.history-results > .settings-group-label:first-child {
   margin-top: 14px;
 }
 
@@ -29,22 +30,6 @@
 }
 
 /* ------------------------------------------------------------ 观看统计 */
-
-/* 分段切换的淡入；填充用 backwards。 */
-@keyframes pane-in {
-  from {
-    opacity: 0;
-    transform: translateY(5px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.pane-in {
-  animation: pane-in var(--dur-base) var(--ease) backwards;
-}
 
 /* 时间范围与设备筛选合成一组控件，放不下时换行。 */
 .history-filters {

@@ -5,7 +5,6 @@ export { ACCOUNT_PLATFORMS, statsView, applySkin, applyTheme, currentAccentValue
 export { icon, PLATFORM_META, platformAsset } from '../../ui/icons.js';
 export { SKINS, accentForMode, skinAccents, skinAllowsAccent, skinAllowsFont, skinAllowsOverrides, skinModes, DEFAULT_SKIN_ID } from '../../theme/registry.js';
 export { OVERRIDE_GROUPS, formatOverride } from '../../theme/overrides.js';
-export { addEnterClass } from '../../core/motion.js';
 export { installSkinPack, removeSkinPack, templatePack } from '../../theme/pack.js';
 export { buildBundle, bundleManifest } from '../../sync/bundle/index.js';
 export { DANMAKU_PRESETS, FPS_OPTIONS, PERF_OPTIONS, RENDERER_OPTIONS, DANMAKU_SPEED_OPTIONS, TEX_CACHE_OPTIONS, PERF_MAP, RENDERER_MAP, FPS_MAP, TEX_CACHE_MAP } from '../../danmaku/config.js';

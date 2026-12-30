@@ -5,8 +5,6 @@ import {
   clearStats,
   STATS_RANGES,
   state,
-  icon,
-  addEnterClass,
   avatarHtml,
   bindImageFallback,
   buttonHtml,
@@ -18,122 +16,153 @@ import {
   formatWatchTime,
   appendSection,
 } from './shared.js';
+import { debounce } from '../../core/debounce.js';
 import { filterPanel, createSegGroup } from '../../ui/controls/index.js';
+
+const RECORDS_STEP = 120;
+const STATS_DEBOUNCE = 80;
 
 export function paintHistory(content, ctx) {
   // 观看记录页两个视图：原始记录与统计，共用同一份数据源。
   let view = 'records';
   let range = 'week';
-  let shown = 120;
+  let shown = RECORDS_STEP;
   // 统计视图的设备筛选；空数组表示全部设备。
   let deviceIds = [];
+  // 重画或连续切换筛选时只采纳最后一次统计结果。
+  let statsSeq = 0;
+  let results = null;
+  let deviceFilter = null;
+  let recordsAction = null;
+  let statsAction = null;
 
-  const paint = ({ animate = true } = {}) => {
-    statsSerial += 1;
-    content.innerHTML = '';
-    // 顶栏：视图切换在左，清空入口在右。列表可能很长，清空固定在顶部。
-    const toolbar = document.createElement('div');
-    toolbar.className = 'history-toolbar';
-    toolbar.appendChild(
-      createSegGroup({
-        label: '观看视图',
-        active: view,
-        items: [
-          { value: 'records', label: '观看记录' },
-          { value: 'stats', label: '统计' },
-        ],
-        onPick: (next) => {
-          view = next;
-          paint();
-        },
-      })
-    );
-    content.appendChild(toolbar);
-    if (view === 'stats') paintStats(toolbar);
-    else paintRecords(toolbar);
-    if (!animate) return;
-    // 重放动画 class 以重新触发过渡。
-    content.classList.remove('pane-in');
-    void content.offsetWidth;
-    addEnterClass(content, 'pane-in');
-  };
+  // 顶栏常驻：切换视图与筛选只换下面的内容，不整页重画。
+  const toolbar = document.createElement('div');
+  toolbar.className = 'history-toolbar';
+  const actions = document.createElement('div');
+  actions.className = 'history-actions';
+  toolbar.appendChild(
+    createSegGroup({
+      label: '观看视图',
+      active: view,
+      items: [
+        { value: 'records', label: '观看记录' },
+        { value: 'stats', label: '统计' },
+      ],
+      onPick: (next) => {
+        if (next === view) return;
+        view = next;
+        renderView();
+      },
+    })
+  );
+  toolbar.appendChild(actions);
+  const pane = document.createElement('div');
+  pane.className = 'history-pane';
+  content.replaceChildren(toolbar, pane);
 
-  function paintRecords(toolbar) {
-    // 重新渲染前清掉上一次画的内容，避免叠加。
-    while (content.childElementCount > 1) content.lastElementChild.remove();
-    toolbar.querySelector('.history-actions')?.remove();
+  const scheduleStats = debounce(() => {
+    void fetchStats();
+  }, STATS_DEBOUNCE);
+
+  /// 连点范围或设备时先作废旧请求，再合并成一次查询；结果回来前保留旧统计。
+  function queueStats() {
+    statsSeq += 1;
+    scheduleStats();
+  }
+
+  function createActionButton(label, onClick) {
+    const holder = document.createElement('div');
+    holder.innerHTML = buttonHtml({ label, variant: 'ghost', small: true, danger: true, icon: 'close', iconSize: 15 });
+    const button = holder.firstElementChild;
+    button.addEventListener('click', onClick);
+    return button;
+  }
+
+  function setAction(action) {
+    if (action === 'records') {
+      if (!recordsAction) {
+        recordsAction = createActionButton('清空观看记录', async () => {
+          if (!state.history.length) return;
+          const ok = await confirmDialog({ title: '清空观看记录', text: '只会删除本机记录，不影响平台账号。', okLabel: '清空', danger: true });
+          if (!ok) return;
+          await clearHistory();
+          renderView();
+        });
+      }
+      if (actions.firstElementChild !== recordsAction) actions.replaceChildren(recordsAction);
+      return;
+    }
+    if (action === 'stats') {
+      if (!statsAction) {
+        statsAction = createActionButton('清空统计', async () => {
+          const ok = await confirmDialog({ title: '清空观看统计', text: '时长与次数会一起清掉，观看记录不受影响。', okLabel: '清空', danger: true });
+          if (!ok) return;
+          await clearStats();
+          if (view !== 'stats') return;
+          statsSeq += 1;
+          scheduleStats.cancel();
+          await fetchStats();
+        });
+      }
+      if (actions.firstElementChild !== statsAction) actions.replaceChildren(statsAction);
+      return;
+    }
+    if (actions.childElementCount) actions.replaceChildren();
+  }
+
+  function renderView() {
+    statsSeq += 1;
+    scheduleStats.cancel();
+    results = null;
+    setAction('');
+    pane.replaceChildren();
+    if (view === 'stats') renderStats();
+    else renderRecords();
+  }
+
+  function renderRecords() {
     if (!state.history.length) {
       appendSection(
-        content,
+        pane,
         '观看记录',
-        createEmptyState({ iconName: 'history', title: '还没有观看记录', text: '打开一个直播间后，这里会按时间倒序保留最近的记录。', actionLabel: '去首页看看', onAction: () => ctx.go('home') })
+        createEmptyState({
+          iconName: 'history',
+          title: '还没有观看记录',
+          text: '打开一个直播间后，这里会按时间倒序保留最近的记录。',
+          actionLabel: '去首页看看',
+          onAction: () => ctx.go('home'),
+        })
       );
       return;
     }
-    const actions = document.createElement('div');
-    actions.className = 'history-actions';
-    actions.innerHTML = `${buttonHtml({ label: '清空观看记录', variant: 'ghost', small: true, danger: true, icon: 'close', iconSize: 15 })}`;
-    actions.querySelector('button').addEventListener('click', async () => {
-      if (!state.history.length) return;
-      const ok = await confirmDialog({ title: '清空观看记录', text: '只会删除本机记录，不影响平台账号。', okLabel: '清空', danger: true });
-      if (!ok) return;
-      await clearHistory();
-      paint();
-    });
-    toolbar.appendChild(actions);
-    const pageItems = state.history.slice(0, shown);
+    setAction('records');
     const grid = createRoomGrid(
-      pageItems.map((item) => ({ ...item, live: true })),
+      state.history.slice(0, shown).map((item) => ({ ...item, live: true })),
       { onOpen: (room) => ctx.openRoom(room.platform, room.room_id), className: 'history-grid' }
     );
-    appendSection(content, `观看记录（${state.history.length} 条）`, grid);
-    if (shown < state.history.length) {
-      const more = createLoadMore(`加载更多（还有 ${state.history.length - shown} 条）`);
-      more.addEventListener('click', () => {
-        shown += 120;
-        paintRecords(toolbar);
-      });
-      content.appendChild(more);
-    }
+    appendSection(pane, `观看记录（${state.history.length} 条）`, grid);
+    if (shown >= state.history.length) return;
+    const more = createLoadMore(`加载更多（还有 ${state.history.length - shown} 条）`);
+    more.addEventListener('click', () => {
+      // 追加而不是重画整份记录：已显示的封面不重新加载。
+      const from = shown;
+      shown = Math.min(shown + RECORDS_STEP, state.history.length);
+      const added = createRoomGrid(
+        state.history.slice(from, shown).map((item) => ({ ...item, live: true })),
+        { onOpen: (room) => ctx.openRoom(room.platform, room.room_id), className: 'history-grid' }
+      );
+      while (added.firstChild) grid.appendChild(added.firstChild);
+      const rest = state.history.length - shown;
+      if (rest <= 0) more.remove();
+      else more.querySelector('span').textContent = `加载更多（还有 ${rest} 条）`;
+    });
+    pane.appendChild(more);
   }
 
-  // 设备筛选面板只建一次：点选设备时重画统计内容，触发器不跟着重建。
-  let deviceFilter = null;
-  // 当前这次渲染的容器：换时间范围会整块重画，回调必须画到新容器里。
-  let statsHost = null;
-  // 重画或连续切换筛选时只采纳最后一次统计结果。
-  let statsSerial = 0;
-
-  function paintStats(toolbar) {
+  function renderStats() {
     const box = document.createElement('div');
     box.className = 'history-stats';
-    content.appendChild(box);
-    statsHost = { toolbar, box };
-    drawStats(toolbar, box);
-  }
-
-  async function drawStats(toolbar, box) {
-    const serial = ++statsSerial;
-    toolbar.querySelector('.history-actions')?.remove();
-    box.replaceChildren();
-    const data = await statsView(range, deviceIds);
-    if (serial !== statsSerial) return;
-    // 统计被清空后，筛选项里已经不存在的设备要收回来。
-    deviceIds = data.deviceIds;
-    const devices = data.devices;
-    if (data.rooms.length) {
-      const actions = document.createElement('div');
-      actions.className = 'history-actions';
-      actions.innerHTML = `${buttonHtml({ label: '清空统计', variant: 'ghost', small: true, danger: true, icon: 'close', iconSize: 15 })}`;
-      actions.querySelector('button').addEventListener('click', async () => {
-        const ok = await confirmDialog({ title: '清空观看统计', text: '时长与次数会一起清掉，观看记录不受影响。', okLabel: '清空', danger: true });
-        if (!ok) return;
-        await clearStats();
-        paint();
-      });
-      toolbar.appendChild(actions);
-    }
-    // 时间范围与设备筛选合成一组：两者一起决定下面统计的口径。
     const filters = document.createElement('div');
     filters.className = 'history-filters';
     filters.appendChild(
@@ -142,8 +171,9 @@ export function paintHistory(content, ctx) {
         active: range,
         items: STATS_RANGES.map((item) => ({ value: item.value, label: item.label })),
         onPick: (next) => {
+          if (range === next) return;
           range = next;
-          paint();
+          queueStats();
         },
       })
     );
@@ -155,24 +185,43 @@ export function paintHistory(content, ctx) {
         groups: [],
         onChange: (value) => {
           deviceIds = value.device || [];
-          if (statsHost) drawStats(statsHost.toolbar, statsHost.box);
+          queueStats();
         },
       });
     }
     filters.appendChild(deviceFilter);
     appendSection(box, '统计范围', filters);
-    deviceFilter.update([
+    results = document.createElement('div');
+    results.className = 'history-results';
+    box.appendChild(results);
+    pane.replaceChildren(box);
+    void fetchStats();
+  }
+
+  async function fetchStats() {
+    const seq = ++statsSeq;
+    const data = await statsView(range, deviceIds);
+    if (seq !== statsSeq || view !== 'stats' || !content.isConnected) return;
+    // 统计被清空后，筛选项里已经不存在的设备要收回来。
+    deviceIds = data.deviceIds;
+    deviceFilter?.update([
       {
         key: 'device',
         label: '设备',
-        items: devices.map((item) => ({ value: item.id, label: item.name })),
+        items: data.devices.map((item) => ({ value: item.id, label: item.name })),
         selected: deviceIds,
       },
     ]);
+    setAction(data.rooms.length ? 'stats' : '');
+    paintStatsResults(data);
+  }
 
+  function paintStatsResults(data) {
+    if (!results) return;
+    results.replaceChildren();
     if (!data.rooms.length) {
       appendSection(
-        box,
+        results,
         '统计总览',
         createEmptyState({
           iconName: 'timer',
@@ -192,11 +241,11 @@ export function paintHistory(content, ctx) {
       <div class="stats-card"><span>观看次数</span><strong>${formatCount(data.totalVisits)} 次</strong></div>
       <div class="stats-card"><span>主播数</span><strong>${data.rooms.length} 位</strong></div>
       <div class="stats-card"><span>日均</span><strong>${formatWatchTime(data.activeDays ? data.totalMs / data.activeDays : 0)}</strong></div>`;
-    appendSection(box, '统计总览', summary);
+    appendSection(results, '统计总览', summary);
     const note = document.createElement('div');
     note.className = 'search-hint history-note';
     note.innerHTML = `按有观看的 <strong>${data.activeDays}</strong> 天计算日均`;
-    box.appendChild(note);
+    results.appendChild(note);
 
     const maxMs = data.rooms[0]?.ms || 1;
     const list = document.createElement('div');
@@ -216,14 +265,13 @@ export function paintHistory(content, ctx) {
       row.addEventListener('click', () => ctx.openRoom(item.platform, item.room_id));
       list.appendChild(row);
     }
-    appendSection(box, `主播排行（${data.rooms.length} 位）`, list);
+    appendSection(results, `主播排行（${data.rooms.length} 位）`, list);
     bindImageFallback(list);
     const tip = document.createElement('div');
     tip.className = 'search-hint history-note';
     tip.textContent = '点任意主播可直接进入直播间';
-    box.appendChild(tip);
+    results.appendChild(tip);
   }
 
-  // 首次进来不额外淡入：页面本身已经有入场动画，叠两层反而显得慢。
-  paint({ animate: false });
+  renderView();
 }

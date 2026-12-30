@@ -4,10 +4,11 @@ import { addSearchHistory, state } from '../../data/store/index.js';
 import { icon, PLATFORM_META } from '../../ui/icons.js';
 import { createEmptyState, createRoomGrid, escapeHtml, openMenu, showToast } from '../../ui/components/index.js';
 import { fitSkeletons, skeletonGrid } from '../../ui/skeleton.js';
+import { debounce } from '../../core/debounce.js';
 import { anchorGrid, runAnchorSearch } from './anchors.js';
 import { paintRecent } from './recent.js';
 import { runRoomSearch } from './rooms.js';
-import { createGroupTitle, paintSearchFailure, paintSearchHint } from './shared.js';
+import { createGroupTitle, paintSearchFailure, paintSearchHint, showLoadingAfter } from './shared.js';
 
 function isUrlLike(text) {
   return /^(https?:\/\/)?([\w-]+\.)+[a-z]{2,}(\/|$)/i.test(text.trim());
@@ -65,8 +66,12 @@ export function renderSearch(ctx, params = {}) {
         onClick: () => {
           searchType = 'room';
           updateTypeUi();
-          if (input.value.trim()) runSearch(input.value.trim());
-          else renderIdle();
+          const value = input.value.trim();
+          if (value) scheduleSearch(value);
+          else {
+            cancelSearchLater();
+            renderIdle();
+          }
         },
       },
       {
@@ -75,8 +80,12 @@ export function renderSearch(ctx, params = {}) {
         onClick: () => {
           searchType = 'anchor';
           updateTypeUi();
-          if (input.value.trim()) runSearch(input.value.trim());
-          else renderIdle();
+          const value = input.value.trim();
+          if (value) scheduleSearch(value);
+          else {
+            cancelSearchLater();
+            renderIdle();
+          }
         },
       },
     ], { align: 'start', gap: 12 });
@@ -91,8 +100,8 @@ export function renderSearch(ctx, params = {}) {
   page.querySelectorAll('.search-tabs .nav-tab').forEach((tab) => {
     tab.addEventListener('click', () => {
       const platform = tab.dataset.platform;
-      // selectPlatform 会清空 state.search.keyword，先把关键词取出来。
-      const keyword = state.search.keyword;
+      // selectPlatform 会清空 state.search.keyword，先记下当前关键词。
+      const keyword = activeKeyword;
       if (platform === 'all') {
         searchPlatform = 'all';
         state.search.platform = 'all';
@@ -105,13 +114,41 @@ export function renderSearch(ctx, params = {}) {
       page.querySelectorAll('.search-tabs .nav-tab').forEach((item) => {
         item.classList.toggle('active', item.dataset.platform === platform);
       });
-      if (keyword) runSearch(keyword);
-      else renderIdle();
+      if (keyword) scheduleSearch(keyword);
+      else {
+        cancelSearchLater();
+        renderIdle();
+      }
     });
   });
 
   // 请求序号：仅采用最后一次请求的结果。
   let searchSeq = 0;
+  // 连续切平台时 state.search.keyword 会被平台切换清空，这里记着最后一次提交的关键词。
+  let activeKeyword = state.search.keyword || '';
+
+  // 平台 / 类型连续切换只发起最后一次请求；旧请求立即作废，结果回来前保留原列表。
+  const searchLater = debounce((keyword) => {
+    if (ctx.route() !== 'search') return;
+    void runSearch(keyword);
+  }, 120);
+
+  function scheduleSearch(keyword) {
+    activeKeyword = keyword;
+    searchSeq += 1;
+    searchLater(keyword);
+  }
+
+  function searchNow(keyword) {
+    activeKeyword = keyword;
+    searchLater.cancel();
+    return runSearch(keyword);
+  }
+
+  function cancelSearchLater() {
+    searchLater.cancel();
+    searchSeq += 1;
+  }
 
   /// 结果是否还该落地：请求被后一次覆盖，或已经离开搜索页，都直接丢弃。
   const alive = (seq) => seq === searchSeq && ctx.route() === 'search';
@@ -121,7 +158,7 @@ export function renderSearch(ctx, params = {}) {
     body,
     isAlive: alive,
     openRoom: (platform, roomId) => ctx.openRoom(platform, roomId),
-    rerun: (keyword) => runSearch(keyword),
+    rerun: (keyword) => searchNow(keyword),
   };
 
   function renderIdle() {
@@ -129,7 +166,7 @@ export function renderSearch(ctx, params = {}) {
     paintRecent(body, {
       onPick: (keyword) => {
         input.value = keyword;
-        runSearch(keyword);
+        searchNow(keyword);
       },
       onCleared: renderIdle,
     });
@@ -168,7 +205,7 @@ export function renderSearch(ctx, params = {}) {
     const all = searchPlatform === 'all';
     // 全部平台时房间与主播一起搜，模式按钮已隐藏。
     if (!all && searchType === 'anchor') {
-      runSearch(value);
+      searchNow(value);
       return;
     }
     if (isUrlLike(value)) {
@@ -199,11 +236,12 @@ export function renderSearch(ctx, params = {}) {
       ctx.openRoom(searchPlatform, value);
       return;
     }
-    runSearch(value);
+    searchNow(value);
   }
 
   async function runSearch(keyword) {
     const seq = ++searchSeq;
+    activeKeyword = keyword;
     state.search.keyword = keyword;
     addSearchHistory(keyword);
     input.value = keyword;
@@ -220,9 +258,12 @@ export function renderSearch(ctx, params = {}) {
 
   /// 全部平台：并发搜每个平台的直播间与主播，结果分两段展示。
   async function runAllSearch(keyword, seq) {
-    const skeleton = skeletonGrid(10);
-    body.replaceChildren(skeleton);
-    fitSkeletons(skeleton);
+    const cancelLoading = showLoadingAfter(body, () => {
+      if (!alive(seq)) return;
+      const skeleton = skeletonGrid(10);
+      body.replaceChildren(skeleton);
+      fitSkeletons(skeleton);
+    });
     try {
       const parts = await Promise.all(
         ALL_PLATFORMS.map(async (platform) => {
@@ -268,25 +309,27 @@ export function renderSearch(ctx, params = {}) {
     } catch (error) {
       if (!alive(seq)) return;
       paintSearchFailure(body, '搜索失败', error, () => runSearch(keyword));
+    } finally {
+      cancelLoading();
     }
   }
 
   if (params.keyword) {
     input.value = params.keyword;
-    runSearch(params.keyword);
+    searchNow(params.keyword);
   } else if (
     state.search.keyword &&
     (searchType === 'anchor' ? state.search.anchors.length : state.search.results.length)
   ) {
     input.value = state.search.keyword;
-    runSearch(state.search.keyword);
+    searchNow(state.search.keyword);
   } else {
     renderIdle();
   }
 
   document.getElementById('view').appendChild(page);
   setTimeout(() => input.focus(), 60);
-  return () => {};
+  return () => cancelSearchLater();
 }
 
 function tabHtml(platform, current) {

@@ -3,7 +3,7 @@ import { api } from '../../data/api/index.js';
 import { state } from '../../data/store/index.js';
 import { icon, PLATFORM_META } from '../../ui/icons.js';
 import { avatarHtml, bindImageFallback, createEmptyState, createSpinner, escapeHtml, platformChipHtml } from '../../ui/components/index.js';
-import { paintSearchFailure, paintSearchHint } from './shared.js';
+import { paintSearchFailure, paintSearchHint, showLoadingAfter } from './shared.js';
 
 /// 主播卡片网格；`platform` 用于接口没带平台时的兜底，`onOpen` 进直播间。
 export function anchorGrid(anchors, { platform = '', onOpen } = {}) {
@@ -36,11 +36,14 @@ export function anchorGrid(anchors, { platform = '', onOpen } = {}) {
   return grid;
 }
 
-/// 单平台主播搜索：转菊花、请求、计数提示、空态与网格。
+/// 单平台主播搜索：请求期间保留旧结果，超过等待时间才转菊花。
 /// 平台口径与页面 tabs 一致，取当前平台 `state.platform`。
 export async function runAnchorSearch(view, { keyword, seq }) {
   const platform = state.platform;
-  view.body.replaceChildren(createSpinner('正在搜索主播…'));
+  const cancelLoading = showLoadingAfter(view.body, () => {
+    if (!view.isAlive(seq)) return;
+    view.body.replaceChildren(createSpinner('正在搜索主播…'));
+  });
   try {
     const anchors = (await api.searchAnchors(platform, keyword)) || [];
     if (!view.isAlive(seq)) return;
@@ -64,5 +67,7 @@ export async function runAnchorSearch(view, { keyword, seq }) {
   } catch (error) {
     if (!view.isAlive(seq)) return;
     paintSearchFailure(view.body, '主播搜索失败', error, () => view.rerun(keyword));
+  } finally {
+    cancelLoading();
   }
 }
