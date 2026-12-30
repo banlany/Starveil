@@ -235,8 +235,10 @@
   overflow: hidden;
 }
 
-/* 无标题分组也保持组间距。 */
-.settings-group + .settings-group {
+/* 相邻卡片保持组间距：同页混排 .settings-group 与 .tool-card 时也不紧贴。 */
+.settings-group + .settings-group,
+.settings-group + .tool-card,
+.tool-card + .settings-group {
   margin-top: var(--group-gap);
 }
 

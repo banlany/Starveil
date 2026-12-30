@@ -11,7 +11,7 @@ export { DANMAKU_PRESETS, FPS_OPTIONS, PERF_OPTIONS, RENDERER_OPTIONS, DANMAKU_S
 export { BUFFER_PRESETS } from '../../player/buffer.js';
 export { IS_MOBILE } from '../../core/platform.js';
 export { openFontPicker, fontLabelOf } from '../../ui/font-picker.js';
-export { avatarHtml, bindImageFallback, buttonHtml, confirmDialog, createEmptyState, escapeHtml, openMenu, openModal, promptDialog, createRoomGrid, saveJsonFile, showToast, createLoadMore } from '../../ui/components/index.js';
+export { avatarHtml, bindImageFallback, buttonHtml, confirmDialog, createEmptyState, escapeHtml, formatWatchTime, openMenu, openModal, promptDialog, createRoomGrid, saveJsonFile, showToast, createLoadMore } from '../../ui/components/index.js';
 import { getSetting } from '../../data/store/index.js';
 import { bundleManifest } from '../../sync/bundle/index.js';
 import { escapeHtml } from '../../ui/components/index.js';
@@ -279,17 +279,6 @@ export function normalizeHex(input) {
   }
   if (/^[0-9a-f]{6}$/i.test(raw)) return `#${raw.toLowerCase()}`;
   return null;
-}
-
-/// 毫秒转成「2 小时 13 分」，最大单位为小时。
-export function formatWatchTime(ms) {
-  const seconds = Math.round((Number(ms) || 0) / 1000);
-  if (seconds < 60) return `${seconds} 秒`;
-  const minutes = Math.round(seconds / 60);
-  if (minutes < 60) return `${minutes} 分钟`;
-  const hours = Math.floor(minutes / 60);
-  const restMinutes = minutes % 60;
-  return restMinutes ? `${hours} 小时 ${restMinutes} 分` : `${hours} 小时`;
 }
 
 /// 同步包范围说明，清单取自 bundleManifest()，每次现算。

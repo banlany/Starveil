@@ -14,14 +14,17 @@
   padding: 8px 2px 18px;
   display: flex;
   flex-direction: column;
-  gap: 4px;
 }
 
 /* 面板沿用设置页的分组与行结构（.settings-group-label / .settings-group / .setting-row），
    只把字号与行距收窄到面板宽度。 */
 .chat-settings .settings-group-label {
-  margin: 8px 2px 6px;
+  margin: 14px 2px 6px;
   font-size: calc(12px * var(--font-scale, 1));
+}
+
+.chat-settings .settings-group-label:first-child {
+  margin-top: 0;
 }
 
 .chat-settings .settings-group + .settings-group {

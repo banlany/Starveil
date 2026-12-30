@@ -69,7 +69,8 @@
 | 显示全部 | `.category-more` | `--card-radius` `--line-strong` `--wash-1` |
 | 皮肤色点 | `.skin-dot` | `--skin-dot-size` `--skin-dot-radius` `--skin-dot-ring`；颜色是运行时写入的主题色 |
 | 空状态 | `.empty-icon` | `--surface` `--dim` `--radius-xl` |
-| 分组间距 | `.settings-group-label` `.settings-group + .settings-group` | `--group-gap`（组与组）/ `--group-label-bottom`（标题与卡片）|
+| 分组间距 | `.settings-group-label` `.settings-group + .settings-group` `.settings-group + .tool-card` `.tool-card + .settings-group` | `--group-gap`（组与组、卡片与卡片）/ `--group-label-bottom`（标题与卡片）|
+| 卡片内提示条 | `.tool-card > .pill-note` `#link-result:not(:empty)` `#import-report` `#lan-state` `#dav-state` `#sync-inc-warn` `#sync-inc-note` | 与按钮、表单或结果列表的上间距 |
 
 ## 四、页面内容
 

@@ -1,21 +1,11 @@
 // 观看报告内容渲染：封面、总览、平台、主播、节奏、陪伴与习惯。
 // 数据由 Rust `report_load` 一次返回，这里只拼 DOM 与图表，不再请求后端。
-import { avatarHtml, escapeHtml } from '../ui/components/index.js';
+import { avatarHtml, escapeHtml, formatWatchTime } from '../ui/components/index.js';
 import { PLATFORM_META, platformIconHtml } from '../ui/icons.js';
 import { deviceLabel } from '../data/device.js';
 import { reportSubtitle } from './period.js';
 
 const WEEKDAYS = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
-
-function formatDuration(ms) {
-  const value = Math.max(0, Number(ms) || 0);
-  const minutes = Math.round(value / 60000);
-  if (minutes < 1) return `${Math.round(value / 1000)} 秒`;
-  if (minutes < 60) return `${minutes} 分钟`;
-  const hours = Math.floor(minutes / 60);
-  const rest = minutes % 60;
-  return rest ? `${hours} 小时 ${rest} 分` : `${hours} 小时`;
-}
 
 /// 封面上的主数字：拆成「数值 + 单位」，数值保留一位小数到整小时。
 function headline(ms) {
@@ -111,9 +101,9 @@ function renderOverview(report) {
     <section class="report-section">
       <h3 class="report-heading">总览</h3>
       <div class="report-stats">
-        <div class="report-stat"><span>总观看时长</span><strong>${escapeHtml(formatDuration(report.total_ms))}</strong></div>
+        <div class="report-stat"><span>总观看时长</span><strong>${escapeHtml(formatWatchTime(report.total_ms))}</strong></div>
         <div class="report-stat"><span>观看天数</span><strong>${report.active_days} <small>/ ${report.elapsed_days} 天</small></strong></div>
-        <div class="report-stat"><span>日均时长</span><strong>${escapeHtml(formatDuration(report.avg_daily_ms))}</strong></div>
+        <div class="report-stat"><span>日均时长</span><strong>${escapeHtml(formatWatchTime(report.avg_daily_ms))}</strong></div>
         <div class="report-stat"><span>进房次数</span><strong>${formatNumber(report.total_visits)} <small>次</small></strong></div>
       </div>
       <p class="report-note">
@@ -135,7 +125,7 @@ function renderPlatforms(report) {
           <div class="report-rank-main">
             <div class="report-rank-head">
               <span class="report-rank-name">${platformIconHtml(item.platform, 16)}<span>${escapeHtml(platformLabel(item.platform))}</span></span>
-              <span class="report-rank-value">${escapeHtml(formatDuration(item.ms))} · ${share}%</span>
+              <span class="report-rank-value">${escapeHtml(formatWatchTime(item.ms))} · ${share}%</span>
             </div>
             <span class="report-track"><span class="report-fill" style="width:${width}%"></span></span>
           </div>
@@ -165,7 +155,7 @@ function renderTopRooms(report) {
             <span class="report-room-meta">${escapeHtml(platformLabel(room.platform))}${room.area ? ` · ${escapeHtml(room.area)}` : ''}</span>
           </div>
           <div class="report-room-value">
-            <strong>${escapeHtml(formatDuration(room.ms))}</strong>
+            <strong>${escapeHtml(formatWatchTime(room.ms))}</strong>
             <span>${formatNumber(room.visits)} 次</span>
           </div>
         </div>`,
@@ -185,7 +175,7 @@ function renderTopRooms(report) {
           </div>
         </div>
         <div class="report-star-values">
-          <span><strong>${escapeHtml(formatDuration(first.ms))}</strong>观看时长</span>
+          <span><strong>${escapeHtml(formatWatchTime(first.ms))}</strong>观看时长</span>
           <span><strong>${topShare}%</strong>总时长占比</span>
           <span><strong>${formatNumber(first.visits)}</strong>进房次数</span>
         </div>
@@ -201,7 +191,7 @@ function renderBars(items, { className = '', axisEvery = 0, max = 0, ariaLabel =
       const ratio = item.ms > 0 ? Math.max(4, Math.round((item.ms / peak) * 100)) : 0;
       const axis = axisEvery > 0 && (index % axisEvery === 0 || index === items.length - 1) ? item.axis || '' : '';
       return `
-        <div class="report-bar-item" title="${escapeHtml(`${item.axis || item.label || ''} · ${formatDuration(item.ms)}`)}">
+        <div class="report-bar-item" title="${escapeHtml(`${item.axis || item.label || ''} · ${formatWatchTime(item.ms)}`)}">
           <span class="report-bar-col"><span class="report-bar${item.ms > 0 ? '' : ' is-empty'}" style="height:${ratio}%"></span></span>
           <span class="report-bar-axis">${escapeHtml(axis)}</span>
         </div>`;
@@ -237,9 +227,9 @@ function renderRhythm(report) {
   const chartTitle = monthly ? '每月观看时长' : '每日观看时长';
   const records = [
     bestDay
-      ? { label: '最投入的一天', value: bestDay.day, sub: formatDuration(bestDay.ms) }
+      ? { label: '最投入的一天', value: bestDay.day, sub: formatWatchTime(bestDay.ms) }
       : null,
-    bestWeekdayValue > 0 ? { label: '最活跃星期', value: WEEKDAYS[bestWeekdayIndex], sub: formatDuration(bestWeekdayValue) } : null,
+    bestWeekdayValue > 0 ? { label: '最活跃星期', value: WEEKDAYS[bestWeekdayIndex], sub: formatWatchTime(bestWeekdayValue) } : null,
     report.longest_streak > 0
       ? {
           label: '最长连续观看',
@@ -302,7 +292,7 @@ function renderHours(report) {
         ${renderBars(hours, { className: 'is-hours', axisEvery: 6, ariaLabel: '按小时观看时长' })}
       </div>
       <div class="report-records">
-        <div class="report-record"><span>最常观看时段</span><strong>${String(peakHour).padStart(2, '0')}:00</strong><small>${escapeHtml(formatDuration(peakMs))}</small></div>
+        <div class="report-record"><span>最常观看时段</span><strong>${String(peakHour).padStart(2, '0')}:00</strong><small>${escapeHtml(formatWatchTime(peakMs))}</small></div>
         <div class="report-record"><span>最早 / 最晚看过</span><strong>${String(earliest).padStart(2, '0')}:00 – ${String(latest).padStart(2, '0')}:00</strong><small>按有观看的小时</small></div>
       </div>
     </section>`;
@@ -320,7 +310,7 @@ function renderAreas(report) {
           <div class="report-rank-main">
             <div class="report-rank-head">
               <span class="report-rank-name"><span>${escapeHtml(item.area)}</span></span>
-              <span class="report-rank-value">${escapeHtml(formatDuration(item.ms))} · ${share}%</span>
+              <span class="report-rank-value">${escapeHtml(formatWatchTime(item.ms))} · ${share}%</span>
             </div>
             <span class="report-track"><span class="report-fill" style="width:${Math.max(3, share)}%"></span></span>
           </div>
@@ -350,7 +340,7 @@ function renderCompanion(report) {
           </div>
         </div>
         <div class="report-feature-values">
-          <span><strong>${formatDuration(room.ms)}</strong>${scope}观看</span>
+          <span><strong>${formatWatchTime(room.ms)}</strong>${scope}观看</span>
           <span><strong>${room.watched_days} 天</strong>有观看</span>
         </div>
       </div>`);
@@ -390,10 +380,10 @@ function renderSessions(report) {
       <h3 class="report-heading">单次观看</h3>
       <div class="report-records">
         <div class="report-record"><span>${scope}进房</span><strong>${formatNumber(report.total_visits)} 次</strong><small>进房次数</small></div>
-        <div class="report-record"><span>平均每次观看</span><strong>${escapeHtml(formatDuration(report.session_avg_ms))}</strong><small>按 ${report.session_count} 次播放会话</small></div>
+        <div class="report-record"><span>平均每次观看</span><strong>${escapeHtml(formatWatchTime(report.session_avg_ms))}</strong><small>按 ${report.session_count} 次播放会话</small></div>
         ${
           longest
-            ? `<div class="report-record"><span>最长一次观看</span><strong>${escapeHtml(formatDuration(longest.ms))}</strong><small>${escapeHtml(longest.user_name || `房间 ${longest.room_id}`)} · ${escapeHtml(platformLabel(longest.platform))}</small></div>`
+            ? `<div class="report-record"><span>最长一次观看</span><strong>${escapeHtml(formatWatchTime(longest.ms))}</strong><small>${escapeHtml(longest.user_name || `房间 ${longest.room_id}`)} · ${escapeHtml(platformLabel(longest.platform))}</small></div>`
             : ''
         }
       </div>
@@ -414,7 +404,7 @@ function renderDevices(report) {
           <div class="report-rank-main">
             <div class="report-rank-head">
               <span class="report-rank-name"><span>${escapeHtml(name)}</span></span>
-              <span class="report-rank-value">${escapeHtml(formatDuration(item.ms))} · ${share}%</span>
+              <span class="report-rank-value">${escapeHtml(formatWatchTime(item.ms))} · ${share}%</span>
             </div>
             <span class="report-track"><span class="report-fill" style="width:${Math.max(3, share)}%"></span></span>
           </div>
@@ -442,7 +432,7 @@ function buildHighlights(report) {
   if (topShare >= 0.4) tags.push({ label: '专注守候', text: `超过 ${Math.round(topShare * 100)}% 的时间留给了同一位主播` });
   if (peakHourMs > 0 && (peakHour >= 22 || peakHour <= 4)) tags.push({ label: '深夜陪伴', text: `最常在 ${String(peakHour).padStart(2, '0')} 点看直播` });
   if (report.longest_streak >= 7) tags.push({ label: '长情陪伴', text: `连续 ${report.longest_streak} 天来看直播` });
-  if (report.session_avg_ms >= 30 * 60000) tags.push({ label: '深度观看', text: `平均每次看 ${formatDuration(report.session_avg_ms)}` });
+  if (report.session_avg_ms >= 30 * 60000) tags.push({ label: '深度观看', text: `平均每次看 ${formatWatchTime(report.session_avg_ms)}` });
   if (report.new_room_count >= (report.kind === 'year' ? 15 : 5)) tags.push({ label: '探索新主播', text: `${scope}新看了 ${report.new_room_count} 位主播` });
   return tags.slice(0, 3);
 }
@@ -451,7 +441,7 @@ function renderSummary(report) {
   const scope = report.kind === 'year' ? '这一年' : '这个月';
   const tags = buildHighlights(report);
   const parts = [
-    `${scope}，你在 ${report.platforms.length || 0} 个平台共观看 ${formatDuration(report.total_ms)}，${report.active_days} 天有观看。`,
+    `${scope}，你在 ${report.platforms.length || 0} 个平台共观看 ${formatWatchTime(report.total_ms)}，${report.active_days} 天有观看。`,
   ];
   if (report.companion) {
     parts.push(`陪伴最久的是「${report.companion.user_name || `房间 ${report.companion.room_id}`}」，最早在 ${report.companion.first_day} 看过。`);

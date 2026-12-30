@@ -36,6 +36,20 @@
   flex-wrap: wrap;
 }
 
+/* 链接解析结果：与按钮留出间距；进入直播间按钮与文本垂直居中。 */
+#link-result:not(:empty) {
+  margin-top: 14px;
+}
+
+.pill-note.link-result {
+  align-items: center;
+}
+
+.link-result-main {
+  flex: 1;
+  min-width: 0;
+}
+
 /* WebDAV 同步表单：两列，窄屏退成一列。 */
 .sync-form {
   display: grid;
@@ -146,7 +160,6 @@
 }
 
 .pill-note.warn {
-  margin-top: 12px;
   background: var(--warning-soft);
   color: var(--warning);
 }
@@ -164,10 +177,16 @@
   color: var(--success);
 }
 
-/* 结果条接在按钮或设备列表后面，与上文留出版间距 */
-#import-report .pill-note,
-#lan-state .pill-note,
-#dav-state .pill-note {
+/* 卡片内的说明与结果提示接在按钮、表单或设备列表后面，留出间距。 */
+.tool-card > .pill-note {
+  margin-top: 14px;
+}
+
+#import-report:not(:empty),
+#lan-state:not(:empty),
+#dav-state:not(:empty),
+#sync-inc-warn:not(:empty),
+#sync-inc-note:not(:empty) {
   margin-top: 14px;
 }
 

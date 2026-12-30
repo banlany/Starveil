@@ -4,7 +4,7 @@ use rusqlite::{params, Connection, OptionalExtension, TransactionBehavior};
 use serde::Serialize;
 use serde_json::Value;
 
-use crate::db::{self, clamp_u64, db_error, json_num, json_text};
+use crate::db::{self, clamp_u64, db_error, json_num, json_text, with_db};
 
 #[derive(Clone, Debug, Default, Serialize)]
 pub(crate) struct HistoryEntry {
@@ -61,29 +61,22 @@ pub(crate) fn record(
         device: device.to_string(),
         watched_at: watched_at.max(0) as u64,
     };
-    let _guard = db::lock();
-    let conn = db::open_db()?;
-    write_entry(&conn, &entry)
+    with_db(|conn| write_entry(conn, &entry))
 }
 
 pub(crate) fn load() -> Vec<HistoryEntry> {
-    let _guard = db::lock();
-    db::open_db()
-        .and_then(|conn| load_from(&conn))
-        .unwrap_or_default()
+    with_db(|conn| load_from(conn)).unwrap_or_default()
 }
 
 /// 清空观看记录：只删 `history` 表，不动观看统计。
 pub(crate) fn clear() -> Result<(), String> {
-    let _guard = db::lock();
     let Some(path) = db::db_path() else {
         return Ok(());
     };
     if !path.exists() {
         return Ok(());
     }
-    let conn = db::open_connection(&path, None)?;
-    clear_in(&conn)
+    with_db(|conn| clear_in(conn))
 }
 
 /// 导入 / 同步观看记录：`replace` 为真时先清空本机记录再写入。
@@ -91,9 +84,7 @@ pub(crate) fn merge(incoming: &Value, replace: bool) -> Result<u64, String> {
     let Some(list) = incoming.as_array() else {
         return Ok(0);
     };
-    let _guard = db::lock();
-    let mut conn = db::open_db()?;
-    merge_in(&mut conn, list, replace)
+    with_db(|conn| merge_in(conn, list, replace))
 }
 
 fn clear_in(conn: &Connection) -> Result<(), String> {
@@ -103,9 +94,9 @@ fn clear_in(conn: &Connection) -> Result<(), String> {
 }
 
 fn write_entry(conn: &Connection, entry: &HistoryEntry) -> Result<(), String> {
-    conn.execute(
-        SQL_UPSERT,
-        params![
+    conn.prepare_cached(SQL_UPSERT)
+        .map_err(db_error)?
+        .execute(params![
             entry.platform,
             entry.room_id,
             entry.title,
@@ -115,10 +106,9 @@ fn write_entry(conn: &Connection, entry: &HistoryEntry) -> Result<(), String> {
             entry.area,
             entry.device,
             clamp_u64(entry.watched_at)
-        ],
-    )
-    .map_err(db_error)
-    .map(|_| ())
+        ])
+        .map_err(db_error)
+        .map(|_| ())
 }
 
 fn row_entry(row: &rusqlite::Row) -> rusqlite::Result<HistoryEntry> {
@@ -283,6 +273,7 @@ fn first_non_empty(newer: String, older: String) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::db;
     use serde_json::json;
 
     fn memory_db() -> Connection {

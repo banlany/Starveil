@@ -1,6 +1,6 @@
 # 本机 SQLite 存储（统计与观看记录）
 
-> 代码：`src-tauri/src/db.rs`（连接、表结构、版本迁移、整库清空）、`src-tauri/src/stats.rs`（观看统计）、
+> 代码：`src-tauri/src/db.rs`（连接复用、表结构、旧 `stats.json` 导入、整库清空）、`src-tauri/src/stats.rs`（观看统计）、
 > `src-tauri/src/report.rs`（年度 / 月度报告聚合）、`src-tauri/src/history.rs`（观看记录）。数据库文件
 > `stats.db`（Windows `<data_root>/stats.db`，安卓应用 files 目录，其他平台 `temp/starveil/stats.db`）。
 
@@ -10,12 +10,12 @@
 
 ## 文件与连接
 
-- SQLite 3 由 `rusqlite` 的 `bundled` 特性静态编入，不依赖系统库。
-- 每个操作打开一次连接，`busy_timeout = 5s`；连接初始化执行
-  `PRAGMA foreign_keys = ON`、`PRAGMA journal_mode = WAL`、`PRAGMA synchronous = NORMAL`。
-- 进程内所有数据库读写由 `db::lock()` 串行保护；单次写入或同步合并使用 SQLite 事务。
-- 结构版本写在 `PRAGMA user_version`，当前为 `3`。`prepare_connection` 在版本低于当前值时建表并迁移，
-  已有表用 `CREATE TABLE IF NOT EXISTS` 补齐，旧库缺的列用 `ALTER TABLE` 补上。
+- SQLite 3 由 `rusqlite` 的 `bundled` 特性静态编入，不依赖系统库；启用 `cache` 特性复用预编译语句。
+- 进程内复用一条连接，所有读写经 `db::with_db()` 串行访问；首次打开时设 `busy_timeout = 5s`、
+  `PRAGMA foreign_keys = ON`、`PRAGMA journal_mode = WAL`、`PRAGMA synchronous = NORMAL`，
+  并设 `set_prepared_statement_cache_capacity(32)`，常用写入用 `prepare_cached`。
+- 结构版本写在 `PRAGMA user_version`，当前为 `1`（首版表结构，无库间迁移）。`prepare_connection`
+  在版本不为 `1` 时建表，并在首次建库时导入旧 `stats.json`。
 
 ## 表结构
 
@@ -28,13 +28,13 @@
 | `user_name` | TEXT | NOT NULL DEFAULT '' | 主播昵称，最近一次非空值覆盖 |
 | `cover` | TEXT | NOT NULL DEFAULT '' | 主播封面，最近一次非空值覆盖 |
 | `area` | TEXT | NOT NULL DEFAULT '' | 分区名称，最近一次非空值覆盖 |
-| `total_ms` | INTEGER | NOT NULL DEFAULT 0 CHECK >= 0 | 累计观看时长（毫秒），兼容旧结构 |
-| `visits` | INTEGER | NOT NULL DEFAULT 0 CHECK >= 0 | 累计进房次数，兼容旧结构 |
+| `total_ms` | INTEGER | NOT NULL DEFAULT 0 CHECK >= 0 | 累计观看时长（毫秒），来自旧 `stats.json` |
+| `visits` | INTEGER | NOT NULL DEFAULT 0 CHECK >= 0 | 累计进房次数，来自旧 `stats.json` |
 | `last_at` | INTEGER | NOT NULL DEFAULT 0 CHECK >= 0 | 最近一次进房或观看时长写入的毫秒时间戳 |
 
 - 主键 `(platform, room_id)`，`WITHOUT ROWID`。一行即一个主播房间，按主键点查。
-- `total_ms` / `visits` 对应旧 `stats.json` 的累计字段：本机写入时自增，同步合并取较大值。旧版 400 天裁剪只删
-  日明细、保留累计值，迁移后这些历史累计仍在。**统计页与报告以 `daily` 聚合为准，不读这两列。**
+- `total_ms` / `visits` 对应旧 `stats.json` 的累计字段：本机写入时自增，同步合并取较大值。
+  **统计页与报告以 `daily` 聚合为准，不读这两列。**
 - `user_name` / `cover` / `area` 只做展示，进房带非空值才覆盖，避免空值冲掉已有信息。
 
 ### `hourly`
@@ -52,7 +52,7 @@
 - 主键 `(platform, room_id, day, hour, device)`，`WITHOUT ROWID`；外键 `(platform, room_id)` 指向 `rooms`
   `ON DELETE CASCADE`。
 - 索引 `idx_hourly_day(day, hour)`：报告按区间汇总小时分布。
-- 只从 v3 起写入，旧数据的日汇总不回填到小时。
+- 旧 `stats.json` 无小时明细，不回填。
 
 ### `sessions`
 
@@ -69,7 +69,7 @@
   `started_at DESC, id DESC` 取一条）。
 - 索引 `idx_sessions_started(started_at)`（按区间统计会话数、平均与最长单次观看）、
   `idx_sessions_room(platform, room_id, device, started_at DESC)`（写入时定位最近一次会话）。
-- 只从 v3 起写入，旧数据的日汇总不回填为会话。
+- 旧 `stats.json` 无会话明细，不回填。
 
 ### `daily`
 
@@ -120,7 +120,7 @@
   月份 / 年份用 `substr(day, 1, 7)` / `substr(day, 1, 4)`。不存 UTC 时间戳，避免跨时区把凌晨算到前一天。
 - **统计拆多张表**：进房与播放心跳每 30 秒写一次 `daily`、`hourly` 并更新 `rooms` 与 `sessions`；主播改名 /
   换封面 / 换分区只更新 `rooms` 一行；明细独立成行，查询与写入都不需要解整份 JSON。
-- **小时与会话明细从 v3 起写**：`hourly` 支撑时段分布，`sessions` 支撑单次观看统计；日期时间按本地时区拆出
+- **小时与会话明细**：`hourly` 支撑时段分布，`sessions` 支撑单次观看统计；日期时间按本地时区拆出
   `day` / `hour`，会话 `started_at` 存毫秒时间戳。`hourly` 与 `sessions` 不参与同步包与本机备份。
 - **观看记录独立一张表**：只在进房时写一次，按房间去重并维护最近时间；观看记录页、备份、同步包都从这张表
   对应的内存列表取数，与统计的按天明细互不耦合。
@@ -172,19 +172,18 @@
 - `report_periods()`：`SELECT substr(day, 1, 7) ... WHERE ms > 0 OR visits > 0 GROUP BY month`，返回有数据的
   月份倒序（`YYYY-MM`）与由月份前四位得到的年份倒序（`YYYY`）。是否已到推出时间由前端判断。
 - `report_load(period)`：`period` 为 `YYYY`（1 月 1 日至 12 月 31 日）或 `YYYY-MM`（当月），非法格式报错；
-  报告不落库，一次实时聚合并返回完整结构。
-  - 总览：区间内 `ms > 0 OR visits > 0` 的 `daily` 求和；`active_days` 为有效天数，`room_count` 为去重房间数，
-    `avg_daily_ms = total_ms / active_days`；`elapsed_days` 为区间起点到 `min(区间终点, 今天)` 的自然日数；
-    `prev_*` 为上一整年或上一自然月的同口径合计。
-  - `platforms` 按 `daily` 平台分组；`top_rooms` 按房间聚合取前 10，join `rooms` 带昵称 / 封面 / 分区；
-    `days` 按日分组；`weekdays` 周一为 0（`(strftime('%w', day) + 6) % 7`）。
-  - `hours` / `hour_visits`：从 `hourly` 按小时汇总区间内数据；无数据时全 0。
-  - `areas`：`rooms.area` 非空的房间按分区汇总取前 8；`devices` 按设备的 `daily` 汇总。
-  - `companion`：区间内有观看的房间中历史首次观看日（全库 `MIN(day)`）最早的一个；`new_rooms` /
-    `new_room_count`：历史首次观看日落在区间内的房间（前 5 条与总数）。
-  - `longest_streak` 及起止日：有效观看日升序的最长连续天数。
-  - `session_count` / `session_avg_ms` / `session_longest`：`sessions` 中 `started_at` 落在区间内且 `ms > 0`
-    的会话条数、合计时长除以条数、时长最长的一条（带平台、房间与昵称）。
+  报告不落库，实时聚合并返回完整结构。全表扫描 `daily` 共三次：
+  - 一次查询取本期与上期有效日（`WHERE (day BETWEEN 本期) OR (day BETWEEN 上期) GROUP BY day`），Rust 按日期
+    拆分后派生总览、日均、`prev_*`、星期分布（`weekdays` 周一为 0）与 `longest_streak` 及起止日。
+    `active_days` 为有效天数，`room_count` 为去重房间数，`avg_daily_ms = total_ms / active_days`，
+    `elapsed_days` 为区间起点到 `min(区间终点, 今天)` 的自然日数。
+  - 一次 `room_aggs` 按 `(platform, room_id)` 分组全表扫描 `daily`，`LEFT JOIN rooms` 带昵称 / 封面 / 分区，
+    用参数化 `CASE WHEN` 汇总本期 `ms` / `visits` / 观看天数与历史首看日 `MIN(day)`；由此派生
+    `platforms`、`top_rooms`（前 10）、`areas`（前 8）、`companion`（首看日最早）、`new_rooms`（前 5）与
+    `new_room_count`。
+  - 一次按设备汇总 `daily` 得 `devices`。`hours` / `hour_visits` 从 `hourly` 按小时汇总（无数据全 0）；
+    `session_count` / `session_avg_ms` / `session_longest` 取 `sessions` 中 `started_at` 落在区间内且
+    `ms > 0` 的会话条数、平均与最长一条（带平台、房间与昵称）。
 - 观看记录页取 `history_load` 全量到前端内存 `state.history`（按时间倒序），列表按 120 条分批渲染；需要按
   日期或平台筛选时直接查 `history` 表即可（`idx_history_watched` 满足时间排序）。
 
@@ -198,7 +197,7 @@
 - 成功：导入 `rooms` 全部字段与 `daily` 全部有效日期、设备；非法日期丢弃；`daily` 缺 `dev` 但有汇总数的日期
   以 `device = ''` 保留。
 - 旧 `stats.json` 原样保留作备份；是否已迁移只看 `user_version`，不会重复导入。
-- 旧数据中 `total_ms / visits` 可能大于 `SUM(daily)`（旧版 400 天裁剪只删日明细、保留累计值），迁移时原样保留。
+- 旧 `stats.json` 中 `total_ms / visits` 可能大于 `SUM(daily)`，导入时原样保留。
 
 ### `localStorage` 观看记录 → `history`
 
@@ -209,12 +208,7 @@
 - 迁移是幂等的：重复导入同一批记录只会按 `watched_at` 合并，不产生重复行。
 - 浏览器演示模式（无 Tauri 后端）继续用该 localStorage 键保存观看记录。
 
-### 结构版本
-
-- `1`：`rooms`、`daily` 两张统计表。
-- `2`：新增 `history` 表及 `idx_history_watched` 索引。升级时只补表，不重复导入 `stats.json`。
-- `3`：`rooms` 补 `area` 列；新增 `hourly`、`sessions` 表及各自索引。旧库在 `init_schema` 里用
-  `PRAGMA table_info` 判断是否补列；只建新表，不把旧日汇总回填为小时或会话。
+数据库首次随下一发行版发布，`PRAGMA user_version = 1` 即首版五张表，没有库间升级代码。
 
 ## 同步包与局域网
 

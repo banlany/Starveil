@@ -1,10 +1,10 @@
 //! 月度 / 年度观看报告：只读聚合 `daily`、`rooms`、`hourly`、`sessions`。
 //! 报告不落库，每次按期间实时聚合；返回结构见 `docs/sqlite.md` 的报告一节。
-use chrono::{Local, NaiveDate};
+use chrono::{Datelike, Local, NaiveDate};
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::Serialize;
 
-use crate::db::{db_error, lock, open_db};
+use crate::db::{db_error, with_db};
 use crate::stats::local_midnight;
 
 #[derive(Debug, Serialize)]
@@ -189,9 +189,7 @@ fn ms_u64(value: i64) -> u64 {
 }
 
 pub(crate) fn periods() -> Result<ReportPeriods, String> {
-    let _guard = lock();
-    let conn = open_db()?;
-    periods_of(&conn)
+    with_db(|conn| periods_of(conn))
 }
 
 fn periods_of(conn: &Connection) -> Result<ReportPeriods, String> {
@@ -219,10 +217,8 @@ fn periods_of(conn: &Connection) -> Result<ReportPeriods, String> {
 
 pub(crate) fn load(period: &str) -> Result<Report, String> {
     let spec = parse_period(period)?;
-    let _guard = lock();
-    let conn = open_db()?;
     let today = Local::now().date_naive();
-    load_of(&conn, &spec, today)
+    with_db(|conn| load_of(conn, &spec, today))
 }
 
 fn load_of(conn: &Connection, spec: &PeriodSpec, today: NaiveDate) -> Result<Report, String> {
@@ -238,74 +234,22 @@ fn load_of(conn: &Connection, spec: &PeriodSpec, today: NaiveDate) -> Result<Rep
         (elapsed_end - spec.start).num_days() as u32 + 1
     };
 
-    let (total_ms, total_visits, active_days, room_count): (i64, i64, i64, i64) = conn
-        .query_row(
-            "SELECT COALESCE(SUM(ms), 0), COALESCE(SUM(visits), 0),
-                    COUNT(DISTINCT day), COUNT(DISTINCT platform || char(31) || room_id)
-             FROM daily
-             WHERE day >= ?1 AND day <= ?2 AND (ms > 0 OR visits > 0)",
-            params![start, end],
-            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
-        )
-        .map_err(db_error)?;
-    let total_ms = ms_u64(total_ms);
-    let total_visits = ms_u64(total_visits);
-    let active_days = count_u32(active_days);
-    let avg_daily_ms = if active_days > 0 {
-        total_ms / active_days as u64
-    } else {
-        0
-    };
-
-    let (prev_ms, prev_visits, prev_active_days): (i64, i64, i64) = conn
-        .query_row(
-            "SELECT COALESCE(SUM(ms), 0), COALESCE(SUM(visits), 0), COUNT(DISTINCT day)
-             FROM daily
-             WHERE day >= ?1 AND day <= ?2 AND (ms > 0 OR visits > 0)",
-            params![prev_start, prev_end],
-            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
-        )
-        .map_err(db_error)?;
-
-    let mut platforms = Vec::new();
-    {
-        let mut stmt = conn
-            .prepare(
-                "SELECT platform, SUM(ms), SUM(visits), COUNT(DISTINCT room_id)
-                 FROM daily
-                 WHERE day >= ?1 AND day <= ?2 AND (ms > 0 OR visits > 0)
-                 GROUP BY platform
-                 ORDER BY SUM(ms) DESC, SUM(visits) DESC, platform",
-            )
-            .map_err(db_error)?;
-        let rows = stmt
-            .query_map(params![start, end], |row| {
-                Ok(PlatformStat {
-                    platform: row.get(0)?,
-                    ms: ms_u64(row.get::<_, i64>(1)?),
-                    visits: ms_u64(row.get::<_, i64>(2)?),
-                    rooms: count_u32(row.get::<_, i64>(3)?),
-                })
-            })
-            .map_err(db_error)?;
-        for row in rows {
-            platforms.push(row.map_err(db_error)?);
-        }
-    }
-
-    let top_rooms = room_stats(conn, &start, &end, 10)?;
-
+    // 一次查回本期与上期的全部有效日，按日键拆开：逐日图、总览、星期分布与上期对比共用。
     let mut days = Vec::new();
+    let mut prev_ms = 0u64;
+    let mut prev_visits = 0u64;
+    let mut prev_active_days = 0u32;
     {
         let mut stmt = conn
             .prepare(
                 "SELECT day, SUM(ms), SUM(visits) FROM daily
-                 WHERE day >= ?1 AND day <= ?2 AND (ms > 0 OR visits > 0)
+                 WHERE ((day >= ?3 AND day <= ?4) OR (day >= ?1 AND day <= ?2))
+                   AND (ms > 0 OR visits > 0)
                  GROUP BY day ORDER BY day",
             )
             .map_err(db_error)?;
         let rows = stmt
-            .query_map(params![start, end], |row| {
+            .query_map(params![start, end, prev_start, prev_end], |row| {
                 Ok(DayStat {
                     day: row.get(0)?,
                     ms: ms_u64(row.get::<_, i64>(1)?),
@@ -314,32 +258,119 @@ fn load_of(conn: &Connection, spec: &PeriodSpec, today: NaiveDate) -> Result<Rep
             })
             .map_err(db_error)?;
         for row in rows {
-            days.push(row.map_err(db_error)?);
-        }
-    }
-
-    let mut weekdays = vec![0u64; 7];
-    {
-        let mut stmt = conn
-            .prepare(
-                "SELECT (CAST(strftime('%w', day) AS INTEGER) + 6) % 7 AS weekday, SUM(ms)
-                 FROM daily
-                 WHERE day >= ?1 AND day <= ?2 AND (ms > 0 OR visits > 0)
-                 GROUP BY weekday",
-            )
-            .map_err(db_error)?;
-        let rows = stmt
-            .query_map(params![start, end], |row| {
-                Ok((row.get::<_, i64>(0)?, row.get::<_, i64>(1)?))
-            })
-            .map_err(db_error)?;
-        for row in rows {
-            let (weekday, ms) = row.map_err(db_error)?;
-            if (0..7).contains(&weekday) {
-                weekdays[weekday as usize] = ms_u64(ms);
+            let item = row.map_err(db_error)?;
+            if item.day >= start {
+                days.push(item);
+            } else {
+                prev_ms = prev_ms.saturating_add(item.ms);
+                prev_visits = prev_visits.saturating_add(item.visits);
+                prev_active_days += 1;
             }
         }
     }
+    let total_ms = days.iter().map(|day| day.ms).sum::<u64>();
+    let total_visits = days.iter().map(|day| day.visits).sum::<u64>();
+    let active_days = days.len() as u32;
+    let avg_daily_ms = if active_days > 0 {
+        total_ms / active_days as u64
+    } else {
+        0
+    };
+
+    let mut weekdays = vec![0u64; 7];
+    for day in &days {
+        if let Ok(date) = NaiveDate::parse_from_str(&day.day, "%Y-%m-%d") {
+            weekdays[date.weekday().num_days_from_monday() as usize] += day.ms;
+        }
+    }
+
+    // 一次扫全表算出每个房间本期的汇总、历史首看日与资料；排行、分区、陪伴与新主播都由这里派生。
+    let rooms = room_aggs(conn, &start, &end)?;
+    let room_count = rooms.len() as u32;
+
+    let mut platforms: Vec<PlatformStat> = Vec::new();
+    for room in &rooms {
+        match platforms.iter_mut().find(|item| item.platform == room.platform) {
+            Some(item) => {
+                item.ms = item.ms.saturating_add(room.ms);
+                item.visits = item.visits.saturating_add(room.visits);
+                item.rooms += 1;
+            }
+            None => platforms.push(PlatformStat {
+                platform: room.platform.clone(),
+                ms: room.ms,
+                visits: room.visits,
+                rooms: 1,
+            }),
+        }
+    }
+    platforms.sort_by(|a, b| {
+        b.ms.cmp(&a.ms)
+            .then_with(|| b.visits.cmp(&a.visits))
+            .then_with(|| a.platform.cmp(&b.platform))
+    });
+
+    let mut ranked: Vec<&RoomAgg> = rooms.iter().collect();
+    ranked.sort_by(|a, b| {
+        b.ms.cmp(&a.ms)
+            .then_with(|| b.visits.cmp(&a.visits))
+            .then_with(|| a.platform.cmp(&b.platform))
+            .then_with(|| a.room_id.cmp(&b.room_id))
+    });
+    let top_rooms: Vec<RoomStat> = ranked.into_iter().take(10).map(RoomAgg::stat).collect();
+
+    let companion = rooms
+        .iter()
+        .min_by(|a, b| {
+            a.first_day
+                .cmp(&b.first_day)
+                .then_with(|| b.ms.cmp(&a.ms))
+                .then_with(|| a.platform.cmp(&b.platform))
+                .then_with(|| a.room_id.cmp(&b.room_id))
+        })
+        .map(|room| Companion {
+            platform: room.platform.clone(),
+            room_id: room.room_id.clone(),
+            user_name: room.user_name.clone(),
+            cover: room.cover.clone(),
+            area: room.area.clone(),
+            ms: room.ms,
+            visits: room.visits,
+            first_day: room.first_day.clone(),
+            watched_days: room.watched_days,
+        });
+
+    let mut fresh: Vec<&RoomAgg> = rooms
+        .iter()
+        .filter(|room| room.first_day >= start && room.first_day <= end)
+        .collect();
+    fresh.sort_by(|a, b| {
+        b.ms.cmp(&a.ms)
+            .then_with(|| b.visits.cmp(&a.visits))
+            .then_with(|| a.platform.cmp(&b.platform))
+            .then_with(|| a.room_id.cmp(&b.room_id))
+    });
+    let new_room_count = fresh.len() as u32;
+    let new_rooms: Vec<RoomStat> = fresh.into_iter().take(5).map(RoomAgg::stat).collect();
+
+    let mut area_totals: Vec<AreaStat> = Vec::new();
+    for room in rooms.iter().filter(|room| !room.area.is_empty()) {
+        match area_totals.iter_mut().find(|item| item.area == room.area) {
+            Some(item) => {
+                item.ms = item.ms.saturating_add(room.ms);
+                item.visits = item.visits.saturating_add(room.visits);
+            }
+            None => area_totals.push(AreaStat {
+                area: room.area.clone(),
+                ms: room.ms,
+                visits: room.visits,
+            }),
+        }
+    }
+    area_totals.retain(|item| item.ms > 0 || item.visits > 0);
+    area_totals.sort_by(|a, b| b.ms.cmp(&a.ms).then_with(|| a.area.cmp(&b.area)));
+    area_totals.truncate(8);
+    let areas = area_totals;
 
     let mut hours = vec![0u64; 24];
     let mut hour_visits = vec![0u64; 24];
@@ -369,33 +400,6 @@ fn load_of(conn: &Connection, spec: &PeriodSpec, today: NaiveDate) -> Result<Rep
         }
     }
 
-    let mut areas = Vec::new();
-    {
-        let mut stmt = conn
-            .prepare(
-                "SELECT r.area, SUM(d.ms), SUM(d.visits)
-                 FROM daily d JOIN rooms r ON r.platform = d.platform AND r.room_id = d.room_id
-                 WHERE d.day >= ?1 AND d.day <= ?2 AND r.area <> ''
-                 GROUP BY r.area
-                 HAVING SUM(d.ms) > 0 OR SUM(d.visits) > 0
-                 ORDER BY SUM(d.ms) DESC, r.area
-                 LIMIT 8",
-            )
-            .map_err(db_error)?;
-        let rows = stmt
-            .query_map(params![start, end], |row| {
-                Ok(AreaStat {
-                    area: row.get(0)?,
-                    ms: ms_u64(row.get::<_, i64>(1)?),
-                    visits: ms_u64(row.get::<_, i64>(2)?),
-                })
-            })
-            .map_err(db_error)?;
-        for row in rows {
-            areas.push(row.map_err(db_error)?);
-        }
-    }
-
     let mut devices = Vec::new();
     {
         let mut stmt = conn
@@ -420,105 +424,6 @@ fn load_of(conn: &Connection, spec: &PeriodSpec, today: NaiveDate) -> Result<Rep
             devices.push(row.map_err(db_error)?);
         }
     }
-
-    // 陪伴最久：区间内有观看的房间中，历史首次观看日期最早的一个。
-    let companion = conn
-        .query_row(
-            "WITH period AS (
-                 SELECT platform, room_id, SUM(ms) AS ms, SUM(visits) AS visits, COUNT(DISTINCT day) AS watched_days
-                 FROM daily
-                 WHERE day >= ?1 AND day <= ?2
-                 GROUP BY platform, room_id
-                 HAVING SUM(ms) > 0 OR SUM(visits) > 0
-             ),
-             first_seen AS (
-                 SELECT platform, room_id, MIN(day) AS first_day FROM daily GROUP BY platform, room_id
-             )
-             SELECT p.platform, p.room_id, COALESCE(r.user_name, ''), COALESCE(r.cover, ''),
-                    COALESCE(r.area, ''), p.ms, p.visits, f.first_day, p.watched_days
-             FROM period p
-             JOIN first_seen f ON f.platform = p.platform AND f.room_id = p.room_id
-             LEFT JOIN rooms r ON r.platform = p.platform AND r.room_id = p.room_id
-             ORDER BY f.first_day ASC, p.ms DESC, p.platform, p.room_id
-             LIMIT 1",
-            params![start, end],
-            |row| {
-                Ok(Companion {
-                    platform: row.get(0)?,
-                    room_id: row.get(1)?,
-                    user_name: row.get(2)?,
-                    cover: row.get(3)?,
-                    area: row.get(4)?,
-                    ms: ms_u64(row.get::<_, i64>(5)?),
-                    visits: ms_u64(row.get::<_, i64>(6)?),
-                    first_day: row.get(7)?,
-                    watched_days: count_u32(row.get::<_, i64>(8)?),
-                })
-            },
-        )
-        .optional()
-        .map_err(db_error)?;
-
-    let new_room_count: i64 = conn
-        .query_row(
-            "WITH period AS (
-                 SELECT platform, room_id, SUM(ms) AS ms, SUM(visits) AS visits
-                 FROM daily
-                 WHERE day >= ?1 AND day <= ?2
-                 GROUP BY platform, room_id
-                 HAVING SUM(ms) > 0 OR SUM(visits) > 0
-             ),
-             first_seen AS (
-                 SELECT platform, room_id, MIN(day) AS first_day FROM daily GROUP BY platform, room_id
-             )
-             SELECT COUNT(*)
-             FROM period p
-             JOIN first_seen f ON f.platform = p.platform AND f.room_id = p.room_id
-             WHERE f.first_day >= ?1 AND f.first_day <= ?2",
-            params![start, end],
-            |row| row.get(0),
-        )
-        .map_err(db_error)?;
-
-    let new_rooms = {
-        let mut stmt = conn
-            .prepare(
-                "WITH period AS (
-                     SELECT platform, room_id, SUM(ms) AS ms, SUM(visits) AS visits
-                     FROM daily
-                     WHERE day >= ?1 AND day <= ?2
-                     GROUP BY platform, room_id
-                     HAVING SUM(ms) > 0 OR SUM(visits) > 0
-                 ),
-                 first_seen AS (
-                     SELECT platform, room_id, MIN(day) AS first_day FROM daily GROUP BY platform, room_id
-                 )
-                 SELECT p.platform, p.room_id, COALESCE(r.user_name, ''), COALESCE(r.cover, ''),
-                        COALESCE(r.area, ''), p.ms, p.visits
-                 FROM period p
-                 JOIN first_seen f ON f.platform = p.platform AND f.room_id = p.room_id
-                 LEFT JOIN rooms r ON r.platform = p.platform AND r.room_id = p.room_id
-                 WHERE f.first_day >= ?1 AND f.first_day <= ?2
-                 ORDER BY p.ms DESC, p.visits DESC, p.platform, p.room_id
-                 LIMIT 5",
-            )
-            .map_err(db_error)?;
-        let rows = stmt
-            .query_map(params![start, end], |row| {
-                Ok(RoomStat {
-                    platform: row.get(0)?,
-                    room_id: row.get(1)?,
-                    user_name: row.get(2)?,
-                    cover: row.get(3)?,
-                    area: row.get(4)?,
-                    ms: ms_u64(row.get::<_, i64>(5)?),
-                    visits: ms_u64(row.get::<_, i64>(6)?),
-                })
-            })
-            .map_err(db_error)?;
-        rows.map(|row| row.map_err(db_error))
-            .collect::<Result<Vec<_>, _>>()?
-    };
 
     let (longest_streak, longest_streak_start, longest_streak_end) = longest_streak(&days);
 
@@ -571,11 +476,11 @@ fn load_of(conn: &Connection, spec: &PeriodSpec, today: NaiveDate) -> Result<Rep
         total_ms,
         total_visits,
         active_days,
-        room_count: count_u32(room_count),
+        room_count,
         avg_daily_ms,
-        prev_ms: ms_u64(prev_ms),
-        prev_visits: ms_u64(prev_visits),
-        prev_active_days: count_u32(prev_active_days),
+        prev_ms,
+        prev_visits,
+        prev_active_days,
         platforms,
         top_rooms,
         days,
@@ -584,7 +489,7 @@ fn load_of(conn: &Connection, spec: &PeriodSpec, today: NaiveDate) -> Result<Rep
         hour_visits,
         areas,
         devices,
-        new_room_count: count_u32(new_room_count),
+        new_room_count,
         new_rooms,
         companion,
         longest_streak,
@@ -596,23 +501,52 @@ fn load_of(conn: &Connection, spec: &PeriodSpec, today: NaiveDate) -> Result<Rep
     })
 }
 
-fn room_stats(conn: &Connection, start: &str, end: &str, limit: i64) -> Result<Vec<RoomStat>, String> {
+struct RoomAgg {
+    platform: String,
+    room_id: String,
+    user_name: String,
+    cover: String,
+    area: String,
+    ms: u64,
+    visits: u64,
+    watched_days: u32,
+    first_day: String,
+}
+
+impl RoomAgg {
+    fn stat(&self) -> RoomStat {
+        RoomStat {
+            platform: self.platform.clone(),
+            room_id: self.room_id.clone(),
+            user_name: self.user_name.clone(),
+            cover: self.cover.clone(),
+            area: self.area.clone(),
+            ms: self.ms,
+            visits: self.visits,
+        }
+    }
+}
+
+/// 本期有观看的房间及其历史首看日一次算齐。
+fn room_aggs(conn: &Connection, start: &str, end: &str) -> Result<Vec<RoomAgg>, String> {
     let mut stmt = conn
         .prepare(
             "SELECT d.platform, d.room_id, COALESCE(r.user_name, ''), COALESCE(r.cover, ''),
-                    COALESCE(r.area, ''), SUM(d.ms), SUM(d.visits)
+                    COALESCE(r.area, ''),
+                    SUM(CASE WHEN d.day >= ?1 AND d.day <= ?2 THEN d.ms ELSE 0 END),
+                    SUM(CASE WHEN d.day >= ?1 AND d.day <= ?2 THEN d.visits ELSE 0 END),
+                    COUNT(DISTINCT CASE WHEN d.day >= ?1 AND d.day <= ?2 THEN d.day END),
+                    MIN(d.day)
              FROM daily d
              LEFT JOIN rooms r ON r.platform = d.platform AND r.room_id = d.room_id
-             WHERE d.day >= ?1 AND d.day <= ?2
              GROUP BY d.platform, d.room_id
-             HAVING SUM(d.ms) > 0 OR SUM(d.visits) > 0
-             ORDER BY SUM(d.ms) DESC, SUM(d.visits) DESC, d.platform, d.room_id
-             LIMIT ?3",
+             HAVING SUM(CASE WHEN d.day >= ?1 AND d.day <= ?2 THEN d.ms ELSE 0 END) > 0
+                 OR SUM(CASE WHEN d.day >= ?1 AND d.day <= ?2 THEN d.visits ELSE 0 END) > 0",
         )
         .map_err(db_error)?;
     let rows = stmt
-        .query_map(params![start, end, limit], |row| {
-            Ok(RoomStat {
+        .query_map(params![start, end], |row| {
+            Ok(RoomAgg {
                 platform: row.get(0)?,
                 room_id: row.get(1)?,
                 user_name: row.get(2)?,
@@ -620,11 +554,12 @@ fn room_stats(conn: &Connection, start: &str, end: &str, limit: i64) -> Result<V
                 area: row.get(4)?,
                 ms: ms_u64(row.get::<_, i64>(5)?),
                 visits: ms_u64(row.get::<_, i64>(6)?),
+                watched_days: count_u32(row.get::<_, i64>(7)?),
+                first_day: row.get(8)?,
             })
         })
         .map_err(db_error)?;
-    rows.map(|row| row.map_err(db_error))
-        .collect::<Result<Vec<_>, _>>()
+    rows.map(|row| row.map_err(db_error)).collect()
 }
 
 /// 最长连续观看天数：输入按日期升序的有效观看日。

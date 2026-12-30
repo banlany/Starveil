@@ -1,4 +1,4 @@
-//! 本机 SQLite 存储：连接、表结构、版本迁移与整库清空。
+//! 本机 SQLite 存储：连接复用、表结构与整库清空。
 //! 表结构约定见 `docs/sqlite.md`；统计与观看记录分别由 `stats.rs`、`history.rs` 读写。
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -8,10 +8,11 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use rusqlite::{Connection, TransactionBehavior};
 use serde_json::Value;
 
-static STORE_LOCK: Mutex<()> = Mutex::new(());
+static CONNECTION: Mutex<Option<Connection>> = Mutex::new(None);
 const DB_FILE: &str = "stats.db";
 const LEGACY_JSON: &str = "stats.json";
-const SCHEMA_VERSION: i64 = 3;
+/// 数据库首次随下一发行版发布，表结构直接作为第 1 版。
+const SCHEMA_VERSION: i64 = 1;
 
 const SCHEMA_SQL: &str = r#"
 CREATE TABLE IF NOT EXISTS rooms (
@@ -83,11 +84,21 @@ CREATE TABLE IF NOT EXISTS history (
 CREATE INDEX IF NOT EXISTS idx_history_watched ON history(watched_at DESC);
 "#;
 
-pub(crate) fn lock() -> MutexGuard<'static, ()> {
-    match STORE_LOCK.lock() {
-        Ok(guard) => guard,
-        Err(poison) => poison.into_inner(),
+fn connection_guard() -> MutexGuard<'static, Option<Connection>> {
+    CONNECTION.lock().unwrap_or_else(|poison| poison.into_inner())
+}
+
+/// 所有数据库读写都走这里：进程内复用一条连接，省去每次建连与 PRAGMA 的开销。
+pub(crate) fn with_db<T>(
+    work: impl FnOnce(&mut Connection) -> Result<T, String>,
+) -> Result<T, String> {
+    let mut guard = connection_guard();
+    if guard.is_none() {
+        let path = db_path().ok_or_else(|| "当前平台没有数据存储目录".to_string())?;
+        let legacy = legacy_path_for(&path);
+        *guard = Some(open_connection(&path, Some(&legacy))?);
     }
+    work(guard.as_mut().expect("数据库连接已初始化"))
 }
 
 pub(crate) fn now_ms() -> i64 {
@@ -135,12 +146,6 @@ pub(crate) fn open_connection(path: &Path, legacy_json: Option<&Path>) -> Result
     Ok(conn)
 }
 
-pub(crate) fn open_db() -> Result<Connection, String> {
-    let path = db_path().ok_or_else(|| "当前平台没有数据存储目录".to_string())?;
-    let legacy = legacy_path_for(&path);
-    open_connection(&path, Some(&legacy))
-}
-
 pub(crate) fn prepare_connection(
     conn: &mut Connection,
     legacy_json: Option<&Path>,
@@ -149,32 +154,25 @@ pub(crate) fn prepare_connection(
         .map_err(|error| format!("设置数据库超时失败：{error}"))?;
     conn.execute_batch("PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL;")
         .map_err(|error| format!("初始化数据库失败：{error}"))?;
+    // 预编译语句缓存跟随连接复用，常用写入语句不必每次重新解析。
+    conn.set_prepared_statement_cache_capacity(32);
     let version: i64 = conn
         .query_row("PRAGMA user_version", [], |row| row.get(0))
         .map_err(|error| format!("读取数据库版本失败：{error}"))?;
-    if version < SCHEMA_VERSION {
-        init_schema(conn, legacy_json, version)?;
+    if version != SCHEMA_VERSION {
+        init_schema(conn, legacy_json, version == 0)?;
     }
     Ok(())
 }
 
-fn init_schema(
-    conn: &mut Connection,
-    legacy_json: Option<&Path>,
-    from_version: i64,
-) -> Result<(), String> {
+fn init_schema(conn: &mut Connection, legacy_json: Option<&Path>, fresh: bool) -> Result<(), String> {
     let tx = conn
         .transaction_with_behavior(TransactionBehavior::Immediate)
         .map_err(|error| format!("初始化数据库失败：{error}"))?;
     tx.execute_batch(SCHEMA_SQL)
         .map_err(|error| format!("创建数据表失败：{error}"))?;
-    // 旧库的 rooms 没有分区列；新库由 SCHEMA_SQL 建出，无需重复添加。
-    if !has_column(&tx, "rooms", "area").map_err(|error| format!("读取表结构失败：{error}"))? {
-        tx.execute_batch("ALTER TABLE rooms ADD COLUMN area TEXT NOT NULL DEFAULT '';")
-            .map_err(|error| format!("添加分区列失败：{error}"))?;
-    }
-    // 旧 stats.json 只在首次建库时迁入；后续升版本补表不重复导入。
-    if from_version == 0 {
+    // 首次建库时把旧版 `stats.json` 迁入，之后不再重复导入。
+    if fresh {
         crate::stats::import_legacy(&tx, legacy_json)?;
     }
     tx.pragma_update(None, "user_version", SCHEMA_VERSION)
@@ -183,23 +181,13 @@ fn init_schema(
         .map_err(|error| format!("初始化数据库失败：{error}"))
 }
 
-fn has_column(conn: &Connection, table: &str, column: &str) -> rusqlite::Result<bool> {
-    let mut stmt = conn.prepare(&format!("PRAGMA table_info({table})"))?;
-    let mut rows = stmt.query([])?;
-    while let Some(row) = rows.next()? {
-        if row.get::<_, String>(1)? == column {
-            return Ok(true);
-        }
-    }
-    Ok(false)
-}
-
-/// 清除本机信息：删除数据库文件、WAL/SHM 与迁移前的旧 `stats.json`。
+/// 清除本机信息：关闭连接并删除数据库、WAL/SHM 与迁移前的旧 `stats.json`。
 pub(crate) fn clear_all() -> Result<(), String> {
-    let _guard = lock();
     let Some(db) = db_path() else {
         return Ok(());
     };
+    // 先断开缓存的连接，避免文件被占用或 WAL 在删除后写回。
+    drop(connection_guard().take());
     let legacy = legacy_path_for(&db);
     clear_files(&db, &legacy)
 }
@@ -291,106 +279,32 @@ mod tests {
     }
 
     #[test]
-    fn 旧版本数据库升级时补建观看记录表并保留统计() {
-        let dir = temp_dir("upgrade");
+    fn 新建数据库包含全部统计表与观看记录表() {
+        let dir = temp_dir("schema");
         let db_path = dir.join("stats.db");
-        {
-            let conn = Connection::open(&db_path).expect("建旧库");
-            conn.execute_batch(
-                "CREATE TABLE rooms (
-                     platform TEXT NOT NULL, room_id TEXT NOT NULL,
-                     user_name TEXT NOT NULL DEFAULT '', cover TEXT NOT NULL DEFAULT '',
-                     total_ms INTEGER NOT NULL DEFAULT 0, visits INTEGER NOT NULL DEFAULT 0,
-                     last_at INTEGER NOT NULL DEFAULT 0,
-                     PRIMARY KEY (platform, room_id)
-                 ) WITHOUT ROWID;
-                 CREATE TABLE daily (
-                     platform TEXT NOT NULL, room_id TEXT NOT NULL, day TEXT NOT NULL,
-                     device TEXT NOT NULL DEFAULT '', ms INTEGER NOT NULL DEFAULT 0,
-                     visits INTEGER NOT NULL DEFAULT 0,
-                     PRIMARY KEY (platform, room_id, day, device)
-                 ) WITHOUT ROWID;
-                 PRAGMA user_version = 1;",
-            )
-            .expect("建 v1 表");
-            conn.execute(
-                "INSERT INTO rooms VALUES ('bilibili', '1', '旧主播', '', 1000, 1, 10)",
+        let conn = open_connection(&db_path, None).expect("建库");
+        let version: i64 = conn
+            .query_row("PRAGMA user_version", [], |row| row.get(0))
+            .expect("版本");
+        assert_eq!(version, SCHEMA_VERSION);
+        for table in ["rooms", "daily", "hourly", "sessions", "history"] {
+            let exists: i64 = conn
+                .query_row(
+                    "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = ?1",
+                    [table],
+                    |row| row.get(0),
+                )
+                .expect("表存在");
+            assert_eq!(exists, 1, "{table} 表存在");
+        }
+        let area: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM pragma_table_info('rooms') WHERE name = 'area'",
                 [],
+                |row| row.get(0),
             )
-            .expect("写旧统计");
-        }
-        let conn = open_connection(&db_path, None).expect("升级打开");
-        let version: i64 = conn
-            .query_row("PRAGMA user_version", [], |row| row.get(0))
-            .expect("版本");
-        assert_eq!(version, SCHEMA_VERSION);
-        for table in ["rooms", "daily", "history", "hourly", "sessions"] {
-            let exists: i64 = conn
-                .query_row(
-                    "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = ?1",
-                    [table],
-                    |row| row.get(0),
-                )
-                .expect("表存在");
-            assert_eq!(exists, 1, "{table} 表存在");
-        }
-        assert!(has_column(&conn, "rooms", "area").expect("读取列"));
-        let rooms: i64 = conn
-            .query_row("SELECT COUNT(*) FROM rooms", [], |row| row.get(0))
-            .expect("统计保留");
-        assert_eq!(rooms, 1);
-        drop(conn);
-        fs::remove_dir_all(&dir).ok();
-    }
-
-    #[test]
-    fn v2升级补房间分区与小时会话表() {
-        let dir = temp_dir("upgrade-v2");
-        let db_path = dir.join("stats.db");
-        {
-            let conn = Connection::open(&db_path).expect("建 v2 库");
-            conn.execute_batch(
-                "CREATE TABLE rooms (
-                     platform TEXT NOT NULL, room_id TEXT NOT NULL,
-                     user_name TEXT NOT NULL DEFAULT '', cover TEXT NOT NULL DEFAULT '',
-                     total_ms INTEGER NOT NULL DEFAULT 0, visits INTEGER NOT NULL DEFAULT 0,
-                     last_at INTEGER NOT NULL DEFAULT 0,
-                     PRIMARY KEY (platform, room_id)
-                 ) WITHOUT ROWID;
-                 CREATE TABLE daily (
-                     platform TEXT NOT NULL, room_id TEXT NOT NULL, day TEXT NOT NULL,
-                     device TEXT NOT NULL DEFAULT '', ms INTEGER NOT NULL DEFAULT 0,
-                     visits INTEGER NOT NULL DEFAULT 0,
-                     PRIMARY KEY (platform, room_id, day, device)
-                 ) WITHOUT ROWID;
-                 CREATE TABLE history (
-                     platform TEXT NOT NULL, room_id TEXT NOT NULL,
-                     title TEXT NOT NULL DEFAULT '', user_name TEXT NOT NULL DEFAULT '',
-                     cover TEXT NOT NULL DEFAULT '', online INTEGER NOT NULL DEFAULT 0,
-                     area TEXT NOT NULL DEFAULT '', device TEXT NOT NULL DEFAULT '',
-                     watched_at INTEGER NOT NULL DEFAULT 0,
-                     PRIMARY KEY (platform, room_id)
-                 ) WITHOUT ROWID;
-                 PRAGMA user_version = 2;",
-            )
-            .expect("建 v2 表");
-        }
-        let conn = open_connection(&db_path, None).expect("升级打开");
-        let version: i64 = conn
-            .query_row("PRAGMA user_version", [], |row| row.get(0))
-            .expect("版本");
-        assert_eq!(version, SCHEMA_VERSION);
-        assert!(has_column(&conn, "rooms", "area").expect("读取列"));
-        for table in ["hourly", "sessions"] {
-            let exists: i64 = conn
-                .query_row(
-                    "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = ?1",
-                    [table],
-                    |row| row.get(0),
-                )
-                .expect("表存在");
-            assert_eq!(exists, 1, "{table} 表存在");
-        }
+            .expect("rooms.area 列");
+        assert_eq!(area, 1);
         drop(conn);
         fs::remove_dir_all(&dir).ok();
     }

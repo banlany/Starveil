@@ -9,7 +9,7 @@ export function paintLink(content, ctx) {
     <div class="tool-actions">
       ${buttonHtml({ label: '解析并进入', variant: 'primary', icon: 'link', iconSize: 16, id: 'link-go' })}
     </div>
-    <div id="link-result" style="margin-top:14px"></div>`;
+    <div id="link-result"></div>`;
   appendSection(content, '直播间链接', card);
   const input = card.querySelector('#link-input');
   const result = card.querySelector('#link-result');
@@ -28,9 +28,9 @@ export function paintLink(content, ctx) {
         return;
       }
       result.innerHTML = `
-        <div class="pill-note" style="align-items:center">
+        <div class="pill-note link-result">
           <img class="platform-img" src="assets/${parsed.platform}.png" width="22" height="22" alt="" />
-          <div style="flex:1">识别为 <b>${escapeHtml(PLATFORM_META[parsed.platform]?.name || parsed.platform)}</b> · 房间号 <b>${escapeHtml(parsed.room_id)}</b></div>
+          <div class="link-result-main">识别为 <b>${escapeHtml(PLATFORM_META[parsed.platform]?.name || parsed.platform)}</b> · 房间号 <b>${escapeHtml(parsed.room_id)}</b></div>
           ${buttonHtml({ label: '进入直播间', variant: 'primary', small: true, id: 'link-open' })}
         </div>`;
       result.querySelector('#link-open').addEventListener('click', () => ctx.openRoom(parsed.platform, parsed.room_id));

@@ -30,7 +30,6 @@ export function paintBackup(content) {
     <div id="import-report"></div>`;
   const backupNote = document.createElement('div');
   backupNote.className = 'pill-note';
-  backupNote.style.marginTop = '14px';
   backupNote.innerHTML = `${icon('info', 16)}<div>备份文件存在自己的磁盘上，含<b>登录 Cookie 与 WebDAV 口令</b>（同步包不含这两项）。
       数据平时只存在本机；导入按合并处理，关注、书签、观看记录与统计两边独有的都保留。</div>`;
   backup.appendChild(backupNote);

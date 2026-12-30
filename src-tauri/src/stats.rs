@@ -1,5 +1,5 @@
 //! 观看统计：落本机 `stats.db`（SQLite），按天、按设备记录时长与进房次数。
-//! 数据库连接、表结构与迁移在 `db.rs`；表结构约定见 `docs/sqlite.md`。
+//! 数据库连接、表结构与旧 `stats.json` 导入在 `db.rs`；表结构约定见 `docs/sqlite.md`。
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::Path;
@@ -10,8 +10,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::db::{
-    self, clamp_u64, db_error, db_path, json_num, json_text, legacy_path_for, lock, now_ms,
-    open_connection, open_db, truthy_text,
+    self, clamp_u64, db_error, db_path, json_num, json_text, legacy_path_for, now_ms, truthy_text,
+    with_db,
 };
 
 const DAY_MS: i64 = 86_400_000;
@@ -52,7 +52,7 @@ const SQL_UPSERT_HOURLY_WATCH: &str = "INSERT INTO hourly (platform, room_id, da
 VALUES (?1, ?2, ?3, ?4, ?5, ?6, 0)
 ON CONFLICT(platform, room_id, day, hour, device) DO UPDATE SET ms = hourly.ms + excluded.ms";
 
-/// 观看时长累计到最近一次进房开启的会话；没有会话（旧数据或未进房）时不动。
+/// 观看时长累计到最近一次进房开启的会话；未进房时不动。
 const SQL_ADD_SESSION_WATCH: &str = "UPDATE sessions SET ms = ms + ?4
 WHERE id = (
     SELECT id FROM sessions WHERE platform = ?1 AND room_id = ?2 AND device = ?3
@@ -259,9 +259,7 @@ pub(crate) fn bump_visit(
     if platform.is_empty() || room_id.is_empty() {
         return Ok(());
     }
-    let _guard = lock();
-    let mut conn = open_db()?;
-    bump_visit_in(&mut conn, platform, room_id, user_name, cover, area, local_id)
+    with_db(|conn| bump_visit_in(conn, platform, room_id, user_name, cover, area, local_id))
 }
 
 fn bump_visit_in(
@@ -276,22 +274,21 @@ fn bump_visit_in(
     let now = now_ms();
     let (day, hour) = local_day_hour(now);
     let tx = conn.transaction().map_err(db_error)?;
-    tx.execute(
-        SQL_UPSERT_ROOM_VISIT,
-        params![platform, room_id, user_name, cover, area, now],
-    )
-    .map_err(db_error)?;
-    tx.execute(
-        SQL_UPSERT_DAILY_VISIT,
-        params![platform, room_id, day, local_id],
-    )
-    .map_err(db_error)?;
-    tx.execute(
-        SQL_UPSERT_HOURLY_VISIT,
-        params![platform, room_id, day, hour, local_id],
-    )
-    .map_err(db_error)?;
-    tx.execute(SQL_INSERT_SESSION, params![platform, room_id, local_id, now])
+    tx.prepare_cached(SQL_UPSERT_ROOM_VISIT)
+        .map_err(db_error)?
+        .execute(params![platform, room_id, user_name, cover, area, now])
+        .map_err(db_error)?;
+    tx.prepare_cached(SQL_UPSERT_DAILY_VISIT)
+        .map_err(db_error)?
+        .execute(params![platform, room_id, day, local_id])
+        .map_err(db_error)?;
+    tx.prepare_cached(SQL_UPSERT_HOURLY_VISIT)
+        .map_err(db_error)?
+        .execute(params![platform, room_id, day, hour, local_id])
+        .map_err(db_error)?;
+    tx.prepare_cached(SQL_INSERT_SESSION)
+        .map_err(db_error)?
+        .execute(params![platform, room_id, local_id, now])
         .map_err(db_error)?;
     tx.commit().map_err(db_error)
 }
@@ -306,9 +303,7 @@ pub(crate) fn add_watch_time(
     if platform.is_empty() || room_id.is_empty() || ms < 1000 {
         return Ok(());
     }
-    let _guard = lock();
-    let mut conn = open_db()?;
-    add_watch_time_in(&mut conn, platform, room_id, ms, local_id)
+    with_db(|conn| add_watch_time_in(conn, platform, room_id, ms, local_id))
 }
 
 fn add_watch_time_in(
@@ -325,54 +320,51 @@ fn add_watch_time_in(
     let (day, hour) = local_day_hour(now);
     let tx = conn.transaction().map_err(db_error)?;
     let changed = tx
-        .execute(SQL_ADD_ROOM_WATCH, params![platform, room_id, ms, now])
+        .prepare_cached(SQL_ADD_ROOM_WATCH)
+        .map_err(db_error)?
+        .execute(params![platform, room_id, ms, now])
         .map_err(db_error)?;
     if changed == 0 {
         return Ok(());
     }
-    tx.execute(
-        SQL_UPSERT_DAILY_WATCH,
-        params![platform, room_id, day, local_id, ms],
-    )
-    .map_err(db_error)?;
-    tx.execute(
-        SQL_UPSERT_HOURLY_WATCH,
-        params![platform, room_id, day, hour, local_id, ms],
-    )
-    .map_err(db_error)?;
-    tx.execute(SQL_ADD_SESSION_WATCH, params![platform, room_id, local_id, ms])
+    tx.prepare_cached(SQL_UPSERT_DAILY_WATCH)
+        .map_err(db_error)?
+        .execute(params![platform, room_id, day, local_id, ms])
+        .map_err(db_error)?;
+    tx.prepare_cached(SQL_UPSERT_HOURLY_WATCH)
+        .map_err(db_error)?
+        .execute(params![platform, room_id, day, hour, local_id, ms])
+        .map_err(db_error)?;
+    tx.prepare_cached(SQL_ADD_SESSION_WATCH)
+        .map_err(db_error)?
+        .execute(params![platform, room_id, local_id, ms])
         .map_err(db_error)?;
     tx.commit().map_err(db_error)
 }
 
 /// 清空统计：只删统计两张表的全部行，观看记录保留；同时移除迁移后保留的旧 `stats.json`。
 pub(crate) fn clear() -> Result<(), String> {
-    let _guard = lock();
     let Some(db) = db_path() else {
         return Ok(());
     };
     let legacy = legacy_path_for(&db);
-    clear_tables(&db, &legacy)
+    if db.exists() {
+        with_db(clear_tables_in)?;
+    }
+    db::remove_file(&legacy, "清理旧统计文件失败")
 }
 
-fn clear_tables(db: &Path, legacy: &Path) -> Result<(), String> {
-    if db.exists() {
-        let mut conn = open_connection(db, Some(legacy))?;
-        let tx = conn.transaction().map_err(db_error)?;
-        tx.execute("DELETE FROM sessions", []).map_err(db_error)?;
-        tx.execute("DELETE FROM hourly", []).map_err(db_error)?;
-        tx.execute("DELETE FROM daily", []).map_err(db_error)?;
-        tx.execute("DELETE FROM rooms", []).map_err(db_error)?;
-        tx.commit().map_err(db_error)?;
-    }
-    db::remove_file(legacy, "清理旧统计文件失败")
+fn clear_tables_in(conn: &mut Connection) -> Result<(), String> {
+    let tx = conn.transaction().map_err(db_error)?;
+    tx.execute("DELETE FROM sessions", []).map_err(db_error)?;
+    tx.execute("DELETE FROM hourly", []).map_err(db_error)?;
+    tx.execute("DELETE FROM daily", []).map_err(db_error)?;
+    tx.execute("DELETE FROM rooms", []).map_err(db_error)?;
+    tx.commit().map_err(db_error)
 }
 
 pub(crate) fn load_snapshot() -> Stats {
-    let _guard = lock();
-    open_db()
-        .and_then(|conn| snapshot_of(&conn))
-        .unwrap_or_default()
+    with_db(|conn| snapshot_of(conn)).unwrap_or_default()
 }
 
 /// 从数据库重建与旧 `stats.json` 相同的结构，供同步包、备份与局域网互同步使用。
@@ -536,10 +528,8 @@ fn empty_view(range: &str, local_id: &str, now: i64) -> StatsView {
 
 /// 统计页查询：设备清单、筛选后仍有效的设备、当前时间范围的聚合一次返回。
 pub(crate) fn stats_view(range: &str, device_ids: Vec<String>, local_id: &str) -> StatsView {
-    let _guard = lock();
     let now = now_ms();
-    open_db()
-        .and_then(|conn| view_of(&conn, range, device_ids, local_id, now))
+    with_db(|conn| view_of(conn, range, device_ids, local_id, now))
         .unwrap_or_else(|_| empty_view(range, local_id, now))
 }
 
@@ -679,11 +669,8 @@ fn view_of(
 
 /// 最近 `days` 天每个房间的活动指数，只算本机设备；`days <= 0` 表示本机全部记录。
 pub(crate) fn follow_activity(days: f64, local_id: &str) -> HashMap<String, FollowActivity> {
-    let _guard = lock();
     let now = now_ms();
-    open_db()
-        .and_then(|conn| activity_of(&conn, days, local_id, now))
-        .unwrap_or_default()
+    with_db(|conn| activity_of(conn, days, local_id, now)).unwrap_or_default()
 }
 
 fn activity_of(
@@ -776,9 +763,9 @@ fn merge_into_db(conn: &mut Connection, incoming: &Value, replace: bool) -> Resu
         if platform.is_empty() || room_id.is_empty() {
             continue;
         }
-        tx.execute(
-            SQL_UPSERT_ROOM_MERGE,
-            params![
+        tx.prepare_cached(SQL_UPSERT_ROOM_MERGE)
+            .map_err(db_error)?
+            .execute(params![
                 platform,
                 room_id,
                 truthy_text(entry.get("user_name")),
@@ -786,9 +773,8 @@ fn merge_into_db(conn: &mut Connection, incoming: &Value, replace: bool) -> Resu
                 clamp_u64(json_num(entry.get("total_ms"))),
                 clamp_u64(json_num(entry.get("visits"))),
                 clamp_u64(json_num(entry.get("last_at")))
-            ],
-        )
-        .map_err(db_error)?;
+            ])
+            .map_err(db_error)?;
         if let Some(days) = entry.get("daily").and_then(Value::as_object) {
             for (day, value) in days {
                 if !is_day_key(day) || !value.is_object() {
@@ -801,18 +787,17 @@ fn merge_into_db(conn: &mut Connection, incoming: &Value, replace: bool) -> Resu
                     if device.is_empty() {
                         continue;
                     }
-                    tx.execute(
-                        SQL_UPSERT_DAILY_MERGE,
-                        params![
+                    tx.prepare_cached(SQL_UPSERT_DAILY_MERGE)
+                        .map_err(db_error)?
+                        .execute(params![
                             platform,
                             room_id,
                             day,
                             device,
                             clamp_u64(json_num(cell.get("ms"))),
                             clamp_u64(json_num(cell.get("visits")))
-                        ],
-                    )
-                    .map_err(db_error)?;
+                        ])
+                        .map_err(db_error)?;
                 }
             }
         }
@@ -827,9 +812,7 @@ pub(crate) fn merge_stats(incoming: &Value, replace: bool) -> Result<u64, String
     if !valid_stats(incoming) {
         return Ok(0);
     }
-    let _guard = lock();
-    let mut conn = open_db()?;
-    merge_into_db(&mut conn, incoming, replace)
+    with_db(|conn| merge_into_db(conn, incoming, replace))
 }
 
 /// 局域网互同步：把对端统计并入本机，返回合并后的完整统计与本机主播数（供对端再并回去）。
@@ -837,12 +820,12 @@ pub(crate) fn merge_incoming(incoming: &Value) -> Result<(Stats, usize), String>
     if !valid_stats(incoming) {
         return Err("观看统计缺少 rooms 对象".to_string());
     }
-    let _guard = lock();
-    let mut conn = open_db()?;
-    merge_into_db(&mut conn, incoming, false)?;
-    let stats = snapshot_of(&conn)?;
-    let rooms = stats.rooms.len();
-    Ok((stats, rooms))
+    with_db(|conn| {
+        merge_into_db(conn, incoming, false)?;
+        let stats = snapshot_of(conn)?;
+        let rooms = stats.rooms.len();
+        Ok((stats, rooms))
+    })
 }
 
 /// 把对端互同步返回的统计并回本机，返回合并后本机的主播总数。
@@ -850,12 +833,12 @@ pub(crate) fn merge_back(incoming: &Value) -> Result<usize, String> {
     if !valid_stats(incoming) {
         return Err("观看统计缺少 rooms 对象".to_string());
     }
-    let _guard = lock();
-    let mut conn = open_db()?;
-    merge_into_db(&mut conn, incoming, false)?;
-    conn.query_row("SELECT COUNT(*) FROM rooms", [], |row| row.get::<_, i64>(0))
-        .map(|count| count.max(0) as usize)
-        .map_err(db_error)
+    with_db(|conn| {
+        merge_into_db(conn, incoming, false)?;
+        conn.query_row("SELECT COUNT(*) FROM rooms", [], |row| row.get::<_, i64>(0))
+            .map(|count| count.max(0) as usize)
+            .map_err(db_error)
+    })
 }
 
 #[cfg(test)]
@@ -865,7 +848,7 @@ mod tests {
     use std::path::PathBuf;
     use std::time::{SystemTime, UNIX_EPOCH};
 
-    use crate::db::prepare_connection;
+    use crate::db::{open_connection, prepare_connection};
 
     fn memory_db() -> Connection {
         let mut conn = Connection::open_in_memory().expect("内存数据库");
@@ -1052,7 +1035,11 @@ mod tests {
             .expect("写观看记录");
         }
         fs::write(&legacy, "{}").expect("写旧统计");
-        clear_tables(&db, &legacy).expect("清空");
+        {
+            let mut conn = open_connection(&db, Some(&legacy)).expect("打开");
+            clear_tables_in(&mut conn).expect("清空");
+        }
+        db::remove_file(&legacy, "清理旧统计文件失败").expect("删旧统计");
         assert!(db.exists(), "数据库文件保留");
         assert!(!legacy.exists(), "旧统计文件删除");
         let conn = open_connection(&db, Some(&legacy)).expect("重新打开");

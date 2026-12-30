@@ -8,6 +8,11 @@
   gap: 12px;
 }
 
+/* 报告入口卡片与下方顶栏分开。 */
+.history-report:not([hidden]) + .history-toolbar {
+  margin-top: var(--card-gap);
+}
+
 /* 顶栏下的第一组：组名与顶栏之间留出分段组的高度，读起来才属于下面一组。 */
 .history-pane > .settings-group-label:first-child,
 .history-stats > .settings-group-label:first-child,
@@ -24,9 +29,10 @@
   justify-content: flex-end;
 }
 
-/* 组下脚注：紧跟块，不再叠加块间距。 */
+/* 卡片下的脚注：与卡片留出间距，后续分组的组名自带组间距。 */
 .history-note {
-  padding: 10px 2px 0;
+  margin: 10px 2px 0;
+  padding: 0;
 }
 
 /* 报告入口：可看的年度与月报各一个快捷按钮。 */

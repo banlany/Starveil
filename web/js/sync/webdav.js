@@ -189,7 +189,6 @@ export function paintWebdav(content) {
 
   const tip = document.createElement('div');
   tip.className = 'pill-note';
-  tip.style.marginTop = '14px';
   tip.innerHTML = `${icon('info', 16)}<div>账号密码明文存在本机设置里，别在公用电脑上保存。云端文件是 gzip 压缩的 v3 同步包，旧版 v2 明文包仍可读取。
     「合并并上传」先合并云端与本机再覆盖云端；「下载并合并」只合并进本机；启动时自动拉取只在云端较新时合并且不回传。</div>`;
   sync.appendChild(tip);

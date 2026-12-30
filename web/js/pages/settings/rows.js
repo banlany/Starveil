@@ -286,7 +286,6 @@ export function buildRow(config, repaint, ctx) {
     row.classList.add('stack');
     const note = document.createElement('div');
     note.className = 'setting-desc';
-    note.style.marginTop = '2px';
     note.textContent = config.desc;
     info.appendChild(note);
   }

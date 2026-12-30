@@ -9,6 +9,10 @@
   display: none;
 }
 
+.setting-row.stack .setting-desc {
+  margin-top: 2px;
+}
+
 .select-btn {
   height: 30px;
   padding: 0 8px;
