@@ -87,6 +87,10 @@ cargo tauri build --no-bundle      # 产物：target/release/starveil.exe
   按本机近 7 天 / 近 15 天 / 全部的进房次数与观看时长排序、导入导出。
 - **观看记录与统计**：记录 / 统计两个视图，统计按本周 / 本月 / 今年 / 全部聚合，
   给出总时长、次数、主播数、日均与主播时长排行。
+- **观看报告**：年度报告 12 月 15 日起可看当年（统计 1 月 1 日至 12 月 31 日，随观看持续更新），
+  月度报告每月 1 日起可看上个月，往期可在报告页内切换；汇总时长与观看天数、平台与设备分布、
+  常看主播、月 / 日观看节奏、星期偏好、最长连续观看、时段分布、分区偏好、陪伴最久与新发现主播、
+  单次观看统计与关键词总结，上线时由顶栏下方的统一提示条提醒。
 - **数据同步**：本机备份、局域网直连（同 Wi-Fi 自动发现）、WebDAV（跨网络）。
   局域网同步带协议版本号，两端不一致时在设备列表提示并禁用按钮。对选中的设备有两个操作：
   「推送配置」由本机单向发给对方，选「覆盖」用开关打开的信息整类替换对方、开关关闭的不动，
@@ -179,9 +183,11 @@ Starveil/
 │  │  ├─ lib.rs             状态、公共辅助函数、run() 与命令注册
 │  │  ├─ main.rs            桌面入口（安卓入口是 lib.rs 的 mobile_entry_point）
 │  │  ├─ commands/          按域拆分的 IPC 命令
-│  │  │                     catalog / room / platform / danmaku / login / logs / sync / stats / clipboard
+│  │  │                     catalog / room / platform / danmaku / login / logs / sync / stats / report / clipboard
 │  │  ├─ lan_sync.rs        局域网同步（UDP 发现 + HTTP 传输与观看统计互同步）
 │  │  ├─ stats.rs           观看统计存储、聚合与合并
+│  │  ├─ report.rs          年度 / 月度观看报告聚合
+│  │  ├─ db.rs / history.rs 本机 SQLite 表结构迁移与观看记录
 │  │  ├─ webdav.rs          WebDAV 同步
 │  │  └─ flv / fonts / logging / win32.rs
 │  ├─ gen/android/          Android 工程，MainActivity.kt 提供方向 / 小窗 / 系统栏桥接
@@ -189,7 +195,7 @@ Starveil/
 ├─ web/
 │  ├─ index.html            首帧前按皮肤预涂 data-skin / data-theme
 │  ├─ css/                  styles（外壳与变量）、pages（列表页）、settings / search / history /
-│  │                        account / sync、room-stage / room-chat / room-panel、mobile
+│  │                        report / account / sync、room-stage / room-chat / room-panel、mobile
 │  ├─ skins/                base.css 派生层、motion.css、<id>/skin.css
 │  ├─ js/
 │  │  ├─ app.js             装配外壳与路由，启动任务
@@ -208,6 +214,7 @@ Starveil/
 │  │  ├─ pages/             一级页面；pages/settings/ 拆分行构建与分区（sections/）、
 │  │  │                     pages/follow/ 拆分工具条、筛选、列表、卡片、标签管理、存储与导入导出、
 │  │  │                     pages/search/ 拆分最近搜索、直播间结果、主播结果与共用绘制
+│  │  ├─ report/            观看报告：期间规则（period）、内容渲染（render）、上线提示（notices）、可用期查询（service）
 │  │  ├─ room/              直播间按域拆分：frame / playback/（取流 / 时长 / 全屏）/
 │  │  │                     chat-tabs / chat/（占位 / 关注 / settings/（面板与行）/ 发送框 / 页签视图）/
 │  │  │                     menus（菜单与房间信息）/ stats-panel（播放统计、弹幕性能）/

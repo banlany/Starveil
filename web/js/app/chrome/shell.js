@@ -3,7 +3,8 @@
 import { setRoomSystemBar, state } from '../../data/store/index.js';
 import { scrollBehavior } from '../../core/motion.js';
 import { icon } from '../../ui/icons.js';
-import { PAGES } from '../entries.js';
+import { setNoticeBarVisible } from '../../ui/components/index.js';
+import { PAGES, levelOf } from '../entries.js';
 import { currentHomeRefresh } from '../handlers.js';
 import { syncPlatformTabs } from './tabs.js';
 
@@ -48,6 +49,8 @@ export function renderChrome() {
   for (const button of rail.querySelectorAll('.rail-btn[data-nav]')) {
     button.classList.toggle('active', button.dataset.nav === activeRail);
   }
+  // 通知条只在带导航的一级页面显示；二级页与直播间有自己的标题栏与画面。
+  setNoticeBarVisible(levelOf(state.page, state.routeParams) === 1);
   syncPlatformTabs();
 }
 

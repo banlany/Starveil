@@ -21,6 +21,7 @@ use commands::*;
 
 mod db;
 mod history;
+mod report;
 
 mod android;
 use android::*;
@@ -376,6 +377,8 @@ pub fn run() {
             history_record,
             history_clear,
             history_merge,
+            report_periods,
+            report_load,
             lan_sync_start,
             lan_sync_set_device_name,
             lan_sync_set_stats_device,

@@ -1,0 +1,728 @@
+/* ------------------------------------------------------------ 观看报告 */
+
+/* 报告页外壳：标题栏由 router 插在最前，这里让内容撑满并继续滚。 */
+.report-page {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+
+.report-body {
+  flex: 1;
+  min-height: 0;
+  padding: 4px var(--page-pad) 46px;
+}
+
+/* 期间切换条：横向滚动，不换行。 */
+.report-periods {
+  display: flex;
+  gap: 8px;
+  padding: 2px 0 12px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.report-periods::-webkit-scrollbar {
+  display: none;
+}
+
+.report-period-chip {
+  flex: none;
+  height: var(--btn-small-h);
+  padding: 0 var(--btn-small-pad-x);
+  border: var(--btn-line);
+  border-radius: var(--btn-small-radius);
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--btn-small-font);
+  transition: color var(--dur-fast) var(--ease), background var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease);
+}
+
+.report-period-chip.is-active {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.report-period-chip:active {
+  background: var(--wash-2);
+}
+
+.report-content {
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+}
+
+.report-sections {
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+}
+
+.report-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.report-heading {
+  margin: 0;
+  font-size: calc(15px * var(--font-scale, 1));
+  font-weight: 600;
+  color: var(--fg);
+}
+
+/* ------------------------------------------------------------ 封面 */
+
+.report-hero {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 22px 22px 18px;
+  border: var(--card-border);
+  border-radius: var(--card-radius);
+  background:
+    radial-gradient(120% 110% at 100% 0%, var(--accent-soft), transparent 62%),
+    var(--card-bg);
+  box-shadow: var(--card-shadow);
+}
+
+.report-hero-top {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.report-badge {
+  align-self: flex-start;
+  padding: 3px 9px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: calc(11px * var(--font-scale, 1));
+  font-weight: 600;
+}
+
+.report-hero-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: calc(20px * var(--font-scale, 1));
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.report-hero-tagline {
+  margin: 0;
+  color: var(--fg-muted);
+  font-size: calc(13px * var(--font-scale, 1));
+  line-height: 1.6;
+}
+
+.report-hero-total {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.report-hero-number {
+  font-size: calc(46px * var(--font-scale, 1));
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  color: var(--fg);
+  font-variant-numeric: tabular-nums;
+}
+
+.report-hero-unit {
+  color: var(--accent);
+  font-size: calc(15px * var(--font-scale, 1));
+  font-weight: 600;
+}
+
+.report-hero-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: calc(12px * var(--font-scale, 1));
+}
+
+/* ------------------------------------------------------------ 总览 */
+
+.report-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 10px;
+}
+
+.report-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 12px 14px;
+  background: var(--card-bg);
+  border: var(--card-border);
+  border-radius: var(--card-radius);
+  box-shadow: var(--card-shadow);
+}
+
+.report-stat span {
+  color: var(--muted);
+  font-size: calc(12px * var(--font-scale, 1));
+}
+
+.report-stat strong {
+  color: var(--fg);
+  font-size: calc(18px * var(--font-scale, 1));
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.report-stat small {
+  color: var(--dim);
+  font-size: calc(11px * var(--font-scale, 1));
+  font-weight: 400;
+}
+
+.report-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: calc(12px * var(--font-scale, 1));
+  line-height: 1.7;
+}
+
+.report-empty-note {
+  margin: 0;
+  color: var(--dim);
+  font-size: calc(12.5px * var(--font-scale, 1));
+  line-height: 1.7;
+}
+
+.report-empty {
+  padding: 48px 0;
+  text-align: center;
+}
+
+/* ------------------------------------------------------------ 排行（平台 / 分区 / 设备） */
+
+.report-ranks {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.report-rank {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.report-rank-no {
+  flex: none;
+  width: 20px;
+  color: var(--dim);
+  font-size: calc(12px * var(--font-scale, 1));
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  line-height: 22px;
+}
+
+.report-rank-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.report-rank-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.report-rank-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--fg);
+  font-size: calc(13.5px * var(--font-scale, 1));
+}
+
+.report-rank-name > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.report-rank-name .platform-img {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border-radius: var(--platform-logo-radius);
+}
+
+.report-rank-value {
+  flex: none;
+  color: var(--muted);
+  font-size: calc(12px * var(--font-scale, 1));
+  font-variant-numeric: tabular-nums;
+}
+
+.report-track {
+  display: block;
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  overflow: hidden;
+}
+
+.report-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--accent), var(--accent-strong));
+  transition: width var(--dur-slow) var(--ease);
+}
+
+/* ------------------------------------------------------------ 常看主播 */
+
+.report-star {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px;
+  background: var(--card-bg);
+  border: var(--card-border);
+  border-radius: var(--card-radius);
+  box-shadow: var(--card-shadow);
+}
+
+.report-star-tag {
+  align-self: flex-start;
+  padding: 3px 9px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: calc(11px * var(--font-scale, 1));
+  font-weight: 600;
+}
+
+.report-star-main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.report-star-text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.report-star-text strong {
+  font-size: calc(17px * var(--font-scale, 1));
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.report-star-text span {
+  color: var(--muted);
+  font-size: calc(12.5px * var(--font-scale, 1));
+}
+
+.report-star-values {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.report-star-values span {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  color: var(--muted);
+  font-size: calc(11.5px * var(--font-scale, 1));
+}
+
+.report-star-values strong {
+  color: var(--fg);
+  font-size: calc(16px * var(--font-scale, 1));
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.report-rooms {
+  display: flex;
+  flex-direction: column;
+}
+
+.report-room-row {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 10px 2px;
+  border-bottom: 1px solid var(--line);
+}
+
+.report-room-row:last-child {
+  border-bottom: 0;
+}
+
+.report-room-row .report-rank-no {
+  line-height: 1;
+}
+
+.report-room-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.report-room-name {
+  font-size: calc(13.5px * var(--font-scale, 1));
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.report-room-meta {
+  color: var(--muted);
+  font-size: calc(11.5px * var(--font-scale, 1));
+}
+
+.report-room-value {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.report-room-value strong {
+  color: var(--fg);
+  font-size: calc(13px * var(--font-scale, 1));
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.report-room-value span {
+  color: var(--dim);
+  font-size: calc(11px * var(--font-scale, 1));
+}
+
+/* ------------------------------------------------------------ 柱图 */
+
+.report-chart-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px 10px;
+  background: var(--card-bg);
+  border: var(--card-border);
+  border-radius: var(--card-radius);
+  box-shadow: var(--card-shadow);
+}
+
+.report-chart-title {
+  color: var(--muted);
+  font-size: calc(12.5px * var(--font-scale, 1));
+  font-weight: 500;
+}
+
+.report-bars {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  align-items: end;
+  gap: 5px;
+  height: 132px;
+}
+
+.report-bars.is-days {
+  gap: 2px;
+  height: 116px;
+}
+
+.report-bars.is-hours {
+  gap: 2px;
+}
+
+.report-bar-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  height: 100%;
+}
+
+.report-bar-col {
+  position: relative;
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+}
+
+.report-bar {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 100%;
+  max-width: 22px;
+  transform: translateX(-50%);
+  border-radius: var(--radius-xs) var(--radius-xs) 0 0;
+  background: linear-gradient(180deg, var(--accent), var(--accent-strong));
+}
+
+.report-bar.is-empty {
+  height: 0;
+}
+
+.report-bar-axis {
+  flex: none;
+  height: 14px;
+  color: var(--dim);
+  font-size: calc(10px * var(--font-scale, 1));
+  line-height: 14px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.report-bars.is-hours .report-bar-axis {
+  font-size: calc(9px * var(--font-scale, 1));
+}
+
+.report-bars.is-days .report-bar-axis {
+  font-size: calc(9px * var(--font-scale, 1));
+}
+
+/* ------------------------------------------------------------ 纪录卡 */
+
+.report-records {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+}
+
+.report-record {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 12px 14px;
+  background: var(--card-bg);
+  border: var(--card-border);
+  border-radius: var(--card-radius);
+  box-shadow: var(--card-shadow);
+}
+
+.report-record span {
+  color: var(--muted);
+  font-size: calc(11.5px * var(--font-scale, 1));
+}
+
+.report-record strong {
+  color: var(--fg);
+  font-size: calc(15px * var(--font-scale, 1));
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.report-record small {
+  color: var(--dim);
+  font-size: calc(11px * var(--font-scale, 1));
+}
+
+/* ------------------------------------------------------------ 陪伴与发现 */
+
+.report-features {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+.report-feature-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  background: var(--card-bg);
+  border: var(--card-border);
+  border-radius: var(--card-radius);
+  box-shadow: var(--card-shadow);
+}
+
+.report-feature-label {
+  align-self: flex-start;
+  padding: 3px 9px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: calc(11px * var(--font-scale, 1));
+  font-weight: 600;
+}
+
+.report-feature-main {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+
+.report-feature-text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.report-feature-text strong {
+  font-size: calc(14px * var(--font-scale, 1));
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.report-feature-text span {
+  color: var(--muted);
+  font-size: calc(12px * var(--font-scale, 1));
+}
+
+.report-feature-values {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+
+.report-feature-values span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--muted);
+  font-size: calc(11.5px * var(--font-scale, 1));
+}
+
+.report-feature-values strong {
+  color: var(--fg);
+  font-size: calc(14px * var(--font-scale, 1));
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.report-feature-count {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  color: var(--muted);
+  font-size: calc(12px * var(--font-scale, 1));
+}
+
+.report-feature-count strong {
+  color: var(--accent);
+  font-size: calc(26px * var(--font-scale, 1));
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.report-feature-desc {
+  margin: 0;
+  color: var(--muted);
+  font-size: calc(12.5px * var(--font-scale, 1));
+  line-height: 1.7;
+}
+
+.report-chip {
+  display: inline-block;
+  margin: 0 4px 4px 0;
+  padding: 1px 7px;
+  border-radius: var(--tag-radius);
+  background: var(--tag-bg);
+  color: var(--tag-fg);
+  font-size: var(--tag-font);
+}
+
+/* ------------------------------------------------------------ 关键词总结 */
+
+.report-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.report-tag {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 16px;
+  background: var(--card-bg);
+  border: var(--card-border);
+  border-radius: var(--card-radius);
+  box-shadow: var(--card-shadow);
+}
+
+.report-tag strong {
+  color: var(--accent);
+  font-size: calc(14px * var(--font-scale, 1));
+  font-weight: 600;
+}
+
+.report-tag small {
+  color: var(--muted);
+  font-size: calc(12px * var(--font-scale, 1));
+}
+
+.report-summary-text {
+  margin: 0;
+  color: var(--fg-muted);
+  font-size: calc(13.5px * var(--font-scale, 1));
+  line-height: 1.8;
+}
+
+/* ------------------------------------------------------------ 悬停与移动端 */
+
+@media (hover: hover) {
+  .report-period-chip:hover {
+    color: var(--fg);
+    background: var(--wash-2);
+  }
+
+  .report-period-chip.is-active:hover {
+    color: var(--accent);
+    background: var(--accent-soft);
+  }
+}
+
+html:is(.is-mobile, .is-portrait) .report-body {
+  padding-left: 12px;
+  padding-right: 12px;
+  padding-bottom: calc(24px + var(--safe-bottom));
+}
+
+html.is-portrait .report-hero {
+  padding: 18px 16px 14px;
+}
+
+html.is-portrait .report-hero-number {
+  font-size: calc(38px * var(--font-scale, 1));
+}
+
+html.is-portrait .report-star-values {
+  gap: 6px;
+}

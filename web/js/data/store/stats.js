@@ -24,6 +24,7 @@ export async function bumpStatsVisit(room) {
       String(room.room_id),
       room.user_name || '',
       canonicalImage(room.cover || room.avatar || ''),
+      room.area || '',
       localDeviceId()
     );
   } catch {

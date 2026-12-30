@@ -6,5 +6,6 @@ export { avatarHtml, bindImageFallback } from './media.js';
 export { buttonHtml } from './button.js';
 export { platformChipHtml, createRoomCard, createRoomGrid, createEmptyState } from './cards.js';
 export { showToast, createSpinner, createLoadMore } from './feedback.js';
+export { publishNotice, dismissNotice, isNoticeDismissed, mountNoticeBar, setNoticeBarVisible } from './notice.js';
 export { openModal, confirmDialog, promptDialog, dismissOverlays, openMenu } from './overlay.js';
 export { saveJsonFile } from './file.js';

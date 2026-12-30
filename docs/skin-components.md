@@ -23,6 +23,7 @@
 | 导航标签 | `.nav-tab` | `--nav-pad-x` `--nav-font` `--nav-gap` `--muted`（未选中）`--fg`（选中）；直播间聊天栏用 `.chat-tabs .nav-tab` 覆盖为等分紧凑档 |
 | 标签下的色条 | `.tab-underline` | `--nav-underline-h` `--nav-underline-bg` `--nav-underline-radius` `--nav-slide-dur`；由 `ui/controls/` 的 `createNavUnderline()` 定位 |
 | 平台图标 | `.platform-img` | `--platform-logo-radius` `--img-placeholder` |
+| 统一提示条 | `.notice-bar` `.notice-icon` `.notice-action` `.notice-close` | `--card-bg` `--card-border` `--card-radius` `--card-shadow` `--accent`（report / feature / info）`--success`（success）`--warning`（warning）`--accent-on` `--accent-strong` `--btn-small-h` `--btn-small-pad-x` `--btn-small-radius` `--btn-small-font` `--radius-sm` `--wash-2` `--fg` `--muted` |
 | 滚动条 | `scrollbar-color`（`::-webkit-scrollbar` 不写，否则退回占位滚动条） | `--scrollbar-thumb` |
 
 ## 二、按钮与表单控件
@@ -79,6 +80,8 @@
 | 封面角标 / 屏蔽按钮 | `.live-badge` `.cover-block` | `--cover-chip` `--cover-chip-fg` |
 | 头像 | `.avatar` `.avatar-text` | `--avatar-fg` `--avatar-sat` `--avatar-light`；色相 `--avatar-hue`（运行时） |
 | 直播中圆点 | `.dot-live` `.chat-follow-dot` | `--success` `--success-soft`（尺寸固定，属几何） |
+| 观看报告页 | `.report-*` | `--card-*` `--accent` `--accent-soft` `--accent-strong` `--accent-on` `--fg` `--fg-muted` `--muted` `--dim` `--line` `--surface-2` `--radius-*` `--tag-*` `--btn-small-*` `--font-display`；柱高、列数与间距属布局 |
+| 观看记录报告入口 | `.history-report*` | `--card-*` `--accent` `--accent-soft` `--accent-on` `--btn-small-*` `--muted` `--fg` |
 | 骨架屏 | `.skeleton` / `.skeleton-veil` | `--surface` `--shimmer` `--bg` `--radius-2xs` |
 
 ## 五、直播间

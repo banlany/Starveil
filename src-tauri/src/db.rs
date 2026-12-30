@@ -11,7 +11,7 @@ use serde_json::Value;
 static STORE_LOCK: Mutex<()> = Mutex::new(());
 const DB_FILE: &str = "stats.db";
 const LEGACY_JSON: &str = "stats.json";
-const SCHEMA_VERSION: i64 = 2;
+const SCHEMA_VERSION: i64 = 3;
 
 const SCHEMA_SQL: &str = r#"
 CREATE TABLE IF NOT EXISTS rooms (
@@ -19,6 +19,7 @@ CREATE TABLE IF NOT EXISTS rooms (
     room_id   TEXT    NOT NULL,
     user_name TEXT    NOT NULL DEFAULT '',
     cover     TEXT    NOT NULL DEFAULT '',
+    area      TEXT    NOT NULL DEFAULT '',
     total_ms  INTEGER NOT NULL DEFAULT 0 CHECK (total_ms >= 0),
     visits    INTEGER NOT NULL DEFAULT 0 CHECK (visits >= 0),
     last_at   INTEGER NOT NULL DEFAULT 0 CHECK (last_at >= 0),
@@ -38,6 +39,33 @@ CREATE TABLE IF NOT EXISTS daily (
 
 CREATE INDEX IF NOT EXISTS idx_daily_day ON daily(day);
 CREATE INDEX IF NOT EXISTS idx_daily_device_day ON daily(device, day);
+
+CREATE TABLE IF NOT EXISTS hourly (
+    platform TEXT    NOT NULL,
+    room_id  TEXT    NOT NULL,
+    day      TEXT    NOT NULL CHECK (day GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+    hour     INTEGER NOT NULL CHECK (hour BETWEEN 0 AND 23),
+    device   TEXT    NOT NULL DEFAULT '',
+    ms       INTEGER NOT NULL DEFAULT 0 CHECK (ms >= 0),
+    visits   INTEGER NOT NULL DEFAULT 0 CHECK (visits >= 0),
+    PRIMARY KEY (platform, room_id, day, hour, device),
+    FOREIGN KEY (platform, room_id) REFERENCES rooms(platform, room_id) ON DELETE CASCADE
+) WITHOUT ROWID;
+
+CREATE INDEX IF NOT EXISTS idx_hourly_day ON hourly(day, hour);
+
+CREATE TABLE IF NOT EXISTS sessions (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    platform   TEXT    NOT NULL,
+    room_id    TEXT    NOT NULL,
+    device     TEXT    NOT NULL DEFAULT '',
+    started_at INTEGER NOT NULL CHECK (started_at >= 0),
+    ms         INTEGER NOT NULL DEFAULT 0 CHECK (ms >= 0),
+    FOREIGN KEY (platform, room_id) REFERENCES rooms(platform, room_id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_sessions_started ON sessions(started_at);
+CREATE INDEX IF NOT EXISTS idx_sessions_room ON sessions(platform, room_id, device, started_at DESC);
 
 CREATE TABLE IF NOT EXISTS history (
     platform   TEXT    NOT NULL,
@@ -140,6 +168,11 @@ fn init_schema(
         .map_err(|error| format!("初始化数据库失败：{error}"))?;
     tx.execute_batch(SCHEMA_SQL)
         .map_err(|error| format!("创建数据表失败：{error}"))?;
+    // 旧库的 rooms 没有分区列；新库由 SCHEMA_SQL 建出，无需重复添加。
+    if !has_column(&tx, "rooms", "area").map_err(|error| format!("读取表结构失败：{error}"))? {
+        tx.execute_batch("ALTER TABLE rooms ADD COLUMN area TEXT NOT NULL DEFAULT '';")
+            .map_err(|error| format!("添加分区列失败：{error}"))?;
+    }
     // 旧 stats.json 只在首次建库时迁入；后续升版本补表不重复导入。
     if from_version == 0 {
         crate::stats::import_legacy(&tx, legacy_json)?;
@@ -148,6 +181,17 @@ fn init_schema(
         .map_err(|error| format!("写入数据库版本失败：{error}"))?;
     tx.commit()
         .map_err(|error| format!("初始化数据库失败：{error}"))
+}
+
+fn has_column(conn: &Connection, table: &str, column: &str) -> rusqlite::Result<bool> {
+    let mut stmt = conn.prepare(&format!("PRAGMA table_info({table})"))?;
+    let mut rows = stmt.query([])?;
+    while let Some(row) = rows.next()? {
+        if row.get::<_, String>(1)? == column {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 /// 清除本机信息：删除数据库文件、WAL/SHM 与迁移前的旧 `stats.json`。
@@ -280,14 +324,73 @@ mod tests {
             .query_row("PRAGMA user_version", [], |row| row.get(0))
             .expect("版本");
         assert_eq!(version, SCHEMA_VERSION);
-        let history_rows: i64 = conn
-            .query_row("SELECT COUNT(*) FROM history", [], |row| row.get(0))
-            .expect("历史表存在");
-        assert_eq!(history_rows, 0);
+        for table in ["rooms", "daily", "history", "hourly", "sessions"] {
+            let exists: i64 = conn
+                .query_row(
+                    "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = ?1",
+                    [table],
+                    |row| row.get(0),
+                )
+                .expect("表存在");
+            assert_eq!(exists, 1, "{table} 表存在");
+        }
+        assert!(has_column(&conn, "rooms", "area").expect("读取列"));
         let rooms: i64 = conn
             .query_row("SELECT COUNT(*) FROM rooms", [], |row| row.get(0))
             .expect("统计保留");
         assert_eq!(rooms, 1);
+        drop(conn);
+        fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn v2升级补房间分区与小时会话表() {
+        let dir = temp_dir("upgrade-v2");
+        let db_path = dir.join("stats.db");
+        {
+            let conn = Connection::open(&db_path).expect("建 v2 库");
+            conn.execute_batch(
+                "CREATE TABLE rooms (
+                     platform TEXT NOT NULL, room_id TEXT NOT NULL,
+                     user_name TEXT NOT NULL DEFAULT '', cover TEXT NOT NULL DEFAULT '',
+                     total_ms INTEGER NOT NULL DEFAULT 0, visits INTEGER NOT NULL DEFAULT 0,
+                     last_at INTEGER NOT NULL DEFAULT 0,
+                     PRIMARY KEY (platform, room_id)
+                 ) WITHOUT ROWID;
+                 CREATE TABLE daily (
+                     platform TEXT NOT NULL, room_id TEXT NOT NULL, day TEXT NOT NULL,
+                     device TEXT NOT NULL DEFAULT '', ms INTEGER NOT NULL DEFAULT 0,
+                     visits INTEGER NOT NULL DEFAULT 0,
+                     PRIMARY KEY (platform, room_id, day, device)
+                 ) WITHOUT ROWID;
+                 CREATE TABLE history (
+                     platform TEXT NOT NULL, room_id TEXT NOT NULL,
+                     title TEXT NOT NULL DEFAULT '', user_name TEXT NOT NULL DEFAULT '',
+                     cover TEXT NOT NULL DEFAULT '', online INTEGER NOT NULL DEFAULT 0,
+                     area TEXT NOT NULL DEFAULT '', device TEXT NOT NULL DEFAULT '',
+                     watched_at INTEGER NOT NULL DEFAULT 0,
+                     PRIMARY KEY (platform, room_id)
+                 ) WITHOUT ROWID;
+                 PRAGMA user_version = 2;",
+            )
+            .expect("建 v2 表");
+        }
+        let conn = open_connection(&db_path, None).expect("升级打开");
+        let version: i64 = conn
+            .query_row("PRAGMA user_version", [], |row| row.get(0))
+            .expect("版本");
+        assert_eq!(version, SCHEMA_VERSION);
+        assert!(has_column(&conn, "rooms", "area").expect("读取列"));
+        for table in ["hourly", "sessions"] {
+            let exists: i64 = conn
+                .query_row(
+                    "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = ?1",
+                    [table],
+                    |row| row.get(0),
+                )
+                .expect("表存在");
+            assert_eq!(exists, 1, "{table} 表存在");
+        }
         drop(conn);
         fs::remove_dir_all(&dir).ok();
     }

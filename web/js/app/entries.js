@@ -6,6 +6,8 @@ import { renderCategoryRooms } from '../pages/category-rooms.js';
 import { renderFollow } from '../pages/follow/index.js';
 import { renderSearch } from '../pages/search/index.js';
 import { renderSettings, useWideSettings } from '../pages/settings.js';
+import { renderReportPage } from '../pages/report.js';
+import { reportTitle } from '../report/period.js';
 import { renderRoom } from '../room/mount.js';
 
 // rail 为函数时按当前参数算，用于设置页：单栏开着分区时收起底栏。
@@ -39,6 +41,15 @@ export const PAGES = {
     title: (params) => params.name || '分区',
   },
   search: { render: renderSearch, rail: false, topbar: false, search: false, className: '', level: 2, title: '搜索' },
+  report: {
+    render: renderReportPage,
+    rail: false,
+    topbar: false,
+    search: false,
+    className: '',
+    level: 2,
+    title: (params) => (params?.period ? reportTitle(params.period) : '观看报告'),
+  },
   room: { render: renderRoom, rail: false, topbar: false, search: false, className: 'is-room', level: 3, title: '直播间' },
 };
 
@@ -63,6 +74,7 @@ export function settingsSectionTitle(section) {
 /// 设置分区各自带着轮询与局域网广播，离开就该停，所以只保留一级的列表页。
 export function cacheKeyOf(route, { platform, categoryView, params } = {}) {
   if (route === 'room') return '';
+  if (route === 'report') return '';
   if (route === 'follow') return 'follow';
   if (route === 'settings') return params?.section ? '' : 'settings|list';
   // 分类页的书签与平台分区树是两份内容，各存一份；书签不属于任何平台。

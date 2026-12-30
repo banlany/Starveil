@@ -29,6 +29,71 @@
   padding: 10px 2px 0;
 }
 
+/* 报告入口：可看的年度与月报各一个快捷按钮。 */
+.history-report {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  background: var(--card-bg);
+  border: var(--card-border);
+  border-radius: var(--card-radius);
+  box-shadow: var(--card-shadow);
+}
+
+.history-report[hidden] {
+  display: none;
+}
+
+.history-report-head {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.history-report-title {
+  color: var(--fg);
+  font-size: calc(14px * var(--font-scale, 1));
+  font-weight: 600;
+}
+
+.history-report-desc {
+  color: var(--muted);
+  font-size: calc(12px * var(--font-scale, 1));
+}
+
+.history-report-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.history-report-btn {
+  height: var(--btn-small-h);
+  padding: 0 var(--btn-small-pad-x);
+  border-radius: var(--btn-small-radius);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: var(--btn-small-font);
+  font-weight: 600;
+  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+}
+
+.history-report-btn:active {
+  background: var(--accent);
+  color: var(--accent-on);
+}
+
+@media (hover: hover) {
+  .history-report-btn:hover {
+    background: var(--accent);
+    color: var(--accent-on);
+  }
+}
+
 /* ------------------------------------------------------------ 观看统计 */
 
 /* 时间范围与设备筛选合成一组控件，放不下时换行。 */

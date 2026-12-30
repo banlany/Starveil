@@ -4,7 +4,7 @@ use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::Path;
 
-use chrono::{Datelike, Duration as ChronoDuration, Local, LocalResult, NaiveDate, TimeZone};
+use chrono::{Datelike, Duration as ChronoDuration, Local, LocalResult, NaiveDate, TimeZone, Timelike};
 use rusqlite::{params, params_from_iter, Connection, TransactionBehavior};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -18,18 +18,26 @@ const DAY_MS: i64 = 86_400_000;
 /// 关注排序指数：10 分钟观看折算一次进房，两者同量纲后取对数压缩。
 const SCORE_UNIT_MS: f64 = 600_000.0;
 
-/// 进房：累计次数与最后访问时间，不覆盖已有的昵称、封面。
-const SQL_UPSERT_ROOM_VISIT: &str = "INSERT INTO rooms (platform, room_id, user_name, cover, visits, last_at)
-VALUES (?1, ?2, ?3, ?4, 1, ?5)
+/// 进房：累计次数与最后访问时间，不覆盖已有的昵称、封面与分区。
+const SQL_UPSERT_ROOM_VISIT: &str = "INSERT INTO rooms (platform, room_id, user_name, cover, area, visits, last_at)
+VALUES (?1, ?2, ?3, ?4, ?5, 1, ?6)
 ON CONFLICT(platform, room_id) DO UPDATE SET
     user_name = CASE WHEN excluded.user_name <> '' THEN excluded.user_name ELSE rooms.user_name END,
     cover = CASE WHEN excluded.cover <> '' THEN excluded.cover ELSE rooms.cover END,
+    area = CASE WHEN excluded.area <> '' THEN excluded.area ELSE rooms.area END,
     visits = rooms.visits + 1,
     last_at = MAX(rooms.last_at, excluded.last_at)";
 
 const SQL_UPSERT_DAILY_VISIT: &str = "INSERT INTO daily (platform, room_id, day, device, ms, visits)
 VALUES (?1, ?2, ?3, ?4, 0, 1)
 ON CONFLICT(platform, room_id, day, device) DO UPDATE SET visits = daily.visits + 1";
+
+const SQL_UPSERT_HOURLY_VISIT: &str = "INSERT INTO hourly (platform, room_id, day, hour, device, ms, visits)
+VALUES (?1, ?2, ?3, ?4, ?5, 0, 1)
+ON CONFLICT(platform, room_id, day, hour, device) DO UPDATE SET visits = hourly.visits + 1";
+
+const SQL_INSERT_SESSION: &str = "INSERT INTO sessions (platform, room_id, device, started_at, ms)
+VALUES (?1, ?2, ?3, ?4, 0)";
 
 /// 观看时长只累加到已存在的房间：统计跟随真实进房，不凭空建条目。
 const SQL_ADD_ROOM_WATCH: &str = "UPDATE rooms
@@ -39,6 +47,17 @@ WHERE platform = ?1 AND room_id = ?2";
 const SQL_UPSERT_DAILY_WATCH: &str = "INSERT INTO daily (platform, room_id, day, device, ms, visits)
 VALUES (?1, ?2, ?3, ?4, ?5, 0)
 ON CONFLICT(platform, room_id, day, device) DO UPDATE SET ms = daily.ms + excluded.ms";
+
+const SQL_UPSERT_HOURLY_WATCH: &str = "INSERT INTO hourly (platform, room_id, day, hour, device, ms, visits)
+VALUES (?1, ?2, ?3, ?4, ?5, ?6, 0)
+ON CONFLICT(platform, room_id, day, hour, device) DO UPDATE SET ms = hourly.ms + excluded.ms";
+
+/// 观看时长累计到最近一次进房开启的会话；没有会话（旧数据或未进房）时不动。
+const SQL_ADD_SESSION_WATCH: &str = "UPDATE sessions SET ms = ms + ?4
+WHERE id = (
+    SELECT id FROM sessions WHERE platform = ?1 AND room_id = ?2 AND device = ?3
+    ORDER BY started_at DESC, id DESC LIMIT 1
+)";
 
 /// 同步/备份导入：房间累计字段取大值，昵称/封面为空时保留原值。
 const SQL_UPSERT_ROOM_MERGE: &str = "INSERT INTO rooms (platform, room_id, user_name, cover, total_ms, visits, last_at)
@@ -234,6 +253,7 @@ pub(crate) fn bump_visit(
     room_id: &str,
     user_name: &str,
     cover: &str,
+    area: &str,
     local_id: &str,
 ) -> Result<(), String> {
     if platform.is_empty() || room_id.is_empty() {
@@ -241,7 +261,7 @@ pub(crate) fn bump_visit(
     }
     let _guard = lock();
     let mut conn = open_db()?;
-    bump_visit_in(&mut conn, platform, room_id, user_name, cover, local_id)
+    bump_visit_in(&mut conn, platform, room_id, user_name, cover, area, local_id)
 }
 
 fn bump_visit_in(
@@ -250,14 +270,15 @@ fn bump_visit_in(
     room_id: &str,
     user_name: &str,
     cover: &str,
+    area: &str,
     local_id: &str,
 ) -> Result<(), String> {
     let now = now_ms();
-    let day = day_key(now);
+    let (day, hour) = local_day_hour(now);
     let tx = conn.transaction().map_err(db_error)?;
     tx.execute(
         SQL_UPSERT_ROOM_VISIT,
-        params![platform, room_id, user_name, cover, now],
+        params![platform, room_id, user_name, cover, area, now],
     )
     .map_err(db_error)?;
     tx.execute(
@@ -265,6 +286,13 @@ fn bump_visit_in(
         params![platform, room_id, day, local_id],
     )
     .map_err(db_error)?;
+    tx.execute(
+        SQL_UPSERT_HOURLY_VISIT,
+        params![platform, room_id, day, hour, local_id],
+    )
+    .map_err(db_error)?;
+    tx.execute(SQL_INSERT_SESSION, params![platform, room_id, local_id, now])
+        .map_err(db_error)?;
     tx.commit().map_err(db_error)
 }
 
@@ -294,7 +322,7 @@ fn add_watch_time_in(
         return Ok(());
     }
     let now = now_ms();
-    let day = day_key(now);
+    let (day, hour) = local_day_hour(now);
     let tx = conn.transaction().map_err(db_error)?;
     let changed = tx
         .execute(SQL_ADD_ROOM_WATCH, params![platform, room_id, ms, now])
@@ -307,6 +335,13 @@ fn add_watch_time_in(
         params![platform, room_id, day, local_id, ms],
     )
     .map_err(db_error)?;
+    tx.execute(
+        SQL_UPSERT_HOURLY_WATCH,
+        params![platform, room_id, day, hour, local_id, ms],
+    )
+    .map_err(db_error)?;
+    tx.execute(SQL_ADD_SESSION_WATCH, params![platform, room_id, local_id, ms])
+        .map_err(db_error)?;
     tx.commit().map_err(db_error)
 }
 
@@ -324,6 +359,8 @@ fn clear_tables(db: &Path, legacy: &Path) -> Result<(), String> {
     if db.exists() {
         let mut conn = open_connection(db, Some(legacy))?;
         let tx = conn.transaction().map_err(db_error)?;
+        tx.execute("DELETE FROM sessions", []).map_err(db_error)?;
+        tx.execute("DELETE FROM hourly", []).map_err(db_error)?;
         tx.execute("DELETE FROM daily", []).map_err(db_error)?;
         tx.execute("DELETE FROM rooms", []).map_err(db_error)?;
         tx.commit().map_err(db_error)?;
@@ -428,6 +465,17 @@ pub(crate) fn day_key(timestamp_ms: i64) -> String {
         .unwrap_or_default()
 }
 
+/// 本地日期与小时：进房与观看时长按本地自然日与 0–23 时归类。
+fn local_day_hour(timestamp_ms: i64) -> (String, i64) {
+    match local_datetime(timestamp_ms) {
+        Some(dt) => (
+            dt.date_naive().format("%Y-%m-%d").to_string(),
+            dt.hour() as i64,
+        ),
+        None => (String::new(), 0),
+    }
+}
+
 fn is_day_key(day: &str) -> bool {
     let bytes = day.as_bytes();
     bytes.len() == 10
@@ -437,7 +485,7 @@ fn is_day_key(day: &str) -> bool {
         })
 }
 
-fn local_midnight(date: NaiveDate) -> i64 {
+pub(crate) fn local_midnight(date: NaiveDate) -> i64 {
     let Some(naive) = date.and_hms_opt(0, 0, 0) else {
         return 0;
     };
@@ -710,6 +758,8 @@ fn merge_into_db(conn: &mut Connection, incoming: &Value, replace: bool) -> Resu
         .transaction_with_behavior(TransactionBehavior::Immediate)
         .map_err(db_error)?;
     if replace {
+        tx.execute("DELETE FROM sessions", []).map_err(db_error)?;
+        tx.execute("DELETE FROM hourly", []).map_err(db_error)?;
         tx.execute("DELETE FROM daily", []).map_err(db_error)?;
         tx.execute("DELETE FROM rooms", []).map_err(db_error)?;
     }
@@ -916,7 +966,7 @@ mod tests {
         }
         let mut conn = memory_db();
         merge_into_db(&mut conn, &json!({ "rooms": rooms }), false).expect("写入历史");
-        bump_visit_in(&mut conn, "bilibili", "0", "", "", "dev-a").expect("进房");
+        bump_visit_in(&mut conn, "bilibili", "0", "", "", "", "dev-a").expect("进房");
         add_watch_time_in(&mut conn, "bilibili", "0", 1000, "dev-a").expect("观看时长");
         let snapshot = snapshot_of(&conn).expect("快照");
         assert_eq!(snapshot.rooms.len(), 350);
@@ -926,9 +976,9 @@ mod tests {
     #[test]
     fn 进房与观看时长按日按设备累计() {
         let mut conn = memory_db();
-        bump_visit_in(&mut conn, "douyin", "88", "主播甲", "https://img/a.jpg", "dev-a").expect("进房");
-        bump_visit_in(&mut conn, "douyin", "88", "", "", "dev-a").expect("再次进房");
-        bump_visit_in(&mut conn, "douyin", "88", "", "", "dev-b").expect("另一台设备");
+        bump_visit_in(&mut conn, "douyin", "88", "主播甲", "https://img/a.jpg", "游戏", "dev-a").expect("进房");
+        bump_visit_in(&mut conn, "douyin", "88", "", "", "", "dev-a").expect("再次进房");
+        bump_visit_in(&mut conn, "douyin", "88", "", "", "", "dev-b").expect("另一台设备");
         add_watch_time_in(&mut conn, "douyin", "88", 1500, "dev-a").expect("时长");
         add_watch_time_in(&mut conn, "douyin", "88", 900, "dev-a").expect("碎片时长忽略");
         add_watch_time_in(&mut conn, "douyin", "unknown", 5000, "dev-a").expect("未进房不建条目");
@@ -949,13 +999,51 @@ mod tests {
     }
 
     #[test]
+    fn 进房与观看写入分区小时与会话() {
+        let mut conn = memory_db();
+        bump_visit_in(&mut conn, "douyin", "88", "主播甲", "", "游戏", "dev-a").expect("进房");
+        add_watch_time_in(&mut conn, "douyin", "88", 1500, "dev-a").expect("时长1");
+        add_watch_time_in(&mut conn, "douyin", "88", 2500, "dev-a").expect("时长2");
+        // 第二次进房开启新会话，后续时长记到新会话。
+        bump_visit_in(&mut conn, "douyin", "88", "", "", "", "dev-a").expect("再次进房");
+        add_watch_time_in(&mut conn, "douyin", "88", 5000, "dev-a").expect("时长3");
+
+        let area: String = conn
+            .query_row(
+                "SELECT area FROM rooms WHERE platform = 'douyin' AND room_id = '88'",
+                [],
+                |row| row.get(0),
+            )
+            .expect("分区");
+        assert_eq!(area, "游戏", "空分区不覆盖已有分区");
+        let (hourly_ms, hourly_visits): (i64, i64) = conn
+            .query_row(
+                "SELECT COALESCE(SUM(ms), 0), COALESCE(SUM(visits), 0) FROM hourly
+                 WHERE platform = 'douyin' AND room_id = '88' AND device = 'dev-a'",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .expect("小时统计");
+        assert_eq!((hourly_ms, hourly_visits), (9000, 2));
+        let sessions: Vec<i64> = conn
+            .prepare("SELECT ms FROM sessions WHERE platform = 'douyin' AND room_id = '88' ORDER BY id")
+            .expect("查询会话")
+            .query_map([], |row| row.get(0))
+            .expect("遍历会话")
+            .map(|row| row.expect("会话时长"))
+            .collect();
+        assert_eq!(sessions, vec![4000, 5000]);
+    }
+
+    #[test]
     fn 清空统计只清统计表并保留观看记录() {
         let dir = temp_dir("clear");
         let db = dir.join("stats.db");
         let legacy = dir.join("stats.json");
         {
             let mut conn = open_connection(&db, Some(&legacy)).expect("打开");
-            bump_visit_in(&mut conn, "kuaishou", "9", "主播", "", "dev-a").expect("进房");
+            bump_visit_in(&mut conn, "kuaishou", "9", "主播", "", "", "dev-a").expect("进房");
+            add_watch_time_in(&mut conn, "kuaishou", "9", 2000, "dev-a").expect("时长");
             conn.execute(
                 "INSERT INTO history (platform, room_id, title, watched_at)
                  VALUES ('kuaishou', '9', '主播', 100)",
@@ -970,6 +1058,12 @@ mod tests {
         let conn = open_connection(&db, Some(&legacy)).expect("重新打开");
         let snapshot = snapshot_of(&conn).expect("快照");
         assert!(snapshot.rooms.is_empty());
+        for table in ["hourly", "sessions"] {
+            let count: i64 = conn
+                .query_row(&format!("SELECT COUNT(*) FROM {table}"), [], |row| row.get(0))
+                .expect("统计子表");
+            assert_eq!(count, 0, "{table} 随统计一起清空");
+        }
         let history_rows: i64 = conn
             .query_row("SELECT COUNT(*) FROM history", [], |row| row.get(0))
             .expect("观看记录保留");

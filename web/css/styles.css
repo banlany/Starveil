@@ -1361,6 +1361,105 @@ textarea.input {
 
 /* ------------------------------------------------------------ 提示 */
 
+/* 统一提示条：位于顶栏下方，只在带导航的一级页面显示。 */
+.notice-root {
+  flex: none;
+  padding: 2px var(--page-pad) 10px;
+}
+
+.notice-root.is-hidden {
+  display: none;
+}
+
+.notice-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border: var(--card-border);
+  border-radius: var(--card-radius);
+  background: var(--card-bg);
+  box-shadow: var(--card-shadow);
+  color: var(--fg);
+}
+
+.notice-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  color: var(--accent);
+}
+
+.notice-success .notice-icon {
+  color: var(--success);
+}
+
+.notice-warning .notice-icon {
+  color: var(--warning);
+}
+
+.notice-text {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  flex: 1;
+  min-width: 0;
+}
+
+.notice-title {
+  font-size: calc(13px * var(--font-scale, 1));
+  font-weight: 600;
+}
+
+.notice-desc {
+  font-size: calc(12.5px * var(--font-scale, 1));
+  color: var(--muted);
+}
+
+.notice-action {
+  flex: none;
+  height: var(--btn-small-h);
+  padding: 0 var(--btn-small-pad-x);
+  border-radius: var(--btn-small-radius);
+  background: var(--accent);
+  color: var(--accent-on);
+  font-size: var(--btn-small-font);
+  font-weight: 600;
+}
+
+.notice-close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-sm);
+  color: var(--muted);
+}
+
+@media (hover: hover) {
+  .notice-action:hover {
+    background: var(--accent-strong);
+  }
+
+  .notice-close:hover {
+    color: var(--fg);
+    background: var(--wash-2);
+  }
+}
+
+.notice-action:active {
+  background: var(--accent-strong);
+}
+
+.notice-close:active {
+  color: var(--fg);
+  background: var(--wash-2);
+}
+
 .toast-root {
   position: fixed;
   left: 50%;

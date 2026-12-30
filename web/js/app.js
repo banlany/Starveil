@@ -1,7 +1,8 @@
 // 应用入口：装配外壳与路由，启动时的一次性任务都在这里。
 import { ALL_PLATFORMS, api, listFonts } from './data/api/index.js';
 import { ACCOUNT_PLATFORMS, applyTheme, categorySlot, initHistory, loadFollow, loadLogin, loadSkinIcons, saveSettings, state } from './data/store/index.js';
-import { showToast } from './ui/components/index.js';
+import { mountNoticeBar, showToast } from './ui/components/index.js';
+import { refreshReportNotices } from './report/notices.js';
 import { webdavUrl } from './pages/settings/shared.js';
 import { applyImport, decodeBundle } from './sync/bundle/index.js';
 import { refreshFollowStatus } from './cards/follow-refresh.js';
@@ -80,12 +81,15 @@ async function init() {
   // 外壳与路由互相调用，动作在这里接上。
   bindNavigation({ render, go });
   initChrome();
+  mountNoticeBar(document.getElementById('notice-root'));
   initShortcuts({ go, back, canGoBack });
   initPullRefresh(view);
   initOrientationLayout();
   // 观看记录存本机数据库，载入完成后再进入页面。
   await initHistory();
   start();
+  // 报告上线提示：年度 12 月 15 日起，月报每月 1 日起；已有阅读记录的不再弹出。
+  void refreshReportNotices((period) => go('report', { period }));
   setupWindowState();
   showDisclaimer();
   // 恢复各平台登录 Cookie。

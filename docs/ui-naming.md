@@ -59,12 +59,14 @@
 | Nav Tab | 导航标签 | `.nav-tab` | 平台标签、书签与直播间聊天页签共用；下划线 `.tab-underline` 由 `ui/controls/` 的 `createNavUnderline()` 定位 |
 | Search Entry | 顶栏搜索入口 | `#topbar-search` | 进 Search Screen |
 | View | 页面容器 | `#view` | 整页切换与横滑都在这里 |
+| Notice Root | 提示条容器 | `#notice-root` | 位于顶栏下方，只在带导航的一级页显示 |
+| Notice Bar | 统一提示条 | `.notice-bar`，`web/js/ui/components/notice.js` | 应用内统一提示：`publishNotice()` 入队，按类型（info / success / warning / feature / report）配色，按优先级一次显示一条；已读或关闭按 id 记在 `simple-live.notices.v1` |
 | Overlay Root | 弹层根 | `#overlay-root` | Modal / Menu 的挂载点 |
 | Toast Root | 提示根 | `#toast-root` | Toast 的挂载点 |
 
 ## 4. 页面 Screen
 
-`PAGES` 里的七个路由，一一对应。`level` 是页面层级，决定缓存怎么留、地址怎么排：
+`PAGES` 里的八个路由，一一对应。`level` 是页面层级，决定缓存怎么留、地址怎么排：
 一级页由侧栏进入并互相切换，二级页挂在某个一级页下面，直播间是第三级。
 
 | 英文名 | 中文叫法 | 路由 | 层级 | 实现 |
@@ -75,6 +77,7 @@
 | Settings Screen | 我的 / 设置 | `settings` | 列表 1、分区 2 | `web/js/pages/settings.js` |
 | Category Rooms Screen | 分区直播 | `categoryRooms` | 2 | `web/js/pages/category-rooms.js` |
 | Search Screen | 搜索页 | `search` | 2 | `web/js/pages/search/index.js` |
+| Report Screen | 观看报告 | `report` | 2 | `web/js/pages/report.js`（`params.period` 为 `YYYY` 或 `YYYY-MM`） |
 | Room Screen | 直播间 | `room` | 3 | `web/js/room/mount.js` |
 
 层级地址由 `web/js/app/pager.js` 保存标题，`web/js/app/router.js` 维护，显示在「其他设置 → 内存管理」的「当前路径」。
@@ -135,7 +138,22 @@
 
 > 搜索页不提供 Block Button：被屏蔽的主播要能在这里找回来。
 
-### 5.6 Settings Screen
+### 5.6 Report Screen
+
+| 英文名 | 中文叫法 | 代码定位 |
+| --- | --- | --- |
+| Period Switcher | 期间切换条 | `.report-periods` / `.report-period-chip`（当前 `.is-active`），有数据的年度在前、月份倒序 |
+| Report Hero | 报告封面 | `.report-hero`：范围标签、标题、一句话说明、主数字（时长）与累计信息 |
+| Overview Stats | 总览卡 | `.report-stats` / `.report-stat`，脚注 `.report-note` 写活跃度与对比 |
+| Rank List | 排行条 | `.report-ranks` / `.report-rank`（平台分布 / 分区偏好 / 观看设备共用） |
+| Top Rooms | 常看主播 | `.report-star`（最常看一位）+ `.report-rooms` / `.report-room-row` |
+| Rhythm Chart | 节奏柱图 | `.report-chart-card` / `.report-bars`：年度按月（`.is-months`）、月报按日（`.is-days`）、星期偏好（`.is-weekdays`）、小时分布（`.is-hours`） |
+| Record Cards | 纪录卡 | `.report-records` / `.report-record`（最投入的一天、最活跃星期、最长连续、时段、单次观看） |
+| Feature Cards | 陪伴与发现 | `.report-features` / `.report-feature-card`（陪伴最久、新发现主播） |
+| Summary | 关键词总结 | `.report-tags` / `.report-tag` + `.report-summary-text`；规则关键词由 `render.js::buildHighlights()` 生成 |
+| Empty Note | 数据缺失说明 | `.report-empty-note`：小时 / 会话只有本版本起才有明细时提示 |
+
+### 5.7 Settings Screen
 
 | 英文名 | 中文叫法 | 代码定位 |
 | --- | --- | --- |
@@ -153,8 +171,9 @@
 | Section Label | 组名 | `.settings-group-label` / `appendSection()` | 每个分区的每块内容上方都有一行，说明这一块讲什么，同时撑开与上一块的间距。块可以是 `.settings-group`、`.tool-card`，也可以是网格或列表；条数写在组名里，如 `观看记录（14 条）` |
 | Radio Row | 单选选项行 | `createRadioRow()` / `.setting-row.is-option` / `.radio` | 父行下面的子行：标题（可带描述、色点与补充说明）在左、标记在右，行更矮、左侧缩进、彼此不画分隔线。由 `Radio Group` 产出，不单独用 |
 | Radio Group | 单选组 | `createRadioGroup()`，`web/js/pages/settings/shared.js` | 父行（`.setting-row.is-radio-parent`：浅色底，标题与当前取值，不用箭头）加全部展开的选项行；一组合计相当于一个设置行。皮肤、显示主题、动效、卡片大小、界面字号、内存管理、屏幕方向共用；默认皮肤在选中行末出主题色对号，其余皮肤出圆点 |
+| Report Entry | 观看报告入口 | `.history-report`，`web/js/pages/settings/history.js`：观看记录页顶部的年度 / 月报快捷按钮，没有可看报告时隐藏 |
 
-### 5.7 Room Screen
+### 5.8 Room Screen
 
 见 [§8](#8-直播间层-room-layer)。
 
@@ -184,7 +203,8 @@
 | List End | 到底提示 | `.list-end` | |
 | Empty State | 空态 | `createEmptyState()` | 图标 + 标题 + 说明 + 可选按钮；`compact` 为紧凑版 |
 | Page Error | 错误块 | `.page-error` | 文案 + 重试 |
-| Toast | 轻提示 | `showToast()` | info / success / error 三色，右下（移动端居中偏下） |
+| Toast | 轻提示 | `showToast()` | info / success / error 三色，右下（移动端居中偏下）；短暂操作反馈 |
+| Notice Bar | 统一提示条 | `publishNotice()` / `dismissNotice()`，`web/js/ui/components/notice.js` | 停留且可带动作的提示（信息 / 成功 / 提醒 / 新功能 / 观看报告），见 §3 |
 | Search Hint | 计数提示 | `.search-hint` | 「共 N 位主播被屏蔽」这类 |
 | Avatar | 头像 | `avatarHtml()`，`ui/components/media.js` | 无图时按名字生成 |
 | Platform Icon | 平台图标 | `platformIconHtml()`，`ui/icons.js` | |
@@ -387,6 +407,8 @@
 | 开关行 / 单选组 / 动作行 | `web/js/pages/settings/shared.js`（`createSwitchRow()` / `createRadioGroup()` / `createRadioRow()` / `createActionRow()`） |
 | 账号登录弹窗 | `web/js/pages/settings/account-login.js` |
 | 同步包与同步页 | `web/js/sync/bundle/`（`pack` 打包与清单 / `unpack` 导入）、`web/js/sync/ui.js`（装配），`self` / `backup` / `content` / `lan` / `webdav` / `notes` 各一节 |
+| 观看报告 | `web/js/pages/report.js`、`web/js/report/`（`period` 期间与推出规则 / `render` 内容 / `notices` 上线提示 / `service` 可用期查询）、`src-tauri/src/report.rs` |
+| 统一提示条 | `web/js/ui/components/notice.js`、`web/css/styles.css`「提示」区 |
 | 直播间骨架 | `web/js/room/frame.js` |
 | 弹幕渲染路径 | `web/js/danmaku/runtime.js`（DOM / Worker / 主线程画布与回退） |
 | 代码取名约定 | [code-naming.md](code-naming.md) |

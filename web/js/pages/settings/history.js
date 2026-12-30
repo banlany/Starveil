@@ -18,9 +18,43 @@ import {
 } from './shared.js';
 import { debounce } from '../../core/debounce.js';
 import { filterPanel, createSegGroup } from '../../ui/controls/index.js';
+import { reportPeriodLabel } from '../../report/period.js';
+import { loadReleasedPeriods } from '../../report/service.js';
 
 const RECORDS_STEP = 120;
 const STATS_DEBOUNCE = 80;
+
+/// 观看报告入口：可看的年度与月报各一个快捷按钮，往期在报告页内切换。
+function createReportEntry() {
+  const box = document.createElement('div');
+  box.className = 'history-report';
+  box.hidden = true;
+  return box;
+}
+
+async function fillReportEntry(box, ctx) {
+  const { months, years } = await loadReleasedPeriods();
+  if (!box.isConnected) return;
+  const periods = [years[0], months[0]].filter(Boolean);
+  if (!periods.length) return;
+  box.innerHTML = `
+    <div class="history-report-head">
+      <span class="history-report-title">观看报告</span>
+      <span class="history-report-desc">按年与按月汇总观看时长、常看主播与观看习惯</span>
+    </div>
+    <div class="history-report-actions">
+      ${periods
+        .map(
+          (period) =>
+            `<button type="button" class="history-report-btn" data-period="${escapeHtml(period)}">${escapeHtml(reportPeriodLabel(period))}</button>`,
+        )
+        .join('')}
+    </div>`;
+  box.hidden = false;
+  for (const button of box.querySelectorAll('.history-report-btn')) {
+    button.addEventListener('click', () => ctx.go('report', { period: button.dataset.period }));
+  }
+}
 
 export function paintHistory(content, ctx) {
   // 观看记录页两个视图：原始记录与统计，共用同一份数据源。
@@ -59,7 +93,9 @@ export function paintHistory(content, ctx) {
   toolbar.appendChild(actions);
   const pane = document.createElement('div');
   pane.className = 'history-pane';
-  content.replaceChildren(toolbar, pane);
+  const reportEntry = createReportEntry();
+  content.replaceChildren(reportEntry, toolbar, pane);
+  void fillReportEntry(reportEntry, ctx);
 
   const scheduleStats = debounce(() => {
     void fetchStats();

@@ -2,6 +2,7 @@
 import { historyApi } from './history.js';
 import { roomApi } from './rooms.js';
 import { statsApi } from './stats.js';
+import { reportApi } from './report.js';
 import { systemApi } from './system.js';
 
 export {
@@ -19,4 +20,4 @@ export {
 } from './images.js';
 export { listFonts } from './bridge.js';
 
-export const api = { ...roomApi, ...systemApi, ...statsApi, ...historyApi };
+export const api = { ...roomApi, ...systemApi, ...statsApi, ...historyApi, ...reportApi };
