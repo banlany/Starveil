@@ -123,15 +123,20 @@ export function registerStream(S) {
           backBufferLength: 30,
           manifestLoadingTimeOut: 8000,
           fragLoadingTimeOut: 20000,
-          // HLS 直连 CDN：平台要求的 Referer / UA 由协议层给，m3u8 与分片都带上。
-          xhrSetup: (xhr) => {
+          // hls.js 内置 FetchLoader + 渐进式流，保留原生缓冲、进度与 ABR。
+          // 全链路（m3u8、密钥、分片）用 no-store，桌面与安卓都不写磁盘缓存；
+          // 平台要求的 Referer / UA 由协议层给，所有请求动态带上。
+          progressive: true,
+          fetchSetup: (context, init) => {
+            const headers = new Headers(init.headers);
             for (const [name, value] of S.session.headers || []) {
               try {
-                xhr.setRequestHeader(name, value);
+                headers.append(name, value);
               } catch {
                 /* 浏览器禁止设置的请求头保持原样 */
               }
             }
+            return new Request(context.url, { ...init, cache: 'no-store', headers });
           },
         });
         hls.on(Hls.Events.FRAG_LOADED, (_event, data) => {
