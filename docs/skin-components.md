@@ -64,7 +64,8 @@
 | 信息表 | `.info-table` `.info-table > div` | `--card-*` `--row-divider` |
 | 列表行 | `.stats-row` `.anchor-card` `.follow-card` `.chat-follow-card` `.lan-peer` `.superchat-history-item` | `--card-*` `--row-hover` |
 | **图卡**（首页/分类/搜索） | `.room-card` | `--card-*`（与列表卡同一形态） |
-| 分类图标 | `.category-item` `.category-icon` | `--tile-radius` |
+| 分类图标 | `.category-icon` | `--tile-radius` |
+| 显示全部 | `.category-more` | `--card-radius` `--line-strong` `--wash-1` |
 | 皮肤色点 | `.skin-dot` | `--skin-dot-size` `--skin-dot-radius` `--skin-dot-ring`；颜色是运行时写入的主题色 |
 | 空状态 | `.empty-icon` | `--surface` `--dim` `--radius-xl` |
 | 分组间距 | `.settings-group-label` `.settings-group + .settings-group` | `--group-gap`（组与组）/ `--group-label-bottom`（标题与卡片）|

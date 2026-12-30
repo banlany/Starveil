@@ -110,42 +110,21 @@
 .category-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
-  gap: 10px;
+  gap: 14px 10px;
 }
 
-/* 分类项与直播卡、书签卡共用卡片底色、描边、圆角与投影变量，卡片为正方形。 */
+/* 分类项不套卡片：只有图标块与名称，点击反馈落在图标块上。 */
 .category-item {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 5px;
+  gap: 8px;
   min-width: 0;
-  aspect-ratio: 1 / 1;
-  padding: 7px 4px;
-  border-radius: var(--card-radius);
-  border: var(--card-border);
-  background: var(--card-bg);
-  box-shadow: var(--card-shadow);
+  min-height: 88px;
+  padding: 4px;
+  border: 0;
+  background: none;
   color: var(--fg);
-  transition: transform var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease);
-}
-
-@media (hover: hover) {
-  .category-item:hover {
-    transform: translateY(-2px);
-    border-color: var(--line-strong);
-  }
-}
-
-.category-item:active {
-  transform: translateY(0);
-  border-color: var(--line-strong);
-}
-
-.category-item:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 2px var(--accent);
 }
 
 .category-icon {
@@ -162,6 +141,27 @@
   font-size: calc(19px * var(--font-scale, 1));
   font-weight: 600;
   flex: none;
+  transition: transform var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease);
+}
+
+@media (hover: hover) {
+  .category-item:hover .category-icon {
+    transform: translateY(-2px);
+    border-color: var(--line-strong);
+  }
+}
+
+.category-item:active .category-icon {
+  transform: translateY(0);
+  border-color: var(--line-strong);
+}
+
+.category-item:focus-visible {
+  outline: none;
+}
+
+.category-item:focus-visible .category-icon {
+  box-shadow: 0 0 0 2px var(--accent);
 }
 
 .category-icon img {
@@ -180,15 +180,17 @@
   text-overflow: ellipsis;
 }
 
+/* 显示全部：只保留一圈外围描边，与分类项同高。 */
 .category-more {
   display: flex;
   align-items: center;
   justify-content: center;
   min-width: 0;
-  aspect-ratio: 1 / 1;
+  min-height: 88px;
   padding: 8px;
   border-radius: var(--card-radius);
   border: 1px dashed var(--line-strong);
+  background: none;
   color: var(--muted);
   font-size: calc(12.5px * var(--font-scale, 1));
   line-height: 1.4;
