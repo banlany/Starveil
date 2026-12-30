@@ -1,4 +1,4 @@
-// 观看统计命令：存储、裁剪、聚合与合并都在 Rust（src-tauri/src/stats.rs）。
+// 观看统计命令：存储、聚合与合并都在 Rust（src-tauri/src/stats.rs）。
 import { call, hasBackend } from './bridge.js';
 
 const emptyStats = () => ({ v: 2, rooms: {} });

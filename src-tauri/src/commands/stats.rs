@@ -1,4 +1,4 @@
-// 观看统计命令：存储、裁剪、聚合与合并都在 `stats.rs`，前端只传参数并取结果。
+// 观看统计命令：存储、聚合与合并都在 `stats.rs`，前端只传参数并取结果。
 use crate::*;
 use crate::stats as store;
 

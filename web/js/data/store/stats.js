@@ -1,4 +1,4 @@
-// 观看统计：读写与计算都在 Rust 的 stats.json，前端只传参并整理展示字段。
+// 观看统计：读写与计算都在 Rust 的 SQLite（stats.db），前端只传参并整理展示字段。
 import { api, canonicalImage } from '../api/index.js';
 import { deviceLabel, localDeviceId } from '../device.js';
 

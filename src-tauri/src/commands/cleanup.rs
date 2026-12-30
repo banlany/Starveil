@@ -1,4 +1,4 @@
-// 维护：清除本机信息（登录态、统计、日志、GPU 模式与 WebView 浏览数据）。
+// 维护：清除本机信息（登录态、数据库、日志、GPU 模式与 WebView 浏览数据）。
 use crate::*;
 
 #[tauri::command]
@@ -7,7 +7,7 @@ pub(crate) async fn clear_local_data(
     state: State<'_, AppState>,
 ) -> Result<(), String> {
     state.clear_local_session();
-    stats::clear()?;
+    db::clear_all()?;
     logging::clear()?;
     // 日志记录开关恢复默认开启。
     logging::set_enabled(true);

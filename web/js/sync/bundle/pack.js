@@ -6,7 +6,6 @@ import {
   DEFAULT_SETTINGS,
   followTagsOf,
   loadFollow,
-  loadHistory,
   loadSearchHistory,
   loadStats,
   state,
@@ -101,7 +100,7 @@ export function bundleManifest() {
 
 /// 观看记录导出为中立结构；统计与历史共用设备表。
 function historyEntries() {
-  return loadHistory().map((item) => ({
+  return state.history.map((item) => ({
     platform: item.platform,
     roomId: String(item.room_id ?? ''),
     userName: item.user_name || '',

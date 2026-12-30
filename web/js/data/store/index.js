@@ -3,7 +3,6 @@
 import { loadSkinPacks } from '../../theme/pack.js';
 import { hydrate } from './state.js';
 import { loadSettings, saveSettings } from './settings.js';
-import { loadHistory } from './history.js';
 import { loadSearchHistory } from './search.js';
 
 export { SKINS } from '../../theme/registry.js';
@@ -19,6 +18,6 @@ export * from './accounts.js';
 
 // 注册本机皮肤包，loadSettings() 里校验 appearance.skin 时才能认出它们。
 loadSkinPacks();
-hydrate({ settings: loadSettings(), history: loadHistory(), search: loadSearchHistory() });
+hydrate({ settings: loadSettings(), search: loadSearchHistory() });
 // 规范化后的设置立即落盘。
 saveSettings();

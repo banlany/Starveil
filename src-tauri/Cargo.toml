@@ -31,6 +31,7 @@ base64 = "0.22"
 md5 = "0.7"
 flate2 = "1"
 live_core = { path = "live_core" }
+rusqlite = { version = "0.44.0", default-features = false, features = ["bundled"] }
 
 # TLS 后端按平台分流：
 # - 桌面（Windows/macOS）用系统 TLS：Windows 走 SChannel，斗鱼弹幕服务器只接受它。

@@ -11,16 +11,14 @@ import {
   applyTheme,
   clone,
   followKey,
-  HISTORY_LIMIT,
   loadFollow,
-  loadHistory,
   loadLogin,
   merge,
+  mergeHistory,
   mergeSearchHistory,
   mergeStats,
   normalizeRepeat,
   saveFollow,
-  saveHistory,
   saveLogin,
   saveSettings,
   state,
@@ -44,7 +42,7 @@ function isBackup(data) {
  * `mode` 决定多条目数据怎么落地：`merge` 取并集，`replace` 用包里的整份替换本机那份。
  * @returns {{format:string, follows:number, history:number, settings:number,
  *            search:number, stats:number, favorites:number, blocked:number,
- *            accounts:string[], skipped:Object<string,number>, truncated:number}}
+ *            accounts:string[], skipped:Object<string,number>}}
  */
 export async function importData(data, mode = 'merge') {
   if (!data || typeof data !== 'object' || Array.isArray(data)) {
@@ -88,7 +86,6 @@ async function importBundle(data, options = {}) {
   const skipped = {};
   // 多条目数据的落地方式：合并取并集，覆盖用包里的整份替换本机那份。
   const replace = options.mode === 'replace';
-  let truncated = 0;
   let followCount = 0;
   let historyCount = 0;
 
@@ -142,20 +139,17 @@ async function importBundle(data, options = {}) {
   }
 
   if (Array.isArray(data.history)) {
-    const historyMap = new Map(
-      (replace ? [] : loadHistory()).map((item) => [followKey(item.platform, item.room_id), item])
-    );
+    const entries = [];
     for (const item of data.history) {
       const platform = normalizePlatform(item?.platform);
+      // 中立包用驼峰，starveil 自己的结构是蛇形，两种都认。
       const roomId = String(item?.roomId ?? item?.room_id ?? '');
       if (!platform || !roomId) continue;
       if (!ALL_PLATFORMS.includes(platform)) {
         skipped[platform] = (skipped[platform] || 0) + 1;
         continue;
       }
-      const key = followKey(platform, roomId);
-      const base = historyMap.get(key);
-      const incoming = {
+      entries.push({
         platform,
         room_id: roomId,
         title: item.title || item.userName || item.user_name || '',
@@ -165,32 +159,11 @@ async function importBundle(data, options = {}) {
         area: item.area || '',
         device: item.device || '',
         watched_at: Number(item.updatedAt) || Number(item.watched_at) || 0,
-      };
-      if (!base) {
-        historyMap.set(key, incoming);
-      } else {
-        // 同一房间保留最近看的那条，平手保留本机；较旧的一条只用来补空缺字段。
-        const baseAt = Number(base.watched_at) || 0;
-        const newer = incoming.watched_at > baseAt ? incoming : base;
-        const older = incoming.watched_at > baseAt ? base : incoming;
-        historyMap.set(key, {
-          ...newer,
-          title: newer.title || older.title || '',
-          user_name: newer.user_name || older.user_name || '',
-          cover: canonicalImage(newer.cover || older.cover || ''),
-          online: Number(newer.online) || Number(older.online) || 0,
-          area: newer.area || older.area || '',
-          device: newer.device || older.device || '',
-          watched_at: Math.max(baseAt, incoming.watched_at),
-        });
-      }
+      });
       historyCount += 1;
     }
-    const merged = [...historyMap.values()].sort(
-      (a, b) => (Number(b.watched_at) || 0) - (Number(a.watched_at) || 0)
-    );
-    truncated = Math.max(0, merged.length - HISTORY_LIMIT);
-    saveHistory(merged);
+    // 同一房间保留最近看的那条，平手保留本机；较旧的一条只用来补空缺字段。
+    await mergeHistory(entries, { replace });
   }
 
   let settingsCount = 0;
@@ -317,7 +290,6 @@ async function importBundle(data, options = {}) {
     stats: statsCount,
     accounts,
     skipped,
-    truncated,
   };
 }
 

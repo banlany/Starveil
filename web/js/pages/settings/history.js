@@ -3,7 +3,6 @@ import {
   statsView,
   clearHistory,
   clearStats,
-  HISTORY_LIMIT,
   STATS_RANGES,
   state,
   icon,
@@ -78,7 +77,7 @@ export function paintHistory(content, ctx) {
       if (!state.history.length) return;
       const ok = await confirmDialog({ title: '清空观看记录', text: '只会删除本机记录，不影响平台账号。', okLabel: '清空', danger: true });
       if (!ok) return;
-      clearHistory();
+      await clearHistory();
       paint();
     });
     toolbar.appendChild(actions);
@@ -96,10 +95,6 @@ export function paintHistory(content, ctx) {
       });
       content.appendChild(more);
     }
-    const note = document.createElement('div');
-    note.className = 'search-hint history-note';
-    note.innerHTML = `最多保留最近 <strong>${HISTORY_LIMIT}</strong> 条，超出后最早的一条退出`;
-    content.appendChild(note);
   }
 
   // 设备筛选面板只建一次：点选设备时重画统计内容，触发器不跟着重建。

@@ -1,7 +1,7 @@
 // 设置页分区共用：外部依赖重导出 + 共享常量与工具。
 
 export { api, formatCount, formatOnline, listFonts, roomUrl } from '../../data/api/index.js';
-export { ACCOUNT_PLATFORMS, statsView, applySkin, applyTheme, currentAccentValue, currentSkin, clearHistory, clearLogin, clearStats, collectAccounts, HISTORY_LIMIT, STATS_RANGES, getSetting, loadFollow, loadLogin, loadSearchHistory, loadStats, resetSettings, saveLogin, setAccent, setOverride, setSetting, skinAccentValue, state } from '../../data/store/index.js';
+export { ACCOUNT_PLATFORMS, statsView, applySkin, applyTheme, currentAccentValue, currentSkin, clearHistory, clearLogin, clearStats, collectAccounts, STATS_RANGES, getSetting, loadFollow, loadLogin, loadSearchHistory, loadStats, resetSettings, saveLogin, setAccent, setOverride, setSetting, skinAccentValue, state } from '../../data/store/index.js';
 export { icon, PLATFORM_META, platformAsset } from '../../ui/icons.js';
 export { SKINS, accentForMode, skinAccents, skinAllowsAccent, skinAllowsFont, skinAllowsOverrides, skinModes, DEFAULT_SKIN_ID } from '../../theme/registry.js';
 export { OVERRIDE_GROUPS, formatOverride } from '../../theme/overrides.js';
@@ -333,7 +333,6 @@ export function describeImport(summary) {
     parts.push(`跳过 ${skipped.map(([platform, count]) => `${PLATFORM_META[platform]?.name || platform} ${count} 条`).join('、')}（未知平台）`);
   }
   if (summary.skipped?.skin) parts.push('本机没装包里的皮肤，已保留原皮肤');
-  if (summary.truncated) parts.push(`超出上限丢弃 ${summary.truncated} 条`);
   return `导入完成：${parts.length ? parts.join('，') : '没有可导入的内容'}`;
 }
 

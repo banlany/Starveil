@@ -19,6 +19,9 @@ use tauri::{AppHandle, Manager, State};
 mod commands;
 use commands::*;
 
+mod db;
+mod history;
+
 mod android;
 use android::*;
 
@@ -369,6 +372,10 @@ pub fn run() {
             stats_view,
             stats_follow_activity,
             stats_merge,
+            history_load,
+            history_record,
+            history_clear,
+            history_merge,
             lan_sync_start,
             lan_sync_set_device_name,
             lan_sync_set_stats_device,

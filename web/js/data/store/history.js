@@ -1,5 +1,7 @@
-// 观看记录：最近进过的直播间，按时间倒序，上限 HISTORY_LIMIT。
-import { canonicalImage } from '../api/index.js';
+// 观看记录：最近进过的直播间，按时间倒序，一个房间一条，不设条数上限。
+// 桌面与安卓存 Rust 的 SQLite（stats.db 的 history 表）；浏览器演示模式退回 localStorage。
+import { api, canonicalImage, normalizePlatform } from '../api/index.js';
+import { hasBackend } from '../api/bridge.js';
 import { localDeviceId } from '../device.js';
 import { state } from './state.js';
 import { followKey } from './follow.js';
@@ -7,25 +9,57 @@ import { bumpStatsVisit } from './stats.js';
 
 const HISTORY_KEY = 'simple-live.history.v2';
 
-/// 观看记录上限；导入 dart profile 时历史可能超过一千条。
-export const HISTORY_LIMIT = 2000;
-
-export function loadHistory() {
+/// 旧版本存在 localStorage 的记录，首次启动时迁入数据库；演示模式继续用它。
+function readLegacy() {
   try {
     const list = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
-    return Array.isArray(list) ? list : [];
+    return Array.isArray(list) ? list.filter((item) => item && typeof item === 'object') : [];
   } catch {
     return [];
   }
 }
 
+function normalizeLegacy(item) {
+  return {
+    platform: normalizePlatform(item.platform),
+    room_id: String(item.room_id ?? ''),
+    title: item.title || '',
+    user_name: item.user_name || '',
+    cover: canonicalImage(item.cover || ''),
+    online: Number(item.online) || 0,
+    area: item.area || '',
+    device: item.device || '',
+    watched_at: Number(item.watched_at) || 0,
+  };
+}
+
+/// 启动时调用：把旧 localStorage 记录迁入数据库并载入内存列表；失败不阻塞启动。
+export async function initHistory() {
+  const legacy = readLegacy();
+  if (!hasBackend()) {
+    state.history = legacy;
+    return state.history;
+  }
+  if (legacy.length) {
+    try {
+      await api.historyMerge(legacy.map(normalizeLegacy).filter((item) => item.platform && item.room_id), false);
+      localStorage.removeItem(HISTORY_KEY);
+    } catch {
+      /* 迁移失败保留旧键，下次启动再迁 */
+    }
+  }
+  try {
+    state.history = await api.historyLoad();
+  } catch {
+    state.history = legacy;
+  }
+  return state.history;
+}
+
 export function recordHistory(room) {
-  const list = loadHistory();
-  const key = followKey(room.platform, room.room_id);
-  const filtered = list.filter((item) => followKey(item.platform, item.room_id) !== key);
-  filtered.unshift({
+  const entry = {
     platform: room.platform,
-    room_id: String(room.room_id),
+    room_id: String(room.room_id ?? ''),
     title: room.title || '',
     user_name: room.user_name || '',
     cover: canonicalImage(room.cover || ''),
@@ -34,20 +68,37 @@ export function recordHistory(room) {
     // 设备 id 跟着记录走：同步到对端后，统计里能分开两台设备的数据。
     device: localDeviceId(),
     watched_at: Date.now(),
-  });
-  state.history = filtered.slice(0, HISTORY_LIMIT);
-  localStorage.setItem(HISTORY_KEY, JSON.stringify(state.history));
+  };
+  const key = followKey(entry.platform, entry.room_id);
+  state.history = [entry, ...state.history.filter((item) => followKey(item.platform, item.room_id) !== key)];
+  if (hasBackend()) {
+    api.historyRecord(entry).catch(() => {});
+  } else {
+    localStorage.setItem(HISTORY_KEY, JSON.stringify(state.history));
+  }
   // 进房同时累加统计里的「点进次数」，两处数据保持一致。
   bumpStatsVisit(room);
 }
 
-export function saveHistory(list) {
-  state.history = (Array.isArray(list) ? list : []).slice(0, HISTORY_LIMIT);
-  localStorage.setItem(HISTORY_KEY, JSON.stringify(state.history));
-  return state.history;
+/// 合并导入的观看记录：同一房间保留最近一条，较旧的一条只补空字段；`replace` 为真时整份替换。
+export async function mergeHistory(list, options = {}) {
+  if (!hasBackend()) return 0;
+  const entries = Array.isArray(list) ? list : [];
+  const count = await api.historyMerge(entries, options.replace === true);
+  state.history = await api.historyLoad().catch(() => state.history);
+  return count;
 }
 
-export function clearHistory() {
+export async function clearHistory() {
   state.history = [];
-  localStorage.removeItem(HISTORY_KEY);
+  if (!hasBackend()) {
+    localStorage.removeItem(HISTORY_KEY);
+    return;
+  }
+  try {
+    await api.historyClear();
+  } catch {
+    // 清空失败时把列表恢复回来，避免界面与数据库不一致。
+    state.history = await api.historyLoad().catch(() => state.history);
+  }
 }

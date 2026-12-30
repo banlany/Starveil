@@ -24,10 +24,9 @@ export const state = {
   unlistenDanmakuStatus: null,
 };
 
-/// 一次填入全部落盘数据：设置、观看记录、搜索历史。
-export function hydrate({ settings, history, search }) {
+/// 一次填入同步读出的落盘数据：设置与搜索历史；观看记录由 `initHistory()` 异步载入。
+export function hydrate({ settings, search }) {
   state.settings = settings;
-  state.history = history;
   state.search.recent = search;
 }
 
