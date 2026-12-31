@@ -152,7 +152,7 @@ function renderTopRooms(report) {
           ${avatarHtml(room.user_name || room.room_id, room.avatar || room.cover, 36)}
           <div class="report-room-text">
             <span class="report-room-name">${escapeHtml(room.user_name || `房间 ${room.room_id}`)}</span>
-            <span class="report-room-meta">${escapeHtml(platformLabel(room.platform))}${room.area ? ` · ${escapeHtml(room.area)}` : ''}</span>
+            <span class="report-room-meta">${escapeHtml(platformLabel(room.platform))}</span>
           </div>
           <div class="report-room-value">
             <strong>${escapeHtml(formatWatchTime(room.ms))}</strong>
@@ -171,7 +171,7 @@ function renderTopRooms(report) {
           ${avatarHtml(first.user_name || first.room_id, first.avatar || first.cover, 64)}
           <div class="report-star-text">
             <strong>${escapeHtml(first.user_name || `房间 ${first.room_id}`)}</strong>
-            <span>${escapeHtml(platformLabel(first.platform))}${first.area ? ` · ${escapeHtml(first.area)}` : ''}</span>
+            <span>${escapeHtml(platformLabel(first.platform))}</span>
           </div>
         </div>
         <div class="report-star-values">
@@ -336,7 +336,7 @@ function renderCompanion(report) {
           ${avatarHtml(room.user_name || room.room_id, room.avatar || room.cover, 48)}
           <div class="report-feature-text">
             <strong>${escapeHtml(room.user_name || `房间 ${room.room_id}`)}</strong>
-            <span>最早在 ${escapeHtml(room.first_day)} 看过${room.area ? ` · ${escapeHtml(room.area)}` : ''}</span>
+            <span>最早在 ${escapeHtml(room.first_day)} 看过</span>
           </div>
         </div>
         <div class="report-feature-values">

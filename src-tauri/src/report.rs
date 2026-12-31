@@ -67,7 +67,6 @@ struct RoomStat {
     user_name: String,
     avatar: String,
     cover: String,
-    area: String,
     ms: u64,
     visits: u64,
 }
@@ -100,7 +99,6 @@ struct Companion {
     user_name: String,
     avatar: String,
     cover: String,
-    area: String,
     ms: u64,
     visits: u64,
     first_day: String,
@@ -336,7 +334,6 @@ fn load_of(conn: &Connection, spec: &PeriodSpec, today: NaiveDate) -> Result<Rep
             user_name: room.user_name.clone(),
             avatar: room.avatar.clone(),
             cover: room.cover.clone(),
-            area: room.area.clone(),
             ms: room.ms,
             visits: room.visits,
             first_day: room.first_day.clone(),
@@ -518,7 +515,6 @@ struct RoomAgg {
     user_name: String,
     avatar: String,
     cover: String,
-    area: String,
     ms: u64,
     visits: u64,
     watched_days: u32,
@@ -533,7 +529,6 @@ impl RoomAgg {
             user_name: self.user_name.clone(),
             avatar: self.avatar.clone(),
             cover: self.cover.clone(),
-            area: self.area.clone(),
             ms: self.ms,
             visits: self.visits,
         }
@@ -545,7 +540,7 @@ fn room_aggs(conn: &Connection, start: &str, end: &str) -> Result<Vec<RoomAgg>, 
     let mut stmt = conn
         .prepare(
             "SELECT d.platform, d.room_id, COALESCE(r.user_name, ''), COALESCE(r.avatar, ''),
-                    COALESCE(r.cover, ''), COALESCE(r.area, ''),
+                    COALESCE(r.cover, ''),
                     SUM(CASE WHEN d.day >= ?1 AND d.day <= ?2 THEN d.ms ELSE 0 END),
                     SUM(CASE WHEN d.day >= ?1 AND d.day <= ?2 THEN d.visits ELSE 0 END),
                     COUNT(DISTINCT CASE WHEN d.day >= ?1 AND d.day <= ?2 THEN d.day END),
@@ -565,11 +560,10 @@ fn room_aggs(conn: &Connection, start: &str, end: &str) -> Result<Vec<RoomAgg>, 
                 user_name: row.get(2)?,
                 avatar: row.get(3)?,
                 cover: row.get(4)?,
-                area: row.get(5)?,
-                ms: ms_u64(row.get::<_, i64>(6)?),
-                visits: ms_u64(row.get::<_, i64>(7)?),
-                watched_days: count_u32(row.get::<_, i64>(8)?),
-                first_day: row.get(9)?,
+                ms: ms_u64(row.get(5)?),
+                visits: ms_u64(row.get(6)?),
+                watched_days: count_u32(row.get(7)?),
+                first_day: row.get(8)?,
             })
         })
         .map_err(db_error)?;
@@ -698,7 +692,6 @@ mod tests {
         assert_eq!(report.top_rooms.len(), 3);
         assert_eq!(report.top_rooms[0].room_id, "1");
         assert_eq!(report.top_rooms[0].avatar, "https://img/avatar1.jpg");
-        assert_eq!(report.top_rooms[0].area, "网游");
         assert_eq!(report.days.len(), 4);
         assert_eq!(report.weekdays[0], 3_600_000, "2026-01-05 是周一");
         assert_eq!(report.hours[23], 1_800_000);
@@ -773,7 +766,6 @@ mod tests {
         assert_eq!(report.areas[0].ms, 2000);
         assert_eq!(report.areas[1].area, "A分区");
         assert_eq!(report.areas[1].ms, 1000);
-        assert_eq!(report.top_rooms[0].area, "B分区", "房间卡片仍展示最近一次分区");
     }
 
     #[test]

@@ -223,7 +223,7 @@
     拆分后派生总览、日均、`prev_*`、星期分布（`weekdays` 周一为 0）与 `longest_streak` 及起止日。
     `active_days` 为有效天数，`room_count` 为去重房间数，`avg_daily_ms = total_ms / active_days`，
     `elapsed_days` 为区间起点到 `min(区间终点, 今天)` 的自然日数。
-  - 一次 `room_aggs` 按 `(platform, room_id)` 分组全表扫描 `daily`，`LEFT JOIN rooms` 带昵称 / 头像 / 封面 / 分区，
+  - 一次 `room_aggs` 按 `(platform, room_id)` 分组全表扫描 `daily`，`LEFT JOIN rooms` 带昵称 / 头像 / 封面，
     用参数化 `CASE WHEN` 汇总本期 `ms` / `visits` / 观看天数与历史首看日 `MIN(day)`；由此派生
     `platforms`、`top_rooms`（前 10）、`companion`（首看日最早）、`new_rooms`（前 5）与
     `new_room_count`。`areas`（前 8）单独扫描 `area_daily` 按 `area` 汇总本期 `ms` / `visits`（跨平台合并
