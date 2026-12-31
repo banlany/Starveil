@@ -962,12 +962,14 @@
 .fav-remove {
   margin-top: 6px;
   align-self: flex-start;
+  flex: none;
   height: 26px;
   padding: 0 10px;
   border-radius: var(--btn-small-radius);
   border: 1px solid var(--line-strong);
   color: var(--muted);
   font-size: calc(11.5px * var(--font-scale, 1));
+  white-space: nowrap;
 }
 
 @media (hover: hover) {

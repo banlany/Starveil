@@ -317,8 +317,9 @@ html.is-portrait .follow-grid {
   gap: 10px;
 }
 
+/* 书签卡片是横向图文加按钮，列宽下限保持 180px，窄屏只减列数不压内容。 */
 html.is-portrait .fav-grid {
-  grid-template-columns: repeat(auto-fill, minmax(clamp(136px, 24vw, 200px), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
   gap: 10px;
 }
 
