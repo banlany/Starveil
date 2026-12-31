@@ -225,9 +225,11 @@ fn pick_text(item: &Value, keys: &[&str]) -> String {
     String::new()
 }
 
-/// 同一房间保留 `watched_at` 较新的一条，平手保留本机；较旧的一条只补空字段。
+/// 同一房间保留 `watched_at` 较新的一条，平手按字段内容确定胜者（两端合并结果一致）；较旧的一条只补空字段。
 fn merge_entry(base: HistoryEntry, incoming: HistoryEntry) -> HistoryEntry {
-    let (newer, older) = if incoming.watched_at > base.watched_at {
+    let incoming_wins = incoming.watched_at > base.watched_at
+        || (incoming.watched_at == base.watched_at && history_rank(&incoming) > history_rank(&base));
+    let (newer, older) = if incoming_wins {
         (incoming, base)
     } else {
         (base, incoming)
@@ -279,6 +281,19 @@ fn first_non_empty(newer: String, older: String) -> String {
     } else {
         newer
     }
+}
+
+/// 同一时间戳用于确定胜者的排序键，与合并方向无关。
+fn history_rank(entry: &HistoryEntry) -> (&str, &str, &str, &str, &str, &str, u64) {
+    (
+        &entry.title,
+        &entry.user_name,
+        &entry.avatar,
+        &entry.cover,
+        &entry.area,
+        &entry.device,
+        entry.online,
+    )
 }
 
 #[cfg(test)]
@@ -411,6 +426,30 @@ mod tests {
         assert_eq!(replaced[0].room_id, "5");
         merge_in(&mut conn, &[], true).expect("空包替换");
         assert!(load_from(&conn).expect("读取").is_empty());
+    }
+
+    #[test]
+    fn 同时刻记录双向合并结果一致() {
+        let a = HistoryEntry {
+            platform: "bilibili".to_string(),
+            room_id: "1".to_string(),
+            title: "标题甲".to_string(),
+            watched_at: 500,
+            ..Default::default()
+        };
+        let b = HistoryEntry {
+            platform: "bilibili".to_string(),
+            room_id: "1".to_string(),
+            title: "标题乙".to_string(),
+            user_name: "主播".to_string(),
+            watched_at: 500,
+            ..Default::default()
+        };
+        let ab = merge_entry(a.clone(), b.clone());
+        let ba = merge_entry(b, a);
+        assert_eq!(ab.title, ba.title);
+        assert_eq!(ab.user_name, ba.user_name);
+        assert_eq!(ab.watched_at, ba.watched_at);
     }
 
     #[test]

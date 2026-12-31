@@ -11,7 +11,7 @@ use serde_json::Value;
 static CONNECTION: Mutex<Option<Connection>> = Mutex::new(None);
 const DB_FILE: &str = "stats.db";
 const LEGACY_JSON: &str = "stats.json";
-/// 第 2 版：`rooms`、`history` 增加主播头像 `avatar` 列。
+/// 第 2 版：新增 `areas`、`area_daily` 分区统计表，`sessions` 增加 `area` 列并改自然主键。
 const SCHEMA_VERSION: i64 = 2;
 
 const SCHEMA_SQL: &str = r#"
@@ -27,7 +27,35 @@ CREATE TABLE IF NOT EXISTS rooms (
     last_at   INTEGER NOT NULL DEFAULT 0 CHECK (last_at >= 0),
     PRIMARY KEY (platform, room_id)
 ) WITHOUT ROWID;
+"#;
 
+/// 分区统计表：v1 升 v2 时单独执行，首次建库也走这里。
+const AREA_SCHEMA_SQL: &str = r#"
+CREATE TABLE IF NOT EXISTS areas (
+    platform TEXT    NOT NULL,
+    area     TEXT    NOT NULL,
+    total_ms INTEGER NOT NULL DEFAULT 0 CHECK (total_ms >= 0),
+    visits   INTEGER NOT NULL DEFAULT 0 CHECK (visits >= 0),
+    last_at  INTEGER NOT NULL DEFAULT 0 CHECK (last_at >= 0),
+    PRIMARY KEY (platform, area)
+) WITHOUT ROWID;
+
+CREATE TABLE IF NOT EXISTS area_daily (
+    platform TEXT    NOT NULL,
+    area     TEXT    NOT NULL,
+    day      TEXT    NOT NULL CHECK (day GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+    device   TEXT    NOT NULL DEFAULT '',
+    ms       INTEGER NOT NULL DEFAULT 0 CHECK (ms >= 0),
+    visits   INTEGER NOT NULL DEFAULT 0 CHECK (visits >= 0),
+    PRIMARY KEY (platform, area, day, device),
+    FOREIGN KEY (platform, area) REFERENCES areas(platform, area) ON DELETE CASCADE
+) WITHOUT ROWID;
+
+CREATE INDEX IF NOT EXISTS idx_area_daily_day ON area_daily(day);
+CREATE INDEX IF NOT EXISTS idx_area_daily_device_day ON area_daily(device, day);
+"#;
+
+const REST_SCHEMA_SQL: &str = r#"
 CREATE TABLE IF NOT EXISTS daily (
     platform TEXT    NOT NULL,
     room_id  TEXT    NOT NULL,
@@ -57,14 +85,15 @@ CREATE TABLE IF NOT EXISTS hourly (
 CREATE INDEX IF NOT EXISTS idx_hourly_day ON hourly(day, hour);
 
 CREATE TABLE IF NOT EXISTS sessions (
-    id         INTEGER PRIMARY KEY AUTOINCREMENT,
     platform   TEXT    NOT NULL,
     room_id    TEXT    NOT NULL,
     device     TEXT    NOT NULL DEFAULT '',
     started_at INTEGER NOT NULL CHECK (started_at >= 0),
     ms         INTEGER NOT NULL DEFAULT 0 CHECK (ms >= 0),
+    area       TEXT    NOT NULL DEFAULT '',
+    PRIMARY KEY (platform, room_id, device, started_at),
     FOREIGN KEY (platform, room_id) REFERENCES rooms(platform, room_id) ON DELETE CASCADE
-);
+) WITHOUT ROWID;
 
 CREATE INDEX IF NOT EXISTS idx_sessions_started ON sessions(started_at);
 CREATE INDEX IF NOT EXISTS idx_sessions_room ON sessions(platform, room_id, device, started_at DESC);
@@ -182,16 +211,19 @@ fn init_schema(conn: &mut Connection, legacy_json: Option<&Path>) -> Result<(), 
     let tx = conn
         .transaction_with_behavior(TransactionBehavior::Immediate)
         .map_err(|error| format!("初始化数据库失败：{error}"))?;
-    tx.execute_batch(SCHEMA_SQL)
-        .map_err(|error| format!("创建数据表失败：{error}"))?;
+    for sql in [SCHEMA_SQL, AREA_SCHEMA_SQL, REST_SCHEMA_SQL] {
+        tx.execute_batch(sql)
+            .map_err(|error| format!("创建数据表失败：{error}"))?;
+    }
     crate::stats::import_legacy(&tx, legacy_json)?;
+    crate::stats::backfill_areas(&tx)?;
     tx.pragma_update(None, "user_version", SCHEMA_VERSION)
         .map_err(|error| format!("写入数据库版本失败：{error}"))?;
     tx.commit()
         .map_err(|error| format!("初始化数据库失败：{error}"))
 }
 
-/// 第 1 版库补主播头像列；旧记录的头像留空，界面回退到封面。
+/// v1 升级到 v2：补头像列、建分区表、补会话分区并按现有分区回填。
 fn migrate_v1(conn: &mut Connection) -> Result<(), String> {
     let tx = conn
         .transaction_with_behavior(TransactionBehavior::Immediate)
@@ -203,6 +235,32 @@ fn migrate_v1(conn: &mut Connection) -> Result<(), String> {
         )
         .map_err(|error| format!("升级数据表 {table} 失败：{error}"))?;
     }
+    tx.execute_batch(AREA_SCHEMA_SQL)
+        .map_err(|error| format!("创建分区统计表失败：{error}"))?;
+    // 会话改自然主键并补分区：旧会话按房间当前分区回填，后续观看时长仍能归到分区。
+    tx.execute_batch(
+        "CREATE TABLE sessions_v2 (
+             platform TEXT NOT NULL, room_id TEXT NOT NULL, device TEXT NOT NULL DEFAULT '',
+             started_at INTEGER NOT NULL CHECK (started_at >= 0),
+             ms INTEGER NOT NULL DEFAULT 0 CHECK (ms >= 0),
+             area TEXT NOT NULL DEFAULT '',
+             PRIMARY KEY (platform, room_id, device, started_at),
+             FOREIGN KEY (platform, room_id) REFERENCES rooms(platform, room_id) ON DELETE CASCADE
+         ) WITHOUT ROWID;
+         INSERT OR IGNORE INTO sessions_v2 (platform, room_id, device, started_at, ms, area)
+         SELECT s.platform, s.room_id, s.device, s.started_at,
+                CASE WHEN s.ms > 0 THEN s.ms ELSE 0 END,
+                COALESCE((SELECT r.area FROM rooms r
+                          WHERE r.platform = s.platform AND r.room_id = s.room_id), '')
+         FROM sessions s;
+         DROP TABLE sessions;
+         ALTER TABLE sessions_v2 RENAME TO sessions;
+         CREATE INDEX IF NOT EXISTS idx_sessions_started ON sessions(started_at);
+         CREATE INDEX IF NOT EXISTS idx_sessions_room
+             ON sessions(platform, room_id, device, started_at DESC);",
+    )
+    .map_err(|error| format!("升级数据表 sessions 失败：{error}"))?;
+    crate::stats::backfill_areas(&tx)?;
     tx.pragma_update(None, "user_version", SCHEMA_VERSION)
         .map_err(|error| format!("写入数据库版本失败：{error}"))?;
     tx.commit()
@@ -315,7 +373,7 @@ mod tests {
             .query_row("PRAGMA user_version", [], |row| row.get(0))
             .expect("版本");
         assert_eq!(version, SCHEMA_VERSION);
-        for table in ["rooms", "daily", "hourly", "sessions", "history"] {
+        for table in ["rooms", "areas", "area_daily", "daily", "hourly", "sessions", "history"] {
             let exists: i64 = conn
                 .query_row(
                     "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = ?1",
@@ -333,12 +391,20 @@ mod tests {
             )
             .expect("rooms.area/avatar 列");
         assert_eq!(area, 2);
+        let session_area: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM pragma_table_info('sessions') WHERE name = 'area'",
+                [],
+                |row| row.get(0),
+            )
+            .expect("sessions.area 列");
+        assert_eq!(session_area, 1);
         drop(conn);
         fs::remove_dir_all(&dir).ok();
     }
 
     #[test]
-    fn v1数据库升级补头像列并保留数据() {
+    fn v1数据库升级到v2补头像列并回填分区统计() {
         let dir = temp_dir("migrate-v1");
         let db_path = dir.join("stats.db");
         {
@@ -350,14 +416,29 @@ mod tests {
                      area TEXT NOT NULL DEFAULT '', total_ms INTEGER NOT NULL DEFAULT 0,
                      visits INTEGER NOT NULL DEFAULT 0, last_at INTEGER NOT NULL DEFAULT 0,
                      PRIMARY KEY (platform, room_id)) WITHOUT ROWID;
+                 CREATE TABLE daily (
+                     platform TEXT NOT NULL, room_id TEXT NOT NULL, day TEXT NOT NULL,
+                     device TEXT NOT NULL DEFAULT '', ms INTEGER NOT NULL DEFAULT 0,
+                     visits INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (platform, room_id, day, device)) WITHOUT ROWID;
+                 CREATE TABLE hourly (
+                     platform TEXT NOT NULL, room_id TEXT NOT NULL, day TEXT NOT NULL,
+                     hour INTEGER NOT NULL, device TEXT NOT NULL DEFAULT '', ms INTEGER NOT NULL DEFAULT 0,
+                     visits INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (platform, room_id, day, hour, device)) WITHOUT ROWID;
                  CREATE TABLE history (
                      platform TEXT NOT NULL, room_id TEXT NOT NULL,
                      title TEXT NOT NULL DEFAULT '', user_name TEXT NOT NULL DEFAULT '',
                      cover TEXT NOT NULL DEFAULT '', online INTEGER NOT NULL DEFAULT 0,
                      area TEXT NOT NULL DEFAULT '', device TEXT NOT NULL DEFAULT '',
                      watched_at INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (platform, room_id)) WITHOUT ROWID;
+                 CREATE TABLE sessions (
+                     id INTEGER PRIMARY KEY AUTOINCREMENT, platform TEXT NOT NULL, room_id TEXT NOT NULL,
+                     device TEXT NOT NULL DEFAULT '', started_at INTEGER NOT NULL, ms INTEGER NOT NULL DEFAULT 0);
                  INSERT INTO rooms (platform, room_id, user_name, cover, area, total_ms, visits, last_at)
                  VALUES ('bilibili', '1', '旧主播', 'https://img/c.jpg', '网游', 5000, 2, 100);
+                 INSERT INTO daily (platform, room_id, day, device, ms, visits)
+                 VALUES ('bilibili', '1', '2026-12-30', 'dev-a', 5000, 2);
+                 INSERT INTO sessions (platform, room_id, device, started_at, ms)
+                 VALUES ('bilibili', '1', 'dev-a', 50, 5000);
                  INSERT INTO history (platform, room_id, title, user_name, cover, online, area, device, watched_at)
                  VALUES ('bilibili', '1', '标题', '旧主播', 'https://img/c.jpg', 10, '网游', 'dev', 100);
                  PRAGMA user_version = 1;",
@@ -379,19 +460,38 @@ mod tests {
                 .expect("头像列");
             assert_eq!(avatar, 1, "{table} 补出头像列");
         }
-        let (cover, avatar): (String, String) = conn
+        let (cover, avatar, visits): (String, String, i64) = conn
             .query_row(
-                "SELECT cover, avatar FROM rooms WHERE room_id = '1'",
+                "SELECT cover, avatar, visits FROM rooms WHERE room_id = '1'",
                 [],
-                |row| Ok((row.get(0)?, row.get(1)?)),
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
             )
             .expect("旧统计保留");
-        assert_eq!(cover, "https://img/c.jpg");
-        assert_eq!(avatar, "");
+        assert_eq!((cover.as_str(), avatar.as_str(), visits), ("https://img/c.jpg", "", 2));
         let history_avatar: String = conn
             .query_row("SELECT avatar FROM history WHERE room_id = '1'", [], |row| row.get(0))
             .expect("旧记录保留");
         assert_eq!(history_avatar, "");
+        let area: (String, i64, i64) = conn
+            .query_row(
+                "SELECT area, total_ms, visits FROM areas WHERE platform = 'bilibili'",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+            )
+            .expect("分区回填");
+        assert_eq!((area.0.as_str(), area.1, area.2), ("网游", 5000, 2));
+        let area_day: (String, i64, i64) = conn
+            .query_row(
+                "SELECT area, ms, visits FROM area_daily WHERE platform = 'bilibili' AND day = '2026-12-30'",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+            )
+            .expect("分区日明细回填");
+        assert_eq!((area_day.0.as_str(), area_day.1, area_day.2), ("网游", 5000, 2));
+        let session_area: String = conn
+            .query_row("SELECT area FROM sessions WHERE room_id = '1'", [], |row| row.get(0))
+            .expect("会话补分区");
+        assert_eq!(session_area, "网游");
         drop(conn);
         // 再次打开已是最新版本，不会重复迁移。
         let conn = open_connection(&db_path, None).expect("再次打开");

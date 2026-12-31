@@ -1,5 +1,6 @@
 // 观看统计：读写与计算都在 Rust 的 SQLite（stats.db），前端只传参并整理展示字段。
 import { api, canonicalImage } from '../api/index.js';
+import { emptyStats } from '../api/stats.js';
 import { deviceLabel, localDeviceId } from '../device.js';
 
 /// 本地时区的「日」键，不能用 toISOString（那是 UTC，跨时区会把凌晨的观看算到前一天）。
@@ -12,7 +13,7 @@ export function dayKey(timestamp = Date.now()) {
 }
 
 export async function loadStats() {
-  return (await api.statsLoad()) || { v: 2, rooms: {} };
+  return (await api.statsLoad()) || emptyStats();
 }
 
 /// 进房一次：点进次数 +1（按天也记一份）。

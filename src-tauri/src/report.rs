@@ -356,24 +356,32 @@ fn load_of(conn: &Connection, spec: &PeriodSpec, today: NaiveDate) -> Result<Rep
     let new_room_count = fresh.len() as u32;
     let new_rooms: Vec<RoomStat> = fresh.into_iter().take(5).map(RoomAgg::stat).collect();
 
-    let mut area_totals: Vec<AreaStat> = Vec::new();
-    for room in rooms.iter().filter(|room| !room.area.is_empty()) {
-        match area_totals.iter_mut().find(|item| item.area == room.area) {
-            Some(item) => {
-                item.ms = item.ms.saturating_add(room.ms);
-                item.visits = item.visits.saturating_add(room.visits);
-            }
-            None => area_totals.push(AreaStat {
-                area: room.area.clone(),
-                ms: room.ms,
-                visits: room.visits,
-            }),
+    // 分区排行取分区日明细，同一主播换分区后分别计入各自分区与时段。
+    let mut areas = Vec::new();
+    {
+        let mut stmt = conn
+            .prepare(
+                "SELECT area, SUM(ms), SUM(visits) FROM area_daily
+                 WHERE day >= ?1 AND day <= ?2
+                 GROUP BY area
+                 HAVING SUM(ms) > 0 OR SUM(visits) > 0
+                 ORDER BY SUM(ms) DESC, area
+                 LIMIT 8",
+            )
+            .map_err(db_error)?;
+        let rows = stmt
+            .query_map(params![start, end], |row| {
+                Ok(AreaStat {
+                    area: row.get(0)?,
+                    ms: ms_u64(row.get::<_, i64>(1)?),
+                    visits: ms_u64(row.get::<_, i64>(2)?),
+                })
+            })
+            .map_err(db_error)?;
+        for row in rows {
+            areas.push(row.map_err(db_error)?);
         }
     }
-    area_totals.retain(|item| item.ms > 0 || item.visits > 0);
-    area_totals.sort_by(|a, b| b.ms.cmp(&a.ms).then_with(|| a.area.cmp(&b.area)));
-    area_totals.truncate(8);
-    let areas = area_totals;
 
     let mut hours = vec![0u64; 24];
     let mut hour_visits = vec![0u64; 24];
@@ -453,8 +461,8 @@ fn load_of(conn: &Connection, spec: &PeriodSpec, today: NaiveDate) -> Result<Rep
              FROM sessions s
              LEFT JOIN rooms r ON r.platform = s.platform AND r.room_id = s.room_id
              WHERE s.started_at >= ?1 AND s.started_at < ?2 AND s.ms > 0
-             ORDER BY s.ms DESC, s.id DESC
-             LIMIT 1",
+            ORDER BY s.ms DESC, s.started_at DESC
+            LIMIT 1",
             params![start_ms, end_ms],
             |row| {
                 Ok(SessionTop {
@@ -636,7 +644,15 @@ mod tests {
              INSERT INTO hourly (platform, room_id, day, hour, device, ms, visits) VALUES
                  ('bilibili', '1', '2026-01-05', 23, 'dev-local', 1800000, 2),
                  ('bilibili', '1', '2026-01-06', 9, 'dev-local', 3600000, 1),
-                 ('douyu', '2', '2026-02-10', 20, 'dev-other', 1800000, 1);",
+                 ('douyu', '2', '2026-02-10', 20, 'dev-other', 1800000, 1);
+             INSERT INTO areas (platform, area, total_ms, visits, last_at) VALUES
+                 ('bilibili', '网游', 7200000, 3, 1),
+                 ('huya', '手游', 600000, 1, 1);
+             INSERT INTO area_daily (platform, area, day, device, ms, visits) VALUES
+                 ('bilibili', '网游', '2026-01-05', 'dev-local', 3600000, 2),
+                 ('bilibili', '网游', '2026-01-06', 'dev-local', 3600000, 1),
+                 ('huya', '手游', '2025-12-31', 'dev-local', 600000, 1),
+                 ('huya', '手游', '2026-03-01', 'dev-local', 0, 1);",
         )
         .expect("种子数据");
         for (platform, room_id, device, at, ms) in [
@@ -727,6 +743,37 @@ mod tests {
         assert_eq!(report.longest_streak, 1);
         assert_eq!(report.new_room_count, 1);
         assert_eq!(report.companion.as_ref().expect("陪伴最久").room_id, "2");
+    }
+
+    #[test]
+    fn 同一主播换分区后报告分属各自分区() {
+        let conn = memory_db();
+        conn.execute_batch(
+            "INSERT INTO rooms (platform, room_id, user_name, cover, area, total_ms, visits, last_at)
+             VALUES ('bilibili', '9', '主播', '', 'B分区', 3000, 2, 10);
+             INSERT INTO daily (platform, room_id, day, device, ms, visits) VALUES
+                 ('bilibili', '9', '2026-04-01', 'dev', 1000, 1),
+                 ('bilibili', '9', '2026-04-02', 'dev', 2000, 1);
+             INSERT INTO areas (platform, area, total_ms, visits, last_at) VALUES
+                 ('bilibili', 'A分区', 1000, 1, 5),
+                 ('bilibili', 'B分区', 2000, 1, 10);
+             INSERT INTO area_daily (platform, area, day, device, ms, visits) VALUES
+                 ('bilibili', 'A分区', '2026-04-01', 'dev', 1000, 1),
+                 ('bilibili', 'B分区', '2026-04-02', 'dev', 2000, 1);",
+        )
+        .expect("种子");
+        let report = load_of(
+            &conn,
+            &spec("2026-04"),
+            NaiveDate::from_ymd_opt(2026, 4, 30).expect("今天"),
+        )
+        .expect("月报");
+        assert_eq!(report.areas.len(), 2);
+        assert_eq!(report.areas[0].area, "B分区");
+        assert_eq!(report.areas[0].ms, 2000);
+        assert_eq!(report.areas[1].area, "A分区");
+        assert_eq!(report.areas[1].ms, 1000);
+        assert_eq!(report.top_rooms[0].area, "B分区", "房间卡片仍展示最近一次分区");
     }
 
     #[test]

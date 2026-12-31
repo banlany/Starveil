@@ -5,7 +5,7 @@ use std::fs;
 use std::path::Path;
 
 use chrono::{Datelike, Duration as ChronoDuration, Local, LocalResult, NaiveDate, TimeZone, Timelike};
-use rusqlite::{params, params_from_iter, Connection, TransactionBehavior};
+use rusqlite::{params, params_from_iter, Connection, OptionalExtension, Transaction, TransactionBehavior};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -29,6 +29,17 @@ ON CONFLICT(platform, room_id) DO UPDATE SET
     visits = rooms.visits + 1,
     last_at = MAX(rooms.last_at, excluded.last_at)";
 
+/// 进房一次：对应分区次数 +1，空分区不建行。
+const SQL_UPSERT_AREA_VISIT: &str = "INSERT INTO areas (platform, area, total_ms, visits, last_at)
+VALUES (?1, ?2, 0, 1, ?3)
+ON CONFLICT(platform, area) DO UPDATE SET
+    visits = areas.visits + 1,
+    last_at = MAX(areas.last_at, excluded.last_at)";
+
+const SQL_UPSERT_AREA_DAILY_VISIT: &str = "INSERT INTO area_daily (platform, area, day, device, ms, visits)
+VALUES (?1, ?2, ?3, ?4, 0, 1)
+ON CONFLICT(platform, area, day, device) DO UPDATE SET visits = area_daily.visits + 1";
+
 const SQL_UPSERT_DAILY_VISIT: &str = "INSERT INTO daily (platform, room_id, day, device, ms, visits)
 VALUES (?1, ?2, ?3, ?4, 0, 1)
 ON CONFLICT(platform, room_id, day, device) DO UPDATE SET visits = daily.visits + 1";
@@ -37,13 +48,34 @@ const SQL_UPSERT_HOURLY_VISIT: &str = "INSERT INTO hourly (platform, room_id, da
 VALUES (?1, ?2, ?3, ?4, ?5, 0, 1)
 ON CONFLICT(platform, room_id, day, hour, device) DO UPDATE SET visits = hourly.visits + 1";
 
-const SQL_INSERT_SESSION: &str = "INSERT INTO sessions (platform, room_id, device, started_at, ms)
-VALUES (?1, ?2, ?3, ?4, 0)";
+/// 同一毫秒重复进房只算一次会话；落在相同自然键上时保留已有分区。
+const SQL_INSERT_SESSION: &str = "INSERT INTO sessions (platform, room_id, device, started_at, ms, area)
+VALUES (?1, ?2, ?3, ?4, 0, ?5)
+ON CONFLICT(platform, room_id, device, started_at) DO UPDATE SET
+    area = CASE WHEN excluded.area <> '' THEN excluded.area ELSE sessions.area END";
+
+const SQL_SESSION_AREA: &str = "SELECT area FROM sessions
+WHERE platform = ?1 AND room_id = ?2 AND device = ?3
+ORDER BY started_at DESC LIMIT 1";
+
+const SQL_ROOM_AREA: &str =
+    "SELECT area FROM rooms WHERE platform = ?1 AND room_id = ?2";
 
 /// 观看时长只累加到已存在的房间：统计跟随真实进房，不凭空建条目。
 const SQL_ADD_ROOM_WATCH: &str = "UPDATE rooms
 SET total_ms = total_ms + ?3, last_at = MAX(last_at, ?4)
 WHERE platform = ?1 AND room_id = ?2";
+
+/// 观看时长累计到会话所属分区；空分区时不写。
+const SQL_ADD_AREA_WATCH: &str = "INSERT INTO areas (platform, area, total_ms, visits, last_at)
+VALUES (?1, ?2, ?3, 0, ?4)
+ON CONFLICT(platform, area) DO UPDATE SET
+    total_ms = areas.total_ms + excluded.total_ms,
+    last_at = MAX(areas.last_at, excluded.last_at)";
+
+const SQL_UPSERT_AREA_DAILY_WATCH: &str = "INSERT INTO area_daily (platform, area, day, device, ms, visits)
+VALUES (?1, ?2, ?3, ?4, ?5, 0)
+ON CONFLICT(platform, area, day, device) DO UPDATE SET ms = area_daily.ms + excluded.ms";
 
 const SQL_UPSERT_DAILY_WATCH: &str = "INSERT INTO daily (platform, room_id, day, device, ms, visits)
 VALUES (?1, ?2, ?3, ?4, ?5, 0)
@@ -55,18 +87,19 @@ ON CONFLICT(platform, room_id, day, hour, device) DO UPDATE SET ms = hourly.ms +
 
 /// 观看时长累计到最近一次进房开启的会话；未进房时不动。
 const SQL_ADD_SESSION_WATCH: &str = "UPDATE sessions SET ms = ms + ?4
-WHERE id = (
-    SELECT id FROM sessions WHERE platform = ?1 AND room_id = ?2 AND device = ?3
-    ORDER BY started_at DESC, id DESC LIMIT 1
-)";
+WHERE platform = ?1 AND room_id = ?2 AND device = ?3
+  AND started_at = (
+      SELECT MAX(started_at) FROM sessions WHERE platform = ?1 AND room_id = ?2 AND device = ?3
+  )";
 
-/// 同步/备份导入：房间累计字段取大值，昵称/头像/封面为空时保留原值。
-const SQL_UPSERT_ROOM_MERGE: &str = "INSERT INTO rooms (platform, room_id, user_name, avatar, cover, total_ms, visits, last_at)
-VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
+/// 同步/备份导入：房间累计字段取大值，昵称/头像/封面/分区为空时保留原值。
+const SQL_UPSERT_ROOM_MERGE: &str = "INSERT INTO rooms (platform, room_id, user_name, avatar, cover, area, total_ms, visits, last_at)
+VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
 ON CONFLICT(platform, room_id) DO UPDATE SET
     user_name = CASE WHEN excluded.user_name <> '' THEN excluded.user_name ELSE rooms.user_name END,
     avatar = CASE WHEN excluded.avatar <> '' THEN excluded.avatar ELSE rooms.avatar END,
     cover = CASE WHEN excluded.cover <> '' THEN excluded.cover ELSE rooms.cover END,
+    area = CASE WHEN excluded.area <> '' THEN excluded.area ELSE rooms.area END,
     total_ms = MAX(rooms.total_ms, excluded.total_ms),
     visits = MAX(rooms.visits, excluded.visits),
     last_at = MAX(rooms.last_at, excluded.last_at)";
@@ -77,12 +110,45 @@ ON CONFLICT(platform, room_id, day, device) DO UPDATE SET
     ms = MAX(daily.ms, excluded.ms),
     visits = MAX(daily.visits, excluded.visits)";
 
+/// 同步/备份导入：分区累计取大值，日明细同格取大值。
+const SQL_UPSERT_AREA_MERGE: &str = "INSERT INTO areas (platform, area, total_ms, visits, last_at)
+VALUES (?1, ?2, ?3, ?4, ?5)
+ON CONFLICT(platform, area) DO UPDATE SET
+    total_ms = MAX(areas.total_ms, excluded.total_ms),
+    visits = MAX(areas.visits, excluded.visits),
+    last_at = MAX(areas.last_at, excluded.last_at)";
+
+const SQL_UPSERT_AREA_DAILY_MERGE: &str = "INSERT INTO area_daily (platform, area, day, device, ms, visits)
+VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+ON CONFLICT(platform, area, day, device) DO UPDATE SET
+    ms = MAX(area_daily.ms, excluded.ms),
+    visits = MAX(area_daily.visits, excluded.visits)";
+
+/// 同步/备份导入：小时统计同格取大值，会话按时长取大值。
+const SQL_UPSERT_HOURLY_MERGE: &str = "INSERT INTO hourly (platform, room_id, day, hour, device, ms, visits)
+VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
+ON CONFLICT(platform, room_id, day, hour, device) DO UPDATE SET
+    ms = MAX(hourly.ms, excluded.ms),
+    visits = MAX(hourly.visits, excluded.visits)";
+
+const SQL_UPSERT_SESSION_MERGE: &str = "INSERT INTO sessions (platform, room_id, device, started_at, ms, area)
+VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+ON CONFLICT(platform, room_id, device, started_at) DO UPDATE SET
+    ms = MAX(sessions.ms, excluded.ms),
+    area = CASE WHEN excluded.area <> '' THEN excluded.area ELSE sessions.area END";
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub(crate) struct Stats {
     #[serde(default = "default_version")]
     v: u32,
     #[serde(default)]
     rooms: HashMap<String, RoomStats>,
+    #[serde(default)]
+    areas: HashMap<String, AreaStats>,
+    #[serde(default)]
+    hourly: Vec<HourlyStats>,
+    #[serde(default)]
+    sessions: Vec<SessionStats>,
 }
 
 impl Default for Stats {
@@ -90,12 +156,15 @@ impl Default for Stats {
         Self {
             v: default_version(),
             rooms: HashMap::new(),
+            areas: HashMap::new(),
+            hourly: Vec::new(),
+            sessions: Vec::new(),
         }
     }
 }
 
 fn default_version() -> u32 {
-    2
+    3
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -111,6 +180,8 @@ struct RoomStats {
     #[serde(default)]
     cover: String,
     #[serde(default)]
+    area: String,
+    #[serde(default)]
     total_ms: u64,
     #[serde(default)]
     visits: u64,
@@ -118,6 +189,56 @@ struct RoomStats {
     last_at: u64,
     #[serde(default)]
     daily: HashMap<String, DayStats>,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+struct AreaStats {
+    #[serde(default)]
+    platform: String,
+    #[serde(default)]
+    area: String,
+    #[serde(default)]
+    total_ms: u64,
+    #[serde(default)]
+    visits: u64,
+    #[serde(default)]
+    last_at: u64,
+    #[serde(default)]
+    daily: HashMap<String, DayStats>,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+struct HourlyStats {
+    #[serde(default)]
+    platform: String,
+    #[serde(default)]
+    room_id: String,
+    #[serde(default)]
+    day: String,
+    #[serde(default)]
+    hour: u32,
+    #[serde(default)]
+    device: String,
+    #[serde(default)]
+    ms: u64,
+    #[serde(default)]
+    visits: u64,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+struct SessionStats {
+    #[serde(default)]
+    platform: String,
+    #[serde(default)]
+    room_id: String,
+    #[serde(default)]
+    device: String,
+    #[serde(default)]
+    started_at: u64,
+    #[serde(default)]
+    ms: u64,
+    #[serde(default)]
+    area: String,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -207,6 +328,7 @@ pub(crate) fn import_legacy(conn: &Connection, legacy_json: Option<&Path>) -> Re
                 room.user_name,
                 room.avatar,
                 room.cover,
+                room.area,
                 clamp_u64(room.total_ms),
                 clamp_u64(room.visits),
                 clamp_u64(room.last_at)
@@ -254,6 +376,31 @@ pub(crate) fn import_legacy(conn: &Connection, legacy_json: Option<&Path>) -> Re
     Ok(())
 }
 
+/// 旧数据没有逐次分区快照：按房间当前分区把已有日明细统一回填到分区表。
+pub(crate) fn backfill_areas(conn: &Connection) -> Result<(), String> {
+    conn.execute("DELETE FROM area_daily", []).map_err(db_error)?;
+    conn.execute("DELETE FROM areas", []).map_err(db_error)?;
+    conn.execute(
+        "INSERT INTO areas (platform, area, total_ms, visits, last_at)
+         SELECT r.platform, r.area, COALESCE(SUM(d.ms), 0), COALESCE(SUM(d.visits), 0), MAX(r.last_at)
+         FROM daily d JOIN rooms r ON r.platform = d.platform AND r.room_id = d.room_id
+         WHERE r.area <> ''
+         GROUP BY r.platform, r.area",
+        [],
+    )
+    .map_err(db_error)?;
+    conn.execute(
+        "INSERT INTO area_daily (platform, area, day, device, ms, visits)
+         SELECT r.platform, r.area, d.day, d.device, SUM(d.ms), SUM(d.visits)
+         FROM daily d JOIN rooms r ON r.platform = d.platform AND r.room_id = d.room_id
+         WHERE r.area <> ''
+         GROUP BY r.platform, r.area, d.day, d.device",
+        [],
+    )
+    .map_err(db_error)?;
+    Ok(())
+}
+
 pub(crate) fn bump_visit(
     platform: &str,
     room_id: &str,
@@ -286,6 +433,12 @@ fn bump_visit_in(
         .map_err(db_error)?
         .execute(params![platform, room_id, user_name, avatar, cover, area, now])
         .map_err(db_error)?;
+    // 取生效分区：本次没带分区时沿用房间已有分区，本次进房也记到该分区。
+    let area: String = tx
+        .prepare_cached(SQL_ROOM_AREA)
+        .map_err(db_error)?
+        .query_row(params![platform, room_id], |row| row.get(0))
+        .map_err(db_error)?;
     tx.prepare_cached(SQL_UPSERT_DAILY_VISIT)
         .map_err(db_error)?
         .execute(params![platform, room_id, day, local_id])
@@ -296,8 +449,18 @@ fn bump_visit_in(
         .map_err(db_error)?;
     tx.prepare_cached(SQL_INSERT_SESSION)
         .map_err(db_error)?
-        .execute(params![platform, room_id, local_id, now])
+        .execute(params![platform, room_id, local_id, now, area])
         .map_err(db_error)?;
+    if !area.is_empty() {
+        tx.prepare_cached(SQL_UPSERT_AREA_VISIT)
+            .map_err(db_error)?
+            .execute(params![platform, area, now])
+            .map_err(db_error)?;
+        tx.prepare_cached(SQL_UPSERT_AREA_DAILY_VISIT)
+            .map_err(db_error)?
+            .execute(params![platform, area, day, local_id])
+            .map_err(db_error)?;
+    }
     tx.commit().map_err(db_error)
 }
 
@@ -335,6 +498,21 @@ fn add_watch_time_in(
     if changed == 0 {
         return Ok(());
     }
+    // 时长归到最近一次会话所属分区；旧会话没分区时回退房间当前分区。
+    let mut area: String = tx
+        .prepare_cached(SQL_SESSION_AREA)
+        .map_err(db_error)?
+        .query_row(params![platform, room_id, local_id], |row| row.get(0))
+        .optional()
+        .map_err(db_error)?
+        .unwrap_or_default();
+    if area.is_empty() {
+        area = tx
+            .prepare_cached(SQL_ROOM_AREA)
+            .map_err(db_error)?
+            .query_row(params![platform, room_id], |row| row.get(0))
+            .map_err(db_error)?;
+    }
     tx.prepare_cached(SQL_UPSERT_DAILY_WATCH)
         .map_err(db_error)?
         .execute(params![platform, room_id, day, local_id, ms])
@@ -347,10 +525,20 @@ fn add_watch_time_in(
         .map_err(db_error)?
         .execute(params![platform, room_id, local_id, ms])
         .map_err(db_error)?;
+    if !area.is_empty() {
+        tx.prepare_cached(SQL_ADD_AREA_WATCH)
+            .map_err(db_error)?
+            .execute(params![platform, area, ms, now])
+            .map_err(db_error)?;
+        tx.prepare_cached(SQL_UPSERT_AREA_DAILY_WATCH)
+            .map_err(db_error)?
+            .execute(params![platform, area, day, local_id, ms])
+            .map_err(db_error)?;
+    }
     tx.commit().map_err(db_error)
 }
 
-/// 清空统计：只删统计两张表的全部行，观看记录保留；同时移除迁移后保留的旧 `stats.json`。
+/// 清空统计：删除统计各表全部行，观看记录保留；同时移除迁移后保留的旧 `stats.json`。
 pub(crate) fn clear() -> Result<(), String> {
     let Some(db) = db_path() else {
         return Ok(());
@@ -368,6 +556,8 @@ fn clear_tables_in(conn: &mut Connection) -> Result<(), String> {
     tx.execute("DELETE FROM hourly", []).map_err(db_error)?;
     tx.execute("DELETE FROM daily", []).map_err(db_error)?;
     tx.execute("DELETE FROM rooms", []).map_err(db_error)?;
+    tx.execute("DELETE FROM area_daily", []).map_err(db_error)?;
+    tx.execute("DELETE FROM areas", []).map_err(db_error)?;
     tx.commit().map_err(db_error)
 }
 
@@ -375,13 +565,13 @@ pub(crate) fn load_snapshot() -> Stats {
     with_db(|conn| snapshot_of(conn)).unwrap_or_default()
 }
 
-/// 从数据库重建与旧 `stats.json` 相同的结构，供同步包、备份与局域网互同步使用。
+/// 从数据库重建统计快照（房间 + 分区与日明细），供同步包、备份与局域网互同步使用。
 fn snapshot_of(conn: &Connection) -> Result<Stats, String> {
     let mut stats = Stats::default();
     {
         let mut stmt = conn
             .prepare(
-                "SELECT platform, room_id, user_name, avatar, cover, total_ms, visits, last_at
+                "SELECT platform, room_id, user_name, avatar, cover, area, total_ms, visits, last_at
                  FROM rooms ORDER BY platform, room_id",
             )
             .map_err(db_error)?;
@@ -393,14 +583,15 @@ fn snapshot_of(conn: &Connection) -> Result<Stats, String> {
                     row.get::<_, String>(2)?,
                     row.get::<_, String>(3)?,
                     row.get::<_, String>(4)?,
-                    row.get::<_, i64>(5)?,
+                    row.get::<_, String>(5)?,
                     row.get::<_, i64>(6)?,
                     row.get::<_, i64>(7)?,
+                    row.get::<_, i64>(8)?,
                 ))
             })
             .map_err(db_error)?;
         for row in rows {
-            let (platform, room_id, user_name, avatar, cover, total_ms, visits, last_at) =
+            let (platform, room_id, user_name, avatar, cover, area, total_ms, visits, last_at) =
                 row.map_err(db_error)?;
             stats.rooms.insert(
                 format!("{platform}:{room_id}"),
@@ -410,6 +601,7 @@ fn snapshot_of(conn: &Connection) -> Result<Stats, String> {
                     user_name,
                     avatar,
                     cover,
+                    area,
                     total_ms: total_ms.max(0) as u64,
                     visits: visits.max(0) as u64,
                     last_at: last_at.max(0) as u64,
@@ -421,8 +613,8 @@ fn snapshot_of(conn: &Connection) -> Result<Stats, String> {
     {
         let mut stmt = conn
             .prepare(
-                "SELECT platform, room_id, day, device, ms, visits
-                 FROM daily ORDER BY platform, room_id, day, device",
+                "SELECT platform, area, total_ms, visits, last_at
+                 FROM areas ORDER BY platform, area",
             )
             .map_err(db_error)?;
         let rows = stmt
@@ -430,27 +622,125 @@ fn snapshot_of(conn: &Connection) -> Result<Stats, String> {
                 Ok((
                     row.get::<_, String>(0)?,
                     row.get::<_, String>(1)?,
-                    row.get::<_, String>(2)?,
-                    row.get::<_, String>(3)?,
+                    row.get::<_, i64>(2)?,
+                    row.get::<_, i64>(3)?,
                     row.get::<_, i64>(4)?,
-                    row.get::<_, i64>(5)?,
                 ))
             })
             .map_err(db_error)?;
         for row in rows {
-            let (platform, room_id, day, device, ms, visits) = row.map_err(db_error)?;
-            let Some(room) = stats.rooms.get_mut(&format!("{platform}:{room_id}")) else {
-                continue;
-            };
-            let ms = ms.max(0) as u64;
-            let visits = visits.max(0) as u64;
-            let bucket = room.daily.entry(day).or_default();
-            bucket.ms = bucket.ms.saturating_add(ms);
-            bucket.visits = bucket.visits.saturating_add(visits);
-            bucket.dev.insert(device, DevCell { ms, visits });
+            let (platform, area, total_ms, visits, last_at) = row.map_err(db_error)?;
+            stats.areas.insert(
+                format!("{platform}:{area}"),
+                AreaStats {
+                    platform,
+                    area,
+                    total_ms: total_ms.max(0) as u64,
+                    visits: visits.max(0) as u64,
+                    last_at: last_at.max(0) as u64,
+                    daily: HashMap::new(),
+                },
+            );
+        }
+    }
+    for (key, daily) in daily_maps(conn, "daily", "room_id")? {
+        if let Some(room) = stats.rooms.get_mut(&key) {
+            room.daily = daily;
+        }
+    }
+    for (key, daily) in daily_maps(conn, "area_daily", "area")? {
+        if let Some(area) = stats.areas.get_mut(&key) {
+            area.daily = daily;
+        }
+    }
+    {
+        let mut stmt = conn
+            .prepare(
+                "SELECT platform, room_id, day, hour, device, ms, visits
+                 FROM hourly ORDER BY platform, room_id, day, hour, device",
+            )
+            .map_err(db_error)?;
+        let rows = stmt
+            .query_map([], |row| {
+                Ok(HourlyStats {
+                    platform: row.get(0)?,
+                    room_id: row.get(1)?,
+                    day: row.get(2)?,
+                    hour: row.get::<_, i64>(3)?.clamp(0, 23) as u32,
+                    device: row.get(4)?,
+                    ms: row.get::<_, i64>(5)?.max(0) as u64,
+                    visits: row.get::<_, i64>(6)?.max(0) as u64,
+                })
+            })
+            .map_err(db_error)?;
+        for row in rows {
+            stats.hourly.push(row.map_err(db_error)?);
+        }
+    }
+    {
+        let mut stmt = conn
+            .prepare(
+                "SELECT platform, room_id, device, started_at, ms, area
+                 FROM sessions ORDER BY platform, room_id, device, started_at",
+            )
+            .map_err(db_error)?;
+        let rows = stmt
+            .query_map([], |row| {
+                Ok(SessionStats {
+                    platform: row.get(0)?,
+                    room_id: row.get(1)?,
+                    device: row.get(2)?,
+                    started_at: row.get::<_, i64>(3)?.max(0) as u64,
+                    ms: row.get::<_, i64>(4)?.max(0) as u64,
+                    area: row.get(5)?,
+                })
+            })
+            .map_err(db_error)?;
+        for row in rows {
+            stats.sessions.push(row.map_err(db_error)?);
         }
     }
     Ok(stats)
+}
+
+/// 读取日明细并按 `platform:第二列` 汇总：房间表第二列是房间号，分区表第二列是分区名。
+fn daily_maps(
+    conn: &Connection,
+    table: &str,
+    scope: &str,
+) -> Result<HashMap<String, HashMap<String, DayStats>>, String> {
+    let sql = format!(
+        "SELECT platform, {scope}, day, device, ms, visits FROM {table}
+         ORDER BY platform, {scope}, day, device"
+    );
+    let mut stmt = conn.prepare(&sql).map_err(db_error)?;
+    let rows = stmt
+        .query_map([], |row| {
+            Ok((
+                row.get::<_, String>(0)?,
+                row.get::<_, String>(1)?,
+                row.get::<_, String>(2)?,
+                row.get::<_, String>(3)?,
+                row.get::<_, i64>(4)?,
+                row.get::<_, i64>(5)?,
+            ))
+        })
+        .map_err(db_error)?;
+    let mut out: HashMap<String, HashMap<String, DayStats>> = HashMap::new();
+    for row in rows {
+        let (platform, scope_value, day, device, ms, visits) = row.map_err(db_error)?;
+        let ms = ms.max(0) as u64;
+        let visits = visits.max(0) as u64;
+        let bucket = out
+            .entry(format!("{platform}:{scope_value}"))
+            .or_default()
+            .entry(day)
+            .or_default();
+        bucket.ms = bucket.ms.saturating_add(ms);
+        bucket.visits = bucket.visits.saturating_add(visits);
+        bucket.dev.insert(device, DevCell { ms, visits });
+    }
+    Ok(out)
 }
 
 fn local_datetime(timestamp_ms: i64) -> Option<chrono::DateTime<Local>> {
@@ -746,7 +1036,45 @@ fn valid_stats(incoming: &Value) -> bool {
         .is_some_and(Value::is_object)
 }
 
-/// 把同步包/备份里的统计合并进数据库：同房间、同天、同设备取较大值。
+/// 把一条统计（房间或分区）的日明细按天、设备合并进对应表；空设备与非法日期跳过。
+fn merge_daily_rows(
+    tx: &Transaction,
+    sql: &str,
+    platform: &str,
+    scope: &str,
+    entry: &Value,
+) -> Result<(), String> {
+    let Some(days) = entry.get("daily").and_then(Value::as_object) else {
+        return Ok(());
+    };
+    for (day, value) in days {
+        if !is_day_key(day) || !value.is_object() {
+            continue;
+        }
+        let Some(devs) = value.get("dev").and_then(Value::as_object) else {
+            continue;
+        };
+        for (device, cell) in devs {
+            if device.is_empty() {
+                continue;
+            }
+            tx.prepare_cached(sql)
+                .map_err(db_error)?
+                .execute(params![
+                    platform,
+                    scope,
+                    day,
+                    device,
+                    clamp_u64(json_num(cell.get("ms"))),
+                    clamp_u64(json_num(cell.get("visits")))
+                ])
+                .map_err(db_error)?;
+        }
+    }
+    Ok(())
+}
+
+/// 把同步包/备份里的统计合并进数据库：同房间、同分区、同天、同设备取较大值。
 fn merge_into_db(conn: &mut Connection, incoming: &Value, replace: bool) -> Result<u64, String> {
     let Some(rooms) = incoming
         .as_object()
@@ -759,10 +1087,9 @@ fn merge_into_db(conn: &mut Connection, incoming: &Value, replace: bool) -> Resu
         .transaction_with_behavior(TransactionBehavior::Immediate)
         .map_err(db_error)?;
     if replace {
-        tx.execute("DELETE FROM sessions", []).map_err(db_error)?;
-        tx.execute("DELETE FROM hourly", []).map_err(db_error)?;
-        tx.execute("DELETE FROM daily", []).map_err(db_error)?;
-        tx.execute("DELETE FROM rooms", []).map_err(db_error)?;
+        for table in ["sessions", "hourly", "daily", "rooms", "area_daily", "areas"] {
+            tx.execute(&format!("DELETE FROM {table}"), []).map_err(db_error)?;
+        }
     }
     let mut touched = 0u64;
     for entry in rooms.values() {
@@ -785,38 +1112,92 @@ fn merge_into_db(conn: &mut Connection, incoming: &Value, replace: bool) -> Resu
                 truthy_text(entry.get("user_name")),
                 truthy_text(entry.get("avatar")),
                 truthy_text(entry.get("cover")),
+                truthy_text(entry.get("area")),
                 clamp_u64(json_num(entry.get("total_ms"))),
                 clamp_u64(json_num(entry.get("visits"))),
                 clamp_u64(json_num(entry.get("last_at")))
             ])
             .map_err(db_error)?;
-        if let Some(days) = entry.get("daily").and_then(Value::as_object) {
-            for (day, value) in days {
-                if !is_day_key(day) || !value.is_object() {
-                    continue;
-                }
-                let Some(devs) = value.get("dev").and_then(Value::as_object) else {
-                    continue;
-                };
-                for (device, cell) in devs {
-                    if device.is_empty() {
-                        continue;
-                    }
-                    tx.prepare_cached(SQL_UPSERT_DAILY_MERGE)
-                        .map_err(db_error)?
-                        .execute(params![
-                            platform,
-                            room_id,
-                            day,
-                            device,
-                            clamp_u64(json_num(cell.get("ms"))),
-                            clamp_u64(json_num(cell.get("visits")))
-                        ])
-                        .map_err(db_error)?;
-                }
-            }
-        }
+        merge_daily_rows(&tx, SQL_UPSERT_DAILY_MERGE, &platform, &room_id, entry)?;
         touched += 1;
+    }
+    if let Some(areas) = incoming.get("areas").and_then(Value::as_object) {
+        for entry in areas.values() {
+            if !entry.is_object() {
+                continue;
+            }
+            let platform = truthy_text(entry.get("platform")).trim().to_string();
+            let area = truthy_text(entry.get("area"));
+            if platform.is_empty() || area.is_empty() {
+                continue;
+            }
+            tx.prepare_cached(SQL_UPSERT_AREA_MERGE)
+                .map_err(db_error)?
+                .execute(params![
+                    platform,
+                    area,
+                    clamp_u64(json_num(entry.get("total_ms"))),
+                    clamp_u64(json_num(entry.get("visits"))),
+                    clamp_u64(json_num(entry.get("last_at")))
+                ])
+                .map_err(db_error)?;
+            merge_daily_rows(&tx, SQL_UPSERT_AREA_DAILY_MERGE, &platform, &area, entry)?;
+        }
+    }
+    if let Some(rows) = incoming.get("hourly").and_then(Value::as_array) {
+        for entry in rows {
+            if !entry.is_object() {
+                continue;
+            }
+            let platform = truthy_text(entry.get("platform")).trim().to_string();
+            let room_id = json_text(entry.get("room_id")).trim().to_string();
+            let day = truthy_text(entry.get("day"));
+            let hour = json_num(entry.get("hour"));
+            let device = truthy_text(entry.get("device"));
+            if platform.is_empty()
+                || room_id.is_empty()
+                || !is_day_key(&day)
+                || hour > 23
+                || device.is_empty()
+            {
+                continue;
+            }
+            tx.prepare_cached(SQL_UPSERT_HOURLY_MERGE)
+                .map_err(db_error)?
+                .execute(params![
+                    platform,
+                    room_id,
+                    day,
+                    hour as i64,
+                    device,
+                    clamp_u64(json_num(entry.get("ms"))),
+                    clamp_u64(json_num(entry.get("visits")))
+                ])
+                .map_err(db_error)?;
+        }
+    }
+    if let Some(rows) = incoming.get("sessions").and_then(Value::as_array) {
+        for entry in rows {
+            if !entry.is_object() {
+                continue;
+            }
+            let platform = truthy_text(entry.get("platform")).trim().to_string();
+            let room_id = json_text(entry.get("room_id")).trim().to_string();
+            if platform.is_empty() || room_id.is_empty() {
+                continue;
+            }
+            tx.prepare_cached(SQL_UPSERT_SESSION_MERGE)
+                .map_err(db_error)?
+                .execute(params![
+                    platform,
+                    room_id,
+                    truthy_text(entry.get("device")),
+                    clamp_u64(json_num(entry.get("started_at"))),
+                    clamp_u64(json_num(entry.get("ms"))),
+                    truthy_text(entry.get("area"))
+                ])
+                .map_err(db_error)?;
+        }
     }
     tx.commit().map_err(db_error)?;
     Ok(touched)
@@ -915,6 +1296,7 @@ mod tests {
             "rooms": {
                 "bilibili:1": {
                     "platform": "bilibili", "room_id": "1", "user_name": "旧主播", "cover": "https://img/1.jpg",
+                    "area": "网游",
                     "total_ms": 999999, "visits": 123, "last_at": 111,
                     "daily": {
                         "2020-01-01": { "ms": 1000, "visits": 1, "dev": { "dev-a": { "ms": 1000, "visits": 1 } } },
@@ -932,6 +1314,9 @@ mod tests {
         assert_eq!(room.visits, 123);
         assert_eq!(room.daily.get("2020-01-01").expect("旧日期保留").dev["dev-a"].ms, 1000);
         assert!(!room.daily.contains_key("bad-day"));
+        assert_eq!(room.area, "网游");
+        let area = snapshot.areas.get("bilibili:网游").expect("旧统计回填分区");
+        assert_eq!((area.total_ms, area.visits), (1000, 1));
         assert!(legacy.is_file(), "旧文件保留作备份");
 
         // 再打开已建库的文件时不再导入，即使旧文件内容已被改掉。
@@ -1005,6 +1390,13 @@ mod tests {
         assert_eq!(bucket.dev["dev-a"].ms, 1500);
         assert_eq!(bucket.dev["dev-a"].visits, 2);
         assert_eq!(bucket.dev["dev-b"].visits, 1);
+        let area = snapshot.areas.get("douyin:游戏").expect("分区统计");
+        assert_eq!(area.total_ms, 1500);
+        assert_eq!(area.visits, 3, "空分区进房沿用房间已有分区");
+        let area_bucket = area.daily.get(&day_key(now_ms())).expect("分区当日桶");
+        assert_eq!(area_bucket.dev["dev-a"].ms, 1500);
+        assert_eq!(area_bucket.dev["dev-a"].visits, 2);
+        assert_eq!(area_bucket.dev["dev-b"].visits, 1);
     }
 
     #[test]
@@ -1014,6 +1406,7 @@ mod tests {
         add_watch_time_in(&mut conn, "douyin", "88", 1500, "dev-a").expect("时长1");
         add_watch_time_in(&mut conn, "douyin", "88", 2500, "dev-a").expect("时长2");
         // 第二次进房开启新会话，后续时长记到新会话。
+        std::thread::sleep(std::time::Duration::from_millis(2));
         bump_visit_in(&mut conn, "douyin", "88", "", "", "", "", "dev-a").expect("再次进房");
         add_watch_time_in(&mut conn, "douyin", "88", 5000, "dev-a").expect("时长3");
 
@@ -1034,14 +1427,97 @@ mod tests {
             )
             .expect("小时统计");
         assert_eq!((hourly_ms, hourly_visits), (9000, 2));
-        let sessions: Vec<i64> = conn
-            .prepare("SELECT ms FROM sessions WHERE platform = 'douyin' AND room_id = '88' ORDER BY id")
+        let sessions: Vec<(i64, String)> = conn
+            .prepare("SELECT ms, area FROM sessions WHERE platform = 'douyin' AND room_id = '88' ORDER BY started_at")
             .expect("查询会话")
-            .query_map([], |row| row.get(0))
+            .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
             .expect("遍历会话")
             .map(|row| row.expect("会话时长"))
             .collect();
-        assert_eq!(sessions, vec![4000, 5000]);
+        assert_eq!(sessions, vec![(4000, "游戏".to_string()), (5000, "游戏".to_string())]);
+        let area: (i64, i64) = conn
+            .query_row(
+                "SELECT total_ms, visits FROM areas WHERE platform = 'douyin' AND area = '游戏'",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .expect("分区累计");
+        assert_eq!(area, (9000, 2));
+    }
+
+    #[test]
+    fn 同一主播换分区按会话归属() {
+        let mut conn = memory_db();
+        bump_visit_in(&mut conn, "bilibili", "7", "主播", "", "", "A分区", "dev-a").expect("进房 A");
+        add_watch_time_in(&mut conn, "bilibili", "7", 1500, "dev-a").expect("时长 A");
+        bump_visit_in(&mut conn, "bilibili", "7", "", "", "", "B分区", "dev-a").expect("进房 B");
+        add_watch_time_in(&mut conn, "bilibili", "7", 2500, "dev-a").expect("时长 B");
+
+        let snapshot = snapshot_of(&conn).expect("快照");
+        let a = snapshot.areas.get("bilibili:A分区").expect("A 分区");
+        assert_eq!((a.total_ms, a.visits), (1500, 1));
+        let b = snapshot.areas.get("bilibili:B分区").expect("B 分区");
+        assert_eq!((b.total_ms, b.visits), (2500, 1));
+        assert_eq!(b.daily.len(), 1);
+        assert_eq!(snapshot.rooms.get("bilibili:7").expect("房间").area, "B分区");
+        let room_area: String = conn
+            .query_row(
+                "SELECT area FROM rooms WHERE platform = 'bilibili' AND room_id = '7'",
+                [],
+                |row| row.get(0),
+            )
+            .expect("房间分区");
+        assert_eq!(room_area, "B分区");
+    }
+
+    #[test]
+    fn 分区统计合并取大值且旧包不动本机分区() {
+        let mut conn = memory_db();
+        bump_visit_in(&mut conn, "bilibili", "1", "主播", "", "", "网游", "dev-local").expect("进房");
+        add_watch_time_in(&mut conn, "bilibili", "1", 1500, "dev-local").expect("时长");
+        let mut incoming = json!({
+            "v": 3,
+            "rooms": {
+                "bilibili:1": { "platform": "bilibili", "room_id": "1", "user_name": "主播", "area": "网游" }
+            },
+            "areas": {
+                "bilibili:网游": {
+                    "platform": "bilibili", "area": "网游", "total_ms": 5000, "visits": 4, "last_at": 200,
+                    "daily": {
+                        "2026-12-18": { "ms": 5000, "visits": 4, "dev": { "dev-local": { "ms": 5000, "visits": 4 } } }
+                    }
+                },
+                "bilibili:手游": {
+                    "platform": "bilibili", "area": "手游", "total_ms": 3000, "visits": 1, "last_at": 300,
+                    "daily": { "2026-12-19": { "ms": 3000, "visits": 1, "dev": { "dev-a": { "ms": 3000, "visits": 1 } } } }
+                }
+            }
+        });
+        merge_into_db(&mut conn, &incoming, false).expect("合并分区");
+        let snapshot = snapshot_of(&conn).expect("快照");
+        let net = snapshot.areas.get("bilibili:网游").expect("网游");
+        assert_eq!((net.total_ms, net.visits), (5000, 4));
+        assert!(net.last_at >= 200);
+        assert_eq!(net.daily.len(), 2, "本机当天与包内日期都保留");
+        assert_eq!(snapshot.areas.get("bilibili:手游").expect("手游").total_ms, 3000);
+
+        // 旧包没有 areas 段：不覆盖本机分区统计。
+        merge_into_db(
+            &mut conn,
+            &json!({ "rooms": { "bilibili:1": { "platform": "bilibili", "room_id": "1", "area": "新分区" } } }),
+            false,
+        )
+        .expect("合并旧包");
+        let snapshot = snapshot_of(&conn).expect("快照");
+        assert_eq!(snapshot.areas.len(), 2);
+        assert_eq!(snapshot.rooms.get("bilibili:1").expect("房间").area, "新分区");
+
+        // 替换模式只保留包内分区。
+        incoming["areas"].as_object_mut().unwrap().remove("bilibili:网游");
+        merge_into_db(&mut conn, &incoming, true).expect("替换分区");
+        let snapshot = snapshot_of(&conn).expect("快照");
+        assert!(!snapshot.areas.contains_key("bilibili:网游"));
+        assert_eq!(snapshot.areas.get("bilibili:手游").expect("手游").total_ms, 3000);
     }
 
     #[test]
@@ -1051,7 +1527,7 @@ mod tests {
         let legacy = dir.join("stats.json");
         {
             let mut conn = open_connection(&db, Some(&legacy)).expect("打开");
-            bump_visit_in(&mut conn, "kuaishou", "9", "主播", "", "", "", "dev-a").expect("进房");
+            bump_visit_in(&mut conn, "kuaishou", "9", "主播", "", "", "游戏", "dev-a").expect("进房");
             add_watch_time_in(&mut conn, "kuaishou", "9", 2000, "dev-a").expect("时长");
             conn.execute(
                 "INSERT INTO history (platform, room_id, title, watched_at)
@@ -1071,7 +1547,8 @@ mod tests {
         let conn = open_connection(&db, Some(&legacy)).expect("重新打开");
         let snapshot = snapshot_of(&conn).expect("快照");
         assert!(snapshot.rooms.is_empty());
-        for table in ["hourly", "sessions"] {
+        assert!(snapshot.areas.is_empty());
+        for table in ["hourly", "sessions", "area_daily", "areas"] {
             let count: i64 = conn
                 .query_row(&format!("SELECT COUNT(*) FROM {table}"), [], |row| row.get(0))
                 .expect("统计子表");
@@ -1129,6 +1606,30 @@ mod tests {
         assert_eq!(bucket.ms, 5000);
         assert!(!entry.daily.contains_key("bad-day"));
         assert!(!entry.daily.contains_key("2026-12-19"));
+    }
+
+    #[test]
+    fn 双设备互同步后统计快照完全一致() {
+        let mut a = memory_db();
+        let mut b = memory_db();
+        bump_visit_in(&mut a, "bilibili", "1", "主播", "", "", "网游", "dev-a").expect("A 进房");
+        add_watch_time_in(&mut a, "bilibili", "1", 1500, "dev-a").expect("A 时长");
+        std::thread::sleep(std::time::Duration::from_millis(2));
+        bump_visit_in(&mut b, "bilibili", "1", "主播", "", "", "手游", "dev-b").expect("B 进房");
+        add_watch_time_in(&mut b, "bilibili", "1", 2500, "dev-b").expect("B 时长");
+        bump_visit_in(&mut b, "huya", "2", "主播2", "", "", "单机", "dev-b").expect("B 另一间");
+        add_watch_time_in(&mut b, "huya", "2", 1000, "dev-b").expect("B 另一间时长");
+        // 模拟局域网互同步：B 并入 A 的快照后返回，再并回 A。
+        let snap_a = serde_json::to_value(snapshot_of(&a).expect("A 快照")).expect("序列化");
+        merge_into_db(&mut b, &snap_a, false).expect("B 并入 A");
+        let reply = serde_json::to_value(snapshot_of(&b).expect("B 快照")).expect("序列化");
+        merge_into_db(&mut a, &reply, false).expect("A 并入 B");
+        let final_a = serde_json::to_value(snapshot_of(&a).expect("A 快照")).expect("序列化");
+        let final_b = serde_json::to_value(snapshot_of(&b).expect("B 快照")).expect("序列化");
+        assert_eq!(final_a, final_b);
+        assert_eq!(final_a["areas"].as_object().expect("分区").len(), 3);
+        assert_eq!(final_a["sessions"].as_array().expect("会话").len(), 3);
+        assert_eq!(final_a["hourly"].as_array().expect("小时").len(), 3);
     }
 
     #[test]
