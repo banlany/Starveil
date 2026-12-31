@@ -15,7 +15,6 @@ pub struct UpdateInfo {
     latest: String,
     has_update: bool,
     url: String,
-    notes: String,
     published_at: String,
 }
 
@@ -86,12 +85,6 @@ pub fn check() -> Result<UpdateInfo, String> {
         .filter(|url| !url.is_empty())
         .unwrap_or(RELEASES_PAGE)
         .to_string();
-    let notes = value
-        .get("body")
-        .and_then(Value::as_str)
-        .unwrap_or_default()
-        .trim()
-        .to_string();
     let published_at = value
         .get("published_at")
         .and_then(Value::as_str)
@@ -102,7 +95,6 @@ pub fn check() -> Result<UpdateInfo, String> {
         has_update: is_newer(&latest, CURRENT_VERSION),
         latest,
         url,
-        notes,
         published_at,
     })
 }

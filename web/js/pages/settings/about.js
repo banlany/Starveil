@@ -45,11 +45,8 @@ function openUpdateDialog() {
       return;
     }
     const published = String(info.published_at || '').slice(0, 10);
-    const notes = String(info.notes || '').trim();
     modal.setTitle(`发现新版本 ${info.latest || ''}`);
-    body.innerHTML = `
-      <p>当前版本 ${current}，最新版本 ${escapeHtml(info.latest || '')}${published ? ` · 发布于 ${escapeHtml(published)}` : ''}。</p>
-      ${notes ? `<div class="update-notes-text">${escapeHtml(notes)}</div>` : ''}`;
+    body.innerHTML = `<p>当前版本 ${current}，最新版本 ${escapeHtml(info.latest || '')}${published ? ` · 发布于 ${escapeHtml(published)}` : ''}。</p>`;
     modal.setActions([
       { label: '稍后', kind: 'ghost' },
       { label: '打开下载页', kind: 'primary', onClick: () => api.openUrl(info.url) },
@@ -120,7 +117,7 @@ export function paintAbout(content, ctx) {
   updateGroup.appendChild(createActionRow({
     icon: 'update',
     title: '检查更新',
-    desc: '查询 GitHub 最新发布；有新版本时可查看说明并打开下载页',
+    desc: '查询 GitHub 最新发布，有新版本时可打开下载页',
     onClick: openUpdateDialog,
   }, ctx));
   appendSection(content, '版本更新', updateGroup);
