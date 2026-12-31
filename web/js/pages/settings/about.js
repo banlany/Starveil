@@ -23,6 +23,45 @@ import {
 import { openLogPanel } from './log.js';
 import { applyCustomTitlebar } from '../../ui/titlebar.js';
 
+/// 检查更新弹窗：点击后立即打开并查询，结果（已是最新 / 新版本 / 失败）在同一弹窗内更新。
+function openUpdateDialog() {
+  const body = document.createElement('div');
+  body.className = 'update-notes';
+  body.innerHTML = '<p class="update-loading"><span class="spinner"></span>正在查询 GitHub 最新发布…</p>';
+  const modal = openModal({
+    title: '检查更新',
+    width: 460,
+    body,
+    actions: [{ label: '关闭' }],
+  });
+  const alive = () => modal.panel.isConnected && !modal.panel.closest('.modal-overlay')?.classList.contains('closing');
+  api.checkUpdate().then((info) => {
+    if (!alive()) return;
+    const current = escapeHtml(info.current || FALLBACK_VERSION);
+    if (!info.has_update) {
+      modal.setTitle('已是最新版本');
+      body.innerHTML = `<p>当前版本 ${current} 已是 GitHub 最新发布。</p>`;
+      modal.setActions([{ label: '知道了', kind: 'primary' }]);
+      return;
+    }
+    const published = String(info.published_at || '').slice(0, 10);
+    const notes = String(info.notes || '').trim();
+    modal.setTitle(`发现新版本 ${info.latest || ''}`);
+    body.innerHTML = `
+      <p>当前版本 ${current}，最新版本 ${escapeHtml(info.latest || '')}${published ? ` · 发布于 ${escapeHtml(published)}` : ''}。</p>
+      ${notes ? `<div class="update-notes-text">${escapeHtml(notes)}</div>` : ''}`;
+    modal.setActions([
+      { label: '稍后', kind: 'ghost' },
+      { label: '打开下载页', kind: 'primary', onClick: () => api.openUrl(info.url) },
+    ]);
+  }).catch((error) => {
+    if (!alive()) return;
+    modal.setTitle('检查更新失败');
+    body.innerHTML = `<p>${escapeHtml(String(error))}</p><p class="update-hint">请检查网络后重试，或前往 GitHub 发布页手动下载。</p>`;
+    modal.setActions([{ label: '关闭' }]);
+  });
+}
+
 export function paintAbout(content, ctx) {
   const card = document.createElement('div');
   card.className = 'settings-group about-card';
@@ -79,41 +118,10 @@ export function paintAbout(content, ctx) {
   const updateGroup = document.createElement('div');
   updateGroup.className = 'settings-group';
   updateGroup.appendChild(createActionRow({
-    icon: 'refresh',
+    icon: 'update',
     title: '检查更新',
-    desc: '查询 GitHub 最新发布；有新版本时打开 Release 页面下载',
-    kind: 'run',
-    onClick: async () => {
-      showToast('正在检查更新…');
-      let info;
-      try {
-        info = await api.checkUpdate();
-      } catch (error) {
-        showToast(`检查更新失败：${String(error)}`, 'error');
-        return;
-      }
-      const current = escapeHtml(info.current || FALLBACK_VERSION);
-      if (!info.has_update) {
-        showToast(`已是最新版本 ${current}`, 'success');
-        return;
-      }
-      const published = String(info.published_at || '').slice(0, 10);
-      const notes = String(info.notes || '').trim();
-      const body = document.createElement('div');
-      body.className = 'update-notes';
-      body.innerHTML = `
-        <p>当前版本 ${current}，最新版本 ${escapeHtml(info.latest || '')}${published ? ` · 发布于 ${escapeHtml(published)}` : ''}。</p>
-        ${notes ? `<div class="update-notes-text">${escapeHtml(notes)}</div>` : ''}`;
-      openModal({
-        title: `发现新版本 ${info.latest || ''}`,
-        width: 460,
-        body,
-        actions: [
-          { label: '稍后', kind: 'ghost' },
-          { label: '打开下载页', kind: 'primary', onClick: () => api.openUrl(info.url) },
-        ],
-      });
-    },
+    desc: '查询 GitHub 最新发布；有新版本时可查看说明并打开下载页',
+    onClick: openUpdateDialog,
   }, ctx));
   appendSection(content, '版本更新', updateGroup);
 

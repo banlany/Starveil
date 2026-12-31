@@ -32,6 +32,8 @@ const PATHS = {
   chevronDown: '<path d="m5 9 7 7 7-7"/>',
   chevronUp: '<path d="m5 15 7-7 7 7"/>',
   refresh: '<path d="M20 11a8 8 0 1 0 .6 4"/><path d="M20 4v7h-7"/>',
+  // 检查更新：圆圈内向上箭头。
+  update: '<circle cx="12" cy="12" r="8.4"/><path d="M12 16.2V8.4M8.4 12 12 8.4l3.6 3.6"/>',
   // 垃圾桶：清除本机信息。
   trash:
     '<path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="M6 7l1 12.2A1.8 1.8 0 0 0 8.8 21h6.4a1.8 1.8 0 0 0 1.8-1.8L18 7"/><path d="M9 7V4.8A1.3 1.3 0 0 1 10.3 3.5h3.4A1.3 1.3 0 0 1 15 4.8V7"/>',
@@ -68,6 +70,8 @@ const PATHS = {
   copy: '<rect x="8.5" y="8.5" width="12" height="12" rx="2"/><path d="M15.5 8.5V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7.5a2 2 0 0 0 2 2h2.5"/>',
   send: '<path d="M4 12 20 4l-7 16-2.2-6.2L4 12Z"/>',
   star: '<path d="m12 3.5 2.7 5.5 6 .9-4.3 4.2 1 6-5.4-2.8-5.4 2.8 1-6L3.3 9.9l6-.9L12 3.5Z"/>',
+  starFilled:
+    '<path fill="currentColor" stroke="currentColor" d="m12 3.5 2.7 5.5 6 .9-4.3 4.2 1 6-5.4-2.8-5.4 2.8 1-6L3.3 9.9l6-.9L12 3.5Z"/>',
   // 书签：顶边两角圆角，底部收成缺口；选中态由 CSS 填实。
   bookmark: '<path d="M6.4 3.5h11.2a1.1 1.1 0 0 1 1.1 1.1v15.9l-6.7-4.7-6.7 4.7V4.6a1.1 1.1 0 0 1 1.1-1.1Z"/>',
   // 屏蔽：圆圈里一道斜杠（同 Material 的 block），比一道杠更能说明「整块禁掉」。

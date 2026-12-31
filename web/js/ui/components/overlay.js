@@ -58,19 +58,23 @@ export function openModal({ title = '', subtitle = '', body, actions = [], width
     }
     onClose?.();
   };
-  for (const action of actions) {
-    const button = document.createElement('button');
-    button.className = `btn ${action.kind || 'ghost'}`;
-    button.textContent = action.label;
-    button.addEventListener('click', () => {
-      if (action.onClick) {
-        const result = action.onClick(close);
-        if (result === false) return;
-      }
-      if (action.close !== false) close();
-    });
-    actionNode.appendChild(button);
-  }
+  const renderActions = (list = []) => {
+    actionNode.replaceChildren();
+    for (const action of list) {
+      const button = document.createElement('button');
+      button.className = `btn ${action.kind || 'ghost'}`;
+      button.textContent = action.label;
+      button.addEventListener('click', () => {
+        if (action.onClick) {
+          const result = action.onClick(close);
+          if (result === false) return;
+        }
+        if (action.close !== false) close();
+      });
+      actionNode.appendChild(button);
+    }
+  };
+  renderActions(actions);
   panel.querySelector('.modal-close').addEventListener('click', close);
   overlay.addEventListener('mousedown', (event) => {
     if (event.target === overlay) close();
@@ -118,7 +122,15 @@ export function openModal({ title = '', subtitle = '', body, actions = [], width
     (el) => !el.closest('[hidden]') && !el.closest('.hidden')
   );
   (firstInput || panel.querySelector('.modal-close'))?.focus({ preventScroll: true });
-  return { close, panel };
+  const titleNode = panel.querySelector('.modal-head h2');
+  return {
+    close,
+    panel,
+    setTitle: (text) => {
+      titleNode.textContent = text;
+    },
+    setActions: renderActions,
+  };
 }
 
 export function confirmDialog({ title = '确认', text = '', okLabel = '确定', cancelLabel = '取消', danger = false } = {}) {

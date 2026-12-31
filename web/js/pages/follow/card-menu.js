@@ -9,7 +9,7 @@ export function bindFollowCardMenu(card, item, { onOpen, onStar, onRemove, onRel
     return [
       { label: '打开直播间', icon: 'play', onClick: () => onOpen?.() },
       { separator: true },
-      { label: '特别关注', icon: 'star', active: starred, onClick: () => onStar?.(!starred) },
+      { label: '特别关注', icon: starred ? 'starFilled' : 'star', active: starred, onClick: () => onStar?.(!starred) },
       { label: '设置标签', icon: 'tag', onClick: () => openFollowTagPicker(item, { reload: onReload }) },
       { separator: true },
       { label: '取消关注', icon: 'userMinus', onClick: () => onRemove?.() },
