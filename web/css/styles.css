@@ -312,6 +312,12 @@ img {
   z-index: var(--z-raised);
 }
 
+/* 顶栏下划线紧跟文字，不贴顶栏底边。 */
+.topbar .tab-underline {
+  bottom: auto;
+  top: calc(50% + var(--nav-font) * 0.9);
+}
+
 .platform-img {
   border-radius: var(--platform-logo-radius);
   object-fit: cover;

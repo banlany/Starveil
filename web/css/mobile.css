@@ -206,9 +206,6 @@ html:is(.is-mobile, .is-portrait) .platform-tabs {
   scrollbar-width: none;
   -webkit-overflow-scrolling: touch;
   scroll-snap-type: x proximity;
-  /* 右侧渐隐，避免标签在搜索按钮前面被硬生生切断。 */
-  --mask-solid: #000; /* skin:allow 蒙版只取 alpha，不是配色 */
-  mask-image: linear-gradient(to right, var(--mask-solid) 0, var(--mask-solid) calc(100% - 16px), transparent 100%);
 }
 
 html:is(.is-mobile, .is-portrait) .platform-tabs::-webkit-scrollbar {
