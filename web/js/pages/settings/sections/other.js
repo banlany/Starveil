@@ -13,7 +13,6 @@ export function otherSection(ctx, repaint) {
         {
           type: 'radioGroup',
           key: 'other.memoryLevel',
-          title: '当前模式',
           options: [
             { label: '默认', value: 'normal', desc: `进入子页面时母页面留着，回到该页直接用缓存；离开超过 ${ttl} 分钟整页释放` },
             { label: '低内存', value: 'low', desc: '离开即释放，回来重新加载；长时间开着更省内存' },

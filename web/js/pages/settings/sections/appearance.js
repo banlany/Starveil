@@ -82,7 +82,6 @@ export function appearanceSection(ctx, repaint) {
         {
           type: 'radioGroup',
           key: 'appearance.theme',
-          title: '当前主题',
           // 只列出皮肤支持的明暗档；单档皮肤这一行不可点，存的偏好留着不动。
           lockedValue: locked ? modes[0] : '',
           options: [
@@ -122,7 +121,6 @@ export function appearanceSection(ctx, repaint) {
       rows: [{
         type: 'radioGroup',
         key: 'appearance.cardSize',
-        title: '当前尺寸',
         options: [
           { label: '小', value: 'small', desc: '一屏放更多卡片，缩略图与标题更小' },
           { label: '标准', value: 'medium', desc: '默认尺寸，卡片宽度随窗口自适应' },
@@ -135,7 +133,6 @@ export function appearanceSection(ctx, repaint) {
       rows: [{
         type: 'radioGroup',
         key: 'appearance.fontSize',
-        title: '当前字号',
         options: [
           { label: '小', value: 'small', desc: '约为标准的 92%' },
           { label: '标准', value: 'normal', desc: '默认字号' },
@@ -149,7 +146,6 @@ export function appearanceSection(ctx, repaint) {
       rows: [{
         type: 'radioGroup',
         key: 'appearance.motion',
-        title: '当前动效',
         options: [
           { label: '完整', value: 'full', desc: '保留全部过渡、入场与加载动画' },
           { label: '精简', value: 'reduced', desc: '过渡减半，去掉入场位移与循环动画' },
@@ -194,8 +190,7 @@ export function appearanceSection(ctx, repaint) {
           {
             type: 'radioGroup',
             key: 'appearance.orientation',
-            title: '当前方向',
-            options: [
+              options: [
               { label: '自动', value: 'auto', desc: '跟随设备重力方向旋转' },
               { label: '固定竖屏', value: 'portrait', desc: '手机转成横向时也保持竖屏' },
               { label: '固定横屏', value: 'landscape', desc: '适合看直播，画面更大' },

@@ -77,6 +77,84 @@ export function openTagPicker(tag, host) {
   });
 }
 
+/// 给单个关注设置标签：勾选即属于，取消勾选即移除；可现场新建标签。
+export function openFollowTagPicker(item, host) {
+  const selected = new Set(followTagsOf(item));
+  const body = document.createElement('div');
+  body.className = 'tag-picker';
+  const list = document.createElement('div');
+  list.className = 'tag-picker-list';
+  const add = document.createElement('button');
+  add.type = 'button';
+  add.className = 'tag-manager-add';
+  add.innerHTML = `${icon('plus', 18)}<span>新建标签</span>`;
+  body.append(list, add);
+
+  function paint() {
+    list.replaceChildren();
+    const tags = allFollowTags();
+    for (const tag of tags) {
+      const row = document.createElement('label');
+      row.className = 'tag-picker-row';
+      const input = document.createElement('input');
+      input.type = 'checkbox';
+      input.checked = selected.has(tag);
+      input.addEventListener('change', () => {
+        if (input.checked) selected.add(tag);
+        else selected.delete(tag);
+      });
+      const name = document.createElement('span');
+      name.className = 'tag-picker-name';
+      name.textContent = tag;
+      row.append(input, name);
+      list.appendChild(row);
+    }
+    if (!tags.length) {
+      const empty = document.createElement('p');
+      empty.className = 'tag-picker-empty';
+      empty.textContent = '还没有标签，先新建一个。';
+      list.appendChild(empty);
+    }
+  }
+
+  add.addEventListener('click', async () => {
+    const name = await promptDialog({
+      title: '新建标签',
+      text: '新标签会加入标签表，并勾选到当前主播。',
+      placeholder: '例如：游戏、歌势、朋友',
+      value: '',
+    });
+    if (name === null) return;
+    if (!addTag(name)) {
+      showToast('标签名不能为空或已存在', 'error');
+      return;
+    }
+    selected.add(String(name).trim());
+    paint();
+  });
+  paint();
+  openModal({
+    title: '设置标签',
+    subtitle: item.user_name || '未知主播',
+    width: 400,
+    body,
+    actions: [
+      { label: '取消' },
+      {
+        label: '保存',
+        kind: 'primary',
+        onClick: () => {
+          updateFollow(item.platform, item.room_id, {
+            tags: allFollowTags().filter((tag) => selected.has(tag)),
+          });
+          host.reload?.();
+          showToast('标签已更新', 'success');
+        },
+      },
+    ],
+  });
+}
+
 /// 合并：把当前标签的所有主播并到另一个标签，当前标签随之消失。
 export function openTagMerge(from, others, host) {
   const body = document.createElement('div');

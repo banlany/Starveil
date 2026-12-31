@@ -194,9 +194,8 @@ export function createSwitchRow({ id = '', title, desc = '', icon: iconName = ''
   return row;
 }
 
-/// 单选行：标题（可带色点、描述与补充说明）在左、圆形标记在右。
+/// 单选行：标题（可带色点、描述与补充说明）在左、选中标记在右。
 /// `locked` 为真时只做展示，不响应点击；`dot` 是标题前的标记 HTML（如皮肤的色点）。
-/// 选项行由 `createRadioGroup()` 产出，一般不单独使用：选项更矮、左侧缩进、彼此不画分隔线。
 export function createRadioRow({ title, desc = '', meta = '', dot = '', checked = false, locked = false, onPick }) {
   const row = document.createElement('div');
   row.className = `setting-row is-option${locked ? '' : ' clickable'}`;
@@ -238,22 +237,10 @@ export function appendSection(content, label, node) {
   return node;
 }
 
-/// 单选组：父行显示当前取值，全部选项在父行下面展开。
-/// 父行相当于一个设置行，选项是它的子行；组名仍由分区在卡片外给出。
+/// 单选组：每个选项直接是一行设置项，没有单独的组头行；组名由分区在卡片上方给出。
 /// `options` 每项为 `{ label, desc?, meta?, dot?, checked?, onPick? }`，`locked` 为真时整组只做展示。
-export function createRadioGroup({ title, value = '', locked = false, options = [] }) {
+export function createRadioGroup({ locked = false, options = [] }) {
   const fragment = document.createDocumentFragment();
-  const parent = document.createElement('div');
-  parent.className = 'setting-row is-radio-parent';
-  parent.innerHTML = `<div class="setting-info">
-    <div class="setting-title">${escapeHtml(title)}</div>
-  </div>`;
-  const control = document.createElement('div');
-  control.className = 'setting-control';
-  // 选项已经全部展开，父行不需要箭头：那是下拉框的语义，会让人以为还能收起。
-  control.innerHTML = `<span class="value-text">${escapeHtml(value)}</span>`;
-  parent.appendChild(control);
-  fragment.appendChild(parent);
   for (const option of options) {
     fragment.appendChild(
       createRadioRow({

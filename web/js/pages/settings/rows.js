@@ -48,7 +48,7 @@ export function buildRow(config, repaint, ctx) {
         },
       };
     });
-    const fragment = createRadioGroup({ title: '当前皮肤', value: currentSkin().name, options });
+    const fragment = createRadioGroup({ options });
     if (SKINS.length < 2) {
       const note = document.createElement('p');
       note.className = 'skin-picker-note';
@@ -83,8 +83,6 @@ export function buildRow(config, repaint, ctx) {
     const locked = Boolean(config.lockedValue);
     const current = locked ? config.lockedValue : getSetting(config.key);
     return createRadioGroup({
-      title: config.title || '当前取值',
-      value: config.options.find((option) => option.value === current)?.label || '',
       locked,
       options: config.options.map((option) => ({
         label: option.label,

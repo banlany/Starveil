@@ -116,6 +116,7 @@ export function createFollowList({
           onReload();
           showToast('已取消关注');
         },
+        onReload,
       });
       grid.appendChild(card);
     }

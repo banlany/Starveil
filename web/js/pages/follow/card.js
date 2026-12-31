@@ -2,6 +2,7 @@
 import { avatarHtml, escapeHtml } from '../../ui/components/index.js';
 import { icon, PLATFORM_META } from '../../ui/icons.js';
 import { followStatusOf, followTagsOf } from '../../data/store/index.js';
+import { bindFollowCardMenu } from './card-menu.js';
 
 /// 卡片上的标签：最多显示三个，其余合并成 +N。
 export function followTagsText(item) {
@@ -11,8 +12,8 @@ export function followTagsText(item) {
   return list.length > 3 ? `${shown} +${list.length - 3}` : shown;
 }
 
-/// 一张关注卡片。`onOpen` 点开直播间，`onStar` 切特别关注，`onRemove` 取消关注。
-export function followCard(item, { gridMode = true, avatar = 44, onOpen, onStar, onRemove } = {}) {
+/// 一张关注卡片。`onOpen` 点开直播间，`onStar` 切特别关注，`onRemove` 取消关注，`onReload` 刷新列表。
+export function followCard(item, { gridMode = true, avatar = 44, onOpen, onStar, onRemove, onReload } = {}) {
   const card = document.createElement('article');
   card.className = 'follow-card';
   card.tabIndex = 0;
@@ -39,6 +40,7 @@ export function followCard(item, { gridMode = true, avatar = 44, onOpen, onStar,
     </div>`;
   card.addEventListener('click', () => onOpen?.());
   card.addEventListener('keydown', (event) => {
+    if (event.target !== card) return;
     if (event.key === 'Enter') onOpen?.();
   });
   card.querySelector('.star-btn').addEventListener('click', (event) => {
@@ -49,5 +51,6 @@ export function followCard(item, { gridMode = true, avatar = 44, onOpen, onStar,
     event.stopPropagation();
     onRemove?.();
   });
+  bindFollowCardMenu(card, item, { onOpen, onStar, onRemove, onReload });
   return card;
 }

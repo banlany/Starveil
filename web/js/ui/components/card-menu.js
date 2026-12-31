@@ -92,12 +92,11 @@ function buildItems(card, room, options) {
   return items;
 }
 
-export function bindCardMenu(card, rawRoom, options = {}) {
-  const room = { ...rawRoom, platform: rawRoom.platform || options.platform || 'bilibili' };
-  const openItems = () => buildItems(card, room, options);
-  const openAtPoint = (x, y) => openMenu(null, openItems(), { x, y });
+/// 给卡片接上右键、长按与键盘菜单键：弹出时调用 getItems() 取菜单项。
+export function bindMenuTrigger(card, getItems) {
+  const openAtPoint = (x, y) => openMenu(null, getItems(), { x, y });
   // 长按与键盘菜单键：菜单贴卡片下方、左边缘对齐卡片，下方放不下时由 openMenu 翻到上方。
-  const openAtCard = () => openMenu(card, openItems(), { align: 'start' });
+  const openAtCard = () => openMenu(card, getItems(), { align: 'start' });
 
   let longPressedAt = 0;
   card.addEventListener('contextmenu', (event) => {
@@ -172,4 +171,9 @@ export function bindCardMenu(card, rawRoom, options = {}) {
       openAtCard();
     }
   });
+}
+
+export function bindCardMenu(card, rawRoom, options = {}) {
+  const room = { ...rawRoom, platform: rawRoom.platform || options.platform || 'bilibili' };
+  bindMenuTrigger(card, () => buildItems(card, room, options));
 }

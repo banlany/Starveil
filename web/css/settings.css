@@ -255,43 +255,7 @@
   border-top: var(--row-divider);
 }
 
-/* 单选组的父行：显示这一组当前的取值，选项全部展开在它下面。
-   不用箭头（那是下拉框的语义），靠淡底色与加粗标题当作组内的表头。 */
-.setting-row.is-radio-parent {
-  padding-bottom: 8px;
-  background: color-mix(in srgb, var(--fg) 7%, transparent);
-}
-
-.setting-row.is-radio-parent .setting-title {
-  font-weight: 500;
-}
-
-/* 单选选项：父行下面的子行，所以行更矮、文字左缩进，
-   选项彼此之间不画分隔线（与父行的那条保留，把取值和选项隔开）。 */
-.setting-row.is-option {
-  min-height: 44px;
-  padding-top: 6px;
-  padding-bottom: 6px;
-  padding-left: calc(var(--row-pad-x) + 10px);
-}
-
-.setting-row.is-option + .setting-row.is-option {
-  border-top: 0;
-}
-
-/* 选项收尾：给卡片底部留出与行内上下间距相当的空隙。 */
-.setting-row.is-option:last-child {
-  padding-bottom: var(--row-pad-y);
-}
-
-.setting-row.is-option .setting-title {
-  font-size: calc(13.5px * var(--font-scale, 1));
-}
-
-.setting-row.is-option .setting-desc {
-  margin-top: 2px;
-}
-
+/* 单选组的选项行沿用普通设置行：标题、说明与右侧选中标记，由各皮肤决定标记图形。 */
 .setting-row.clickable {
   cursor: pointer;
 }
