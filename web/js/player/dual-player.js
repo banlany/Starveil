@@ -186,7 +186,7 @@ export function createDualPlayback(video, onState) {
       // 解封装放 Worker；创建失败时库内部回退主线程。
       enableWorker: true,
       lazyLoad: false,
-      // 和主画面共用一份缓冲档位（设置 → 播放缓冲）。
+      // 缓冲参数与主画面共用。
       ...flvBufferOptions(),
       autoCleanupSourceBuffer: true,
       fixAudioTimestampGap: true,

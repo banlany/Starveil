@@ -1,6 +1,5 @@
 // 控制条与房间头部的弹出菜单。
 import { api, formatOnline, roomUrl } from '../data/api/index.js';
-import { BUFFER_PRESETS } from '../player/buffer.js';
 import { PLATFORM_META } from '../ui/icons.js';
 import { IS_MOBILE } from '../core/platform.js';
 import { saveSettings, state } from '../data/store/index.js';
@@ -132,14 +131,8 @@ export function registerMenus(S) {
         onClick: showScaleMenu,
       },
       {
-        label: '播放缓冲',
-        icon: 'buffer',
-        value: () => BUFFER_PRESETS[state.settings.player.buffer]?.label || '标准',
-        onClick: showBufferMenu,
-      },
-      {
         label: '立即同步',
-        icon: 'sync',
+        icon: 'buffer',
         value: () => (S.session.playerReady ? `落后 ${S.bufferedAhead().toFixed(1)} 秒` : '未播放'),
         onClick: S.syncToLiveEdge,
       },
@@ -192,23 +185,5 @@ export function registerMenus(S) {
       { align: 'end', placement: 'top' }
     );
   }
-  function showBufferMenu() {
-    const current = state.settings.player.buffer;
-    openMenu(
-      S.$('ctrl-settings'),
-      Object.entries(BUFFER_PRESETS).map(([value, preset]) => ({
-        label: preset.label,
-        active: current === value,
-        onClick: () => {
-          if (state.settings.player.buffer === value) return;
-          state.settings.player.buffer = value;
-          saveSettings();
-          if (S.session.lines.length) S.playLine(S.session.lineIndex);
-          showToast(`播放缓冲：${preset.label}`, 'info', 2000);
-        },
-      })),
-      { align: 'end', placement: 'top' }
-    );
-  }
-  Object.assign(S, { showMoreMenu, showRoomInfo, openDanmakuSettingsModal, openQuickSettings, shortDualTitle, applyScaleMode, showScaleMenu, showBufferMenu });
+  Object.assign(S, { showMoreMenu, showRoomInfo, openDanmakuSettingsModal, openQuickSettings, shortDualTitle, applyScaleMode, showScaleMenu });
 }

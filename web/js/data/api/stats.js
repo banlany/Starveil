@@ -4,9 +4,9 @@ import { call, hasBackend } from './bridge.js';
 const emptyStats = () => ({ v: 2, rooms: {} });
 
 export const statsApi = {
-  async statsBumpVisit(platform, roomId, userName, cover, area, localDeviceId) {
+  async statsBumpVisit(platform, roomId, userName, avatar, cover, area, localDeviceId) {
     if (!hasBackend()) return;
-    await call('stats_bump_visit', { platform, roomId, userName, cover, area, localDeviceId });
+    await call('stats_bump_visit', { platform, roomId, userName, avatar, cover, area, localDeviceId });
   },
   async statsAddWatchTime(platform, roomId, ms, localDeviceId) {
     if (!hasBackend()) return;

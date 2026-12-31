@@ -86,7 +86,7 @@ export function initFollowToolbar(
           if (!getFollows().length) return;
           const ok = await confirmDialog({ title: '清空关注', text: '会删除本机保存的全部关注记录，确定吗？', okLabel: '清空', danger: true });
           if (!ok) return;
-          localStorage.removeItem('simple-live.follow.v2');
+          localStorage.removeItem('starveil.follow.v2');
           ctx.go('follow');
           showToast('已清空关注列表');
         },

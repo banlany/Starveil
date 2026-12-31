@@ -13,6 +13,7 @@ export const historyApi = {
       roomId: entry.room_id,
       title: entry.title,
       userName: entry.user_name,
+      avatar: entry.avatar,
       cover: entry.cover,
       online: entry.online,
       area: entry.area,

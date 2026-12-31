@@ -7,7 +7,7 @@ const CONTENT_TOGGLES = [
   { key: 'includeHistory', label: '同步观看记录与统计' },
   { key: 'includeDanmaku', label: '同步弹幕显示设置' },
   { key: 'includeShield', label: '同步弹幕屏蔽词' },
-  { key: 'includeBlocked', label: '同步屏蔽主播' },
+  { key: 'includeBlocked', label: '同步屏蔽主播与分区' },
   { key: 'includeAppearance', label: '同步皮肤与高级外观' },
   { key: 'includeAccounts', label: '同步登录信息（Cookie）', defaultOff: true },
 ];

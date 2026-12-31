@@ -112,6 +112,6 @@ export function initTooltips() {
   window.addEventListener('scroll', hide, true);
   window.addEventListener('blur', hide);
   // 路由切换/重新渲染时元素会被换掉，气泡跟着消失。
-  window.addEventListener('simple-live:route', hide);
-  window.addEventListener('simple-live:theme', hide);
+  window.addEventListener('starveil:route', hide);
+  window.addEventListener('starveil:theme', hide);
 }

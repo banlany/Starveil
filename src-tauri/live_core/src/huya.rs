@@ -62,6 +62,10 @@ pub fn parse_search(value: &Value) -> Vec<LiveRoomItem> {
                         .unwrap_or_default(),
                 ),
                 cover: absolute(&text(item, "game_screenshot").unwrap_or_default()),
+                area: text(item, "gameFullName")
+                    .or_else(|| text(item, "game_name"))
+                    .or_else(|| text(item, "gameName"))
+                    .unwrap_or_default(),
                 online: u64_of(item, "game_total_count"),
             })
         })
@@ -94,6 +98,7 @@ pub fn parse_rooms(value: &Value) -> Vec<LiveRoomItem> {
                     .unwrap_or_default(),
             ),
             cover: absolute(&text(item, "screenshot").unwrap_or_default()),
+            area: text(item, "gameFullName").unwrap_or_default(),
             online: u64_of(item, "totalCount"),
         });
     }

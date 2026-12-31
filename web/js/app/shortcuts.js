@@ -21,7 +21,7 @@ function androidBack({ back, canGoBack, go }) {
     document.documentElement.classList.contains('is-theater') ||
     document.querySelector('.room-page.is-theater')
   ) {
-    window.dispatchEvent(new CustomEvent('simple-live:exit-theater'));
+    window.dispatchEvent(new CustomEvent('starveil:exit-theater'));
     return;
   }
   if (canGoBack()) {

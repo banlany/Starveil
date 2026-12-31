@@ -72,7 +72,7 @@ export function paintHistory(content, ctx) {
 
   // 顶栏常驻：切换视图与筛选只换下面的内容，不整页重画。
   const toolbar = document.createElement('div');
-  toolbar.className = 'history-toolbar';
+  toolbar.className = 'settings-toolbar';
   const actions = document.createElement('div');
   actions.className = 'history-actions';
   toolbar.appendChild(
@@ -92,7 +92,7 @@ export function paintHistory(content, ctx) {
   );
   toolbar.appendChild(actions);
   const pane = document.createElement('div');
-  pane.className = 'history-pane';
+  pane.className = 'settings-pane';
   const reportEntry = createReportEntry();
   content.replaceChildren(reportEntry, toolbar, pane);
   void fillReportEntry(reportEntry, ctx);
@@ -292,7 +292,7 @@ export function paintHistory(content, ctx) {
       const ratio = Math.max(3, Math.round((item.ms / maxMs) * 100));
       row.innerHTML = `
         <span class="stats-rank">${index + 1}</span>
-        ${avatarHtml(item.user_name || '未知主播', item.cover, 34)}
+        ${avatarHtml(item.user_name || '未知主播', item.avatar || item.cover, 34)}
         <span class="stats-main">
           <b title="${escapeHtml(item.user_name || '未知主播')}">${escapeHtml(item.user_name || '未知主播')}</b>
           <span class="stats-bar"><i style="width:${ratio}%"></i></span>

@@ -83,7 +83,7 @@ export function renderHome(ctx) {
       empty: null,
       blocked: {
         iconName: 'ban',
-        title: '这一批主播都被屏蔽了',
+        title: '这一批主播或分区都被屏蔽了',
         text: '继续加载其它直播间，或到屏蔽设置里解除。',
         actionLabel: '屏蔽设置',
         onAction: () => ctx.go('settings', { section: 'blocked' }),

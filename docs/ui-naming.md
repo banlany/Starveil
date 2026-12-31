@@ -61,7 +61,7 @@
 | Search Entry | 顶栏搜索入口 | `#topbar-search` | 进 Search Screen |
 | View | 页面容器 | `#view` | 整页切换与横滑都在这里 |
 | Notice Root | 提示条容器 | `#notice-root` | 位于顶栏下方，只在带导航的一级页显示 |
-| Notice Bar | 统一提示条 | `.notice-bar`，`web/js/ui/components/notice.js` | 应用内统一提示：`publishNotice()` 入队，按类型（info / success / warning / feature / report）配色，按优先级一次显示一条；已读或关闭按 id 记在 `simple-live.notices.v1` |
+| Notice Bar | 统一提示条 | `.notice-bar`，`web/js/ui/components/notice.js` | 应用内统一提示：`publishNotice()` 入队，按类型（info / success / warning / feature / report）配色，按优先级一次显示一条；已读或关闭按 id 记在 `starveil.notices.v1` |
 | Overlay Root | 弹层根 | `#overlay-root` | Modal / Menu 的挂载点 |
 | Toast Root | 提示根 | `#toast-root` | Toast 的挂载点 |
 
@@ -376,7 +376,7 @@
 | Sync History & Stats | `sync.includeHistory` | 观看记录与统计 |
 | Sync Danmaku Display | `sync.includeDanmaku` | 弹幕显示设置 |
 | Sync Shielded Words | `sync.includeShield` | 屏蔽词 |
-| Sync Blocked Streamers | `sync.includeBlocked` | 屏蔽主播名单 |
+| Sync Blocked Streamers | `sync.includeBlocked` | 屏蔽主播与分区名单 |
 | Sync Skin & Appearance | `sync.includeAppearance` | 皮肤与高级外观 |
 | Sync Login (Cookie) | `sync.includeAccounts` | 各平台登录信息 |
 

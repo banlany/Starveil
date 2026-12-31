@@ -1,5 +1,5 @@
 // 同步包 v3：字典 + 数组表的紧凑编码，解码后还原成与 v2 包相同的规范结构供导入逻辑使用。
-// 字典：平台表 p、图片 URL 表 u、设备表 i（[id, 名字]）；数组表：关注 f、书签 c、屏蔽 b、观看记录 h、统计 t。
+// 字典：平台表 p、图片 URL 表 u、设备表 i（[id, 名字]）；数组表：关注 f、书签 c、屏蔽主播 b、屏蔽分区 ba、观看记录 h、统计 t。
 // 字段名保持短键；设置 s、登录信息 a 原样保留，交给整体 gzip 压缩。
 
 const sec = (ms) => Math.floor((Number(ms) || 0) / 1000);
@@ -89,6 +89,13 @@ export function encodeV3(bundle) {
       sec(item.blockedAt),
     ]);
   }
+  if (Array.isArray(bundle.blockedAreas)) {
+    out.ba = bundle.blockedAreas.map((item) => [
+      p(item.platform),
+      String(item.area ?? ''),
+      sec(item.blockedAt),
+    ]);
+  }
   if (Array.isArray(bundle.history)) {
     out.h = bundle.history.map((item) => [
       p(item.platform),
@@ -99,6 +106,7 @@ export function encodeV3(bundle) {
       String(item.area ?? ''),
       dev(item.device),
       sec(item.updatedAt),
+      img(item.avatar),
     ]);
   }
   if (Array.isArray(bundle.search)) {
@@ -137,6 +145,7 @@ export function encodeV3(bundle) {
         Number(entry.visits) || 0,
         sec(entry.last_at),
         dailyRows,
+        img(entry.avatar),
       ]);
     }
     out.t = rows;
@@ -219,6 +228,15 @@ export function decodeV3(wire) {
         blockedAt: ms(row[3]),
       }));
   }
+  if (Array.isArray(wire.ba)) {
+    out.blockedAreas = wire.ba
+      .filter(Array.isArray)
+      .map((row) => ({
+        platform: platformOf(row[0]),
+        area: String(row[1] ?? ''),
+        blockedAt: ms(row[2]),
+      }));
+  }
   if (Array.isArray(wire.h)) {
     out.history = wire.h
       .filter(Array.isArray)
@@ -231,6 +249,7 @@ export function decodeV3(wire) {
         area: String(row[5] ?? ''),
         device: deviceOf(row[6]),
         updatedAt: ms(row[7]),
+        avatar: imageOf(row[8]),
       }));
   }
   if (Array.isArray(wire.q)) out.search = wire.q.map((item) => String(item));
@@ -268,6 +287,7 @@ export function decodeV3(wire) {
         visits: Number(row[5]) || 0,
         last_at: ms(row[6]),
         daily,
+        avatar: imageOf(row[8]),
       };
     }
     out.stats = { v: 2, rooms };

@@ -87,6 +87,9 @@ pub struct LiveRoomItem {
     #[serde(default)]
     pub avatar: String,
     pub cover: String,
+    /// 直播分区名；列表接口不一定下发，空串表示未知。
+    #[serde(default)]
+    pub area: String,
     pub online: u64,
 }
 

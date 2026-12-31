@@ -6,7 +6,7 @@ import { normalizeSpeed } from '../../danmaku/config.js';
 import { state } from './state.js';
 import { applyTheme, resolveAccentValue } from './theme.js';
 
-const SETTINGS_KEY = 'simple-live.settings.v2';
+const SETTINGS_KEY = 'starveil.settings.v2';
 // 卡片尺寸档位，与 pages-tail.css 里 body[data-card-size] 的三档对应。
 export const CARD_SIZES = ['small', 'medium', 'large'];
 
@@ -55,8 +55,6 @@ export const DEFAULT_SETTINGS = {
     muteOnStart: false,
     autoSwitchLine: true,
     autoRefresh: true,
-    // 缓冲档位：low 低延迟 / normal 标准（见 player-buffer.js）。
-    buffer: 'normal',
     scaleMode: 'contain',
     forceHttps: true,
     superChatOverlay: false,
@@ -140,14 +138,14 @@ export const DEFAULT_SETTINGS = {
     sortWindow: 7,
   },
   sync: {
-    // 同步包是否包含关注/书签、观看记录、弹幕显示设置、屏蔽词、屏蔽主播、外观与登录信息（Cookie）。
+    // 同步包是否包含关注/书签、观看记录、弹幕显示设置、屏蔽词、屏蔽主播与分区、外观与登录信息（Cookie）。
     includeFollows: true,
     includeHistory: true,
     includeDanmaku: true,
     includeShield: true,
     includeAppearance: true,
     includeAccounts: false,
-    // 屏蔽主播：随包同步，换机后不用重新一个个拉黑。
+    // 屏蔽主播与分区：随包同步，换机后不用重新一个个拉黑。
     includeBlocked: true,
     // WebDAV 配置；密码明文存于本机 localStorage。
     webdav: {
@@ -217,6 +215,8 @@ export function loadSettings() {
   for (const key of Object.keys(settings)) {
     if (!(key in DEFAULT_SETTINGS)) delete settings[key];
   }
+  // 已移除的设置不留在本机，也不跟着备份传出去。
+  delete settings.player.buffer;
   // 字段还在、值对不上的，回落到默认值。
   settings.danmaku.speed = normalizeSpeed(settings.danmaku.speed);
   // 皮肤 id 认不出来就回到默认皮肤。
@@ -230,8 +230,6 @@ export function loadSettings() {
   }
   // 同步包改为 gzip 压缩上传，沿用旧默认文件名的配置跟着改名。
   if (settings.sync.webdav?.path === 'starveil-sync.json') settings.sync.webdav.path = 'starveil-sync.json.gz';
-  // 缓冲档位只认低延迟与标准。
-  if (settings.player?.buffer !== 'low') settings.player.buffer = 'normal';
   // 重复合并与重复过滤互斥，判定模式归到两档。
   normalizeRepeat(settings.danmaku);
   if (!CARD_SIZES.includes(settings.appearance.cardSize)) settings.appearance.cardSize = 'medium';

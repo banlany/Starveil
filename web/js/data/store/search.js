@@ -1,7 +1,7 @@
 // 搜索历史：最近 12 条关键词，落盘与导入合并都在这里。
 import { state } from './state.js';
 
-const SEARCH_KEY = 'simple-live.search.v2';
+const SEARCH_KEY = 'starveil.search.v2';
 
 function loadSearch() {
   try {

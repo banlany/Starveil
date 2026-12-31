@@ -1,7 +1,7 @@
 // 外部数据导入：starveil 备份与中立同步包，按格式归一后合并进本机。
 import { ALL_PLATFORMS, api, canonicalImage, normalizePlatform, roomUrl } from '../../data/api/index.js';
 import { mergeCategoryFavorites } from '../../cards/favorites.js';
-import { mergeBlocked } from '../../cards/blocked.js';
+import { mergeBlocked, mergeBlockedAreas } from '../../cards/blocked.js';
 import { mergeDeviceNames } from '../../data/device.js';
 import { hasSkin } from '../../theme/registry.js';
 import { sanitizeOverrides } from '../../theme/overrides.js';
@@ -42,7 +42,7 @@ function isBackup(data) {
  * `mode` 决定多条目数据怎么落地：`merge` 取并集，`replace` 用包里的整份替换本机那份。
  * @returns {{format:string, follows:number, history:number, settings:number,
  *            search:number, stats:number, favorites:number, blocked:number,
- *            accounts:string[], skipped:Object<string,number>}}
+ *            blockedAreas:number, accounts:string[], skipped:Object<string,number>}}
  */
 export async function importData(data, mode = 'merge') {
   if (!data || typeof data !== 'object' || Array.isArray(data)) {
@@ -59,6 +59,7 @@ export async function importData(data, mode = 'merge') {
         stats: data.stats,
         categoryFavorites: data.categoryFavorites,
         blocked: data.blocked,
+        blockedAreas: data.blockedAreas,
       },
       { accounts: data.accounts, format: 'starveil-backup', mode }
     );
@@ -154,6 +155,7 @@ async function importBundle(data, options = {}) {
         room_id: roomId,
         title: item.title || item.userName || item.user_name || '',
         user_name: item.userName || item.user_name || '',
+        avatar: canonicalImage(item.avatar || ''),
         cover: canonicalImage(item.face || item.cover || ''),
         online: Number(item.online) || 0,
         area: item.area || '',
@@ -218,12 +220,6 @@ async function importBundle(data, options = {}) {
         );
       }
     }
-    // 缓冲档位只剩低延迟与标准。
-    if (patch.player && typeof patch.player === 'object') {
-      if (patch.player.buffer !== undefined) {
-        patch.player.buffer = patch.player.buffer === 'low' ? 'low' : 'normal';
-      }
-    }
     if (patch.other && typeof patch.other === 'object') {
       // 内存管理等级按设备定，包里的值不采用。
       delete patch.other.memoryLevel;
@@ -266,8 +262,11 @@ async function importBundle(data, options = {}) {
   if (Array.isArray(data.categoryFavorites)) {
     favoritesCount = mergeCategoryFavorites(data.categoryFavorites, { replace });
   }
-  // 屏蔽主播：按平台 + 主播名合并，包内没有这一段时保持本机列表不动。
+  // 屏蔽主播与分区：按平台 + 名称合并，包内没有这一段时保持本机名单不动。
   const blockedCount = Array.isArray(data.blocked) ? mergeBlocked(data.blocked, { replace }) : 0;
+  const blockedAreaCount = Array.isArray(data.blockedAreas)
+    ? mergeBlockedAreas(data.blockedAreas, { replace })
+    : 0;
 
   // 登录信息：备份走 options.accounts，同步包走 accounts 字段，前者优先。
   const incomingAccounts = options.accounts || data.accounts || {};
@@ -285,6 +284,7 @@ async function importBundle(data, options = {}) {
     history: historyCount,
     favorites: favoritesCount,
     blocked: blockedCount,
+    blockedAreas: blockedAreaCount,
     settings: settingsCount,
     search: searchCount,
     stats: statsCount,

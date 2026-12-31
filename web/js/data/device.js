@@ -1,7 +1,7 @@
 // 本机设备标识：观看记录与统计按设备分开计，局域网广播也用这个名字。
-const ID_KEY = 'simple-live.device.id.v1';
-const NAME_KEY = 'simple-live.device.name.v1';
-const NAMES_KEY = 'simple-live.devices.v1';
+const ID_KEY = 'starveil.device.id.v1';
+const NAME_KEY = 'starveil.device.name.v1';
+const NAMES_KEY = 'starveil.devices.v1';
 
 let cachedId = '';
 

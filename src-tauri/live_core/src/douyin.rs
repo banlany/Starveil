@@ -765,6 +765,7 @@ fn parse_partition_rooms(value: &Value) -> Result<Vec<LiveRoomItem>, LiveError> 
             user_name: text_of(&owner, "nickname"),
             avatar: url_of(&owner, "avatar_thumb"),
             cover: url_of(room, "cover"),
+            area: String::new(),
             online,
         });
     }
@@ -858,6 +859,7 @@ fn parse_search_rooms(value: &Value) -> Result<Vec<LiveRoomItem>, LiveError> {
             user_name: text_of(&owner, "nickname"),
             avatar: url_of(&owner, "avatar_thumb"),
             cover: url_of(&room, "cover"),
+            area: String::new(),
             online,
         });
     }
@@ -1162,7 +1164,11 @@ impl LiveSite for DouyinSite {
             .split_once(',')
             .map(|(id, kind)| (id.trim(), kind.trim()))
             .unwrap_or((category.id.trim(), "1"));
-        Self::partition_rooms(http, partition, partition_type, page, sign)
+        let mut items = Self::partition_rooms(http, partition, partition_type, page, sign)?;
+        for item in &mut items {
+            item.area = category.name.clone();
+        }
+        Ok(items)
     }
 
     fn play(

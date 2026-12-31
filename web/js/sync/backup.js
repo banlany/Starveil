@@ -13,7 +13,7 @@ import {
   state,
   showToast,
 } from '../pages/settings/shared.js';
-import { loadBlocked } from '../cards/blocked.js';
+import { loadBlocked, loadBlockedAreas } from '../cards/blocked.js';
 import { applyImport } from './bundle/index.js';
 import { failureReason, paintNote } from './notes.js';
 
@@ -21,7 +21,7 @@ export function paintBackup(content) {
   const backup = document.createElement('div');
   backup.className = 'tool-card';
   backup.innerHTML = `
-    <p>导出设置、关注列表、分类书签、屏蔽主播、观看记录、搜索历史、观看统计与登录信息为一个 JSON 文件，
+    <p>导出设置、关注列表、分类书签、屏蔽主播与分区、观看记录、搜索历史、观看统计与登录信息为一个 JSON 文件，
        换机器或重装时导入恢复。</p>
     <div class="tool-actions">
       ${buttonHtml({ label: '导出备份', variant: 'primary', icon: 'upload', iconSize: 16, id: 'sync-export' })}
@@ -49,6 +49,7 @@ export function paintBackup(content) {
       stats: await loadStats(),
       // 本机备份始终是完整的一份：屏蔽名单不受「同步内容」开关影响。
       blocked: loadBlocked(),
+      blockedAreas: loadBlockedAreas(),
       // 登录信息（Cookie）一并导出，换机后导入即可恢复登录态。
       accounts: collectAccounts(),
     };

@@ -7,13 +7,22 @@ pub(crate) fn stats_bump_visit(
     platform: String,
     room_id: String,
     user_name: String,
+    avatar: String,
     cover: String,
     area: String,
     local_device_id: String,
 ) -> Result<(), String> {
     traced(
         "stats_bump_visit",
-        store::bump_visit(&platform, &room_id, &user_name, &cover, &area, &local_device_id),
+        store::bump_visit(
+            &platform,
+            &room_id,
+            &user_name,
+            &avatar,
+            &cover,
+            &area,
+            &local_device_id,
+        ),
     )
 }
 

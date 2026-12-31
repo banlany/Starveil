@@ -224,7 +224,7 @@ export function applyTheme() {
   barColor = bg;
   syncSystemBar();
   rememberBootPaint(effective, skin, { ...overrides, '--font-scale': fontScale }, root.dataset.motion);
-  window.dispatchEvent(new CustomEvent('simple-live:theme'));
+  window.dispatchEvent(new CustomEvent('starveil:theme'));
 }
 
 /// 覆盖层注入：清掉上一轮有、这一轮没有的键，其余写入 inline style。

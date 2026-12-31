@@ -165,9 +165,9 @@ function renderSettingsWide(ctx, initialKey) {
   const onTheme = () => {
     if (wideKey === 'appearance') select(wideKey);
   };
-  window.addEventListener('simple-live:theme', onTheme);
+  window.addEventListener('starveil:theme', onTheme);
   return () => {
-    window.removeEventListener('simple-live:theme', onTheme);
+    window.removeEventListener('starveil:theme', onTheme);
     if (wideSelect === select) {
       wideSelect = null;
       setWideSectionSelector(null);
@@ -192,12 +192,12 @@ function renderSettingsSection(ctx, key) {
   const onTheme = () => {
     if (key === 'appearance') paint();
   };
-  window.addEventListener('simple-live:theme', onTheme);
+  window.addEventListener('starveil:theme', onTheme);
   return {
     header: { title: DETAIL_TITLES[key] || '设置' },
     // 局域网轮询跟随页面生命周期，离页即停。
     cleanup: () => {
-      window.removeEventListener('simple-live:theme', onTheme);
+      window.removeEventListener('starveil:theme', onTheme);
       stopLanSync();
     },
   };

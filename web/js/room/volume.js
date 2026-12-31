@@ -3,7 +3,7 @@
 // 音量归零的静音保留。
 import { icon } from '../ui/icons.js';
 
-const VOLUME_KEY = 'simple-live.volume.v1';
+const VOLUME_KEY = 'starveil.volume.v1';
 const DEFAULT_VOLUME = 0.8;
 /// 拖动滑条与手势调音一次会连发多次，合并成一次写入。
 const SAVE_DELAY = 400;

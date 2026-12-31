@@ -7,7 +7,7 @@ import { followKey, loadFollow, saveFollow, state } from '../data/store/index.js
 let inflight = null;
 
 /**
- * 刷新全部关注主播的直播状态。完成后广播 `simple-live:follow-updated`，
+ * 刷新全部关注主播的直播状态。完成后广播 `starveil:follow-updated`，
  * 已挂载的关注页据此就地更新卡片；未挂载时下次渲染直接读到新数据。
  * @param {object} options
  * @param {number} [options.threads] 并发数，省略时取设置
@@ -63,6 +63,6 @@ async function run({ threads } = {}) {
       return patch ? { ...item, ...patch } : item;
     })
   );
-  window.dispatchEvent(new CustomEvent('simple-live:follow-updated', { detail: { updated: patches.size } }));
+  window.dispatchEvent(new CustomEvent('starveil:follow-updated', { detail: { updated: patches.size } }));
   return patches.size;
 }

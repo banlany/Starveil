@@ -44,6 +44,8 @@ use proxy::*;
 
 mod stats;
 
+mod update;
+
 mod webdav;
 mod wire;
 // 剪贴板与「用浏览器打开」在安卓上走 JNI（见 `MainActivity`），不需要这套 Win32 壳。
@@ -377,6 +379,7 @@ pub fn run() {
             history_record,
             history_clear,
             history_merge,
+            check_update,
             report_periods,
             report_load,
             lan_sync_start,

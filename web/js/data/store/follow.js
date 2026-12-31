@@ -1,8 +1,8 @@
 // 关注列表：标签、直播状态与进房计数。
 import { canonicalImage, roomUrl } from '../api/index.js';
 
-const FOLLOW_KEY = 'simple-live.follow.v2';
-const FOLLOW_TAGS_KEY = 'simple-live.follow-tags.v1';
+const FOLLOW_KEY = 'starveil.follow.v2';
+const FOLLOW_TAGS_KEY = 'starveil.follow-tags.v1';
 
 /// 关注与标签的存储原文，用来判断缓存页回到前台时数据是否变过。
 export function followDataSignature() {

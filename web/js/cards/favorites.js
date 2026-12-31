@@ -1,5 +1,5 @@
 // 分类「书签」：平台下的具体二级分区，只存本机。
-const FAVORITES_KEY = 'simple-live.category-favorites.v1';
+const FAVORITES_KEY = 'starveil.category-favorites.v1';
 /// 上限：书签页是网格，留够用又不至于无限增长。
 const MAX_FAVORITES = 120;
 

@@ -252,7 +252,7 @@ export function initBoot(S) {
   S.onExitTheater = () => {
     if (S.page.classList.contains('is-theater')) S.setTheater(false);
   };
-  window.addEventListener('simple-live:exit-theater', S.onExitTheater);
+  window.addEventListener('starveil:exit-theater', S.onExitTheater);
   document.getElementById('view').appendChild(S.page);
   // 已经在全屏里换过来的，接上全屏标记；剧场模式同理。
   S.session.screenResumed = S.resumePlayerScreen();
@@ -319,7 +319,7 @@ export function initBoot(S) {
     document.removeEventListener('fullscreenchange', S.onFullscreenChange);
     window.removeEventListener('resize', S.onControlResize);
     S.portraitQuery.removeEventListener?.('change', S.onControlResize);
-    window.removeEventListener('simple-live:exit-theater', S.onExitTheater);
+    window.removeEventListener('starveil:exit-theater', S.onExitTheater);
     if (typeof state.unlistenDanmaku === 'function') state.unlistenDanmaku();
     state.unlistenDanmaku = null;
     if (typeof state.unlistenDanmakuStatus === 'function') state.unlistenDanmakuStatus();

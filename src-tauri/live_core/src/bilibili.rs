@@ -52,6 +52,9 @@ pub fn parse_search(value: &Value) -> Vec<LiveRoomItem> {
                         .unwrap_or_default(),
                 ),
                 cover: absolute(&text(item, "cover").unwrap_or_default()),
+                area: text(item, "area_name")
+                    .or_else(|| text(item, "area_v2_name"))
+                    .unwrap_or_default(),
                 online: u64_of(item, "online"),
             })
         })
@@ -301,6 +304,9 @@ pub fn parse_rooms(value: &Value, path: &str) -> Vec<LiveRoomItem> {
                     .unwrap_or_default(),
             ),
             cover: absolute(&cover),
+            area: text(item, "area_name")
+                .or_else(|| text(item, "area_v2_name"))
+                .unwrap_or_default(),
             online: u64_of(item, "online"),
         });
     }

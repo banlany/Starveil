@@ -663,3 +663,37 @@
   color: var(--muted);
   font-size: calc(12px * var(--font-scale, 1));
 }
+
+/* ------------------------------------------------------------ 分区页顶栏 */
+
+/* 顶栏：视图切换在左，操作在右。 */
+.settings-toolbar {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+/* 顶栏下的第一组：组名与顶栏之间留出分段组的高度，读起来才属于下面一组。 */
+.settings-pane > .settings-group-label:first-child {
+  margin-top: 14px;
+}
+
+/* 检查更新弹窗：更新说明保留原始换行，过长时在弹窗内滚动。 */
+.update-notes p {
+  margin: 0 0 10px;
+  color: var(--fg);
+  font-size: calc(13px * var(--font-scale, 1));
+}
+
+.update-notes-text {
+  max-height: 220px;
+  overflow: auto;
+  padding: 10px 12px;
+  color: var(--muted);
+  font-size: calc(12.5px * var(--font-scale, 1));
+  line-height: 1.6;
+  white-space: pre-wrap;
+  background: var(--surface-2);
+  border-radius: var(--radius-sm);
+}

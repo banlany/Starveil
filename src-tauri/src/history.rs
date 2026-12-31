@@ -12,6 +12,7 @@ pub(crate) struct HistoryEntry {
     pub room_id: String,
     pub title: String,
     pub user_name: String,
+    pub avatar: String,
     pub cover: String,
     pub online: u64,
     pub area: String,
@@ -19,14 +20,16 @@ pub(crate) struct HistoryEntry {
     pub watched_at: u64,
 }
 
-const COLUMNS: &str = "platform, room_id, title, user_name, cover, online, area, device, watched_at";
+const COLUMNS: &str =
+    "platform, room_id, title, user_name, avatar, cover, online, area, device, watched_at";
 
 /// 进房与合并共用：同一房间覆盖为较新的信息，时间戳更早的写入被忽略。
-const SQL_UPSERT: &str = "INSERT INTO history (platform, room_id, title, user_name, cover, online, area, device, watched_at)
-VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
+const SQL_UPSERT: &str = "INSERT INTO history (platform, room_id, title, user_name, avatar, cover, online, area, device, watched_at)
+VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
 ON CONFLICT(platform, room_id) DO UPDATE SET
     title = excluded.title,
     user_name = excluded.user_name,
+    avatar = excluded.avatar,
     cover = excluded.cover,
     online = excluded.online,
     area = excluded.area,
@@ -39,6 +42,7 @@ pub(crate) fn record(
     room_id: &str,
     title: &str,
     user_name: &str,
+    avatar: &str,
     cover: &str,
     online: i64,
     area: &str,
@@ -55,6 +59,7 @@ pub(crate) fn record(
         room_id: room_id.to_string(),
         title: title.to_string(),
         user_name: user_name.to_string(),
+        avatar: avatar.to_string(),
         cover: cover.to_string(),
         online: online.max(0) as u64,
         area: area.to_string(),
@@ -101,6 +106,7 @@ fn write_entry(conn: &Connection, entry: &HistoryEntry) -> Result<(), String> {
             entry.room_id,
             entry.title,
             entry.user_name,
+            entry.avatar,
             entry.cover,
             clamp_u64(entry.online),
             entry.area,
@@ -117,11 +123,12 @@ fn row_entry(row: &rusqlite::Row) -> rusqlite::Result<HistoryEntry> {
         room_id: row.get(1)?,
         title: row.get(2)?,
         user_name: row.get(3)?,
-        cover: row.get(4)?,
-        online: row.get::<_, i64>(5)?.max(0) as u64,
-        area: row.get(6)?,
-        device: row.get(7)?,
-        watched_at: row.get::<_, i64>(8)?.max(0) as u64,
+        avatar: row.get(4)?,
+        cover: row.get(5)?,
+        online: row.get::<_, i64>(6)?.max(0) as u64,
+        area: row.get(7)?,
+        device: row.get(8)?,
+        watched_at: row.get::<_, i64>(9)?.max(0) as u64,
     })
 }
 
@@ -197,6 +204,7 @@ fn parse_entry(item: &Value) -> Option<HistoryEntry> {
         room_id,
         title,
         user_name,
+        avatar: pick_text(item, &["avatar"]),
         cover: pick_text(item, &["cover", "face"]),
         online,
         area: pick_text(item, &["area"]),
@@ -229,6 +237,7 @@ fn merge_entry(base: HistoryEntry, incoming: HistoryEntry) -> HistoryEntry {
         room_id,
         title: newer_title,
         user_name: newer_user,
+        avatar: newer_avatar,
         cover: newer_cover,
         online: newer_online,
         area: newer_area,
@@ -238,6 +247,7 @@ fn merge_entry(base: HistoryEntry, incoming: HistoryEntry) -> HistoryEntry {
     let HistoryEntry {
         title: older_title,
         user_name: older_user,
+        avatar: older_avatar,
         cover: older_cover,
         online: older_online,
         area: older_area,
@@ -250,6 +260,7 @@ fn merge_entry(base: HistoryEntry, incoming: HistoryEntry) -> HistoryEntry {
         room_id,
         title: first_non_empty(newer_title, older_title),
         user_name: first_non_empty(newer_user, older_user),
+        avatar: first_non_empty(newer_avatar, older_avatar),
         cover: first_non_empty(newer_cover, older_cover),
         online: if newer_online > 0 {
             newer_online
@@ -364,7 +375,7 @@ mod tests {
             &[
                 json!({
                     "platform": "kuaishou", "roomId": "9", "userName": "主播",
-                    "title": "对端标题", "cover": "https://img/c.jpg", "area": "游戏",
+                    "title": "对端标题", "avatar": "https://img/a.jpg", "cover": "https://img/c.jpg", "area": "游戏",
                     "device": "dev-b", "watched_at": 100000
                 }),
                 json!({"platform": "douyu", "roomId": 2, "user_name": "斗鱼主播", "watched_at": 50}),
@@ -380,6 +391,7 @@ mod tests {
         assert_eq!(ids, vec!["9", "3", "2"]);
         let shared = list.iter().find(|entry| entry.room_id == "9").expect("共同房间");
         assert_eq!(shared.title, "本机标题");
+        assert_eq!(shared.avatar, "https://img/a.jpg");
         assert_eq!(shared.cover, "https://img/c.jpg");
         assert_eq!(shared.area, "游戏");
         assert_eq!(shared.device, "dev-b");

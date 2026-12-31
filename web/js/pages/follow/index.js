@@ -162,7 +162,7 @@ export function renderFollow(ctx) {
     signature = followDataSignature();
     list.renderCards(false);
   };
-  window.addEventListener('simple-live:follow-updated', onFollowUpdated);
+  window.addEventListener('starveil:follow-updated', onFollowUpdated);
 
   // 顶栏吸顶：哨兵离开视口时补分隔阴影。
   const sticky = page.querySelector('#follow-sticky');
@@ -198,7 +198,7 @@ export function renderFollow(ctx) {
     ctx.setPullRefresh(null);
     ctx.setFollowRefresh(null);
     ctx.setPageActivate(null);
-    window.removeEventListener('simple-live:follow-updated', onFollowUpdated);
+    window.removeEventListener('starveil:follow-updated', onFollowUpdated);
     stickyObserver?.disconnect();
     scrollView?.removeEventListener('scroll', onFollowScroll);
   };

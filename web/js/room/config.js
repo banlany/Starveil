@@ -12,7 +12,7 @@ export function messageLimit() {
   const raw = Math.round(Number(state.settings?.chat?.maxMessages));
   return MESSAGE_LIMIT_OPTIONS.includes(raw) ? raw : MAX_MESSAGES;
 }
-export const QUALITY_KEY = 'simple-live.quality.';
+export const QUALITY_KEY = 'starveil.quality.';
 // 标题 / 人气 / 看过 / 大航海的刷新周期。
 export const REFRESH_INFO_INTERVAL = 5 * 60 * 1000;
 

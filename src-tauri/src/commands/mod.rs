@@ -15,6 +15,7 @@ mod report;
 mod room;
 mod stats;
 mod sync;
+mod update;
 
 pub(crate) use catalog::*;
 pub(crate) use cleanup::*;
@@ -30,3 +31,4 @@ pub(crate) use report::*;
 pub(crate) use room::*;
 pub(crate) use stats::*;
 pub(crate) use sync::*;
+pub(crate) use update::*;

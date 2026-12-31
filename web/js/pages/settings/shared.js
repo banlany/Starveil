@@ -8,7 +8,6 @@ export { OVERRIDE_GROUPS, formatOverride } from '../../theme/overrides.js';
 export { installSkinPack, removeSkinPack, templatePack } from '../../theme/pack.js';
 export { buildBundle, bundleManifest } from '../../sync/bundle/index.js';
 export { DANMAKU_PRESETS, FPS_OPTIONS, PERF_OPTIONS, RENDERER_OPTIONS, DANMAKU_SPEED_OPTIONS, TEX_CACHE_OPTIONS, PERF_MAP, RENDERER_MAP, FPS_MAP, TEX_CACHE_MAP } from '../../danmaku/config.js';
-export { BUFFER_PRESETS } from '../../player/buffer.js';
 export { IS_MOBILE } from '../../core/platform.js';
 export { openFontPicker, fontLabelOf } from '../../ui/font-picker.js';
 export { avatarHtml, bindImageFallback, buttonHtml, confirmDialog, createEmptyState, escapeHtml, formatWatchTime, openMenu, openModal, promptDialog, createRoomGrid, saveJsonFile, showToast, createLoadMore } from '../../ui/components/index.js';
@@ -18,7 +17,7 @@ import { escapeHtml } from '../../ui/components/index.js';
 import { icon, PLATFORM_META } from '../../ui/icons.js';
 
 // 兜底版本号，与 tauri.conf.json 一致；运行时优先用 app.getVersion()。
-export const FALLBACK_VERSION = '0.14.0';
+export const FALLBACK_VERSION = '0.14.1';
 // 本项目自己的仓库（「设置 → 开源主页」与关于页的「项目主页」都指向这里）。
 export const PROJECT_REPO = 'https://github.com/banlany/Starveil';
 // 参考项目（原版 dart_simple_live 的 fork），保留在关于页作为致敬入口。
@@ -312,6 +311,7 @@ export function describeImport(summary) {
   if (summary.search) parts.push(`搜索历史 ${summary.search} 条`);
   if (summary.favorites) parts.push(`分类书签 ${summary.favorites} 个`);
   if (summary.blocked) parts.push(`屏蔽主播 ${summary.blocked} 位`);
+  if (summary.blockedAreas) parts.push(`屏蔽分区 ${summary.blockedAreas} 个`);
   if (summary.stats) parts.push(`观看统计 ${summary.stats} 个主播`);
   if (summary.settings) parts.push(`设置 ${summary.settings} 项`);
   if (summary.accounts?.length) parts.push(`登录 ${summary.accounts.length} 个平台`);
@@ -332,6 +332,7 @@ export function describeBundleContents(bundle) {
   if (bundle.search?.length) parts.push(`搜索历史 ${bundle.search.length} 条`);
   if (bundle.categoryFavorites?.length) parts.push(`分类书签 ${bundle.categoryFavorites.length} 个`);
   if (bundle.blocked?.length) parts.push(`屏蔽主播 ${bundle.blocked.length} 位`);
+  if (bundle.blockedAreas?.length) parts.push(`屏蔽分区 ${bundle.blockedAreas.length} 个`);
   const rooms = bundle.stats?.rooms ? Object.keys(bundle.stats.rooms).length : 0;
   if (rooms) parts.push(`观看统计 ${rooms} 个主播`);
   const accounts = bundle.accounts ? Object.keys(bundle.accounts).length : 0;

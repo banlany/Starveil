@@ -1,20 +1,11 @@
 /* ------------------------------------------------------------ 观看记录 */
 
-/* 顶栏：视图切换在左，清空入口在右 */
-.history-toolbar {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-}
-
 /* 报告入口卡片与下方顶栏分开。 */
-.history-report:not([hidden]) + .history-toolbar {
+.history-report:not([hidden]) + .settings-toolbar {
   margin-top: var(--card-gap);
 }
 
 /* 顶栏下的第一组：组名与顶栏之间留出分段组的高度，读起来才属于下面一组。 */
-.history-pane > .settings-group-label:first-child,
 .history-stats > .settings-group-label:first-child,
 .history-results > .settings-group-label:first-child {
   margin-top: 14px;

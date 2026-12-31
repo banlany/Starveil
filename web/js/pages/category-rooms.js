@@ -2,9 +2,10 @@
 import { api } from '../data/api/index.js';
 import { icon } from '../ui/icons.js';
 import { state } from '../data/store/index.js';
+import { isAreaBlocked, toggleBlockArea } from '../cards/blocked.js';
 import { isCategoryFavorite, toggleCategoryFavorite } from '../cards/favorites.js';
 import { createRoomFeed } from '../cards/room-feed.js';
-import { showToast } from '../ui/components/index.js';
+import { createEmptyState, showToast } from '../ui/components/index.js';
 import { skeletonGrid } from '../ui/skeleton.js';
 
 export function renderCategoryRooms(ctx, params) {
@@ -60,6 +61,43 @@ export function renderCategoryRooms(ctx, params) {
     });
   }
 
+  // 分区屏蔽：把当前分区从主页与分区直播里隐藏，入口与书签并排。
+  const areaBlocked = Boolean(context.subId && isAreaBlocked(context.platform, context.name));
+  const blockButton = document.createElement('button');
+  blockButton.className = 'icon-btn';
+  if (context.subId) {
+    blockButton.classList.toggle('is-on', areaBlocked);
+    blockButton.title = areaBlocked ? '取消屏蔽此分区' : '屏蔽此分区';
+    blockButton.innerHTML = icon('ban', 18);
+    blockButton.addEventListener('click', () => {
+      const blocked = toggleBlockArea(context.platform, context.name);
+      showToast(blocked ? `已屏蔽分区「${context.name}」` : `已取消屏蔽分区「${context.name}」`, 'success');
+      ctx.refresh();
+    });
+  }
+
+  if (areaBlocked) {
+    fab.remove();
+    body.appendChild(
+      createEmptyState({
+        iconName: 'ban',
+        title: '已屏蔽这个分区',
+        text: '被屏蔽的分区不会出现在主页与分区直播；解除屏蔽后可以继续查看这里的直播。',
+        actionLabel: '解除屏蔽',
+        onAction: () => {
+          toggleBlockArea(context.platform, context.name);
+          showToast(`已取消屏蔽分区「${context.name}」`, 'success');
+          ctx.refresh();
+        },
+      })
+    );
+    document.getElementById('view').appendChild(page);
+    return {
+      header: { title: context.name, extra: [favButton, blockButton] },
+      cleanup: () => {},
+    };
+  }
+
   const tail = document.createElement('div');
 
   const feed = createRoomFeed({
@@ -78,7 +116,7 @@ export function renderCategoryRooms(ctx, params) {
       empty: { iconName: 'live', title: '这个分类下还没有直播', text: '换一个分类，或者稍后再来看看。' },
       blocked: {
         iconName: 'ban',
-        title: '这个分类下的主播都被屏蔽了',
+        title: '这个分类下的主播或分区都被屏蔽了',
         text: '继续加载其它直播间，或到屏蔽设置里解除。',
         actionLabel: '屏蔽设置',
         onAction: () => ctx.go('settings', { section: 'blocked' }),
@@ -122,7 +160,7 @@ export function renderCategoryRooms(ctx, params) {
   view.addEventListener('scroll', onScroll, { passive: true });
 
   return {
-    header: { title: context.name, extra: context.subId ? [favButton, refreshButton] : [refreshButton] },
+    header: { title: context.name, extra: context.subId ? [favButton, blockButton, refreshButton] : [refreshButton] },
     cleanup: () => {
       ctx.setPullRefresh(null);
       view.removeEventListener('scroll', onScroll);

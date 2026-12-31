@@ -10,7 +10,7 @@ import {
   loadStats,
   state,
 } from '../../data/store/index.js';
-import { loadBlocked } from '../../cards/blocked.js';
+import { loadBlocked, loadBlockedAreas } from '../../cards/blocked.js';
 import { loadCategoryFavorites } from '../../cards/favorites.js';
 import { loadDeviceNames } from '../../data/device.js';
 import { BUNDLE_VERSION } from './version.js';
@@ -66,7 +66,7 @@ export function bundleManifest() {
   if (includeAppearance) included.push('皮肤与高级外观');
   if (includeDanmaku) included.push('弹幕显示设置');
   if (includeShield) included.push('弹幕屏蔽词');
-  if (includeBlocked) included.push('屏蔽主播列表');
+  if (includeBlocked) included.push('屏蔽主播与分区');
   included.push('搜索历史');
   // 平台名从 ACCOUNT_PLATFORMS 派生。
   const accountNames = ACCOUNT_PLATFORMS.map((platform) => PLATFORM_LABELS[platform] || platform).join(' / ');
@@ -91,7 +91,7 @@ export function bundleManifest() {
   if (!includeAccounts) excluded.unshift('登录 Cookie（已关闭）');
   if (!includeAppearance) excluded.unshift('皮肤与高级外观（已关闭）');
   if (!includeShield) excluded.unshift('弹幕屏蔽词（已关闭）');
-  if (!includeBlocked) excluded.unshift('屏蔽主播列表（已关闭）');
+  if (!includeBlocked) excluded.unshift('屏蔽主播与分区（已关闭）');
   if (!includeDanmaku) excluded.unshift('弹幕显示设置（已关闭）');
   if (!includeHistory) excluded.unshift('观看记录与统计（已关闭）');
   if (!includeFollows) excluded.unshift('关注与分类书签（已关闭）');
@@ -106,6 +106,7 @@ function historyEntries() {
     userName: item.user_name || '',
     title: item.title || '',
     face: item.cover || '',
+    avatar: item.avatar || '',
     area: item.area || '',
     // 记录是哪台设备看的：统计按设备分开，对端也能标出设备名。
     device: item.device || '',
@@ -212,13 +213,18 @@ export async function buildBundle() {
     }));
   }
 
-  // 屏蔽主播：按同步内容开关决定带不带；不带时对端保持自己的列表。
-  // 只带识别主播所需的字段，不同步头像与封面。
+  // 屏蔽主播与分区：按同步内容开关决定带不带；不带时对端保持自己的名单。
+  // 主播名单只带识别所需的字段，不同步头像与封面。
   if (includeBlocked) {
     bundle.blocked = loadBlocked().map((item) => ({
       platform: item.platform,
       name: item.name || '',
       roomId: item.roomId || '',
+      blockedAt: Number(item.blockedAt) || 0,
+    }));
+    bundle.blockedAreas = loadBlockedAreas().map((item) => ({
+      platform: item.platform,
+      area: item.area || '',
       blockedAt: Number(item.blockedAt) || 0,
     }));
   }

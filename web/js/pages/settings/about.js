@@ -18,6 +18,7 @@ import {
   openSection,
   createActionRow,
   appendSection,
+  openModal,
 } from './shared.js';
 import { openLogPanel } from './log.js';
 import { applyCustomTitlebar } from '../../ui/titlebar.js';
@@ -75,6 +76,47 @@ export function paintAbout(content, ctx) {
       /* 保持兜底版本 */
     }
   })();
+  const updateGroup = document.createElement('div');
+  updateGroup.className = 'settings-group';
+  updateGroup.appendChild(createActionRow({
+    icon: 'refresh',
+    title: '检查更新',
+    desc: '查询 GitHub 最新发布；有新版本时打开 Release 页面下载',
+    kind: 'run',
+    onClick: async () => {
+      showToast('正在检查更新…');
+      let info;
+      try {
+        info = await api.checkUpdate();
+      } catch (error) {
+        showToast(`检查更新失败：${String(error)}`, 'error');
+        return;
+      }
+      const current = escapeHtml(info.current || FALLBACK_VERSION);
+      if (!info.has_update) {
+        showToast(`已是最新版本 ${current}`, 'success');
+        return;
+      }
+      const published = String(info.published_at || '').slice(0, 10);
+      const notes = String(info.notes || '').trim();
+      const body = document.createElement('div');
+      body.className = 'update-notes';
+      body.innerHTML = `
+        <p>当前版本 ${current}，最新版本 ${escapeHtml(info.latest || '')}${published ? ` · 发布于 ${escapeHtml(published)}` : ''}。</p>
+        ${notes ? `<div class="update-notes-text">${escapeHtml(notes)}</div>` : ''}`;
+      openModal({
+        title: `发现新版本 ${info.latest || ''}`,
+        width: 460,
+        body,
+        actions: [
+          { label: '稍后', kind: 'ghost' },
+          { label: '打开下载页', kind: 'primary', onClick: () => api.openUrl(info.url) },
+        ],
+      });
+    },
+  }, ctx));
+  appendSection(content, '版本更新', updateGroup);
+
   const stack = document.createElement('div');
   stack.className = 'settings-group';
   for (const [title, desc] of [
@@ -237,7 +279,7 @@ export function paintDisclaimer(content, ctx, repaint) {
     onClick: () => {
       state.settings.disclaimerAccepted = true;
       state.settings.firstRun = false;
-      localStorage.setItem('simple-live.settings.v2', JSON.stringify(state.settings));
+      localStorage.setItem('starveil.settings.v2', JSON.stringify(state.settings));
       showToast('已记录同意状态', 'success');
       repaint();
     },

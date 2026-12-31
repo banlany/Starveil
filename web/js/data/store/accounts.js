@@ -1,5 +1,5 @@
 // 平台登录信息：按平台存 Cookie，导出备份时一起带走。
-const LOGIN_PREFIX = 'simple-live.login.v1.';
+const LOGIN_PREFIX = 'starveil.login.v1.';
 
 export function loadLogin(platform) {
   try {

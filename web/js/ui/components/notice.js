@@ -4,7 +4,7 @@
 import { icon } from '../icons.js';
 import { escapeHtml } from './text.js';
 
-const STORAGE_KEY = 'simple-live.notices.v1';
+const STORAGE_KEY = 'starveil.notices.v1';
 const MAX_DISMISSED = 80;
 
 export const NOTICE_TYPES = {

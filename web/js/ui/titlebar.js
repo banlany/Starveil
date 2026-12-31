@@ -76,7 +76,7 @@ export function initTitlebar() {
   if (IS_MOBILE) return;
   applyTitlebarSkin();
   // 切皮肤会改变按钮形态，需跟随主题事件重画。
-  window.addEventListener('simple-live:theme', applyTitlebarSkin);
+  window.addEventListener('starveil:theme', applyTitlebarSkin);
   if (!windowHandle()) {
     // 浏览器里没有窗口 API，默认隐藏标题栏；加 ?titlebar=1 可以只做视觉预览。
     if (!new URLSearchParams(location.search).has('titlebar')) {

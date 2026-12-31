@@ -7,7 +7,7 @@ import { state } from './state.js';
 import { followKey } from './follow.js';
 import { bumpStatsVisit } from './stats.js';
 
-const HISTORY_KEY = 'simple-live.history.v2';
+const HISTORY_KEY = 'starveil.history.v2';
 
 /// 旧版本存在 localStorage 的记录，首次启动时迁入数据库；演示模式继续用它。
 function readLegacy() {
@@ -25,6 +25,7 @@ function normalizeLegacy(item) {
     room_id: String(item.room_id ?? ''),
     title: item.title || '',
     user_name: item.user_name || '',
+    avatar: canonicalImage(item.avatar || ''),
     cover: canonicalImage(item.cover || ''),
     online: Number(item.online) || 0,
     area: item.area || '',
@@ -62,6 +63,7 @@ export function recordHistory(room) {
     room_id: String(room.room_id ?? ''),
     title: room.title || '',
     user_name: room.user_name || '',
+    avatar: canonicalImage(room.avatar || ''),
     cover: canonicalImage(room.cover || ''),
     online: Number(room.online) || 0,
     area: room.area || '',

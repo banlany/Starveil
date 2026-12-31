@@ -589,6 +589,7 @@ impl LiveSite for KuaishouSite {
             if room_id.is_empty() {
                 continue;
             }
+            let game = entry.get("gameInfo").cloned().unwrap_or(Value::Null);
             items.push(LiveRoomItem {
                 platform: Platform::Kuaishou,
                 room_id,
@@ -596,6 +597,7 @@ impl LiveSite for KuaishouSite {
                 user_name: text_of(&author, "name"),
                 avatar: normalize_image(&text_of(&author, "avatar")),
                 cover: normalize_image(&text_of(entry, "poster")),
+                area: text_of(&game, "name"),
                 online: number_of(entry, "watchingCount"),
             });
         }
@@ -723,6 +725,7 @@ fn room_item(entry: &Value) -> Option<LiveRoomItem> {
         user_name: first_text(&[text_of(&author, "name"), text_of(entry, "userName")]),
         avatar: normalize_image(&text_of(&author, "avatar")),
         cover,
+        area: text_of(&game, "name"),
         online: number_of(entry, "watchingCount"),
     })
 }

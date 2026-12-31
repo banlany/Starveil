@@ -11,14 +11,15 @@ use serde_json::Value;
 static CONNECTION: Mutex<Option<Connection>> = Mutex::new(None);
 const DB_FILE: &str = "stats.db";
 const LEGACY_JSON: &str = "stats.json";
-/// 数据库首次随下一发行版发布，表结构直接作为第 1 版。
-const SCHEMA_VERSION: i64 = 1;
+/// 第 2 版：`rooms`、`history` 增加主播头像 `avatar` 列。
+const SCHEMA_VERSION: i64 = 2;
 
 const SCHEMA_SQL: &str = r#"
 CREATE TABLE IF NOT EXISTS rooms (
     platform  TEXT    NOT NULL,
     room_id   TEXT    NOT NULL,
     user_name TEXT    NOT NULL DEFAULT '',
+    avatar    TEXT    NOT NULL DEFAULT '',
     cover     TEXT    NOT NULL DEFAULT '',
     area      TEXT    NOT NULL DEFAULT '',
     total_ms  INTEGER NOT NULL DEFAULT 0 CHECK (total_ms >= 0),
@@ -73,6 +74,7 @@ CREATE TABLE IF NOT EXISTS history (
     room_id    TEXT    NOT NULL,
     title      TEXT    NOT NULL DEFAULT '',
     user_name  TEXT    NOT NULL DEFAULT '',
+    avatar     TEXT    NOT NULL DEFAULT '',
     cover      TEXT    NOT NULL DEFAULT '',
     online     INTEGER NOT NULL DEFAULT 0 CHECK (online >= 0),
     area       TEXT    NOT NULL DEFAULT '',
@@ -159,26 +161,52 @@ pub(crate) fn prepare_connection(
     let version: i64 = conn
         .query_row("PRAGMA user_version", [], |row| row.get(0))
         .map_err(|error| format!("读取数据库版本失败：{error}"))?;
-    if version != SCHEMA_VERSION {
-        init_schema(conn, legacy_json, version == 0)?;
+    if version == SCHEMA_VERSION {
+        return Ok(());
     }
-    Ok(())
+    if version == 0 {
+        init_schema(conn, legacy_json)?;
+        return Ok(());
+    }
+    if version == 1 {
+        migrate_v1(conn)?;
+        return Ok(());
+    }
+    Err(format!(
+        "数据库版本 {version} 不受支持（当前支持到 {SCHEMA_VERSION}），请更新应用"
+    ))
 }
 
-fn init_schema(conn: &mut Connection, legacy_json: Option<&Path>, fresh: bool) -> Result<(), String> {
+/// 首次建库：建表、导入旧 `stats.json` 并写入当前版本号。
+fn init_schema(conn: &mut Connection, legacy_json: Option<&Path>) -> Result<(), String> {
     let tx = conn
         .transaction_with_behavior(TransactionBehavior::Immediate)
         .map_err(|error| format!("初始化数据库失败：{error}"))?;
     tx.execute_batch(SCHEMA_SQL)
         .map_err(|error| format!("创建数据表失败：{error}"))?;
-    // 首次建库时把旧版 `stats.json` 迁入，之后不再重复导入。
-    if fresh {
-        crate::stats::import_legacy(&tx, legacy_json)?;
-    }
+    crate::stats::import_legacy(&tx, legacy_json)?;
     tx.pragma_update(None, "user_version", SCHEMA_VERSION)
         .map_err(|error| format!("写入数据库版本失败：{error}"))?;
     tx.commit()
         .map_err(|error| format!("初始化数据库失败：{error}"))
+}
+
+/// 第 1 版库补主播头像列；旧记录的头像留空，界面回退到封面。
+fn migrate_v1(conn: &mut Connection) -> Result<(), String> {
+    let tx = conn
+        .transaction_with_behavior(TransactionBehavior::Immediate)
+        .map_err(|error| format!("升级数据库失败：{error}"))?;
+    for table in ["rooms", "history"] {
+        tx.execute(
+            &format!("ALTER TABLE {table} ADD COLUMN avatar TEXT NOT NULL DEFAULT ''"),
+            [],
+        )
+        .map_err(|error| format!("升级数据表 {table} 失败：{error}"))?;
+    }
+    tx.pragma_update(None, "user_version", SCHEMA_VERSION)
+        .map_err(|error| format!("写入数据库版本失败：{error}"))?;
+    tx.commit()
+        .map_err(|error| format!("升级数据库失败：{error}"))
 }
 
 /// 清除本机信息：关闭连接并删除数据库、WAL/SHM 与迁移前的旧 `stats.json`。
@@ -299,12 +327,78 @@ mod tests {
         }
         let area: i64 = conn
             .query_row(
-                "SELECT COUNT(*) FROM pragma_table_info('rooms') WHERE name = 'area'",
+                "SELECT COUNT(*) FROM pragma_table_info('rooms') WHERE name IN ('area', 'avatar')",
                 [],
                 |row| row.get(0),
             )
-            .expect("rooms.area 列");
-        assert_eq!(area, 1);
+            .expect("rooms.area/avatar 列");
+        assert_eq!(area, 2);
+        drop(conn);
+        fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn v1数据库升级补头像列并保留数据() {
+        let dir = temp_dir("migrate-v1");
+        let db_path = dir.join("stats.db");
+        {
+            let conn = Connection::open(&db_path).expect("建 v1 库");
+            conn.execute_batch(
+                "CREATE TABLE rooms (
+                     platform TEXT NOT NULL, room_id TEXT NOT NULL,
+                     user_name TEXT NOT NULL DEFAULT '', cover TEXT NOT NULL DEFAULT '',
+                     area TEXT NOT NULL DEFAULT '', total_ms INTEGER NOT NULL DEFAULT 0,
+                     visits INTEGER NOT NULL DEFAULT 0, last_at INTEGER NOT NULL DEFAULT 0,
+                     PRIMARY KEY (platform, room_id)) WITHOUT ROWID;
+                 CREATE TABLE history (
+                     platform TEXT NOT NULL, room_id TEXT NOT NULL,
+                     title TEXT NOT NULL DEFAULT '', user_name TEXT NOT NULL DEFAULT '',
+                     cover TEXT NOT NULL DEFAULT '', online INTEGER NOT NULL DEFAULT 0,
+                     area TEXT NOT NULL DEFAULT '', device TEXT NOT NULL DEFAULT '',
+                     watched_at INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (platform, room_id)) WITHOUT ROWID;
+                 INSERT INTO rooms (platform, room_id, user_name, cover, area, total_ms, visits, last_at)
+                 VALUES ('bilibili', '1', '旧主播', 'https://img/c.jpg', '网游', 5000, 2, 100);
+                 INSERT INTO history (platform, room_id, title, user_name, cover, online, area, device, watched_at)
+                 VALUES ('bilibili', '1', '标题', '旧主播', 'https://img/c.jpg', 10, '网游', 'dev', 100);
+                 PRAGMA user_version = 1;",
+            )
+            .expect("写入 v1 库");
+        }
+        let conn = open_connection(&db_path, None).expect("打开并升级");
+        let version: i64 = conn
+            .query_row("PRAGMA user_version", [], |row| row.get(0))
+            .expect("版本");
+        assert_eq!(version, SCHEMA_VERSION);
+        for table in ["rooms", "history"] {
+            let avatar: i64 = conn
+                .query_row(
+                    "SELECT COUNT(*) FROM pragma_table_info(?1) WHERE name = 'avatar'",
+                    [table],
+                    |row| row.get(0),
+                )
+                .expect("头像列");
+            assert_eq!(avatar, 1, "{table} 补出头像列");
+        }
+        let (cover, avatar): (String, String) = conn
+            .query_row(
+                "SELECT cover, avatar FROM rooms WHERE room_id = '1'",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .expect("旧统计保留");
+        assert_eq!(cover, "https://img/c.jpg");
+        assert_eq!(avatar, "");
+        let history_avatar: String = conn
+            .query_row("SELECT avatar FROM history WHERE room_id = '1'", [], |row| row.get(0))
+            .expect("旧记录保留");
+        assert_eq!(history_avatar, "");
+        drop(conn);
+        // 再次打开已是最新版本，不会重复迁移。
+        let conn = open_connection(&db_path, None).expect("再次打开");
+        let version: i64 = conn
+            .query_row("PRAGMA user_version", [], |row| row.get(0))
+            .expect("版本");
+        assert_eq!(version, SCHEMA_VERSION);
         drop(conn);
         fs::remove_dir_all(&dir).ok();
     }

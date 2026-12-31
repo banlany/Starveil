@@ -7,7 +7,7 @@
 <p align="center"><strong>把喜欢的直播，放在同一幕</strong></p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-0.14.0-blue" alt="版本">
+  <img src="https://img.shields.io/badge/version-0.14.1-blue" alt="版本">
   <img src="https://img.shields.io/badge/platform-Windows%20%7C%20Android-green" alt="平台">
   <img src="https://img.shields.io/badge/license-GPL--3.0-orange" alt="许可">
   <img src="https://img.shields.io/badge/Tauri-2-red" alt="Tauri">
@@ -79,8 +79,9 @@ cargo tauri build --no-bundle      # 产物：target/release/starveil.exe
   弹幕与聊天区设置里的**本地弹幕**为所有平台提供输入框，发出的内容只在本机弹幕层与聊天区显示，
   不发送到平台；自己发的弹幕带主题色方框，聊天区记为「我：」。
 - **首页 / 分类 / 搜索**：封面卡网格（平台角标、标题、主播、人气）与「加载更多」；
-  卡片右上角可**屏蔽主播**，被屏蔽的人不再出现在主页与分区直播，搜索仍能搜到，
-  名单在「我的 → 数据 → 屏蔽设置」里管理；
+  卡片右上角可**屏蔽主播**，被屏蔽的人不再出现在主页与分区直播，搜索仍能搜到；
+  分区直播顶栏可屏蔽当前分区，被屏蔽的分区也不再出现在主页与分区直播；
+  名单在「我的 → 数据 → 屏蔽设置」里分「屏蔽主播」「屏蔽分区」两个页签管理；
   分类页一级分区 + 二级图标网格，二级分区可加入书签，书签页按平台分组并显示分区图标，
   随本机备份与同步包导出；搜索支持关键词、房间号、直播间链接与主播模式。
 - **关注**：关注 / 取关（二次确认）、标签管理（刷新按钮右侧）、按直播状态或平台筛选、网格 / 列表切换、
@@ -96,7 +97,7 @@ cargo tauri build --no-bundle      # 产物：target/release/starveil.exe
   「推送配置」由本机单向发给对方，选「覆盖」用开关打开的信息整类替换对方、开关关闭的不动，
   选「合并」对开关打开的类别单条覆盖、多条合并，开关关闭的不动；
   「同步观看记录」双向合并，连同观看统计与统计里的设备名一起互相同步。
-  同步包内容七项可勾选：关注与书签、观看记录与统计、弹幕显示设置、弹幕屏蔽词、屏蔽主播、
+  同步包内容七项可勾选：关注与书签、观看记录与统计、弹幕显示设置、弹幕屏蔽词、屏蔽主播与分区、
   皮肤与高级外观默认带上，登录 Cookie 默认不带（携带时按平台覆盖）。
   同步包为 v3 紧凑格式并整体 gzip 压缩，局域网与 WebDAV 都压缩传输；v2 包仍可导入。
 - **皮肤**：配色、圆角、阴影、字体、动效、图标质感、窗口按钮形态、压在视频上的浮层与悬停提示
@@ -106,6 +107,7 @@ cargo tauri build --no-bundle      # 产物：target/release/starveil.exe
   主题色、界面字体、高级外观三组覆盖缺省开放，皮肤可逐项锁定：苹果皮肤三项全锁，
   OLED 影院锁定高级外观（密度与圆角固定）。可导入 JSON 皮肤包，只写差异变量即可做一套新皮肤。
   字段、变量总表与设计流程见 [皮肤设计指南](docs/skins.md)。
+- **检查更新**：设置 → 关于 → 检查更新，查询 GitHub 最新 Release；有新版本时显示更新说明与下载页入口（打开 Release 页面），不在应用内下载。
 - **页面缓存**：按资源依赖分类释放。需要平台资源的列表页离开后保留，默认 10 分钟、低内存档 1 分钟；
   关注与设置离开即释放，直播间离开即断开播放与弹幕连接。设置里可选内存管理等级或立即释放。
 - **桌面外壳**：无边框 + 自绘 38px 标题栏，设置里可改用系统标题栏；关闭即退出、不驻留后台，可多开；
@@ -189,6 +191,7 @@ Starveil/
 │  │  ├─ report.rs          年度 / 月度观看报告聚合
 │  │  ├─ db.rs / history.rs 本机 SQLite 表结构迁移与观看记录
 │  │  ├─ webdav.rs          WebDAV 同步
+│  │  ├─ update.rs          检查更新（GitHub Release）
 │  │  └─ flv / fonts / logging / win32.rs
 │  ├─ gen/android/          Android 工程，MainActivity.kt 提供方向 / 小窗 / 系统栏桥接
 │  └─ live_core/            直播协议层（五站）
@@ -202,7 +205,7 @@ Starveil/
 │  │  ├─ app/               路由（entries / router）、外壳（chrome/：入口 / 标签条 / 横滑 / 导航）、
 │  │  │                     页面缓存（pager）、页面动作（handlers）、窗口、快捷键、
 │  │  │                     下拉刷新、免责声明
-│  │  ├─ core/              debounce / motion / log / platform
+│  │  ├─ core/              debounce / motion / log / platform / legacy-storage
 │  │  ├─ data/              api/（平台清单 / 图片 / 调用桥接 / 房间 / 系统 / 演示）、
 │  │  │                     store/（设置 / 外观 / 关注 / 记录 / 统计 / 搜索 / 账号）、
 │  │  │                     image-cache、device、抖音签名与表情
@@ -249,6 +252,7 @@ Starveil/
 | `set_cookie` / `clear_cookie` / `login_status` | 登录态注入、清除与校验 |
 | `open_login_window` / `capture_login` / `login_qr_generate` / `login_qr_poll` | 独立登录窗口、读取 Cookie、应用内扫码（B 站 / 斗鱼） |
 | `webdav_test` / `webdav_upload` / `webdav_download` | WebDAV 探活与整包收发 |
+| `check_update` | 查询 GitHub 最新 Release 并与当前版本比较 |
 | `lan_sync_*` | 局域网同步服务的启停、设备发现、收件箱、对端推送与观看统计互同步 |
 | `set_gpu_mode` / `gpu_mode` | 显卡加速模式（切换后需重启） |
 | `set_screen_orientation` / `set_system_bar` / `set_immersive` / `enter_picture_in_picture` / `in_picture_in_picture` | 安卓方向、系统栏、沉浸模式与小窗 |

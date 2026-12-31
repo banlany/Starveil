@@ -58,6 +58,12 @@ export const systemApi = {
   openUrl(url) {
     return call('open_url', { url });
   },
+  /// 查询 GitHub 最新 Release；有更新时由关于页打开下载页。
+  async checkUpdate() {
+    const result = await call('check_update');
+    if (!result || typeof result !== 'object') throw new Error('无法获取更新信息');
+    return result;
+  },
   // 运行日志：Windows 打开所在目录，安卓弹分享面板（私有目录用户进不去）。
   openLogDir() {
     return call('open_log_dir');

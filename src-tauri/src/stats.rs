@@ -18,11 +18,12 @@ const DAY_MS: i64 = 86_400_000;
 /// 关注排序指数：10 分钟观看折算一次进房，两者同量纲后取对数压缩。
 const SCORE_UNIT_MS: f64 = 600_000.0;
 
-/// 进房：累计次数与最后访问时间，不覆盖已有的昵称、封面与分区。
-const SQL_UPSERT_ROOM_VISIT: &str = "INSERT INTO rooms (platform, room_id, user_name, cover, area, visits, last_at)
-VALUES (?1, ?2, ?3, ?4, ?5, 1, ?6)
+/// 进房：累计次数与最后访问时间，不覆盖已有的昵称、头像、封面与分区。
+const SQL_UPSERT_ROOM_VISIT: &str = "INSERT INTO rooms (platform, room_id, user_name, avatar, cover, area, visits, last_at)
+VALUES (?1, ?2, ?3, ?4, ?5, ?6, 1, ?7)
 ON CONFLICT(platform, room_id) DO UPDATE SET
     user_name = CASE WHEN excluded.user_name <> '' THEN excluded.user_name ELSE rooms.user_name END,
+    avatar = CASE WHEN excluded.avatar <> '' THEN excluded.avatar ELSE rooms.avatar END,
     cover = CASE WHEN excluded.cover <> '' THEN excluded.cover ELSE rooms.cover END,
     area = CASE WHEN excluded.area <> '' THEN excluded.area ELSE rooms.area END,
     visits = rooms.visits + 1,
@@ -59,11 +60,12 @@ WHERE id = (
     ORDER BY started_at DESC, id DESC LIMIT 1
 )";
 
-/// 同步/备份导入：房间累计字段取大值，昵称/封面为空时保留原值。
-const SQL_UPSERT_ROOM_MERGE: &str = "INSERT INTO rooms (platform, room_id, user_name, cover, total_ms, visits, last_at)
-VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
+/// 同步/备份导入：房间累计字段取大值，昵称/头像/封面为空时保留原值。
+const SQL_UPSERT_ROOM_MERGE: &str = "INSERT INTO rooms (platform, room_id, user_name, avatar, cover, total_ms, visits, last_at)
+VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
 ON CONFLICT(platform, room_id) DO UPDATE SET
     user_name = CASE WHEN excluded.user_name <> '' THEN excluded.user_name ELSE rooms.user_name END,
+    avatar = CASE WHEN excluded.avatar <> '' THEN excluded.avatar ELSE rooms.avatar END,
     cover = CASE WHEN excluded.cover <> '' THEN excluded.cover ELSE rooms.cover END,
     total_ms = MAX(rooms.total_ms, excluded.total_ms),
     visits = MAX(rooms.visits, excluded.visits),
@@ -104,6 +106,8 @@ struct RoomStats {
     room_id: String,
     #[serde(default)]
     user_name: String,
+    #[serde(default)]
+    avatar: String,
     #[serde(default)]
     cover: String,
     #[serde(default)]
@@ -146,6 +150,7 @@ pub(crate) struct RoomSummary {
     platform: String,
     room_id: String,
     user_name: String,
+    avatar: String,
     cover: String,
     ms: u64,
     visits: u64,
@@ -200,6 +205,7 @@ pub(crate) fn import_legacy(conn: &Connection, legacy_json: Option<&Path>) -> Re
                 platform,
                 room_id,
                 room.user_name,
+                room.avatar,
                 room.cover,
                 clamp_u64(room.total_ms),
                 clamp_u64(room.visits),
@@ -252,6 +258,7 @@ pub(crate) fn bump_visit(
     platform: &str,
     room_id: &str,
     user_name: &str,
+    avatar: &str,
     cover: &str,
     area: &str,
     local_id: &str,
@@ -259,7 +266,7 @@ pub(crate) fn bump_visit(
     if platform.is_empty() || room_id.is_empty() {
         return Ok(());
     }
-    with_db(|conn| bump_visit_in(conn, platform, room_id, user_name, cover, area, local_id))
+    with_db(|conn| bump_visit_in(conn, platform, room_id, user_name, avatar, cover, area, local_id))
 }
 
 fn bump_visit_in(
@@ -267,6 +274,7 @@ fn bump_visit_in(
     platform: &str,
     room_id: &str,
     user_name: &str,
+    avatar: &str,
     cover: &str,
     area: &str,
     local_id: &str,
@@ -276,7 +284,7 @@ fn bump_visit_in(
     let tx = conn.transaction().map_err(db_error)?;
     tx.prepare_cached(SQL_UPSERT_ROOM_VISIT)
         .map_err(db_error)?
-        .execute(params![platform, room_id, user_name, cover, area, now])
+        .execute(params![platform, room_id, user_name, avatar, cover, area, now])
         .map_err(db_error)?;
     tx.prepare_cached(SQL_UPSERT_DAILY_VISIT)
         .map_err(db_error)?
@@ -373,7 +381,7 @@ fn snapshot_of(conn: &Connection) -> Result<Stats, String> {
     {
         let mut stmt = conn
             .prepare(
-                "SELECT platform, room_id, user_name, cover, total_ms, visits, last_at
+                "SELECT platform, room_id, user_name, avatar, cover, total_ms, visits, last_at
                  FROM rooms ORDER BY platform, room_id",
             )
             .map_err(db_error)?;
@@ -384,20 +392,23 @@ fn snapshot_of(conn: &Connection) -> Result<Stats, String> {
                     row.get::<_, String>(1)?,
                     row.get::<_, String>(2)?,
                     row.get::<_, String>(3)?,
-                    row.get::<_, i64>(4)?,
+                    row.get::<_, String>(4)?,
                     row.get::<_, i64>(5)?,
                     row.get::<_, i64>(6)?,
+                    row.get::<_, i64>(7)?,
                 ))
             })
             .map_err(db_error)?;
         for row in rows {
-            let (platform, room_id, user_name, cover, total_ms, visits, last_at) = row.map_err(db_error)?;
+            let (platform, room_id, user_name, avatar, cover, total_ms, visits, last_at) =
+                row.map_err(db_error)?;
             stats.rooms.insert(
                 format!("{platform}:{room_id}"),
                 RoomStats {
                     platform,
                     room_id,
                     user_name,
+                    avatar,
                     cover,
                     total_ms: total_ms.max(0) as u64,
                     visits: visits.max(0) as u64,
@@ -591,7 +602,7 @@ fn view_of(
         .collect();
 
     let mut sql = String::from(
-        "SELECT r.platform, r.room_id, r.user_name, r.cover, r.last_at, SUM(d.ms), SUM(d.visits)
+        "SELECT r.platform, r.room_id, r.user_name, r.avatar, r.cover, r.last_at, SUM(d.ms), SUM(d.visits)
          FROM daily d JOIN rooms r ON r.platform = d.platform AND r.room_id = d.room_id
          WHERE d.day >= ?",
     );
@@ -617,14 +628,16 @@ fn view_of(
                     row.get::<_, String>(1)?,
                     row.get::<_, String>(2)?,
                     row.get::<_, String>(3)?,
-                    row.get::<_, i64>(4)?,
+                    row.get::<_, String>(4)?,
                     row.get::<_, i64>(5)?,
                     row.get::<_, i64>(6)?,
+                    row.get::<_, i64>(7)?,
                 ))
             })
             .map_err(db_error)?;
         for row in rows {
-            let (platform, room_id, user_name, cover, last_at, ms, visits) = row.map_err(db_error)?;
+            let (platform, room_id, user_name, avatar, cover, last_at, ms, visits) =
+                row.map_err(db_error)?;
             let ms = ms.max(0) as u64;
             let visits = visits.max(0) as u64;
             total_ms = total_ms.saturating_add(ms);
@@ -633,6 +646,7 @@ fn view_of(
                 platform,
                 room_id,
                 user_name,
+                avatar,
                 cover,
                 ms,
                 visits,
@@ -769,6 +783,7 @@ fn merge_into_db(conn: &mut Connection, incoming: &Value, replace: bool) -> Resu
                 platform,
                 room_id,
                 truthy_text(entry.get("user_name")),
+                truthy_text(entry.get("avatar")),
                 truthy_text(entry.get("cover")),
                 clamp_u64(json_num(entry.get("total_ms"))),
                 clamp_u64(json_num(entry.get("visits"))),
@@ -949,7 +964,7 @@ mod tests {
         }
         let mut conn = memory_db();
         merge_into_db(&mut conn, &json!({ "rooms": rooms }), false).expect("写入历史");
-        bump_visit_in(&mut conn, "bilibili", "0", "", "", "", "dev-a").expect("进房");
+        bump_visit_in(&mut conn, "bilibili", "0", "", "", "", "", "dev-a").expect("进房");
         add_watch_time_in(&mut conn, "bilibili", "0", 1000, "dev-a").expect("观看时长");
         let snapshot = snapshot_of(&conn).expect("快照");
         assert_eq!(snapshot.rooms.len(), 350);
@@ -959,9 +974,19 @@ mod tests {
     #[test]
     fn 进房与观看时长按日按设备累计() {
         let mut conn = memory_db();
-        bump_visit_in(&mut conn, "douyin", "88", "主播甲", "https://img/a.jpg", "游戏", "dev-a").expect("进房");
-        bump_visit_in(&mut conn, "douyin", "88", "", "", "", "dev-a").expect("再次进房");
-        bump_visit_in(&mut conn, "douyin", "88", "", "", "", "dev-b").expect("另一台设备");
+        bump_visit_in(
+            &mut conn,
+            "douyin",
+            "88",
+            "主播甲",
+            "https://img/avatar.jpg",
+            "https://img/a.jpg",
+            "游戏",
+            "dev-a",
+        )
+        .expect("进房");
+        bump_visit_in(&mut conn, "douyin", "88", "", "", "", "", "dev-a").expect("再次进房");
+        bump_visit_in(&mut conn, "douyin", "88", "", "", "", "", "dev-b").expect("另一台设备");
         add_watch_time_in(&mut conn, "douyin", "88", 1500, "dev-a").expect("时长");
         add_watch_time_in(&mut conn, "douyin", "88", 900, "dev-a").expect("碎片时长忽略");
         add_watch_time_in(&mut conn, "douyin", "unknown", 5000, "dev-a").expect("未进房不建条目");
@@ -970,6 +995,7 @@ mod tests {
         assert_eq!(snapshot.rooms.len(), 1);
         let room = snapshot.rooms.get("douyin:88").expect("房间");
         assert_eq!(room.user_name, "主播甲");
+        assert_eq!(room.avatar, "https://img/avatar.jpg");
         assert_eq!(room.cover, "https://img/a.jpg");
         assert_eq!(room.visits, 3);
         assert_eq!(room.total_ms, 1500);
@@ -984,11 +1010,11 @@ mod tests {
     #[test]
     fn 进房与观看写入分区小时与会话() {
         let mut conn = memory_db();
-        bump_visit_in(&mut conn, "douyin", "88", "主播甲", "", "游戏", "dev-a").expect("进房");
+        bump_visit_in(&mut conn, "douyin", "88", "主播甲", "", "", "游戏", "dev-a").expect("进房");
         add_watch_time_in(&mut conn, "douyin", "88", 1500, "dev-a").expect("时长1");
         add_watch_time_in(&mut conn, "douyin", "88", 2500, "dev-a").expect("时长2");
         // 第二次进房开启新会话，后续时长记到新会话。
-        bump_visit_in(&mut conn, "douyin", "88", "", "", "", "dev-a").expect("再次进房");
+        bump_visit_in(&mut conn, "douyin", "88", "", "", "", "", "dev-a").expect("再次进房");
         add_watch_time_in(&mut conn, "douyin", "88", 5000, "dev-a").expect("时长3");
 
         let area: String = conn
@@ -1025,7 +1051,7 @@ mod tests {
         let legacy = dir.join("stats.json");
         {
             let mut conn = open_connection(&db, Some(&legacy)).expect("打开");
-            bump_visit_in(&mut conn, "kuaishou", "9", "主播", "", "", "dev-a").expect("进房");
+            bump_visit_in(&mut conn, "kuaishou", "9", "主播", "", "", "", "dev-a").expect("进房");
             add_watch_time_in(&mut conn, "kuaishou", "9", 2000, "dev-a").expect("时长");
             conn.execute(
                 "INSERT INTO history (platform, room_id, title, watched_at)

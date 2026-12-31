@@ -92,6 +92,11 @@ pub fn parse_search(value: &Value) -> Vec<LiveRoomItem> {
                     text(item, "avatar").or_else(|| text(item, "av")),
                 ),
                 cover: text(item, "roomSrc").unwrap_or_default(),
+                area: text(item, "cate2Name")
+                    .or_else(|| text(item, "cate2name"))
+                    .or_else(|| text(item, "game_name"))
+                    .or_else(|| text(item, "gameName"))
+                    .unwrap_or_default(),
                 online: hot_count(&text(item, "hot").unwrap_or_default()),
             })
         })
@@ -119,6 +124,9 @@ pub fn parse_rooms(value: &Value) -> Vec<LiveRoomItem> {
             user_name: strip_tags(&text(item, "nn").unwrap_or_default()),
             avatar: avatar_url(text(item, "av").or_else(|| text(item, "avatar"))),
             cover: text(item, "rs16").unwrap_or_default(),
+            area: text(item, "c2name")
+                .or_else(|| text(item, "c2name_display"))
+                .unwrap_or_default(),
             online: u64_of(item, "ol"),
         });
     }

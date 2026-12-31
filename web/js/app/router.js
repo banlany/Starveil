@@ -267,7 +267,7 @@ function resetPageData(entry) {
 startPageSweep();
 
 // 屏蔽名单一变，缓存里的列表页还挂着旧卡片：整页释放，回来按新的名单重新过滤。
-window.addEventListener('simple-live:blocked', () => {
+window.addEventListener('starveil:blocked', () => {
   dropPagesWhere((entry) => entry.route === 'home' || entry.route === 'category' || entry.route === 'categoryRooms');
 });
 
@@ -291,7 +291,7 @@ function subpageHeader({ title, extra }) {
 function render({ keepScroll = false, dir = 'forward', animate = true, fresh = false } = {}) {
   // 路由切换时关掉可能还没关的浮层，避免它跟着进入下一个页面。
   dismissOverlays();
-  window.dispatchEvent(new CustomEvent('simple-live:route'));
+  window.dispatchEvent(new CustomEvent('starveil:route'));
   // 重画前把滑动层收干净：手势被打断时它可能还挂着半屏位移。
   resetSlide();
   const leavingScroll = view.scrollTop;

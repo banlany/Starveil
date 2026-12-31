@@ -114,7 +114,7 @@ export function registerStream(S) {
     if (Hls && Hls.isSupported()) {
       try {
         const hls = new Hls({
-          // 缓冲档位（设置 → 播放缓冲）：窗口大小、起播分片数都在档位表里。
+          // 缓冲参数与同屏画面共用。
           ...hlsBufferOptions(),
           // 延迟播放：hls.js 直接按秒数决定起播点，不用外面再压一层缓冲。
           ...(delay > 0

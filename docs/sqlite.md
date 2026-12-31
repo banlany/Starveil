@@ -5,7 +5,7 @@
 > `stats.db`（Windows `<data_root>/stats.db`，安卓应用 files 目录，其他平台 `temp/starveil/stats.db`）。
 
 观看统计与观看记录同库存于 `stats.db`，统计占 `rooms` / `daily` / `hourly` / `sessions` 四张表，观看记录占
-`history` 表，写入、清空与同步语义互不影响。统计与观看记录都不裁剪、不设条数上限：统计保留全部日期、房间、
+`history` 表，写入、清空与同步语义互不影响。`rooms` / `history` 均保存主播头像地址，供记录、统计排行与报告优先显示头像。统计与观看记录都不裁剪、不设条数上限：统计保留全部日期、房间、
 小时与会话，观看记录保留每个房间最近一次进房。年度 / 月度报告由 `report_load` 实时聚合，不落库。
 
 ## 文件与连接
@@ -14,8 +14,9 @@
 - 进程内复用一条连接，所有读写经 `db::with_db()` 串行访问；首次打开时设 `busy_timeout = 5s`、
   `PRAGMA foreign_keys = ON`、`PRAGMA journal_mode = WAL`、`PRAGMA synchronous = NORMAL`，
   并设 `set_prepared_statement_cache_capacity(32)`，常用写入用 `prepare_cached`。
-- 结构版本写在 `PRAGMA user_version`，当前为 `1`（首版表结构，无库间迁移）。`prepare_connection`
-  在版本不为 `1` 时建表，并在首次建库时导入旧 `stats.json`。
+- 结构版本写在 `PRAGMA user_version`，当前为 `2`。`prepare_connection` 按版本分流：`0` 建表并导入旧
+  `stats.json`；`1` 在事务内给 `rooms` / `history` 用 `ALTER TABLE` 补 `avatar TEXT NOT NULL DEFAULT ''` 后
+  写版本；其他版本报错并提示升级应用。
 
 ## 表结构
 
@@ -26,6 +27,7 @@
 | `platform` | TEXT | NOT NULL | 平台 id，如 `bilibili`、`douyin` |
 | `room_id` | TEXT | NOT NULL | 房间号 |
 | `user_name` | TEXT | NOT NULL DEFAULT '' | 主播昵称，最近一次非空值覆盖 |
+| `avatar` | TEXT | NOT NULL DEFAULT '' | 主播头像地址，最近一次非空值覆盖 |
 | `cover` | TEXT | NOT NULL DEFAULT '' | 主播封面，最近一次非空值覆盖 |
 | `area` | TEXT | NOT NULL DEFAULT '' | 分区名称，最近一次非空值覆盖 |
 | `total_ms` | INTEGER | NOT NULL DEFAULT 0 CHECK >= 0 | 累计观看时长（毫秒），来自旧 `stats.json` |
@@ -35,7 +37,7 @@
 - 主键 `(platform, room_id)`，`WITHOUT ROWID`。一行即一个主播房间，按主键点查。
 - `total_ms` / `visits` 对应旧 `stats.json` 的累计字段：本机写入时自增，同步合并取较大值。
   **统计页与报告以 `daily` 聚合为准，不读这两列。**
-- `user_name` / `cover` / `area` 只做展示，进房带非空值才覆盖，避免空值冲掉已有信息。
+- `user_name` / `avatar` / `cover` / `area` 只做展示，进房带非空值才覆盖，避免空值冲掉已有信息。
 
 ### `hourly`
 
@@ -99,6 +101,7 @@
 | `room_id` | TEXT | NOT NULL | 房间号 |
 | `title` | TEXT | NOT NULL DEFAULT '' | 进房时的直播间标题 |
 | `user_name` | TEXT | NOT NULL DEFAULT '' | 主播昵称 |
+| `avatar` | TEXT | NOT NULL DEFAULT '' | 主播头像地址（前端已规范化为 canonical 地址）；旧 v1 记录为空，界面回退封面 |
 | `cover` | TEXT | NOT NULL DEFAULT '' | 封面地址（前端已规范化为 canonical 地址） |
 | `online` | INTEGER | NOT NULL DEFAULT 0 CHECK >= 0 | 进房时的在线人数 |
 | `area` | TEXT | NOT NULL DEFAULT '' | 分区名称 |
@@ -108,7 +111,7 @@
 - 主键 `(platform, room_id)`，`WITHOUT ROWID`：一个房间只保留一条，重进时覆盖为最新信息并刷新 `watched_at`。
 - 索引 `idx_history_watched(watched_at DESC)`：按时间倒序读取（同时间戳再按平台、房间号排序）。
 - 不设条数上限，不裁剪；`clear` 是观看记录唯一的删除入口。
-- 不复制统计的 `total_ms/visits/daily`，也不存设备名；设备名仍由前端 `simple-live.devices.v1` 维护，随同步包
+- 不复制统计的 `total_ms/visits/daily`，也不存设备名；设备名仍由前端 `starveil.devices.v1` 维护，随同步包
   `devices` 段交换。
 - 与 `buildBundle()` / 同步包 v3 的 `h` 表、本机备份的 `history` 数组字段一一对应，字段名仍是蛇形
   （`room_id`、`user_name`、`watched_at`）。
@@ -130,13 +133,13 @@
 
 ### 观看统计
 
-- **进房** `bump_visit`：一个事务内 upsert `rooms`（`visits + 1`、`last_at` 取大、昵称 / 封面 / 分区非空才
-  覆盖）、upsert `daily` 与 `hourly`（`visits + 1`），并 `INSERT` 一条 `sessions` 新会话。
+- **进房** `bump_visit`：一个事务内 upsert `rooms`（`visits + 1`、`last_at` 取大、昵称 / 头像 / 封面 / 分区
+  非空才覆盖）、upsert `daily` 与 `hourly`（`visits + 1`），并 `INSERT` 一条 `sessions` 新会话。
 - **观看时长** `add_watch_time`：不足 1000 毫秒忽略；`UPDATE rooms` 只作用于已存在的房间（未进过房不凭空建
   条目），同一事务内 upsert `daily` 与 `hourly` 的 `ms`，并把时长累加到该 `(platform, room_id, device)` 最近一次
   会话。
 - **导入 / 同步** `merge_stats` / `merge_incoming` / `merge_back`：入参仍是旧 JSON 结构 `{v, rooms: {...}}`。
-  - 房间：昵称 / 封面 / 分区非空覆盖；`total_ms`、`visits`、`last_at` 分别取较大值。
+  - 房间：昵称 / 头像 / 封面 / 分区非空覆盖；`total_ms`、`visits`、`last_at` 分别取较大值。
   - 日明细：同 `(platform, room_id, day, device)` 的 `ms`、`visits` 分别取较大值（SQL `MAX` upsert）。
   - `replace = true` 先删 `sessions`、`hourly`、`daily`、`rooms` 全部行再写入；整次合并一个 `IMMEDIATE`
     事务。
@@ -152,8 +155,8 @@
 - **读取** `history_load`：按 `watched_at DESC, platform ASC, room_id ASC` 返回全部记录，字段保持蛇形。
 - **导入 / 同步** `history_merge(incoming, replace)`：`incoming` 为条目数组，兼容驼峰与蛇形字段
   （`roomId/room_id`、`userName/user_name`、`face/cover`、`updatedAt/watched_at`）。
-  - 同一房间保留 `watched_at` 较新的一条，平手保留本机；较旧的一条只补空字段（`title`、`user_name`、`cover`、
-    `area`、`device`；`online` 非零才覆盖），`watched_at` 取较大值。
+  - 同一房间保留 `watched_at` 较新的一条，平手保留本机；较旧的一条只补空字段（`title`、`user_name`、`avatar`、
+    `cover`、`area`、`device`；`online` 非零才覆盖），`watched_at` 取较大值。
   - `title` 为空时用 `user_name` 兜底（与旧导入逻辑一致）。
   - `replace = true` 先 `DELETE FROM history` 再写入（空数组也能清空）；整次合并一个 `IMMEDIATE` 事务。
   - 跳过非对象、空平台或空房间号的条目；平台白名单过滤与未知平台计数仍在前端 `unpack.js` 完成。
@@ -177,7 +180,7 @@
     拆分后派生总览、日均、`prev_*`、星期分布（`weekdays` 周一为 0）与 `longest_streak` 及起止日。
     `active_days` 为有效天数，`room_count` 为去重房间数，`avg_daily_ms = total_ms / active_days`，
     `elapsed_days` 为区间起点到 `min(区间终点, 今天)` 的自然日数。
-  - 一次 `room_aggs` 按 `(platform, room_id)` 分组全表扫描 `daily`，`LEFT JOIN rooms` 带昵称 / 封面 / 分区，
+  - 一次 `room_aggs` 按 `(platform, room_id)` 分组全表扫描 `daily`，`LEFT JOIN rooms` 带昵称 / 头像 / 封面 / 分区，
     用参数化 `CASE WHEN` 汇总本期 `ms` / `visits` / 观看天数与历史首看日 `MIN(day)`；由此派生
     `platforms`、`top_rooms`（前 10）、`areas`（前 8）、`companion`（首看日最早）、`new_rooms`（前 5）与
     `new_room_count`。
@@ -203,12 +206,14 @@
 
 前端 `initHistory()` 在应用启动、渲染页面前执行：
 
-- 读取旧键 `simple-live.history.v2`（`data/store/history.js`），逐条规范化为 snake_case 后调用
+- 启动时 `core/legacy-storage.js` 先把旧前缀 `simple-live.*` 的存储键整体搬到 `starveil.*`；
+  随后读取旧键 `starveil.history.v2`（`data/store/history.js`），逐条规范化为 snake_case 后调用
   `history_merge(entries, false)` 合并进数据库，成功后删除旧键；失败保留旧键，下次启动重试。
 - 迁移是幂等的：重复导入同一批记录只会按 `watched_at` 合并，不产生重复行。
 - 浏览器演示模式（无 Tauri 后端）继续用该 localStorage 键保存观看记录。
 
-数据库首次随下一发行版发布，`PRAGMA user_version = 1` 即首版五张表，没有库间升级代码。
+`PRAGMA user_version = 1` 为首版五张表，`2` 为 `rooms` / `history` 补 `avatar` 列后的结构；v1 库在首次打开时
+自动升级到 v2，旧记录头像留空、界面回退封面。
 
 ## 同步包与局域网
 

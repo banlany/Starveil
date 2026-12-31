@@ -65,6 +65,7 @@ struct RoomStat {
     platform: String,
     room_id: String,
     user_name: String,
+    avatar: String,
     cover: String,
     area: String,
     ms: u64,
@@ -97,6 +98,7 @@ struct Companion {
     platform: String,
     room_id: String,
     user_name: String,
+    avatar: String,
     cover: String,
     area: String,
     ms: u64,
@@ -332,6 +334,7 @@ fn load_of(conn: &Connection, spec: &PeriodSpec, today: NaiveDate) -> Result<Rep
             platform: room.platform.clone(),
             room_id: room.room_id.clone(),
             user_name: room.user_name.clone(),
+            avatar: room.avatar.clone(),
             cover: room.cover.clone(),
             area: room.area.clone(),
             ms: room.ms,
@@ -505,6 +508,7 @@ struct RoomAgg {
     platform: String,
     room_id: String,
     user_name: String,
+    avatar: String,
     cover: String,
     area: String,
     ms: u64,
@@ -519,6 +523,7 @@ impl RoomAgg {
             platform: self.platform.clone(),
             room_id: self.room_id.clone(),
             user_name: self.user_name.clone(),
+            avatar: self.avatar.clone(),
             cover: self.cover.clone(),
             area: self.area.clone(),
             ms: self.ms,
@@ -531,8 +536,8 @@ impl RoomAgg {
 fn room_aggs(conn: &Connection, start: &str, end: &str) -> Result<Vec<RoomAgg>, String> {
     let mut stmt = conn
         .prepare(
-            "SELECT d.platform, d.room_id, COALESCE(r.user_name, ''), COALESCE(r.cover, ''),
-                    COALESCE(r.area, ''),
+            "SELECT d.platform, d.room_id, COALESCE(r.user_name, ''), COALESCE(r.avatar, ''),
+                    COALESCE(r.cover, ''), COALESCE(r.area, ''),
                     SUM(CASE WHEN d.day >= ?1 AND d.day <= ?2 THEN d.ms ELSE 0 END),
                     SUM(CASE WHEN d.day >= ?1 AND d.day <= ?2 THEN d.visits ELSE 0 END),
                     COUNT(DISTINCT CASE WHEN d.day >= ?1 AND d.day <= ?2 THEN d.day END),
@@ -550,12 +555,13 @@ fn room_aggs(conn: &Connection, start: &str, end: &str) -> Result<Vec<RoomAgg>, 
                 platform: row.get(0)?,
                 room_id: row.get(1)?,
                 user_name: row.get(2)?,
-                cover: row.get(3)?,
-                area: row.get(4)?,
-                ms: ms_u64(row.get::<_, i64>(5)?),
-                visits: ms_u64(row.get::<_, i64>(6)?),
-                watched_days: count_u32(row.get::<_, i64>(7)?),
-                first_day: row.get(8)?,
+                avatar: row.get(3)?,
+                cover: row.get(4)?,
+                area: row.get(5)?,
+                ms: ms_u64(row.get::<_, i64>(6)?),
+                visits: ms_u64(row.get::<_, i64>(7)?),
+                watched_days: count_u32(row.get::<_, i64>(8)?),
+                first_day: row.get(9)?,
             })
         })
         .map_err(db_error)?;
@@ -617,10 +623,10 @@ mod tests {
 
     fn seed(conn: &Connection) {
         conn.execute_batch(
-            "INSERT INTO rooms (platform, room_id, user_name, cover, area, total_ms, visits, last_at) VALUES
-                 ('bilibili', '1', '主播甲', 'https://img/1.jpg', '网游', 7200000, 3, 1),
-                 ('douyu', '2', '主播乙', '', '', 1800000, 1, 1),
-                 ('huya', '3', '主播丙', '', '手游', 600000, 1, 1);
+            "INSERT INTO rooms (platform, room_id, user_name, avatar, cover, area, total_ms, visits, last_at) VALUES
+                 ('bilibili', '1', '主播甲', 'https://img/avatar1.jpg', 'https://img/1.jpg', '网游', 7200000, 3, 1),
+                 ('douyu', '2', '主播乙', '', '', '', 1800000, 1, 1),
+                 ('huya', '3', '主播丙', '', '', '手游', 600000, 1, 1);
              INSERT INTO daily (platform, room_id, day, device, ms, visits) VALUES
                  ('bilibili', '1', '2026-01-05', 'dev-local', 3600000, 2),
                  ('bilibili', '1', '2026-01-06', 'dev-local', 3600000, 1),
@@ -675,6 +681,7 @@ mod tests {
 
         assert_eq!(report.top_rooms.len(), 3);
         assert_eq!(report.top_rooms[0].room_id, "1");
+        assert_eq!(report.top_rooms[0].avatar, "https://img/avatar1.jpg");
         assert_eq!(report.top_rooms[0].area, "网游");
         assert_eq!(report.days.len(), 4);
         assert_eq!(report.weekdays[0], 3_600_000, "2026-01-05 是周一");
@@ -689,6 +696,7 @@ mod tests {
         assert_eq!(report.new_rooms[0].room_id, "1");
         assert_eq!(report.companion.as_ref().expect("陪伴最久").room_id, "3");
         assert_eq!(report.companion.as_ref().expect("陪伴最久").first_day, "2025-12-31");
+        assert_eq!(report.companion.as_ref().expect("陪伴最久").avatar, "");
         assert_eq!(report.longest_streak, 2);
         assert_eq!(report.longest_streak_start, "2026-01-05");
         assert_eq!(report.longest_streak_end, "2026-01-06");
