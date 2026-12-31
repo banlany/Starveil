@@ -1,13 +1,10 @@
 // 列表卡片：直播卡片、卡片网格、平台标识与空态。
 
 import { coverImage, formatOnline } from '../../data/api/index.js';
-import { toggleBlock } from '../../cards/blocked.js';
 import { deferCovers } from '../../data/image-cache.js';
-import { motionDelay } from '../../core/motion.js';
 import { icon, PLATFORM_META, platformIconHtml } from '../icons.js';
 import { buttonHtml } from './button.js';
-import { confirmDialog } from './overlay.js';
-import { showToast } from './feedback.js';
+import { bindCardMenu, blockAnchorFromCard } from './card-menu.js';
 import { avatarHtml, bindImageFallback } from './media.js';
 import { escapeHtml } from './text.js';
 
@@ -56,30 +53,12 @@ export function createRoomCard(room, options = {}) {
     }
   });
   if (options.block) {
-    card.querySelector('.cover-block')?.addEventListener('click', async (event) => {
+    card.querySelector('.cover-block')?.addEventListener('click', (event) => {
       event.stopPropagation();
-      const label = room.user_name || room.title || '这个主播';
-      // 屏蔽会让人从主页和分区直播里彻底消失，误触代价比取关高，先问一句。
-      const ok = await confirmDialog({
-        title: '屏蔽主播',
-        text: `屏蔽后「${label}」不再出现在主页与分区直播，搜索里仍能找到。之后可以在 我的 → 数据 → 屏蔽设置 里解除。`,
-        okLabel: '屏蔽',
-        danger: true,
-      });
-      if (!ok) return;
-      const blocked = toggleBlock({ ...room, platform });
-      if (!blocked) {
-        showToast(`已解除对「${label}」的屏蔽`, 'success');
-        return;
-      }
-      showToast(`已屏蔽「${label}」，可在 我的 → 数据 → 屏蔽设置 里解除`, 'success');
-      // 卡片当场退场：留着一张刚被屏蔽的卡，看起来像没生效。
-      card.classList.add('card-leave');
-      const exit = motionDelay(180);
-      if (exit) setTimeout(() => card.remove(), exit);
-      else card.remove();
+      blockAnchorFromCard(card, { ...room, platform });
     });
   }
+  bindCardMenu(card, room, { platform, onOpen: open });
   return card;
 }
 

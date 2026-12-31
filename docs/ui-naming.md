@@ -230,7 +230,8 @@
 | Modal Actions | 弹窗动作区 | `.modal-actions` | 右侧对齐，主按钮最右 |
 | Confirm Dialog | 二次确认 | `confirmDialog()` | 宽 400；`danger` 时确认按钮填红 |
 | Prompt Dialog | 输入弹窗 | `promptDialog()` | 带单行输入框，自动聚焦 |
-| Menu | 悬浮菜单 | `openMenu()`，`.menu` / `.menu-item` / `.menu-sep` | 锚点定位，超出视口会翻转 |
+| Menu | 悬浮菜单 | `openMenu()`，`.menu` / `.menu-item` / `.menu-sep` | 按锚点元素或 `{ x, y }` 坐标定位，超出视口会翻转 |
+| Card Menu | 卡片菜单 | `bindCardMenu()`，`ui/components/card-menu.js` | 桌面右键贴光标、触屏长按与键盘菜单键贴卡片下方；项为打开直播间 ｜ 关注 ｜ 不看主播 ｜ 不看分区 |
 | Choice Menu | 选择菜单 | `openMenu()` + `active` | 当前项打勾，用于清晰度、线路、字体等 |
 | Font Picker | 字体选择器 | `openFontPicker()`，`.font-picker` | 搜索 + 列表预览 |
 | Block Keywords Dialog | 关键词屏蔽弹窗 | `openBlockKeywordsDialog()` | 增删关键词列表 |
@@ -403,7 +404,7 @@
 | 设置、外观、关注、观看记录、统计、搜索历史 | `web/js/data/store/`（`settings.js` / `theme.js` / `follow.js` / `history.js` / `stats.js` / `search.js`，`index.js` 聚合） |
 | 分页直播列表（首页 / 分区） | `web/js/cards/room-feed.js`（`createRoomFeed()`） |
 | 防抖 | `web/js/core/debounce.js`（`debounce()`，带 `cancel()` / `flush()`） |
-| 卡片、弹窗、提示、空态、菜单 | `web/js/ui/components/`（`text` / `button` / `media` / `cards` / `feedback` / `overlay` / `file`，`index.js` 汇总） |
+| 卡片、弹窗、提示、空态、菜单 | `web/js/ui/components/`（`text` / `button` / `media` / `cards` / `card-menu` / `feedback` / `overlay` / `file`，`index.js` 汇总） |
 | 屏蔽名单读写 | `web/js/cards/blocked.js` |
 | 设置页版式与分组 | `web/js/pages/settings.js`（列表 / 两栏 / 单栏）、`web/js/pages/settings/sections/`（每分区一份行配置）、`web/js/pages/settings/rows.js`（行控件） |
 | 开关行 / 单选组 / 动作行 | `web/js/pages/settings/shared.js`（`createSwitchRow()` / `createRadioGroup()` / `createRadioRow()` / `createActionRow()`） |

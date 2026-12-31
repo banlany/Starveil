@@ -127,6 +127,7 @@ function demoAnchors(platform = 'bilibili', count = 8) {
 }
 
 function demoRooms(platform = 'bilibili', count = 30) {
+  const areas = ['英雄联盟', '无畏契约', '三角洲行动', 'CS2', '聊天室'];
   return Array.from({ length: count }, (_, index) => ({
     platform,
     room_id: String(1000 + index),
@@ -134,6 +135,7 @@ function demoRooms(platform = 'bilibili', count = 30) {
     user_name: DEMO_USERS[index % DEMO_USERS.length],
     cover: demoCover(index),
     online: Math.max(120, 2800000 - index * 73000),
+    area: areas[index % areas.length],
   }));
 }
 

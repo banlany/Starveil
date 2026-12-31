@@ -176,14 +176,16 @@ export function dismissOverlays() {
     modal.querySelector('.modal-close')?.click();
   }
   for (const menu of document.querySelectorAll('.menu-overlay:not(.closing)')) {
-    menu.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    menu.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
   }
 }
 
-export function openMenu(anchor, items, { align = 'end', placement = 'bottom', gap = 6, live = false } = {}) {
-  const rect = anchor.getBoundingClientRect();
+/// 打开菜单：anchor 为锚点元素时按元素位置排布；传 x / y 时按坐标点排布（卡片右键与长按）。
+export function openMenu(anchor, items, { align = 'end', placement = 'bottom', gap = 6, live = false, x, y } = {}) {
+  const atPoint = Number.isFinite(x) && Number.isFinite(y);
+  const rect = atPoint ? null : anchor.getBoundingClientRect();
   // 下拉箭头：收起朝下，展开朝上。只认 chevron / chevronDown，其他图标不动。
-  const arrow = anchor.querySelector('.ico[data-icon="chevron"], .ico[data-icon="chevronDown"]');
+  const arrow = atPoint ? null : anchor.querySelector('.ico[data-icon="chevron"], .ico[data-icon="chevronDown"]');
   const arrowSize = arrow ? Number(arrow.getAttribute('width')) || 14 : 0;
   if (arrow) arrow.outerHTML = icon('chevronUp', arrowSize);
   // 弹窗里的下拉要挂进弹窗，否则会被弹窗遮罩盖住（见 menuRoot）。
@@ -192,16 +194,21 @@ export function openMenu(anchor, items, { align = 'end', placement = 'bottom', g
   overlay.className = 'menu-overlay';
   const menu = document.createElement('div');
   menu.className = `menu ${align === 'start' ? 'align-start' : ''}`;
-  if (placement === 'top') {
-    menu.style.bottom = `${Math.max(12, window.innerHeight - rect.top + gap)}px`;
+  if (atPoint) {
+    menu.style.left = `${x}px`;
+    menu.style.top = `${y}px`;
   } else {
-    menu.style.top = `${Math.min(rect.bottom + gap, window.innerHeight - 40)}px`;
-  }
-  if (align === 'start') {
-    // 左对齐菜单，避免窄按钮的菜单向左溢出容器/窗口。
-    menu.style.left = `${Math.max(12, Math.min(rect.left, window.innerWidth - 190))}px`;
-  } else {
-    menu.style.right = `${Math.max(12, window.innerWidth - rect.right)}px`;
+    if (placement === 'top') {
+      menu.style.bottom = `${Math.max(12, window.innerHeight - rect.top + gap)}px`;
+    } else {
+      menu.style.top = `${Math.min(rect.bottom + gap, window.innerHeight - 40)}px`;
+    }
+    if (align === 'start') {
+      // 左对齐菜单，靠左放置；横向溢出在测宽后夹回视口。
+      menu.style.left = `${Math.max(12, rect.left)}px`;
+    } else {
+      menu.style.right = `${Math.max(12, window.innerWidth - rect.right)}px`;
+    }
   }
   const liveBindings = [];
   for (const item of items) {
@@ -231,7 +238,7 @@ export function openMenu(anchor, items, { align = 'end', placement = 'bottom', g
     closed = true;
     clearInterval(liveTimer);
     liveTimer = 0;
-    document.removeEventListener('mousedown', outside, true);
+    document.removeEventListener('pointerdown', outside, true);
     document.removeEventListener('keydown', onKey);
     // 先播退场再摘节点；closing 期间该 overlay 不计入「有菜单打开」。
     overlay.classList.add('closing');
@@ -251,26 +258,37 @@ export function openMenu(anchor, items, { align = 'end', placement = 'bottom', g
   };
   overlay.appendChild(menu);
   root.appendChild(overlay);
-  // 渲染后测高，超出视口时改贴另一边，仍放不下则由 max-height 限制。
+  // 渲染后测高，超出视口时翻转或夹回视口，仍放不下则由 max-height 限制。
   const pad = 8;
   const box = menu.getBoundingClientRect();
-  if (box.top < pad) {
-    menu.style.top = `${pad}px`;
-    menu.style.bottom = 'auto';
-  } else if (box.bottom > window.innerHeight - pad) {
-    menu.style.bottom = `${pad}px`;
-    menu.style.top = 'auto';
-  }
-  // 横向同理：右对齐的按钮贴着左边缘时，菜单会整块跑到屏幕外。
-  if (box.left < pad) {
-    menu.style.left = `${pad}px`;
-    menu.style.right = 'auto';
-  } else if (box.right > window.innerWidth - pad) {
-    menu.style.right = `${pad}px`;
-    menu.style.left = 'auto';
+  if (atPoint) {
+    // 坐标锚定：右 / 下放不下时以锚点为基准向左 / 上翻，保持贴住锚点。
+    let left = x;
+    let top = y;
+    if (box.right > window.innerWidth - pad) left = x - box.width;
+    if (box.bottom > window.innerHeight - pad) top = y - box.height;
+    menu.style.left = `${Math.max(pad, Math.min(left, window.innerWidth - pad - box.width))}px`;
+    menu.style.top = `${Math.max(pad, Math.min(top, window.innerHeight - pad - box.height))}px`;
+  } else {
+    if (box.top < pad) {
+      menu.style.top = `${pad}px`;
+      menu.style.bottom = 'auto';
+    } else if (box.bottom > window.innerHeight - pad) {
+      // 下方放不下：改贴锚点上方，上方也不够时夹回视口顶部。
+      menu.style.top = `${Math.max(pad, rect.top - gap - box.height)}px`;
+      menu.style.bottom = 'auto';
+    }
+    // 横向同理：右对齐的按钮贴着左边缘时会整块跑到屏幕外。
+    if (box.left < pad) {
+      menu.style.left = `${pad}px`;
+      menu.style.right = 'auto';
+    } else if (box.right > window.innerWidth - pad) {
+      menu.style.left = `${Math.max(pad, window.innerWidth - pad - box.width)}px`;
+      menu.style.right = 'auto';
+    }
   }
   setTimeout(() => {
-    document.addEventListener('mousedown', outside, true);
+    document.addEventListener('pointerdown', outside, true);
     document.addEventListener('keydown', onKey);
   }, 0);
   if (liveBindings.length) {

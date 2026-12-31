@@ -7,8 +7,8 @@ import { IS_MOBILE } from '../core/platform.js';
 function androidBack({ back, canGoBack, go }) {
   const menu = document.querySelector('.menu-overlay:not(.closing)');
   if (menu) {
-    // 菜单的「点外面关闭」是监听在 document 上的 mousedown，这里补一个同样的事件。
-    menu.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    // 菜单的「点外面关闭」是监听在 document 上的 pointerdown，这里补一个同样的事件。
+    menu.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
     return;
   }
   const modal = document.querySelector('.modal-overlay');

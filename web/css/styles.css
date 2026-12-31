@@ -976,6 +976,10 @@ textarea.input {
   /* 屏外卡片不参与布局绘制，长列表滚动时明显更轻。 */
   content-visibility: auto;
   contain-intrinsic-size: 220px 232px;
+  /* 触屏长按由卡片菜单接管，不选文字、不呼出系统菜单。 */
+  -webkit-touch-callout: none;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 /* 屏蔽后当场退场：缩一下再淡出，和入场动画对称。 */
@@ -1021,6 +1025,10 @@ textarea.input {
   object-fit: cover;
   display: block;
   transition: transform var(--dur-slow) var(--ease), opacity var(--dur-base) var(--ease);
+}
+
+.room-card .cover-img {
+  -webkit-user-drag: none;
 }
 
 @media (hover: hover) {
@@ -1707,6 +1715,21 @@ textarea.input {
 
 .menu-item.active {
   color: var(--accent);
+}
+
+/* 卡片菜单里的主播名 / 分区名可能很长：单行省略，避免把菜单撑出屏幕。 */
+.menu-item > span {
+  min-width: 0;
+  max-width: 16em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (pointer: coarse) {
+  .menu-item {
+    min-height: 44px;
+  }
 }
 
 .menu-item em {
