@@ -64,6 +64,19 @@ body {
   font-size: calc(14px * var(--font-scale, 1));
   -webkit-font-smoothing: antialiased;
   user-select: none;
+  overflow-wrap: break-word;
+}
+
+/* 错误提示与弹窗正文可能带长链接：只在这些容器里允许任意位置断行，
+   避免 anywhere 全局生效把 flex 子项的最小宽度算成 0。 */
+.page-error,
+.update-notes,
+.empty-state p,
+.toast > span,
+.login-error,
+.home-status,
+.settings-note,
+.search-hint {
   overflow-wrap: anywhere;
 }
 

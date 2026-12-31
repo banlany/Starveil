@@ -194,6 +194,7 @@ export function dismissOverlays() {
 
 /// 打开菜单：anchor 为锚点元素时按元素位置排布；传 x / y 时按坐标点排布（卡片右键与长按）。
 export function openMenu(anchor, items, { align = 'end', placement = 'bottom', gap = 6, live = false, x, y } = {}) {
+  const focusBefore = document.activeElement;
   const atPoint = Number.isFinite(x) && Number.isFinite(y);
   const rect = atPoint ? null : anchor.getBoundingClientRect();
   // 下拉箭头：收起朝下，展开朝上。只认 chevron / chevronDown，其他图标不动。
@@ -206,6 +207,7 @@ export function openMenu(anchor, items, { align = 'end', placement = 'bottom', g
   overlay.className = 'menu-overlay';
   const menu = document.createElement('div');
   menu.className = `menu ${align === 'start' ? 'align-start' : ''}`;
+  menu.setAttribute('role', 'menu');
   if (atPoint) {
     menu.style.left = `${x}px`;
     menu.style.top = `${y}px`;
@@ -230,6 +232,7 @@ export function openMenu(anchor, items, { align = 'end', placement = 'bottom', g
     }
     const button = document.createElement('button');
     button.className = `menu-item${item.active ? ' active' : ''}`;
+    button.setAttribute('role', 'menuitem');
     const liveValue = live && typeof item.value === 'function';
     const value = itemValue(item);
     button.innerHTML = `${item.icon ? icon(item.icon, 17) : ''}<span>${escapeHtml(item.label)}</span>${liveValue || value ? `<em>${escapeHtml(value)}</em>` : item.active ? icon('check', 16) : ''}`;
@@ -243,6 +246,7 @@ export function openMenu(anchor, items, { align = 'end', placement = 'bottom', g
     });
     menu.appendChild(button);
   }
+  const buttons = [...menu.querySelectorAll('.menu-item')];
   let closed = false;
   let liveTimer = 0;
   const close = () => {
@@ -252,6 +256,15 @@ export function openMenu(anchor, items, { align = 'end', placement = 'bottom', g
     liveTimer = 0;
     document.removeEventListener('pointerdown', outside, true);
     document.removeEventListener('keydown', onKey);
+    // 焦点还在菜单里（或菜单按钮被移除后落到 body）时，还给打开前的元素。
+    const active = document.activeElement;
+    if (
+      focusBefore?.isConnected &&
+      typeof focusBefore.focus === 'function' &&
+      (!active || active === document.body || menu.contains(active))
+    ) {
+      focusBefore.focus({ preventScroll: true });
+    }
     // 先播退场再摘节点；closing 期间该 overlay 不计入「有菜单打开」。
     overlay.classList.add('closing');
     const exit = motionDelay(110);
@@ -266,7 +279,24 @@ export function openMenu(anchor, items, { align = 'end', placement = 'bottom', g
     if (!menu.contains(event.target)) close();
   };
   const onKey = (event) => {
-    if (event.key === 'Escape') close();
+    if (event.key === 'Escape') {
+      close();
+      return;
+    }
+    if (!buttons.length) return;
+    const current = buttons.indexOf(document.activeElement);
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      const step = event.key === 'ArrowDown' ? 1 : -1;
+      const next = current < 0 ? (step > 0 ? 0 : buttons.length - 1) : (current + step + buttons.length) % buttons.length;
+      buttons[next].focus();
+    } else if (event.key === 'Home') {
+      event.preventDefault();
+      buttons[0].focus();
+    } else if (event.key === 'End') {
+      event.preventDefault();
+      buttons[buttons.length - 1].focus();
+    }
   };
   overlay.appendChild(menu);
   root.appendChild(overlay);
@@ -302,6 +332,7 @@ export function openMenu(anchor, items, { align = 'end', placement = 'bottom', g
   setTimeout(() => {
     document.addEventListener('pointerdown', outside, true);
     document.addEventListener('keydown', onKey);
+    buttons[0]?.focus({ preventScroll: true });
   }, 0);
   if (liveBindings.length) {
     liveTimer = setInterval(() => {

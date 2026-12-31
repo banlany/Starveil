@@ -1,11 +1,26 @@
 //! 月度 / 年度观看报告：只读聚合 `daily`、`rooms`、`hourly`、`sessions`。
-//! 报告不落库，每次按期间实时聚合；返回结构见 `docs/sqlite.md` 的报告一节。
+//! 报告不落库，按期间实时聚合，结果缓存到下一次统计写入或清空；返回结构见 `docs/sqlite.md` 的报告一节。
+use std::collections::HashMap;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Mutex;
+
 use chrono::{Datelike, Local, NaiveDate};
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::Serialize;
 
 use crate::db::{db_error, with_db};
 use crate::stats::local_midnight;
+
+/// 统计写入或清空后递增，报告缓存随之失效。
+static EPOCH: AtomicU64 = AtomicU64::new(0);
+
+/// 最近几份报告：年度 / 月度切换时命中，数据变化后由新的 epoch 淘汰。
+static CACHE: Mutex<Vec<(u64, String, Report)>> = Mutex::new(Vec::new());
+const CACHE_LIMIT: usize = 8;
+
+pub(crate) fn invalidate() {
+    EPOCH.fetch_add(1, Ordering::Relaxed);
+}
 
 #[derive(Debug, Serialize)]
 pub(crate) struct ReportPeriods {
@@ -15,7 +30,7 @@ pub(crate) struct ReportPeriods {
     years: Vec<String>,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Clone, Debug, Serialize)]
 pub(crate) struct Report {
     period: String,
     kind: String,
@@ -52,7 +67,7 @@ pub(crate) struct Report {
     session_longest: Option<SessionTop>,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Clone, Debug, Serialize)]
 struct PlatformStat {
     platform: String,
     ms: u64,
@@ -60,7 +75,7 @@ struct PlatformStat {
     rooms: u32,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Clone, Debug, Serialize)]
 struct RoomStat {
     platform: String,
     room_id: String,
@@ -71,28 +86,28 @@ struct RoomStat {
     visits: u64,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Clone, Debug, Serialize)]
 struct DayStat {
     day: String,
     ms: u64,
     visits: u64,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Clone, Debug, Serialize)]
 struct AreaStat {
     area: String,
     ms: u64,
     visits: u64,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Clone, Debug, Serialize)]
 struct DeviceStat {
     device: String,
     ms: u64,
     visits: u64,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Clone, Debug, Serialize)]
 struct Companion {
     platform: String,
     room_id: String,
@@ -105,7 +120,7 @@ struct Companion {
     watched_days: u32,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Clone, Debug, Serialize)]
 struct SessionTop {
     ms: u64,
     started_at: i64,
@@ -218,7 +233,27 @@ fn periods_of(conn: &Connection) -> Result<ReportPeriods, String> {
 pub(crate) fn load(period: &str) -> Result<Report, String> {
     let spec = parse_period(period)?;
     let today = Local::now().date_naive();
-    with_db(|conn| load_of(conn, &spec, today))
+    let epoch = EPOCH.load(Ordering::Relaxed);
+    let key = format!("{period}|{today}");
+    if let Some(report) = cached(epoch, &key) {
+        return Ok(report);
+    }
+    let report = with_db(|conn| load_of(conn, &spec, today))?;
+    let mut cache = CACHE.lock().unwrap_or_else(|error| error.into_inner());
+    cache.retain(|(entry_epoch, entry_key, _)| *entry_epoch == epoch && entry_key != &key);
+    cache.push((epoch, key, report.clone()));
+    if cache.len() > CACHE_LIMIT {
+        cache.remove(0);
+    }
+    Ok(report)
+}
+
+fn cached(epoch: u64, key: &str) -> Option<Report> {
+    let cache = CACHE.lock().unwrap_or_else(|error| error.into_inner());
+    cache
+        .iter()
+        .find(|(entry_epoch, entry_key, _)| *entry_epoch == epoch && entry_key == key)
+        .map(|(_, _, report)| report.clone())
 }
 
 fn load_of(conn: &Connection, spec: &PeriodSpec, today: NaiveDate) -> Result<Report, String> {
@@ -536,38 +571,89 @@ impl RoomAgg {
 }
 
 /// 本期有观看的房间及其历史首看日一次算齐。
+/// 本期房间汇总：本期聚合走 `idx_daily_day` 范围扫描，历史首看日按主键前缀分组，
+/// 房间资料取 `rooms` 表。
 fn room_aggs(conn: &Connection, start: &str, end: &str) -> Result<Vec<RoomAgg>, String> {
+    let mut meta: HashMap<(String, String), (String, String, String)> = HashMap::new();
+    {
+        let mut stmt = conn
+            .prepare(
+                "SELECT platform, room_id, COALESCE(user_name, ''), COALESCE(avatar, ''), COALESCE(cover, '')
+                 FROM rooms",
+            )
+            .map_err(db_error)?;
+        let rows = stmt
+            .query_map([], |row| {
+                let key = (row.get::<_, String>(0)?, row.get::<_, String>(1)?);
+                let info = (
+                    row.get::<_, String>(2)?,
+                    row.get::<_, String>(3)?,
+                    row.get::<_, String>(4)?,
+                );
+                Ok((key, info))
+            })
+            .map_err(db_error)?;
+        for row in rows {
+            let (key, info) = row.map_err(db_error)?;
+            meta.insert(key, info);
+        }
+    }
+    let mut first: HashMap<(String, String), String> = HashMap::new();
+    {
+        let mut stmt = conn
+            .prepare("SELECT platform, room_id, MIN(day) FROM daily GROUP BY platform, room_id")
+            .map_err(db_error)?;
+        let rows = stmt
+            .query_map([], |row| {
+                Ok((
+                    (row.get::<_, String>(0)?, row.get::<_, String>(1)?),
+                    row.get::<_, String>(2)?,
+                ))
+            })
+            .map_err(db_error)?;
+        for row in rows {
+            let (key, day) = row.map_err(db_error)?;
+            first.insert(key, day);
+        }
+    }
     let mut stmt = conn
         .prepare(
-            "SELECT d.platform, d.room_id, COALESCE(r.user_name, ''), COALESCE(r.avatar, ''),
-                    COALESCE(r.cover, ''),
-                    SUM(CASE WHEN d.day >= ?1 AND d.day <= ?2 THEN d.ms ELSE 0 END),
-                    SUM(CASE WHEN d.day >= ?1 AND d.day <= ?2 THEN d.visits ELSE 0 END),
-                    COUNT(DISTINCT CASE WHEN d.day >= ?1 AND d.day <= ?2 THEN d.day END),
-                    MIN(d.day)
-             FROM daily d
-             LEFT JOIN rooms r ON r.platform = d.platform AND r.room_id = d.room_id
-             GROUP BY d.platform, d.room_id
-             HAVING SUM(CASE WHEN d.day >= ?1 AND d.day <= ?2 THEN d.ms ELSE 0 END) > 0
-                 OR SUM(CASE WHEN d.day >= ?1 AND d.day <= ?2 THEN d.visits ELSE 0 END) > 0",
+            "SELECT platform, room_id, SUM(ms), SUM(visits), COUNT(DISTINCT day)
+             FROM daily
+             WHERE day >= ?1 AND day <= ?2
+             GROUP BY platform, room_id
+             HAVING SUM(ms) > 0 OR SUM(visits) > 0",
         )
         .map_err(db_error)?;
     let rows = stmt
         .query_map(params![start, end], |row| {
-            Ok(RoomAgg {
-                platform: row.get(0)?,
-                room_id: row.get(1)?,
-                user_name: row.get(2)?,
-                avatar: row.get(3)?,
-                cover: row.get(4)?,
-                ms: ms_u64(row.get(5)?),
-                visits: ms_u64(row.get(6)?),
-                watched_days: count_u32(row.get(7)?),
-                first_day: row.get(8)?,
-            })
+            Ok((
+                row.get::<_, String>(0)?,
+                row.get::<_, String>(1)?,
+                row.get::<_, i64>(2)?,
+                row.get::<_, i64>(3)?,
+                row.get::<_, i64>(4)?,
+            ))
         })
         .map_err(db_error)?;
-    rows.map(|row| row.map_err(db_error)).collect()
+    let mut out = Vec::new();
+    for row in rows {
+        let (platform, room_id, ms, visits, watched_days) = row.map_err(db_error)?;
+        let key = (platform.clone(), room_id.clone());
+        let (user_name, avatar, cover) = meta.remove(&key).unwrap_or_default();
+        out.push(RoomAgg {
+            platform,
+            room_id,
+            user_name,
+            avatar,
+            cover,
+            ms: ms_u64(ms),
+            visits: ms_u64(visits),
+            watched_days: count_u32(watched_days),
+            first_day: first.remove(&key).unwrap_or_default(),
+        });
+    }
+    Ok(out)
 }
 
 /// 最长连续观看天数：输入按日期升序的有效观看日。

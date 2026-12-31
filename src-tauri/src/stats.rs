@@ -93,13 +93,39 @@ WHERE platform = ?1 AND room_id = ?2 AND device = ?3
   )";
 
 /// 同步/备份导入：房间累计字段取大值，昵称/头像/封面/分区为空时保留原值。
+/// 房间资料字段合并：非空优先，两边都非空时按 `last_at` 新者优先，
+/// `last_at` 相同取字典序较大值，保证两端互相同步后落到同一份资料。
 const SQL_UPSERT_ROOM_MERGE: &str = "INSERT INTO rooms (platform, room_id, user_name, avatar, cover, area, total_ms, visits, last_at)
 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
 ON CONFLICT(platform, room_id) DO UPDATE SET
-    user_name = CASE WHEN excluded.user_name <> '' THEN excluded.user_name ELSE rooms.user_name END,
-    avatar = CASE WHEN excluded.avatar <> '' THEN excluded.avatar ELSE rooms.avatar END,
-    cover = CASE WHEN excluded.cover <> '' THEN excluded.cover ELSE rooms.cover END,
-    area = CASE WHEN excluded.area <> '' THEN excluded.area ELSE rooms.area END,
+    user_name = CASE
+        WHEN excluded.user_name = '' THEN rooms.user_name
+        WHEN rooms.user_name = '' THEN excluded.user_name
+        WHEN excluded.last_at > rooms.last_at THEN excluded.user_name
+        WHEN excluded.last_at < rooms.last_at THEN rooms.user_name
+        WHEN excluded.user_name > rooms.user_name THEN excluded.user_name
+        ELSE rooms.user_name END,
+    avatar = CASE
+        WHEN excluded.avatar = '' THEN rooms.avatar
+        WHEN rooms.avatar = '' THEN excluded.avatar
+        WHEN excluded.last_at > rooms.last_at THEN excluded.avatar
+        WHEN excluded.last_at < rooms.last_at THEN rooms.avatar
+        WHEN excluded.avatar > rooms.avatar THEN excluded.avatar
+        ELSE rooms.avatar END,
+    cover = CASE
+        WHEN excluded.cover = '' THEN rooms.cover
+        WHEN rooms.cover = '' THEN excluded.cover
+        WHEN excluded.last_at > rooms.last_at THEN excluded.cover
+        WHEN excluded.last_at < rooms.last_at THEN rooms.cover
+        WHEN excluded.cover > rooms.cover THEN excluded.cover
+        ELSE rooms.cover END,
+    area = CASE
+        WHEN excluded.area = '' THEN rooms.area
+        WHEN rooms.area = '' THEN excluded.area
+        WHEN excluded.last_at > rooms.last_at THEN excluded.area
+        WHEN excluded.last_at < rooms.last_at THEN rooms.area
+        WHEN excluded.area > rooms.area THEN excluded.area
+        ELSE rooms.area END,
     total_ms = MAX(rooms.total_ms, excluded.total_ms),
     visits = MAX(rooms.visits, excluded.visits),
     last_at = MAX(rooms.last_at, excluded.last_at)";
@@ -131,11 +157,16 @@ ON CONFLICT(platform, room_id, day, hour, device) DO UPDATE SET
     ms = MAX(hourly.ms, excluded.ms),
     visits = MAX(hourly.visits, excluded.visits)";
 
+/// 会话合并：时长取大值；分区非空优先，两边都非空取字典序较大值，保证双向合并结果一致。
 const SQL_UPSERT_SESSION_MERGE: &str = "INSERT INTO sessions (platform, room_id, device, started_at, ms, area)
 VALUES (?1, ?2, ?3, ?4, ?5, ?6)
 ON CONFLICT(platform, room_id, device, started_at) DO UPDATE SET
     ms = MAX(sessions.ms, excluded.ms),
-    area = CASE WHEN excluded.area <> '' THEN excluded.area ELSE sessions.area END";
+    area = CASE
+        WHEN excluded.area = '' THEN sessions.area
+        WHEN sessions.area = '' THEN excluded.area
+        WHEN excluded.area > sessions.area THEN excluded.area
+        ELSE sessions.area END";
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub(crate) struct Stats {
@@ -461,7 +492,9 @@ fn bump_visit_in(
             .execute(params![platform, area, day, local_id])
             .map_err(db_error)?;
     }
-    tx.commit().map_err(db_error)
+    tx.commit().map_err(db_error)?;
+    crate::report::invalidate();
+    Ok(())
 }
 
 /// 累加一次观看时长（毫秒）。不足 1 秒的碎片不计，避免心跳把噪声写进统计。
@@ -535,7 +568,9 @@ fn add_watch_time_in(
             .execute(params![platform, area, day, local_id, ms])
             .map_err(db_error)?;
     }
-    tx.commit().map_err(db_error)
+    tx.commit().map_err(db_error)?;
+    crate::report::invalidate();
+    Ok(())
 }
 
 /// 清空统计：删除统计各表全部行，观看记录保留；同时移除迁移后保留的旧 `stats.json`。
@@ -558,7 +593,12 @@ fn clear_tables_in(conn: &mut Connection) -> Result<(), String> {
     tx.execute("DELETE FROM rooms", []).map_err(db_error)?;
     tx.execute("DELETE FROM area_daily", []).map_err(db_error)?;
     tx.execute("DELETE FROM areas", []).map_err(db_error)?;
-    tx.commit().map_err(db_error)
+    tx.commit().map_err(db_error)?;
+    // 清空后回收数据文件占用的空间，并把 WAL 截回 0 字节。
+    conn.execute_batch("VACUUM; PRAGMA wal_checkpoint(TRUNCATE);")
+        .map_err(db_error)?;
+    crate::report::invalidate();
+    Ok(())
 }
 
 pub(crate) fn load_snapshot() -> Stats {
@@ -1200,6 +1240,7 @@ fn merge_into_db(conn: &mut Connection, incoming: &Value, replace: bool) -> Resu
         }
     }
     tx.commit().map_err(db_error)?;
+    crate::report::invalidate();
     Ok(touched)
 }
 
@@ -1501,10 +1542,12 @@ mod tests {
         assert_eq!(net.daily.len(), 2, "本机当天与包内日期都保留");
         assert_eq!(snapshot.areas.get("bilibili:手游").expect("手游").total_ms, 3000);
 
-        // 旧包没有 areas 段：不覆盖本机分区统计。
+        // 旧包没有 areas 段：不覆盖本机分区统计；包内房间资料更新则照常合并。
         merge_into_db(
             &mut conn,
-            &json!({ "rooms": { "bilibili:1": { "platform": "bilibili", "room_id": "1", "area": "新分区" } } }),
+            &json!({ "rooms": { "bilibili:1": {
+                "platform": "bilibili", "room_id": "1", "area": "新分区", "last_at": 9999999999999i64
+            } } }),
             false,
         )
         .expect("合并旧包");
@@ -1535,6 +1578,23 @@ mod tests {
                 [],
             )
             .expect("写观看记录");
+            // 灌入一批统计行，验证清空后 VACUUM 回收数据文件空间。
+            let tx = conn.transaction().expect("事务");
+            for index in 0..2000 {
+                let room_id = index.to_string();
+                tx.execute(
+                    "INSERT INTO rooms (platform, room_id, total_ms) VALUES ('bilibili', ?1, 1)",
+                    [&room_id],
+                )
+                .expect("写房间");
+                tx.execute(
+                    "INSERT INTO daily (platform, room_id, day, device, ms, visits)
+                     VALUES ('bilibili', ?1, '2026-01-01', 'dev', 1, 1)",
+                    [&room_id],
+                )
+                .expect("写日明细");
+            }
+            tx.commit().expect("提交");
         }
         fs::write(&legacy, "{}").expect("写旧统计");
         {
@@ -1545,6 +1605,10 @@ mod tests {
         assert!(db.exists(), "数据库文件保留");
         assert!(!legacy.exists(), "旧统计文件删除");
         let conn = open_connection(&db, Some(&legacy)).expect("重新打开");
+        let pages: i64 = conn
+            .query_row("PRAGMA page_count", [], |row| row.get(0))
+            .expect("清空后的页数");
+        assert!(pages < 50, "清空后数据文件缩回空库大小：{pages} 页");
         let snapshot = snapshot_of(&conn).expect("快照");
         assert!(snapshot.rooms.is_empty());
         assert!(snapshot.areas.is_empty());
@@ -1593,7 +1657,8 @@ mod tests {
         assert_eq!(merge_into_db(&mut conn, &incoming, false).expect("合并"), 1);
         let snapshot = snapshot_of(&conn).expect("快照");
         let entry = snapshot.rooms.get("bilibili:1").expect("房间");
-        assert_eq!(entry.user_name, "新名");
+        // 资料按 last_at 新者优先：本机更晚，昵称保留；封面本机为空，用包内补齐。
+        assert_eq!(entry.user_name, "旧名");
         assert_eq!(entry.cover, "https://img/1.jpg");
         assert_eq!(entry.total_ms, 5000);
         assert_eq!(entry.visits, 5);
@@ -1630,6 +1695,57 @@ mod tests {
         assert_eq!(final_a["areas"].as_object().expect("分区").len(), 3);
         assert_eq!(final_a["sessions"].as_array().expect("会话").len(), 3);
         assert_eq!(final_a["hourly"].as_array().expect("小时").len(), 3);
+    }
+
+    #[test]
+    fn 不同资料与分区的房间双向合并结果一致() {
+        let seed_a = json!({
+            "v": 3,
+            "rooms": { "bilibili:1": {
+                "platform": "bilibili", "room_id": "1", "user_name": "甲",
+                "avatar": "https://img/a.jpg", "cover": "https://img/ca.jpg", "area": "网游",
+                "total_ms": 1000, "visits": 1, "last_at": 10,
+                "daily": { "2026-12-30": { "ms": 1000, "visits": 1, "dev": { "dev-a": { "ms": 1000, "visits": 1 } } } }
+            } },
+            "areas": { "bilibili:网游": {
+                "platform": "bilibili", "area": "网游", "total_ms": 1000, "visits": 1, "last_at": 10,
+                "daily": { "2026-12-30": { "ms": 1000, "visits": 1, "dev": { "dev-a": { "ms": 1000, "visits": 1 } } } }
+            } },
+            "sessions": [{ "platform": "bilibili", "room_id": "1", "device": "dev-a", "started_at": 100, "ms": 1000, "area": "网游" }]
+        });
+        let seed_b = json!({
+            "v": 3,
+            "rooms": { "bilibili:1": {
+                "platform": "bilibili", "room_id": "1", "user_name": "乙",
+                "avatar": "https://img/b.jpg", "cover": "https://img/cb.jpg", "area": "手游",
+                "total_ms": 2000, "visits": 2, "last_at": 20,
+                "daily": { "2026-12-31": { "ms": 2000, "visits": 2, "dev": { "dev-b": { "ms": 2000, "visits": 2 } } } }
+            } },
+            "areas": { "bilibili:手游": {
+                "platform": "bilibili", "area": "手游", "total_ms": 2000, "visits": 2, "last_at": 20,
+                "daily": { "2026-12-31": { "ms": 2000, "visits": 2, "dev": { "dev-b": { "ms": 2000, "visits": 2 } } } }
+            } },
+            "sessions": [{ "platform": "bilibili", "room_id": "1", "device": "dev-a", "started_at": 100, "ms": 1500, "area": "手游" }]
+        });
+        let mut a = db_with(&seed_a);
+        let mut b = db_with(&seed_b);
+        let snap_a = serde_json::to_value(snapshot_of(&a).expect("A 快照")).expect("序列化");
+        merge_into_db(&mut b, &snap_a, false).expect("B 并入 A");
+        let snap_b = serde_json::to_value(snapshot_of(&b).expect("B 快照")).expect("序列化");
+        merge_into_db(&mut a, &snap_b, false).expect("A 并入 B");
+        let final_a = serde_json::to_value(snapshot_of(&a).expect("A 快照")).expect("序列化");
+        let final_b = serde_json::to_value(snapshot_of(&b).expect("B 快照")).expect("序列化");
+        assert_eq!(final_a, final_b, "两端资料、分区与会话分区一致");
+        let room = &final_a["rooms"]["bilibili:1"];
+        assert_eq!(room["last_at"], 20);
+        assert_eq!(room["user_name"], "乙", "last_at 较新一侧的资料优先");
+        assert_eq!(room["avatar"], "https://img/b.jpg");
+        assert_eq!(room["cover"], "https://img/cb.jpg");
+        assert_eq!(room["area"], "手游");
+        assert_eq!(room["total_ms"], 2000);
+        let session = &final_a["sessions"][0];
+        assert_eq!(session["ms"], 1500);
+        assert_eq!(session["area"], "网游", "会话分区两边都非空时取字典序较大值");
     }
 
     #[test]

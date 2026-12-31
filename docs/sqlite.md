@@ -7,7 +7,7 @@
 观看统计与观看记录同库存于 `stats.db`，统计占 `rooms` / `daily` / `hourly` / `sessions` / `areas` /
 `area_daily` 六张表，观看记录占 `history` 表，写入、清空与同步语义互不影响。`rooms` / `history` 均保存主播
 头像地址，供记录、统计排行与报告优先显示头像。统计与观看记录都不裁剪、不设条数上限：统计保留全部日期、房间、
-小时、会话与分区，观看记录保留每个房间最近一次进房。年度 / 月度报告由 `report_load` 实时聚合，不落库。
+小时、会话与分区，观看记录保留每个房间最近一次进房。年度 / 月度报告由 `report_load` 实时聚合，不落库；结果缓存在进程内，统计写入、合并或清空后失效。
 
 ## 文件与连接
 
@@ -38,7 +38,7 @@
 - 主键 `(platform, room_id)`，`WITHOUT ROWID`。一行即一个主播房间，按主键点查。
 - `total_ms` / `visits` 对应旧 `stats.json` 的累计字段：本机写入时自增，同步合并取较大值。
   **统计页与报告以 `daily` 聚合为准，不读这两列。**
-- `user_name` / `avatar` / `cover` / `area` 只做展示，进房带非空值才覆盖，避免空值冲掉已有信息。
+- `user_name` / `avatar` / `cover` / `area` 只做展示：本机进房带非空值才覆盖；同步合并时非空优先，两边都非空按 `last_at` 新者优先、相同取字典序较大值。
 
 ### `areas`
 
@@ -178,12 +178,14 @@
   会话，并按该会话的 `area`（为空时回退 `rooms.area`）累加 `areas` 与 `area_daily` 的 `ms`。
 - **导入 / 同步** `merge_stats` / `merge_incoming` / `merge_back`：口径统一的规范对象
   `{v, rooms, areas, hourly, sessions}`，缺某段时不动本机对应表。
-  - 房间：昵称 / 头像 / 封面 / 分区非空覆盖；`total_ms`、`visits`、`last_at` 分别取较大值。
+  - 房间：`total_ms`、`visits`、`last_at` 分别取较大值；昵称 / 头像 / 封面 / 分区非空优先，两边都非空时
+    `last_at` 较新的一侧胜出，`last_at` 相同取字典序较大值。规则对称且幂等，两端互相同步后资料一致。
   - 日明细：房间与分区的 `daily` 均按 `(platform, scope, day, device)` 对 `ms`、`visits` 取较大值。
   - 分区：`total_ms`、`visits`、`last_at` 分别取较大值。
   - 小时：同 `(platform, room_id, day, hour, device)` 的 `ms`、`visits` 取较大值；`hour` 越界、日期非法或
     设备为空的条目跳过。
-  - 会话：按自然主键 `(platform, room_id, device, started_at)` upsert，`ms` 取较大值，`area` 非空覆盖。
+  - 会话：按自然主键 `(platform, room_id, device, started_at)` upsert，`ms` 取较大值；`area` 非空优先，
+    两边都非空取字典序较大值。
   - `replace = true` 先删 `sessions`、`hourly`、`daily`、`rooms`、`area_daily`、`areas` 全部行再写入；
     整次合并一个 `IMMEDIATE` 事务。
   - 非法日期、空设备 id、空平台 / 房间号跳过。
@@ -204,7 +206,8 @@
   - `replace = true` 先 `DELETE FROM history` 再写入（空数组也能清空）；整次合并一个 `IMMEDIATE` 事务。
   - 跳过非对象、空平台或空房间号的条目；平台白名单过滤与未知平台计数仍在前端 `unpack.js` 完成。
 - **清空统计** `stats_clear`：只删除 `sessions`、`hourly`、`daily`、`rooms`、`area_daily`、`areas` 各表全部
-  行，保留 `history` 表；同时删除迁移后保留的旧 `stats.json`。
+  行，保留 `history` 表；提交后执行 `VACUUM` 与 `PRAGMA wal_checkpoint(TRUNCATE)` 回收数据文件与 WAL 空间，
+  并令报告缓存失效；同时删除迁移后保留的旧 `stats.json`。
 - **清空观看记录** `history_clear`：只 `DELETE FROM history`，保留统计表；库文件不存在时直接返回。
 - **清除本机信息** `db::clear_all`：删除 `stats.db`、`-wal`、`-shm`、`-journal` 与旧 `stats.json`。
 
@@ -218,16 +221,18 @@
 - `report_periods()`：`SELECT substr(day, 1, 7) ... WHERE ms > 0 OR visits > 0 GROUP BY month`，返回有数据的
   月份倒序（`YYYY-MM`）与由月份前四位得到的年份倒序（`YYYY`）。是否已到推出时间由前端判断。
 - `report_load(period)`：`period` 为 `YYYY`（1 月 1 日至 12 月 31 日）或 `YYYY-MM`（当月），非法格式报错；
-  报告不落库，实时聚合并返回完整结构。全表扫描 `daily` 共三次：
+  报告不落库，实时聚合并返回完整结构；进程内缓存最近 8 份（键为期间与当天日期），统计写入、合并或清空后
+  缓存失效。`daily` 参与以下三次查询：
   - 一次查询取本期与上期有效日（`WHERE (day BETWEEN 本期) OR (day BETWEEN 上期) GROUP BY day`），Rust 按日期
     拆分后派生总览、日均、`prev_*`、星期分布（`weekdays` 周一为 0）与 `longest_streak` 及起止日。
     `active_days` 为有效天数，`room_count` 为去重房间数，`avg_daily_ms = total_ms / active_days`，
     `elapsed_days` 为区间起点到 `min(区间终点, 今天)` 的自然日数。
-  - 一次 `room_aggs` 按 `(platform, room_id)` 分组全表扫描 `daily`，`LEFT JOIN rooms` 带昵称 / 头像 / 封面，
-    用参数化 `CASE WHEN` 汇总本期 `ms` / `visits` / 观看天数与历史首看日 `MIN(day)`；由此派生
-    `platforms`、`top_rooms`（前 10）、`companion`（首看日最早）、`new_rooms`（前 5）与
-    `new_room_count`。`areas`（前 8）单独扫描 `area_daily` 按 `area` 汇总本期 `ms` / `visits`（跨平台合并
-    同名分区，只保留有数据的行，按 `ms` 降序、分区名升序），不依赖 `rooms.area`。
+  - `room_aggs` 分三步组装房间汇总：`daily` 用 `WHERE day BETWEEN` 走 `idx_daily_day` 按 `(platform, room_id)`
+    聚合本期 `ms` / `visits` / 观看天数；`GROUP BY platform, room_id` 取 `MIN(day)` 得历史首看日（按主键前缀
+    分组）；再读 `rooms` 的昵称 / 头像 / 封面。由此派生 `platforms`、`top_rooms`（前 10）、`companion`
+    （首看日最早）、`new_rooms`（前 5）与 `new_room_count`。`areas`（前 8）单独按 `area_daily` 的 `day` 范围
+    汇总本期 `ms` / `visits`（跨平台合并同名分区，只保留有数据的行，按 `ms` 降序、分区名升序），不依赖
+    `rooms.area`。
   - 一次按设备汇总 `daily` 得 `devices`。`hours` / `hour_visits` 从 `hourly` 按小时汇总（无数据全 0）；
     `session_count` / `session_avg_ms` / `session_longest` 取 `sessions` 中 `started_at` 落在区间内且
     `ms > 0` 的会话条数、平均与最长一条（带平台、房间与昵称，`ms` 相同时取 `started_at` 较晚的一条）。

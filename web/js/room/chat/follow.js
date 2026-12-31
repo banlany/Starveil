@@ -19,8 +19,9 @@ export function registerChatFollow(S) {
     const button = target.querySelector('#chat-follow-refresh');
     const startedAt = performance.now();
     button?.classList.add('is-loading');
+    let result = null;
     try {
-      await refreshFollowStatus();
+      result = await refreshFollowStatus();
     } catch (error) {
       showToast(`刷新失败：${error}`, 'error');
       return;
@@ -30,6 +31,7 @@ export function registerChatFollow(S) {
       if (remain > 0) await new Promise((resolve) => setTimeout(resolve, remain));
       button?.classList.remove('is-loading');
     }
+    if (result?.failed > 0) showToast(`${result.failed} 个主播未确认直播状态`, 'error');
     // 聊天区的列表跟着页签走；弹窗里的只在还开着时重画。
     if (target === S.chatPane) {
       if (S.session.tab === 'follow') S.renderChatTab();

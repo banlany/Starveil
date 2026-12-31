@@ -304,6 +304,7 @@ pub(crate) fn clear_all() -> Result<(), String> {
     };
     // 先断开缓存的连接，避免文件被占用或 WAL 在删除后写回。
     drop(connection_guard().take());
+    crate::report::invalidate();
     let legacy = legacy_path_for(&db);
     clear_files(&db, &legacy)
 }

@@ -130,8 +130,9 @@ export function renderFollow(ctx) {
     button?.classList.add('is-loading');
     showSkeleton();
     let failed = '';
+    let result = null;
     try {
-      await pullFollowStatus();
+      result = await pullFollowStatus();
     } catch (error) {
       failed = String(error?.message || error);
     } finally {
@@ -146,6 +147,7 @@ export function renderFollow(ctx) {
     }
     if (!alive || silent) return;
     if (failed) showToast(`刷新失败：${failed}`, 'error');
+    else if (result?.failed > 0) showToast(`已刷新 ${result.updated} 个，${result.failed} 个未确认`, 'error');
     else showToast('关注直播状态已刷新', 'success');
   }
 
