@@ -674,6 +674,12 @@
   gap: 12px;
 }
 
+/* 顶栏右侧动作区：清空观看记录、解除全部屏蔽等危险操作。 */
+.settings-view-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
 /* 顶栏下的第一组：组名与顶栏之间留出分段组的高度，读起来才属于下面一组。 */
 .settings-view-pane > .settings-group-label:first-child {
   margin-top: 14px;

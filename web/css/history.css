@@ -15,11 +15,6 @@
   font-size: calc(14px * var(--font-scale, 1));
 }
 
-.history-actions {
-  display: flex;
-  justify-content: flex-end;
-}
-
 /* 卡片下的脚注：与卡片留出间距，后续分组的组名自带组间距。 */
 .history-note {
   margin: 10px 2px 0;

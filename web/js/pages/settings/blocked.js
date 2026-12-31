@@ -29,6 +29,11 @@ export function paintBlocked(content, ctx) {
   content.replaceChildren(toolbar, pane);
 
   function paint() {
+    const anchors = view === 'anchors';
+    const list = anchors ? loadBlocked() : loadBlockedAreas();
+    const actions = document.createElement('div');
+    actions.className = 'settings-view-actions';
+    if (list.length) actions.appendChild(createClearButton(anchors, list.length));
     toolbar.replaceChildren(
       createSegGroup({
         label: '屏蔽视图',
@@ -42,12 +47,43 @@ export function paintBlocked(content, ctx) {
           view = next;
           paint();
         },
-      })
+      }),
+      actions
     );
     pane.replaceChildren();
     paintIntro();
-    if (view === 'anchors') paintAnchors();
-    else paintAreas();
+    if (anchors) paintAnchors(list);
+    else paintAreas(list);
+  }
+
+  // 顶栏右侧的「解除全部」：与观看记录的清空按钮同位置，只清当前视图的名单。
+  function createClearButton(anchors, count) {
+    const holder = document.createElement('div');
+    holder.innerHTML = buttonHtml({
+      label: anchors ? '解除全部屏蔽' : '解除全部分区屏蔽',
+      variant: 'ghost',
+      small: true,
+      danger: true,
+      icon: 'ban',
+      iconSize: 15,
+    });
+    const button = holder.firstElementChild;
+    button.addEventListener('click', async () => {
+      const ok = await confirmDialog({
+        title: anchors ? '解除全部屏蔽' : '解除全部分区屏蔽',
+        text: anchors
+          ? `共 ${count} 位主播会重新出现在主页与分区直播，确定吗？`
+          : `共 ${count} 个分区会重新出现在主页与分区直播，确定吗？`,
+        okLabel: '全部解除',
+        danger: true,
+      });
+      if (!ok) return;
+      if (anchors) clearBlocked();
+      else clearBlockedAreas();
+      paint();
+      showToast(anchors ? '已解除全部屏蔽' : '已解除全部分区屏蔽', 'success');
+    });
+    return button;
   }
 
   function paintIntro() {
@@ -59,8 +95,7 @@ export function paintBlocked(content, ctx) {
     appendSection(pane, '屏蔽规则', intro);
   }
 
-  function paintAnchors() {
-    const list = loadBlocked();
+  function paintAnchors(list) {
     if (!list.length) {
       appendSection(pane, '已屏蔽的主播', createEmptyState({
         iconName: 'ban',
@@ -93,32 +128,9 @@ export function paintBlocked(content, ctx) {
       group.appendChild(row);
     }
     appendSection(pane, `已屏蔽的主播（${list.length} 位）`, group);
-
-    const footer = document.createElement('div');
-    footer.className = 'settings-group';
-    footer.innerHTML = `
-      <div class="setting-row">
-        <span class="row-icon">${icon('ban', 20)}</span>
-        <div class="setting-info"><div class="setting-title">解除全部屏蔽</div><div class="setting-desc">清空这份列表，被屏蔽的主播会重新出现在主页与分区直播。</div></div>
-        ${buttonHtml({ label: '全部解除', variant: 'ghost', small: true, danger: true })}
-      </div>`;
-    footer.querySelector('button').addEventListener('click', async () => {
-      const ok = await confirmDialog({
-        title: '解除全部屏蔽',
-        text: `共 ${list.length} 位主播会重新出现在主页与分区直播，确定吗？`,
-        okLabel: '全部解除',
-        danger: true,
-      });
-      if (!ok) return;
-      clearBlocked();
-      paint();
-      showToast('已解除全部屏蔽', 'success');
-    });
-    appendSection(pane, '批量操作', footer);
   }
 
-  function paintAreas() {
-    const list = loadBlockedAreas();
+  function paintAreas(list) {
     if (!list.length) {
       appendSection(pane, '已屏蔽的分区', createEmptyState({
         iconName: 'ban',
@@ -150,28 +162,6 @@ export function paintBlocked(content, ctx) {
       group.appendChild(row);
     }
     appendSection(pane, `已屏蔽的分区（${list.length} 个）`, group);
-
-    const footer = document.createElement('div');
-    footer.className = 'settings-group';
-    footer.innerHTML = `
-      <div class="setting-row">
-        <span class="row-icon">${icon('ban', 20)}</span>
-        <div class="setting-info"><div class="setting-title">解除全部分区屏蔽</div><div class="setting-desc">清空这份列表，被屏蔽的分区会重新出现在主页与分区直播。</div></div>
-        ${buttonHtml({ label: '全部解除', variant: 'ghost', small: true, danger: true })}
-      </div>`;
-    footer.querySelector('button').addEventListener('click', async () => {
-      const ok = await confirmDialog({
-        title: '解除全部分区屏蔽',
-        text: `共 ${list.length} 个分区会重新出现在主页与分区直播，确定吗？`,
-        okLabel: '全部解除',
-        danger: true,
-      });
-      if (!ok) return;
-      clearBlockedAreas();
-      paint();
-      showToast('已解除全部分区屏蔽', 'success');
-    });
-    appendSection(pane, '批量操作', footer);
   }
 
   paint();

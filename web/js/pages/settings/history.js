@@ -74,7 +74,7 @@ export function paintHistory(content, ctx) {
   const toolbar = document.createElement('div');
   toolbar.className = 'settings-view-toolbar';
   const actions = document.createElement('div');
-  actions.className = 'history-actions';
+  actions.className = 'settings-view-actions';
   toolbar.appendChild(
     createSegGroup({
       label: '观看视图',
