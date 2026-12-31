@@ -667,7 +667,7 @@
 /* ------------------------------------------------------------ 分区页顶栏 */
 
 /* 顶栏：视图切换在左，操作在右。 */
-.settings-toolbar {
+.settings-view-toolbar {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
@@ -675,7 +675,7 @@
 }
 
 /* 顶栏下的第一组：组名与顶栏之间留出分段组的高度，读起来才属于下面一组。 */
-.settings-pane > .settings-group-label:first-child {
+.settings-view-pane > .settings-group-label:first-child {
   margin-top: 14px;
 }
 

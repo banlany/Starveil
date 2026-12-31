@@ -1,7 +1,7 @@
 /* ------------------------------------------------------------ 观看记录 */
 
 /* 报告入口卡片与下方顶栏分开。 */
-.history-report:not([hidden]) + .settings-toolbar {
+.history-report:not([hidden]) + .settings-view-toolbar {
   margin-top: var(--card-gap);
 }
 

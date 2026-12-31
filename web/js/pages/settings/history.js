@@ -72,7 +72,7 @@ export function paintHistory(content, ctx) {
 
   // 顶栏常驻：切换视图与筛选只换下面的内容，不整页重画。
   const toolbar = document.createElement('div');
-  toolbar.className = 'settings-toolbar';
+  toolbar.className = 'settings-view-toolbar';
   const actions = document.createElement('div');
   actions.className = 'history-actions';
   toolbar.appendChild(
@@ -92,7 +92,7 @@ export function paintHistory(content, ctx) {
   );
   toolbar.appendChild(actions);
   const pane = document.createElement('div');
-  pane.className = 'settings-pane';
+  pane.className = 'settings-view-pane';
   const reportEntry = createReportEntry();
   content.replaceChildren(reportEntry, toolbar, pane);
   void fillReportEntry(reportEntry, ctx);

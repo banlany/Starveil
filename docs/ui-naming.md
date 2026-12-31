@@ -173,6 +173,7 @@
 | Radio Row | 单选选项行 | `createRadioRow()` / `.setting-row.is-option` / `.radio` | 父行下面的子行：标题（可带描述、色点与补充说明）在左、标记在右，行更矮、左侧缩进、彼此不画分隔线。由 `Radio Group` 产出，不单独用 |
 | Radio Group | 单选组 | `createRadioGroup()`，`web/js/pages/settings/shared.js` | 父行（`.setting-row.is-radio-parent`：浅色底，标题与当前取值，不用箭头）加全部展开的选项行；一组合计相当于一个设置行。皮肤、显示主题、动效、卡片大小、界面字号、内存管理、屏幕方向共用；默认皮肤在选中行末出主题色对号，其余皮肤出圆点 |
 | Report Entry | 观看报告入口 | `.history-report`，`web/js/pages/settings/history.js`：观看记录页顶部的年度 / 月报快捷按钮，没有可看报告时隐藏 |
+| View Toolbar | 分区视图顶栏 | `.settings-view-toolbar` / `.settings-view-pane`：观看记录、屏蔽设置页内分段切换所在顶栏与下方随切换替换的内容区；`.settings-pane` 是两栏布局的内容滚动区，不复用 |
 
 ### 5.8 Room Screen
 

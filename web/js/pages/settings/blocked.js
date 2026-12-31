@@ -23,9 +23,9 @@ import { dayKey } from '../../data/store/index.js';
 export function paintBlocked(content, ctx) {
   let view = 'anchors';
   const toolbar = document.createElement('div');
-  toolbar.className = 'settings-toolbar';
+  toolbar.className = 'settings-view-toolbar';
   const pane = document.createElement('div');
-  pane.className = 'settings-pane';
+  pane.className = 'settings-view-pane';
   content.replaceChildren(toolbar, pane);
 
   function paint() {
