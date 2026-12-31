@@ -27,12 +27,12 @@ export function renderSearch(ctx, params = {}) {
   page.innerHTML = `
     <div class="search-top">
       <div class="search-row">
-        <button class="search-back" title="返回">${icon('back', 19)}</button>
+        <button class="icon-btn search-back" title="返回">${icon('back', 19)}</button>
         <div class="search-bar">
           <button class="search-type" id="search-type"></button>
           <input id="search-input" type="text" autocomplete="off" spellcheck="false" placeholder="搜索直播间，或粘贴直播链接" />
         </div>
-        <button class="search-submit" title="搜索">${icon('search', 19)}</button>
+        <button class="icon-btn search-submit" title="搜索">${icon('search', 19)}</button>
       </div>
       <div class="search-tabs">${['all', ...ALL_PLATFORMS].map((platform) => tabHtml(platform, searchPlatform)).join('')}</div>
     </div>
