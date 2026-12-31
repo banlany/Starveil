@@ -191,6 +191,10 @@ pub(crate) fn prepare_connection(
         .query_row("PRAGMA user_version", [], |row| row.get(0))
         .map_err(|error| format!("读取数据库版本失败：{error}"))?;
     if version == SCHEMA_VERSION {
+        // 0.14.1 未发布期间本机开发版写过同号 v2 库（只有头像列，无分区表），按缺少的分区结构补齐。
+        if !table_exists(conn, "areas")? {
+            migrate_to_v2(conn, false)?;
+        }
         return Ok(());
     }
     if version == 0 {
@@ -223,43 +227,69 @@ fn init_schema(conn: &mut Connection, legacy_json: Option<&Path>) -> Result<(), 
         .map_err(|error| format!("初始化数据库失败：{error}"))
 }
 
-/// v1 升级到 v2：补头像列、建分区表、补会话分区并按现有分区回填。
+fn table_exists(conn: &Connection, table: &str) -> Result<bool, String> {
+    conn.query_row(
+        "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = ?1",
+        [table],
+        |row| row.get::<_, i64>(0),
+    )
+    .map(|count| count > 0)
+    .map_err(|error| format!("读取数据表失败：{error}"))
+}
+
+/// v1 升级到 v2：补头像列，再补分区表、会话分区并回填。
 fn migrate_v1(conn: &mut Connection) -> Result<(), String> {
+    migrate_to_v2(conn, true)
+}
+
+/// 补齐 v2 结构：建分区表、重建带 `area` 自然主键的会话表并按现有分区回填。
+fn migrate_to_v2(conn: &mut Connection, add_avatar: bool) -> Result<(), String> {
     let tx = conn
         .transaction_with_behavior(TransactionBehavior::Immediate)
         .map_err(|error| format!("升级数据库失败：{error}"))?;
-    for table in ["rooms", "history"] {
-        tx.execute(
-            &format!("ALTER TABLE {table} ADD COLUMN avatar TEXT NOT NULL DEFAULT ''"),
-            [],
-        )
-        .map_err(|error| format!("升级数据表 {table} 失败：{error}"))?;
+    if add_avatar {
+        for table in ["rooms", "history"] {
+            tx.execute(
+                &format!("ALTER TABLE {table} ADD COLUMN avatar TEXT NOT NULL DEFAULT ''"),
+                [],
+            )
+            .map_err(|error| format!("升级数据表 {table} 失败：{error}"))?;
+        }
     }
     tx.execute_batch(AREA_SCHEMA_SQL)
         .map_err(|error| format!("创建分区统计表失败：{error}"))?;
     // 会话改自然主键并补分区：旧会话按房间当前分区回填，后续观看时长仍能归到分区。
-    tx.execute_batch(
-        "CREATE TABLE sessions_v2 (
-             platform TEXT NOT NULL, room_id TEXT NOT NULL, device TEXT NOT NULL DEFAULT '',
-             started_at INTEGER NOT NULL CHECK (started_at >= 0),
-             ms INTEGER NOT NULL DEFAULT 0 CHECK (ms >= 0),
-             area TEXT NOT NULL DEFAULT '',
-             PRIMARY KEY (platform, room_id, device, started_at),
-             FOREIGN KEY (platform, room_id) REFERENCES rooms(platform, room_id) ON DELETE CASCADE
-         ) WITHOUT ROWID;
-         INSERT OR IGNORE INTO sessions_v2 (platform, room_id, device, started_at, ms, area)
-         SELECT s.platform, s.room_id, s.device, s.started_at,
-                CASE WHEN s.ms > 0 THEN s.ms ELSE 0 END,
-                COALESCE((SELECT r.area FROM rooms r
-                          WHERE r.platform = s.platform AND r.room_id = s.room_id), '')
-         FROM sessions s;
-         DROP TABLE sessions;
-         ALTER TABLE sessions_v2 RENAME TO sessions;
-         CREATE INDEX IF NOT EXISTS idx_sessions_started ON sessions(started_at);
-         CREATE INDEX IF NOT EXISTS idx_sessions_room
-             ON sessions(platform, room_id, device, started_at DESC);",
-    )
-    .map_err(|error| format!("升级数据表 sessions 失败：{error}"))?;
+    let has_session_area: i64 = tx
+        .query_row(
+            "SELECT COUNT(*) FROM pragma_table_info('sessions') WHERE name = 'area'",
+            [],
+            |row| row.get(0),
+        )
+        .map_err(|error| format!("读取会话表结构失败：{error}"))?;
+    if has_session_area == 0 {
+        tx.execute_batch(
+            "CREATE TABLE sessions_v2 (
+                 platform TEXT NOT NULL, room_id TEXT NOT NULL, device TEXT NOT NULL DEFAULT '',
+                 started_at INTEGER NOT NULL CHECK (started_at >= 0),
+                 ms INTEGER NOT NULL DEFAULT 0 CHECK (ms >= 0),
+                 area TEXT NOT NULL DEFAULT '',
+                 PRIMARY KEY (platform, room_id, device, started_at),
+                 FOREIGN KEY (platform, room_id) REFERENCES rooms(platform, room_id) ON DELETE CASCADE
+             ) WITHOUT ROWID;
+             INSERT OR IGNORE INTO sessions_v2 (platform, room_id, device, started_at, ms, area)
+             SELECT s.platform, s.room_id, s.device, s.started_at,
+                    CASE WHEN s.ms > 0 THEN s.ms ELSE 0 END,
+                    COALESCE((SELECT r.area FROM rooms r
+                              WHERE r.platform = s.platform AND r.room_id = s.room_id), '')
+             FROM sessions s;
+             DROP TABLE sessions;
+             ALTER TABLE sessions_v2 RENAME TO sessions;
+             CREATE INDEX IF NOT EXISTS idx_sessions_started ON sessions(started_at);
+             CREATE INDEX IF NOT EXISTS idx_sessions_room
+                 ON sessions(platform, room_id, device, started_at DESC);",
+        )
+        .map_err(|error| format!("升级数据表 sessions 失败：{error}"))?;
+    }
     crate::stats::backfill_areas(&tx)?;
     tx.pragma_update(None, "user_version", SCHEMA_VERSION)
         .map_err(|error| format!("写入数据库版本失败：{error}"))?;
@@ -499,6 +529,84 @@ mod tests {
             .query_row("PRAGMA user_version", [], |row| row.get(0))
             .expect("版本");
         assert_eq!(version, SCHEMA_VERSION);
+        drop(conn);
+        fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn 缺分区表的v2数据库打开时自动补齐() {
+        let dir = temp_dir("repair-v2");
+        let db_path = dir.join("stats.db");
+        {
+            let conn = Connection::open(&db_path).expect("建旧 v2 库");
+            conn.execute_batch(
+                "CREATE TABLE rooms (
+                     platform TEXT NOT NULL, room_id TEXT NOT NULL,
+                     user_name TEXT NOT NULL DEFAULT '', avatar TEXT NOT NULL DEFAULT '',
+                     cover TEXT NOT NULL DEFAULT '', area TEXT NOT NULL DEFAULT '',
+                     total_ms INTEGER NOT NULL DEFAULT 0, visits INTEGER NOT NULL DEFAULT 0,
+                     last_at INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (platform, room_id)) WITHOUT ROWID;
+                 CREATE TABLE daily (
+                     platform TEXT NOT NULL, room_id TEXT NOT NULL, day TEXT NOT NULL,
+                     device TEXT NOT NULL DEFAULT '', ms INTEGER NOT NULL DEFAULT 0,
+                     visits INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (platform, room_id, day, device)) WITHOUT ROWID;
+                 CREATE TABLE hourly (
+                     platform TEXT NOT NULL, room_id TEXT NOT NULL, day TEXT NOT NULL,
+                     hour INTEGER NOT NULL, device TEXT NOT NULL DEFAULT '', ms INTEGER NOT NULL DEFAULT 0,
+                     visits INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (platform, room_id, day, hour, device)) WITHOUT ROWID;
+                 CREATE TABLE sessions (
+                     id INTEGER PRIMARY KEY AUTOINCREMENT, platform TEXT NOT NULL, room_id TEXT NOT NULL,
+                     device TEXT NOT NULL DEFAULT '', started_at INTEGER NOT NULL, ms INTEGER NOT NULL DEFAULT 0);
+                 CREATE TABLE history (
+                     platform TEXT NOT NULL, room_id TEXT NOT NULL, title TEXT NOT NULL DEFAULT '',
+                     user_name TEXT NOT NULL DEFAULT '', avatar TEXT NOT NULL DEFAULT '',
+                     cover TEXT NOT NULL DEFAULT '', online INTEGER NOT NULL DEFAULT 0,
+                     area TEXT NOT NULL DEFAULT '', device TEXT NOT NULL DEFAULT '',
+                     watched_at INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (platform, room_id)) WITHOUT ROWID;
+                 INSERT INTO rooms (platform, room_id, user_name, avatar, cover, area, total_ms, visits, last_at)
+                 VALUES ('bilibili', '1', '主播', 'https://img/a.jpg', '', '网游', 5000, 2, 100);
+                 INSERT INTO daily (platform, room_id, day, device, ms, visits)
+                 VALUES ('bilibili', '1', '2026-12-30', 'dev-a', 5000, 2);
+                 INSERT INTO sessions (platform, room_id, device, started_at, ms)
+                 VALUES ('bilibili', '1', 'dev-a', 50, 5000);
+                 PRAGMA user_version = 2;",
+            )
+            .expect("写入旧 v2 库");
+        }
+        let conn = open_connection(&db_path, None).expect("打开并补齐");
+        assert!(table_exists(&conn, "areas").expect("检查分区表"));
+        assert!(table_exists(&conn, "area_daily").expect("检查分区日表"));
+        let version: i64 = conn
+            .query_row("PRAGMA user_version", [], |row| row.get(0))
+            .expect("版本");
+        assert_eq!(version, SCHEMA_VERSION);
+        let area: (String, i64) = conn
+            .query_row(
+                "SELECT area, total_ms FROM areas WHERE platform = 'bilibili'",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .expect("分区回填");
+        assert_eq!((area.0.as_str(), area.1), ("网游", 5000));
+        let session_area: String = conn
+            .query_row("SELECT area FROM sessions WHERE room_id = '1'", [], |row| row.get(0))
+            .expect("会话补分区");
+        assert_eq!(session_area, "网游");
+        let has_session_id: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM pragma_table_info('sessions') WHERE name = 'id'",
+                [],
+                |row| row.get(0),
+            )
+            .expect("会话列");
+        assert_eq!(has_session_id, 0);
+        drop(conn);
+        // 再次打开已完整，不重复回填。
+        let conn = open_connection(&db_path, None).expect("再次打开");
+        let rooms: i64 = conn
+            .query_row("SELECT total_ms FROM areas WHERE platform = 'bilibili'", [], |row| row.get(0))
+            .expect("分区保留");
+        assert_eq!(rooms, 5000);
         drop(conn);
         fs::remove_dir_all(&dir).ok();
     }
