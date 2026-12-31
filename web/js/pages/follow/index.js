@@ -129,8 +129,11 @@ export function renderFollow(ctx) {
     const button = page.querySelector('#follow-refresh');
     button?.classList.add('is-loading');
     showSkeleton();
+    let failed = '';
     try {
       await pullFollowStatus();
+    } catch (error) {
+      failed = String(error?.message || error);
     } finally {
       refreshing = false;
       if (alive) {
@@ -141,7 +144,9 @@ export function renderFollow(ctx) {
         if (scrollView) scrollView.scrollTop = 0;
       }
     }
-    if (alive && !silent) showToast('关注直播状态已刷新', 'success');
+    if (!alive || silent) return;
+    if (failed) showToast(`刷新失败：${failed}`, 'error');
+    else showToast('关注直播状态已刷新', 'success');
   }
 
   // 下拉刷新与页内按钮是同一件事：重新拉一遍主播的直播状态。

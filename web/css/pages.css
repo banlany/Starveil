@@ -81,6 +81,11 @@
   gap: 12px;
 }
 
+.page-error > span {
+  flex: 1;
+  min-width: 0;
+}
+
 .page-error .btn {
   margin-left: auto;
   flex: none;

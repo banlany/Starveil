@@ -11,7 +11,7 @@ let inflight = null;
  * 已挂载的关注页据此就地更新卡片；未挂载时下次渲染直接读到新数据。
  * @param {object} options
  * @param {number} [options.threads] 并发数，省略时取设置
- * @returns {Promise<number>} 拿到新状态的主播数量
+ * @returns {Promise<number>} 拿到新状态的主播数量；全部房间探测失败时抛出错误
  */
 export function refreshFollowStatus(options = {}) {
   if (!inflight) {
@@ -32,13 +32,7 @@ async function run({ threads } = {}) {
   if (!list.length) return 0;
   // 并发数取设置里的「更新线程数」，0/未设置时按 4 跑。
   const limit = Math.max(1, Math.min(8, Number(threads ?? state.settings.follow?.threads) || 4));
-  let details = [];
-  try {
-    details = await api.probeRooms(list, limit);
-  } catch (error) {
-    console.warn('刷新关注状态失败', error);
-    return 0;
-  }
+  const details = await api.probeRooms(list, limit);
   if (!details.length) return 0;
   const byKey = new Map(list.map((item) => [followKey(item.platform, item.room_id), item]));
   const patches = new Map();

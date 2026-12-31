@@ -47,6 +47,7 @@ pub(crate) async fn probe_rooms(
     tauri::async_runtime::spawn_blocking(move || {
         let cursor = AtomicUsize::new(0);
         let results: Mutex<Vec<LiveRoomDetail>> = Mutex::new(Vec::new());
+        let failure: Mutex<Option<String>> = Mutex::new(None);
         std::thread::scope(|scope| {
             for _ in 0..limit.min(jobs.len()) {
                 scope.spawn(|| loop {
@@ -55,18 +56,33 @@ pub(crate) async fn probe_rooms(
                         break;
                     };
                     // 单个房间失败不影响其他主播：失败的条目前端保留原状态。
-                    if let Ok(detail) = core.detail(*platform, room_id.as_str()) {
-                        if let Ok(mut results) = results.lock() {
-                            results.push(detail);
+                    match core.detail(*platform, room_id.as_str()) {
+                        Ok(detail) => {
+                            if let Ok(mut results) = results.lock() {
+                                results.push(detail);
+                            }
+                        }
+                        Err(error) => {
+                            if let Ok(mut failure) = failure.lock() {
+                                if failure.is_none() {
+                                    *failure = Some(error.to_string());
+                                }
+                            }
                         }
                     }
                 });
             }
         });
-        results.into_inner().unwrap_or_default()
+        let results = results.into_inner().unwrap_or_default();
+        if results.is_empty() {
+            if let Some(error) = failure.into_inner().unwrap_or_default() {
+                return Err(error);
+            }
+        }
+        Ok(results)
     })
     .await
-    .map_err(|error| format!("任务执行失败：{error}"))
+    .map_err(|error| format!("任务执行失败：{error}"))?
 }
 
 #[tauri::command]

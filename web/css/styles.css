@@ -64,6 +64,7 @@ body {
   font-size: calc(14px * var(--font-scale, 1));
   -webkit-font-smoothing: antialiased;
   user-select: none;
+  overflow-wrap: anywhere;
 }
 
 button,
@@ -1322,7 +1323,7 @@ textarea.input {
 
 .empty-state p {
   margin: 0 0 18px;
-  max-width: 420px;
+  max-width: min(420px, 100%);
   font-size: calc(13px * var(--font-scale, 1));
   line-height: 1.7;
 }
@@ -1501,7 +1502,11 @@ textarea.input {
   transform: translateY(8px);
   opacity: 0;
   transition: all var(--dur-base) var(--ease);
-  max-width: 520px;
+  max-width: min(520px, calc(100vw - 32px));
+}
+
+.toast > span {
+  min-width: 0;
 }
 
 .toast.show {
