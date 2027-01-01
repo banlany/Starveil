@@ -14,7 +14,7 @@ import {
   createRoomGrid,
   createLoadMore,
   formatWatchTime,
-  appendSection,
+  PLATFORM_META,
 } from './shared.js';
 import { debounce } from '../../core/debounce.js';
 import { filterPanel, createSegGroup } from '../../ui/controls/index.js';
@@ -22,12 +22,42 @@ import { reportPeriodLabel } from '../../report/period.js';
 import { loadReleasedPeriods } from '../../report/service.js';
 
 const RECORDS_STEP = 120;
+const RANK_PREVIEW = 5;
 const STATS_DEBOUNCE = 80;
+
+/// 分区：小标题 + 内容，与报告页同一套风格；返回承载内容的区块。
+function createSection(parent, title, meta = '') {
+  const section = document.createElement('section');
+  section.className = 'section-stack';
+  const heading = document.createElement('h3');
+  heading.className = 'section-heading';
+  const label = document.createElement('span');
+  label.textContent = title;
+  heading.appendChild(label);
+  if (meta) {
+    const extra = document.createElement('span');
+    extra.className = 'section-heading-meta';
+    extra.textContent = meta;
+    heading.appendChild(extra);
+  }
+  section.appendChild(heading);
+  parent.appendChild(section);
+  return section;
+}
+
+/// 空态装进块里，与其他分区保持同一外观。
+function emptyBlock(section, options) {
+  const card = document.createElement('div');
+  card.className = 'section-card';
+  card.appendChild(createEmptyState(options));
+  section.appendChild(card);
+  return card;
+}
 
 /// 观看报告入口：可看的年度与月报各一个快捷按钮，往期在报告页内切换。
 function createReportEntry() {
-  const box = document.createElement('div');
-  box.className = 'history-report';
+  const box = document.createElement('section');
+  box.className = 'section-stack history-report';
   box.hidden = true;
   return box;
 }
@@ -38,17 +68,17 @@ async function fillReportEntry(box, ctx) {
   const periods = [years[0], months[0]].filter(Boolean);
   if (!periods.length) return;
   box.innerHTML = `
-    <div class="history-report-head">
-      <span class="history-report-title">观看报告</span>
-      <span class="history-report-desc">按年与按月汇总观看时长、常看主播与观看习惯</span>
-    </div>
-    <div class="history-report-actions">
-      ${periods
-        .map(
-          (period) =>
-            `<button type="button" class="history-report-btn" data-period="${escapeHtml(period)}">${escapeHtml(reportPeriodLabel(period))}</button>`,
-        )
-        .join('')}
+    <h3 class="section-heading">观看报告</h3>
+    <div class="section-card history-report-card">
+      <p class="history-report-desc">按年与按月汇总观看时长、常看主播与观看习惯</p>
+      <div class="history-report-actions">
+        ${periods
+          .map(
+            (period) =>
+              `<button type="button" class="history-report-btn" data-period="${escapeHtml(period)}">${escapeHtml(reportPeriodLabel(period))}</button>`,
+          )
+          .join('')}
+      </div>
     </div>`;
   box.hidden = false;
   for (const button of box.querySelectorAll('.history-report-btn')) {
@@ -159,25 +189,23 @@ export function paintHistory(content, ctx) {
 
   function renderRecords() {
     if (!state.history.length) {
-      appendSection(
-        pane,
-        '观看记录',
-        createEmptyState({
-          iconName: 'history',
-          title: '还没有观看记录',
-          text: '打开一个直播间后，这里会按时间倒序保留最近的记录。',
-          actionLabel: '去首页看看',
-          onAction: () => ctx.go('home'),
-        })
-      );
+      const section = createSection(pane, '观看记录');
+      emptyBlock(section, {
+        iconName: 'history',
+        title: '还没有观看记录',
+        text: '打开一个直播间后，这里会按时间倒序保留最近的记录。',
+        actionLabel: '去首页看看',
+        onAction: () => ctx.go('home'),
+      });
       return;
     }
     setAction('records');
+    const section = createSection(pane, '观看记录', `${formatCount(state.history.length)} 条`);
     const grid = createRoomGrid(
       state.history.slice(0, shown).map((item) => ({ ...item, live: true })),
       { onOpen: (room) => ctx.openRoom(room.platform, room.room_id), className: 'history-grid' }
     );
-    appendSection(pane, `观看记录（${state.history.length} 条）`, grid);
+    section.appendChild(grid);
     if (shown >= state.history.length) return;
     const more = createLoadMore(`加载更多（还有 ${state.history.length - shown} 条）`);
     more.addEventListener('click', () => {
@@ -193,12 +221,15 @@ export function paintHistory(content, ctx) {
       if (rest <= 0) more.remove();
       else more.querySelector('span').textContent = `加载更多（还有 ${rest} 条）`;
     });
-    pane.appendChild(more);
+    section.appendChild(more);
   }
 
   function renderStats() {
     const box = document.createElement('div');
     box.className = 'history-stats';
+    const filterSection = createSection(box, '统计范围');
+    const filterCard = document.createElement('div');
+    filterCard.className = 'section-card history-filter-card';
     const filters = document.createElement('div');
     filters.className = 'history-filters';
     filters.appendChild(
@@ -226,7 +257,8 @@ export function paintHistory(content, ctx) {
       });
     }
     filters.appendChild(deviceFilter);
-    appendSection(box, '统计范围', filters);
+    filterCard.appendChild(filters);
+    filterSection.appendChild(filterCard);
     results = document.createElement('div');
     results.className = 'history-results';
     box.appendChild(results);
@@ -256,57 +288,83 @@ export function paintHistory(content, ctx) {
     if (!results) return;
     results.replaceChildren();
     if (!data.rooms.length) {
-      appendSection(
-        results,
-        '统计总览',
-        createEmptyState({
-          iconName: 'timer',
-          title: '这个时间段还没有观看数据',
-          text: '统计只累计真正在播的时长，挂着不动不会计数。换个时间范围看看，或者先去一个直播间。',
-          actionLabel: '去首页看看',
-          onAction: () => ctx.go('home'),
-        })
-      );
+      const section = createSection(results, '统计总览');
+      emptyBlock(section, {
+        iconName: 'timer',
+        title: '这个时间段还没有观看数据',
+        text: '统计只累计真正在播的时长，挂着不动不会计数。换个时间范围看看，或者先去一个直播间。',
+        actionLabel: '去首页看看',
+        onAction: () => ctx.go('home'),
+      });
       return;
     }
 
-    const summary = document.createElement('div');
-    summary.className = 'stats-summary';
-    summary.innerHTML = `
-      <div class="stats-card"><span>总时长</span><strong>${formatWatchTime(data.totalMs)}</strong></div>
-      <div class="stats-card"><span>观看次数</span><strong>${formatCount(data.totalVisits)} 次</strong></div>
-      <div class="stats-card"><span>主播数</span><strong>${data.rooms.length} 位</strong></div>
-      <div class="stats-card"><span>日均</span><strong>${formatWatchTime(data.activeDays ? data.totalMs / data.activeDays : 0)}</strong></div>`;
-    appendSection(results, '统计总览', summary);
-    const note = document.createElement('div');
-    note.className = 'search-hint history-note';
-    note.innerHTML = `按有观看的 <strong>${data.activeDays}</strong> 天计算日均`;
-    results.appendChild(note);
+    const overview = createSection(results, '统计总览');
+    const overviewCard = document.createElement('div');
+    overviewCard.className = 'section-card history-overview';
+    overviewCard.innerHTML = `
+      <div class="stat-grid">
+        <div class="stat-cell"><span>总观看时长</span><strong>${escapeHtml(formatWatchTime(data.totalMs))}</strong></div>
+        <div class="stat-cell"><span>观看天数</span><strong>${data.activeDays} <small>天</small></strong></div>
+        <div class="stat-cell"><span>日均时长</span><strong>${escapeHtml(formatWatchTime(data.activeDays ? data.totalMs / data.activeDays : 0))}</strong></div>
+        <div class="stat-cell"><span>进房次数</span><strong>${escapeHtml(formatCount(data.totalVisits))} <small>次</small></strong></div>
+      </div>
+      <p class="history-note">日均按有观看的 ${data.activeDays} 天计算</p>`;
+    overview.appendChild(overviewCard);
 
+    const total = data.totalMs || 1;
     const maxMs = data.rooms[0]?.ms || 1;
+    const rank = createSection(results, '主播排行', `${formatCount(data.rooms.length)} 位`);
+    const rankCard = document.createElement('div');
+    rankCard.className = 'section-card history-rank-card';
     const list = document.createElement('div');
     list.className = 'stats-list';
-    for (const [index, item] of data.rooms.slice(0, 60).entries()) {
-      const row = document.createElement('button');
-      row.className = 'stats-row';
-      const ratio = Math.max(3, Math.round((item.ms / maxMs) * 100));
-      row.innerHTML = `
-        <span class="stats-rank">${index + 1}</span>
-        ${avatarHtml(item.user_name || '未知主播', item.avatar || item.cover, 34)}
-        <span class="stats-main">
-          <b title="${escapeHtml(item.user_name || '未知主播')}">${escapeHtml(item.user_name || '未知主播')}</b>
-          <span class="stats-bar"><i style="width:${ratio}%"></i></span>
-        </span>
-        <span class="stats-value"><b>${formatWatchTime(item.ms)}</b><small>${item.visits} 次</small></span>`;
-      row.addEventListener('click', () => ctx.openRoom(item.platform, item.room_id));
-      list.appendChild(row);
-    }
-    appendSection(results, `主播排行（${data.rooms.length} 位）`, list);
-    bindImageFallback(list);
-    const tip = document.createElement('div');
-    tip.className = 'search-hint history-note';
+    rankCard.appendChild(list);
+    const toggle = document.createElement('button');
+    toggle.type = 'button';
+    toggle.className = 'history-rank-toggle';
+    toggle.hidden = data.rooms.length <= RANK_PREVIEW;
+    let expanded = false;
+    const renderRank = () => {
+      const visible = expanded ? data.rooms : data.rooms.slice(0, RANK_PREVIEW);
+      list.replaceChildren();
+      for (const item of visible) {
+        const name = item.user_name || '未知主播';
+        const ratio = Math.max(3, Math.round((item.ms / maxMs) * 100));
+        const share = Math.round((item.ms / total) * 100);
+        const platform = PLATFORM_META[item.platform]?.short || item.platform || '';
+        const meta = [item.visits ? `${formatCount(item.visits)} 次进房` : '', platform].filter(Boolean).join(' · ');
+        const row = document.createElement('button');
+        row.type = 'button';
+        row.className = 'rank-row stats-row';
+        row.title = name;
+        row.innerHTML = `
+          ${avatarHtml(name, item.avatar || item.cover, 36)}
+          <span class="rank-main">
+            <span class="rank-head">
+              <span class="rank-name"><span>${escapeHtml(name)}</span></span>
+              <span class="rank-value">${escapeHtml(formatWatchTime(item.ms))} · ${share}%</span>
+            </span>
+            <span class="progress-track"><span class="progress-fill" style="width:${ratio}%"></span></span>
+            ${meta ? `<span class="rank-meta">${escapeHtml(meta)}</span>` : ''}
+          </span>`;
+        row.addEventListener('click', () => ctx.openRoom(item.platform, item.room_id));
+        list.appendChild(row);
+      }
+      toggle.textContent = expanded ? '收起' : '展开全部';
+      bindImageFallback(list);
+    };
+    toggle.addEventListener('click', () => {
+      expanded = !expanded;
+      renderRank();
+    });
+    renderRank();
+    rankCard.appendChild(toggle);
+    const tip = document.createElement('p');
+    tip.className = 'history-tip';
     tip.textContent = '点任意主播可直接进入直播间';
-    results.appendChild(tip);
+    rankCard.appendChild(tip);
+    rank.appendChild(rankCard);
   }
 
   renderView();

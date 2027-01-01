@@ -1,5 +1,5 @@
 // 观看报告的期间规则与文案：
-// 年度报告每年 12 月 15 日起可看当年（统计 1 月 1 日至 12 月 31 日，年底前随数据增长）；
+// 年度报告每年 12 月 15 日起可看当年（统计 1 月 1 日至 12 月 31 日，当年报告期间显示到当前日期）；
 // 月度报告每月 1 日起可看上个月。已完成的报告随时可回看。
 
 const YEAR_RULES = { month: 12, day: 15 };
@@ -78,8 +78,14 @@ export function reportTitle(period) {
   return '观看报告';
 }
 
-export function reportSubtitle(period) {
-  if (isYearPeriod(period)) return '1 月 1 日 – 12 月 31 日 · 随观看持续更新';
+export function reportSubtitle(period, now = new Date()) {
+  if (isYearPeriod(period)) {
+    const year = Number(period);
+    if (year === now.getFullYear()) {
+      return `1 月 1 日 – ${now.getMonth() + 1} 月 ${now.getDate()} 日`;
+    }
+    return '1 月 1 日 – 12 月 31 日';
+  }
   if (isMonthPeriod(period)) {
     const [year, month] = period.split('-');
     return `${year} 年 ${Number(month)} 月`;

@@ -54,6 +54,7 @@ export async function clearStats() {
 }
 
 export const STATS_RANGES = [
+  { value: 'today', label: '今天' },
   { value: 'week', label: '本周' },
   { value: 'month', label: '本月' },
   { value: 'year', label: '今年' },

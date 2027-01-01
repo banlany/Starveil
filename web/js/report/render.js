@@ -4,6 +4,7 @@ import { avatarHtml, escapeHtml, formatWatchTime } from '../ui/components/index.
 import { PLATFORM_META, platformIconHtml } from '../ui/icons.js';
 import { deviceLabel } from '../data/device.js';
 import { reportSubtitle } from './period.js';
+import { renderHeatmap, bindHeatmaps } from './heatmap.js';
 
 const WEEKDAYS = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
 
@@ -24,28 +25,6 @@ function formatNumber(value) {
   return new Intl.NumberFormat('zh-CN').format(Math.max(0, Number(value) || 0));
 }
 
-function parseDay(day) {
-  const [year, month, date] = String(day || '').split('-').map(Number);
-  if (!year || !month || !date) return null;
-  return new Date(year, month - 1, date);
-}
-
-function dayList(start, end) {
-  const from = parseDay(start);
-  const to = parseDay(end);
-  if (!from || !to) return [];
-  const out = [];
-  const cursor = new Date(from);
-  while (cursor <= to) {
-    const year = cursor.getFullYear();
-    const month = String(cursor.getMonth() + 1).padStart(2, '0');
-    const day = String(cursor.getDate()).padStart(2, '0');
-    out.push(`${year}-${month}-${day}`);
-    cursor.setDate(cursor.getDate() + 1);
-  }
-  return out;
-}
-
 function platformLabel(platform) {
   return PLATFORM_META[platform]?.short || PLATFORM_META[platform]?.name || platform || '未知平台';
 }
@@ -63,6 +42,38 @@ function deltaText(now, prev, label) {
   const pct = Math.abs(diff * 100);
   const amount = pct >= 10 ? Math.round(pct) : pct.toFixed(1);
   return diff > 0 ? `比${label}多 ${amount}%` : `比${label}少 ${amount}%`;
+}
+
+function formatAxis(ms) {
+  const value = Math.max(0, Number(ms) || 0);
+  if (value <= 0) return '0';
+  if (value < 3600000) return `${Math.max(1, Math.round(value / 60000))} 分`;
+  const hours = value / 3600000;
+  const text = hours >= 10 ? String(Math.round(hours)) : String(Math.round(hours * 10) / 10);
+  return `${text} 小时`;
+}
+
+function section(title, body) {
+  return `
+    <section class="section-stack">
+      <h3 class="section-heading">${escapeHtml(title)}</h3>
+      ${body}
+    </section>`;
+}
+
+function renderRankRow({ icon = '', initial = '', name, value, width, meta = '' }) {
+  return `
+    <div class="rank-row">
+      <span class="rank-icon${icon ? '' : ' is-text'}" aria-hidden="true">${icon || escapeHtml(initial || '?')}</span>
+      <div class="rank-main">
+        <div class="rank-head">
+          <span class="rank-name"><span>${escapeHtml(name)}</span></span>
+          <span class="rank-value">${escapeHtml(value)}</span>
+        </div>
+        <span class="progress-track"><span class="progress-fill" style="width:${width}%"></span></span>
+        ${meta ? `<span class="rank-meta">${escapeHtml(meta)}</span>` : ''}
+      </div>
+    </div>`;
 }
 
 // ------------------------------------------------------------ 各区块
@@ -97,46 +108,47 @@ function renderOverview(report) {
   const activeRatio = report.elapsed_days > 0 ? Math.round((report.active_days / report.elapsed_days) * 100) : 0;
   const compare = deltaText(report.total_ms, report.prev_ms, report.kind === 'year' ? '去年' : '上月');
   const compareVisits = deltaText(report.total_visits, report.prev_visits, report.kind === 'year' ? '去年' : '上月');
-  return `
-    <section class="report-section">
-      <h3 class="report-heading">总览</h3>
-      <div class="report-stats">
-        <div class="report-stat"><span>总观看时长</span><strong>${escapeHtml(formatWatchTime(report.total_ms))}</strong></div>
-        <div class="report-stat"><span>观看天数</span><strong>${report.active_days} <small>/ ${report.elapsed_days} 天</small></strong></div>
-        <div class="report-stat"><span>日均时长</span><strong>${escapeHtml(formatWatchTime(report.avg_daily_ms))}</strong></div>
-        <div class="report-stat"><span>进房次数</span><strong>${formatNumber(report.total_visits)} <small>次</small></strong></div>
+  const compareNote = [compare ? `时长${compare}` : '', compareVisits ? `进房${compareVisits}` : ''].filter(Boolean).join(' · ');
+  return section(
+    '总览',
+    `
+    <div class="section-card report-overview">
+      <div class="stat-grid">
+        <div class="stat-cell"><span>总观看时长</span><strong>${escapeHtml(formatWatchTime(report.total_ms))}</strong></div>
+        <div class="stat-cell"><span>观看天数</span><strong>${report.active_days} <small>/ ${report.elapsed_days} 天</small></strong></div>
+        <div class="stat-cell"><span>日均时长</span><strong>${escapeHtml(formatWatchTime(report.avg_daily_ms))}</strong></div>
+        <div class="stat-cell"><span>进房次数</span><strong>${formatNumber(report.total_visits)} <small>次</small></strong></div>
       </div>
-      <p class="report-note">
-        观看活跃度 ${activeRatio}%${compare ? ` · 时长${escapeHtml(compare)}` : ''}${compareVisits ? ` · 进房${escapeHtml(compareVisits)}` : ''}
-      </p>
-    </section>`;
+      <div class="report-activity">
+        <div class="report-activity-head">
+          <span>观看活跃度</span>
+          <span class="report-activity-days">${report.active_days} / ${report.elapsed_days} 天有观看</span>
+          <strong>${activeRatio}%</strong>
+        </div>
+        <span class="progress-track"><span class="progress-fill" style="width:${Math.min(100, Math.max(0, activeRatio))}%"></span></span>
+      </div>
+      ${compareNote ? `<p class="report-note">${escapeHtml(compareNote)}</p>` : ''}
+    </div>`,
+  );
 }
 
 function renderPlatforms(report) {
   if (!report.platforms?.length) return '';
   const total = report.total_ms || 1;
   const rows = report.platforms
-    .map((item, index) => {
+    .map((item) => {
       const share = percent(item.ms, total);
-      const width = Math.max(3, share);
-      return `
-        <div class="report-rank">
-          <span class="report-rank-no">${index + 1}</span>
-          <div class="report-rank-main">
-            <div class="report-rank-head">
-              <span class="report-rank-name">${platformIconHtml(item.platform, 16)}<span>${escapeHtml(platformLabel(item.platform))}</span></span>
-              <span class="report-rank-value">${escapeHtml(formatWatchTime(item.ms))} · ${share}%</span>
-            </div>
-            <span class="report-track"><span class="report-fill" style="width:${width}%"></span></span>
-          </div>
-        </div>`;
+      const meta = `${item.rooms ? `${item.rooms} 位主播 · ` : ''}${formatNumber(item.visits)} 次进房`;
+      return renderRankRow({
+        icon: platformIconHtml(item.platform, 20),
+        name: platformLabel(item.platform),
+        value: `${formatWatchTime(item.ms)} · ${share}%`,
+        width: Math.max(3, share),
+        meta,
+      });
     })
     .join('');
-  return `
-    <section class="report-section">
-      <h3 class="report-heading">平台分布</h3>
-      <div class="report-ranks">${rows}</div>
-    </section>`;
+  return section('平台分布', `<div class="section-card"><div class="rank-list">${rows}</div></div>`);
 }
 
 function renderTopRooms(report) {
@@ -146,9 +158,8 @@ function renderTopRooms(report) {
   const firstLabel = report.kind === 'year' ? '年度最常看' : '本月最常看';
   const restRows = rest
     .map(
-      (room, index) => `
+      (room) => `
         <div class="report-room-row">
-          <span class="report-rank-no">${index + 2}</span>
           ${avatarHtml(room.user_name || room.room_id, room.avatar || room.cover, 36)}
           <div class="report-room-text">
             <span class="report-room-name">${escapeHtml(room.user_name || `房间 ${room.room_id}`)}</span>
@@ -162,9 +173,10 @@ function renderTopRooms(report) {
     )
     .join('');
   const topShare = percent(first.ms, report.total_ms);
-  return `
-    <section class="report-section">
-      <h3 class="report-heading">常看主播</h3>
+  return section(
+    '常看主播',
+    `
+    <div class="section-card report-star-card">
       <div class="report-star">
         <span class="report-star-tag">${firstLabel}</span>
         <div class="report-star-main">
@@ -181,27 +193,145 @@ function renderTopRooms(report) {
         </div>
       </div>
       ${restRows ? `<div class="report-rooms">${restRows}</div>` : ''}
-    </section>`;
+    </div>`,
+  );
 }
 
-function renderBars(items, { className = '', axisEvery = 0, max = 0, ariaLabel = '' } = {}) {
-  const peak = max || Math.max(...items.map((item) => item.ms || 0), 1);
+function averageMs(items) {
+  if (!items.length) return 0;
+  return items.reduce((sum, item) => sum + (Number(item.ms) || 0), 0) / items.length;
+}
+
+function compareToAverage(ms, avg) {
+  if (!(ms > 0) || !(avg > 0)) return '';
+  const diff = (ms - avg) / avg;
+  if (Math.abs(diff) < 0.01) return '与平均持平';
+  const pct = Math.abs(diff * 100);
+  const amount = pct >= 10 ? Math.round(pct) : pct.toFixed(1);
+  return diff > 0 ? `比平均多 ${amount}%` : `比平均少 ${amount}%`;
+}
+
+function barDetailHtml(label, ms, avg, total) {
+  if (label === null) {
+    return '<span class="report-bars-detail-label">查看单项</span><span class="report-bars-detail-meta">点击柱子查看该时段</span>';
+  }
+  const value = ms > 0 ? formatWatchTime(ms) : '未观看';
+  const meta = [];
+  if (ms > 0) {
+    if (total > 0) {
+      const share = (ms / total) * 100;
+      meta.push(share < 1 ? '占不足 1%' : `占 ${Math.round(share)}%`);
+    }
+    const compare = compareToAverage(ms, avg);
+    if (compare) meta.push(compare);
+  } else {
+    meta.push('没有观看记录');
+  }
+  return `<span class="report-bars-detail-label">${escapeHtml(label)}</span><strong class="report-bars-detail-value">${escapeHtml(value)}</strong><span class="report-bars-detail-meta">${escapeHtml(meta.join(' · '))}</span>`;
+}
+
+function renderBars(items, { className = '', ariaLabel = '', avg = 0 } = {}) {
+  const peak = Math.max(...items.map((item) => Number(item.ms) || 0), 0);
+  const scale = peak > 0 ? peak : 1;
+  const total = items.reduce((sum, item) => sum + (Number(item.ms) || 0), 0);
+  const selectedIndex = peak > 0 ? items.findIndex((item) => (Number(item.ms) || 0) === peak) : -1;
   const bars = items
     .map((item, index) => {
-      const ratio = item.ms > 0 ? Math.max(4, Math.round((item.ms / peak) * 100)) : 0;
-      const axis = axisEvery > 0 && (index % axisEvery === 0 || index === items.length - 1) ? item.axis || '' : '';
+      const ms = Number(item.ms) || 0;
+      const ratio = ms > 0 ? Math.max(4, Math.round((ms / scale) * 100)) : 0;
+      const selected = index === selectedIndex;
+      const text = `${item.label || ''} · ${ms > 0 ? formatWatchTime(ms) : '未观看'}`;
       return `
-        <div class="report-bar-item" title="${escapeHtml(`${item.axis || item.label || ''} · ${formatWatchTime(item.ms)}`)}">
-          <span class="report-bar-col"><span class="report-bar${item.ms > 0 ? '' : ' is-empty'}" style="height:${ratio}%"></span></span>
-          <span class="report-bar-axis">${escapeHtml(axis)}</span>
-        </div>`;
+        <button type="button" class="report-bar-item${selected ? ' is-selected' : ''}" data-index="${index}" data-label="${escapeHtml(item.label || '')}" data-ms="${ms}" aria-pressed="${selected ? 'true' : 'false'}" aria-label="${escapeHtml(text)}" title="${escapeHtml(text)}">
+          <span class="report-bar-col"><span class="report-bar${ms > 0 ? '' : ' is-empty'}" style="height:${ratio}%"></span></span>
+        </button>`;
     })
     .join('');
-  return `<div class="report-bars ${className}" role="img" aria-label="${escapeHtml(ariaLabel)}">${bars}</div>`;
+  const axes = items.map((item) => `<span>${escapeHtml(item.axis || '')}</span>`).join('');
+  const avgRatio = avg > 0 ? Math.min(100, Math.max(0, (avg / scale) * 100)) : 0;
+  const chosen = selectedIndex >= 0 ? items[selectedIndex] : null;
+  const detail = barDetailHtml(chosen ? chosen.label || '' : null, chosen ? Number(chosen.ms) || 0 : 0, avg, total);
+  return `
+    <div class="report-bars ${className}" data-bars data-avg="${avg}">
+      <div class="report-bars-body">
+        <div class="report-bars-main">
+          <div class="report-bars-area">
+            <div class="report-bars-grid" aria-hidden="true"><span></span><span></span><span></span></div>
+            ${avg > 0 ? `<span class="report-bars-avg" style="bottom:${avgRatio.toFixed(1)}%"></span>` : ''}
+            <div class="report-bars-cols${selectedIndex >= 0 ? ' has-selection' : ''}" role="group" aria-label="${escapeHtml(ariaLabel)}">${bars}</div>
+          </div>
+          <div class="report-bars-axis" aria-hidden="true">${axes}</div>
+        </div>
+        <div class="report-bars-scale" aria-hidden="true">
+          <span>${escapeHtml(formatAxis(peak))}</span>
+          <span>${escapeHtml(formatAxis(peak / 2))}</span>
+          <span>0</span>
+        </div>
+      </div>
+      <div class="report-bars-detail" data-bars-detail aria-live="polite">${detail}</div>
+    </div>`;
+}
+
+function renderChartCard(title, items, { className = '', ariaLabel = '' } = {}) {
+  const avg = averageMs(items);
+  return `
+    <div class="section-card report-chart-card">
+      <div class="report-chart-head">
+        <div class="report-chart-title">${escapeHtml(title)}</div>
+        <div class="report-chart-tools">
+          ${
+            avg > 0
+              ? `<span class="report-chart-avg"><span class="report-chart-avg-line" aria-hidden="true"></span>平均 ${escapeHtml(formatAxis(avg))}</span>`
+              : ''
+          }
+          <span class="report-chart-tip">点击柱子查看</span>
+        </div>
+      </div>
+      ${renderBars(items, { className, ariaLabel, avg })}
+    </div>`;
+}
+
+/// 柱图点击选中：切换柱子高亮并更新下方详情。
+export function bindBars(container) {
+  for (const root of container.querySelectorAll('[data-bars]')) {
+    const cols = root.querySelector('.report-bars-cols');
+    const detail = root.querySelector('[data-bars-detail]');
+    if (!cols || !detail) continue;
+    const avg = Number(root.dataset.avg) || 0;
+    const buttons = [...cols.querySelectorAll('.report-bar-item')];
+    const total = buttons.reduce((sum, button) => sum + (Number(button.dataset.ms) || 0), 0);
+    cols.addEventListener('click', (event) => {
+      const button = event.target.closest('.report-bar-item');
+      if (!button || !cols.contains(button)) return;
+      for (const other of buttons) {
+        const selected = other === button;
+        other.classList.toggle('is-selected', selected);
+        other.setAttribute('aria-pressed', String(selected));
+      }
+      detail.innerHTML = barDetailHtml(button.dataset.label || '', Number(button.dataset.ms) || 0, avg, total);
+    });
+  }
+}
+
+function renderHeatmapCard(report, variant) {
+  const heatmap = renderHeatmap(report, { variant });
+  if (!heatmap) return '';
+  return `
+    <div class="section-card report-chart-card">
+      <div class="report-chart-head">
+        <div class="report-chart-title">${variant === 'year' ? '每日观看（全年）' : '每日观看'}</div>
+        <span class="report-chart-tip">点击格子查看当天</span>
+      </div>
+      ${heatmap}
+    </div>`;
 }
 
 function monthlyItems(report) {
-  const items = Array.from({ length: 12 }, (_, index) => ({ label: `${index + 1} 月`, axis: index % 2 === 0 || index === 11 ? `${index + 1}` : '', ms: 0 }));
+  const items = Array.from({ length: 12 }, (_, index) => ({
+    label: `${index + 1} 月`,
+    axis: index % 2 === 0 || index === 11 ? `${index + 1}` : '',
+    ms: 0,
+  }));
   for (const day of report.days || []) {
     const month = Number(String(day.day).slice(5, 7));
     if (month >= 1 && month <= 12) items[month - 1].ms += day.ms || 0;
@@ -209,26 +339,14 @@ function monthlyItems(report) {
   return items;
 }
 
-function dailyItems(report) {
-  const map = new Map((report.days || []).map((item) => [item.day, item.ms || 0]));
-  return dayList(report.start_day, report.end_day).map((day) => {
-    const date = Number(day.slice(8, 10));
-    return { label: day, axis: date === 1 || date % 5 === 0 || day === report.end_day ? String(date) : '', ms: map.get(day) || 0 };
-  });
-}
-
 function renderRhythm(report) {
   const monthly = report.kind === 'year';
-  const items = monthly ? monthlyItems(report) : dailyItems(report);
   const weekdays = WEEKDAYS.map((label, index) => ({ label, axis: label.replace('周', ''), ms: report.weekdays?.[index] || 0 }));
   const bestDay = (report.days || []).reduce((best, item) => (!best || item.ms > best.ms ? item : best), null);
   const bestWeekdayIndex = (report.weekdays || []).reduce((best, value, index, list) => (value > list[best] ? index : best), 0);
   const bestWeekdayValue = report.weekdays?.[bestWeekdayIndex] || 0;
-  const chartTitle = monthly ? '每月观看时长' : '每日观看时长';
   const records = [
-    bestDay
-      ? { label: '最投入的一天', value: bestDay.day, sub: formatWatchTime(bestDay.ms) }
-      : null,
+    bestDay ? { label: '最投入的一天', value: bestDay.day, sub: formatWatchTime(bestDay.ms) } : null,
     bestWeekdayValue > 0 ? { label: '最活跃星期', value: WEEKDAYS[bestWeekdayIndex], sub: formatWatchTime(bestWeekdayValue) } : null,
     report.longest_streak > 0
       ? {
@@ -238,90 +356,74 @@ function renderRhythm(report) {
         }
       : null,
   ].filter(Boolean);
-  return `
-    <section class="report-section">
-      <h3 class="report-heading">观看节奏</h3>
-      <div class="report-chart-card">
-        <div class="report-chart-title">${chartTitle}</div>
-        ${renderBars(items, { className: monthly ? 'is-months' : 'is-days', axisEvery: 1, ariaLabel: chartTitle })}
-      </div>
-      <div class="report-chart-card">
-        <div class="report-chart-title">星期偏好</div>
-        ${renderBars(weekdays, { className: 'is-weekdays', axisEvery: 1, ariaLabel: '星期偏好' })}
-      </div>
-      ${
-        records.length
-          ? `<div class="report-records">${records
-              .map(
-                (item) => `
-              <div class="report-record">
-                <span>${escapeHtml(item.label)}</span>
-                <strong>${escapeHtml(item.value)}</strong>
-                <small>${escapeHtml(item.sub)}</small>
-              </div>`,
-              )
-              .join('')}</div>`
-          : ''
-      }
-    </section>`;
+  const charts = [renderHeatmapCard(report, monthly ? 'year' : 'month')];
+  if (monthly) charts.push(renderChartCard('每月观看时长', monthlyItems(report), { className: 'is-months', ariaLabel: '每月观看时长' }));
+  charts.push(renderChartCard('星期偏好', weekdays, { className: 'is-weekdays', ariaLabel: '星期偏好' }));
+  return section(
+    '观看节奏',
+    `
+    ${charts.filter(Boolean).join('')}
+    ${
+      records.length
+        ? `<div class="report-records">${records
+            .map(
+              (item) => `
+            <div class="section-card report-record">
+              <span>${escapeHtml(item.label)}</span>
+              <strong>${escapeHtml(item.value)}</strong>
+              <small>${escapeHtml(item.sub)}</small>
+            </div>`,
+            )
+            .join('')}</div>`
+        : ''
+    }`,
+  );
 }
 
 function renderHours(report) {
   const hours = (report.hours || []).map((ms, hour) => ({
     label: `${String(hour).padStart(2, '0')}:00`,
-    axis: hour % 6 === 0 ? `${hour}` : '',
+    axis: hour % 6 === 0 || hour === 23 ? `${hour}` : '',
     ms,
   }));
   const peakMs = Math.max(...hours.map((item) => item.ms), 0);
   if (peakMs <= 0) {
-    return `
-      <section class="report-section">
-        <h3 class="report-heading">观看时段</h3>
-        <p class="report-empty-note">时段数据从本版本开始记录，更早的观看没有小时明细。</p>
-      </section>`;
+    return section(
+      '观看时段',
+      `<div class="section-card"><p class="report-empty-note">时段数据从本版本开始记录，更早的观看没有小时明细。</p></div>`,
+    );
   }
   const peakHour = hours.findIndex((item) => item.ms === peakMs);
   const activeHours = hours.map((item, hour) => (item.ms > 0 ? hour : -1)).filter((hour) => hour >= 0);
   const earliest = activeHours[0];
   const latest = activeHours[activeHours.length - 1];
-  return `
-    <section class="report-section">
-      <h3 class="report-heading">观看时段</h3>
-      <div class="report-chart-card">
-        <div class="report-chart-title">按小时分布（0–23 时）</div>
-        ${renderBars(hours, { className: 'is-hours', axisEvery: 6, ariaLabel: '按小时观看时长' })}
-      </div>
-      <div class="report-records">
-        <div class="report-record"><span>最常观看时段</span><strong>${String(peakHour).padStart(2, '0')}:00</strong><small>${escapeHtml(formatWatchTime(peakMs))}</small></div>
-        <div class="report-record"><span>最早 / 最晚看过</span><strong>${String(earliest).padStart(2, '0')}:00 – ${String(latest).padStart(2, '0')}:00</strong><small>按有观看的小时</small></div>
-      </div>
-    </section>`;
+  return section(
+    '观看时段',
+    `
+    ${renderChartCard('按小时分布（0–23 时）', hours, { className: 'is-hours', ariaLabel: '按小时观看时长' })}
+    <div class="report-records">
+      <div class="section-card report-record"><span>最常观看时段</span><strong>${String(peakHour).padStart(2, '0')}:00</strong><small>${escapeHtml(formatWatchTime(peakMs))}</small></div>
+      <div class="section-card report-record"><span>最早 / 最晚看过</span><strong>${String(earliest).padStart(2, '0')}:00 – ${String(latest).padStart(2, '0')}:00</strong><small>按有观看的小时</small></div>
+    </div>`,
+  );
 }
 
 function renderAreas(report) {
   if (!report.areas?.length) return '';
   const total = report.total_ms || 1;
   const rows = report.areas
-    .map((item, index) => {
+    .map((item) => {
       const share = percent(item.ms, total);
-      return `
-        <div class="report-rank">
-          <span class="report-rank-no">${index + 1}</span>
-          <div class="report-rank-main">
-            <div class="report-rank-head">
-              <span class="report-rank-name"><span>${escapeHtml(item.area)}</span></span>
-              <span class="report-rank-value">${escapeHtml(formatWatchTime(item.ms))} · ${share}%</span>
-            </div>
-            <span class="report-track"><span class="report-fill" style="width:${Math.max(3, share)}%"></span></span>
-          </div>
-        </div>`;
+      return renderRankRow({
+        initial: Array.from(String(item.area || '?'))[0] || '?',
+        name: item.area,
+        value: `${formatWatchTime(item.ms)} · ${share}%`,
+        width: Math.max(3, share),
+        meta: `${formatNumber(item.visits)} 次进房`,
+      });
     })
     .join('');
-  return `
-    <section class="report-section">
-      <h3 class="report-heading">分区偏好</h3>
-      <div class="report-ranks">${rows}</div>
-    </section>`;
+  return section('分区偏好', `<div class="section-card"><div class="rank-list">${rows}</div></div>`);
 }
 
 function renderCompanion(report) {
@@ -330,7 +432,7 @@ function renderCompanion(report) {
   if (report.companion) {
     const room = report.companion;
     cards.push(`
-      <div class="report-feature-card">
+      <div class="section-card report-feature-card">
         <span class="report-feature-label">陪伴最久</span>
         <div class="report-feature-main">
           ${avatarHtml(room.user_name || room.room_id, room.avatar || room.cover, 48)}
@@ -351,43 +453,38 @@ function renderCompanion(report) {
       .map((room) => `<span class="report-chip">${escapeHtml(room.user_name || `房间 ${room.room_id}`)}</span>`)
       .join('');
     cards.push(`
-      <div class="report-feature-card">
+      <div class="section-card report-feature-card">
         <span class="report-feature-label">新发现主播</span>
         <div class="report-feature-count"><strong>${report.new_room_count}</strong><span>位</span></div>
         <p class="report-feature-desc">${scope}第一次进房的主播${names ? `，包括 ${names}` : ''}</p>
       </div>`);
   }
   if (!cards.length) return '';
-  return `
-    <section class="report-section">
-      <h3 class="report-heading">陪伴与发现</h3>
-      <div class="report-features">${cards.join('')}</div>
-    </section>`;
+  return section('陪伴与发现', `<div class="report-features">${cards.join('')}</div>`);
 }
 
 function renderSessions(report) {
   const scope = report.kind === 'year' ? '这一年' : '这个月';
   if (!report.session_count) {
-    return `
-      <section class="report-section">
-        <h3 class="report-heading">单次观看</h3>
-        <p class="report-empty-note">单次观看数据从本版本开始记录，更早的观看只保留每日合计。</p>
-      </section>`;
+    return section(
+      '单次观看',
+      `<div class="section-card"><p class="report-empty-note">单次观看数据从本版本开始记录，更早的观看只保留每日合计。</p></div>`,
+    );
   }
   const longest = report.session_longest;
-  return `
-    <section class="report-section">
-      <h3 class="report-heading">单次观看</h3>
-      <div class="report-records">
-        <div class="report-record"><span>${scope}进房</span><strong>${formatNumber(report.total_visits)} 次</strong><small>进房次数</small></div>
-        <div class="report-record"><span>平均每次观看</span><strong>${escapeHtml(formatWatchTime(report.session_avg_ms))}</strong><small>按 ${report.session_count} 次播放会话</small></div>
-        ${
-          longest
-            ? `<div class="report-record"><span>最长一次观看</span><strong>${escapeHtml(formatWatchTime(longest.ms))}</strong><small>${escapeHtml(longest.user_name || `房间 ${longest.room_id}`)} · ${escapeHtml(platformLabel(longest.platform))}</small></div>`
-            : ''
-        }
-      </div>
-    </section>`;
+  return section(
+    '单次观看',
+    `
+    <div class="report-records">
+      <div class="section-card report-record"><span>${scope}进房</span><strong>${formatNumber(report.total_visits)} 次</strong><small>进房次数</small></div>
+      <div class="section-card report-record"><span>平均每次观看</span><strong>${escapeHtml(formatWatchTime(report.session_avg_ms))}</strong><small>按 ${report.session_count} 次播放会话</small></div>
+      ${
+        longest
+          ? `<div class="section-card report-record"><span>最长一次观看</span><strong>${escapeHtml(formatWatchTime(longest.ms))}</strong><small>${escapeHtml(longest.user_name || `房间 ${longest.room_id}`)} · ${escapeHtml(platformLabel(longest.platform))}</small></div>`
+          : ''
+      }
+    </div>`,
+  );
 }
 
 function renderDevices(report) {
@@ -395,27 +492,19 @@ function renderDevices(report) {
   if (!devices.length) return '';
   const total = report.total_ms || 1;
   const rows = devices
-    .map((item, index) => {
+    .map((item) => {
       const name = item.device ? deviceLabel(item.device) : '未知设备';
       const share = percent(item.ms, total);
-      return `
-        <div class="report-rank">
-          <span class="report-rank-no">${index + 1}</span>
-          <div class="report-rank-main">
-            <div class="report-rank-head">
-              <span class="report-rank-name"><span>${escapeHtml(name)}</span></span>
-              <span class="report-rank-value">${escapeHtml(formatWatchTime(item.ms))} · ${share}%</span>
-            </div>
-            <span class="report-track"><span class="report-fill" style="width:${Math.max(3, share)}%"></span></span>
-          </div>
-        </div>`;
+      return renderRankRow({
+        initial: Array.from(String(name || '?'))[0] || '?',
+        name,
+        value: `${formatWatchTime(item.ms)} · ${share}%`,
+        width: Math.max(3, share),
+        meta: `${formatNumber(item.visits)} 次进房`,
+      });
     })
     .join('');
-  return `
-    <section class="report-section">
-      <h3 class="report-heading">观看设备</h3>
-      <div class="report-ranks">${rows}</div>
-    </section>`;
+  return section('观看设备', `<div class="section-card"><div class="rank-list">${rows}</div></div>`);
 }
 
 /// 规则生成的关键词：只由数据条件决定，取前三个。
@@ -440,31 +529,34 @@ function buildHighlights(report) {
 function renderSummary(report) {
   const scope = report.kind === 'year' ? '这一年' : '这个月';
   const tags = buildHighlights(report);
-  const parts = [
-    `${scope}，你在 ${report.platforms.length || 0} 个平台共观看 ${formatWatchTime(report.total_ms)}，${report.active_days} 天有观看。`,
-  ];
+  const parts = [`${scope}，你在 ${report.platforms.length || 0} 个平台共观看 ${formatWatchTime(report.total_ms)}，${report.active_days} 天有观看。`];
   if (report.companion) {
     parts.push(`陪伴最久的是「${report.companion.user_name || `房间 ${report.companion.room_id}`}」，最早在 ${report.companion.first_day} 看过。`);
   }
   if (report.top_rooms?.[0]) {
     parts.push(`最常看的是「${report.top_rooms[0].user_name || `房间 ${report.top_rooms[0].room_id}`}」。`);
   }
-  return `
-    <section class="report-section report-summary">
-      <h3 class="report-heading">${report.kind === 'year' ? '年度关键词' : '本月关键词'}</h3>
-      ${
-        tags.length
-          ? `<div class="report-tags">${tags
-              .map(
-                (tag) => `
-              <span class="report-tag"><strong>${escapeHtml(tag.label)}</strong><small>${escapeHtml(tag.text)}</small></span>`,
-              )
-              .join('')}</div>`
-          : ''
-      }
+  return section(
+    report.kind === 'year' ? '年度关键词' : '本月关键词',
+    `
+    ${
+      tags.length
+        ? `<div class="report-tags">${tags
+            .map(
+              (tag) => `
+            <div class="section-card report-tag">
+              <strong>${escapeHtml(tag.label)}</strong>
+              <small>${escapeHtml(tag.text)}</small>
+            </div>`,
+            )
+            .join('')}</div>`
+        : ''
+    }
+    <div class="section-card report-summary-card">
       <p class="report-summary-text">${escapeHtml(parts.join(''))}</p>
       <p class="report-empty-note">时段、分区与单次观看数据从本版本开始记录。</p>
-    </section>`;
+    </div>`,
+  );
 }
 
 /// 渲染整份报告到容器；没有任何观看数据时只显示空态。
@@ -493,4 +585,6 @@ export function renderReport(container, report) {
     renderSummary(report),
   ].join('');
   container.appendChild(wrapper);
+  bindHeatmaps(wrapper, report);
+  bindBars(wrapper);
 }

@@ -550,6 +550,184 @@ textarea.input {
   line-height: 1.6;
 }
 
+/* ------------------------------------------------------------ 分区标题与卡片块 */
+
+/* 报告、观看记录与统计共用：小标题在上，内容装在块里，块内再按需要分组。 */
+.section-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.section-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+  color: var(--fg);
+  font-size: calc(15px * var(--font-scale, 1));
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.section-heading-meta {
+  flex: none;
+  color: var(--dim);
+  font-size: calc(11.5px * var(--font-scale, 1));
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.section-card {
+  min-width: 0;
+  padding: 14px 16px;
+  background: var(--card-bg);
+  border: var(--card-border);
+  border-radius: var(--card-radius);
+  box-shadow: var(--card-shadow);
+}
+
+/* 总览数字格：四列均分，竖屏两列。 */
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.stat-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--wash-1);
+}
+
+.stat-cell span {
+  color: var(--muted);
+  font-size: calc(12px * var(--font-scale, 1));
+}
+
+.stat-cell strong {
+  color: var(--fg);
+  font-size: calc(17px * var(--font-scale, 1));
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.stat-cell small {
+  color: var(--dim);
+  font-size: calc(11px * var(--font-scale, 1));
+  font-weight: 400;
+}
+
+/* 排行行：图标块 + 名称与数值 + 进度条 + 说明。 */
+.rank-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.rank-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.rank-icon {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  overflow: hidden;
+}
+
+.rank-icon .platform-img {
+  width: 20px;
+  height: 20px;
+  border-radius: var(--platform-logo-radius);
+}
+
+.rank-icon.is-text {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: calc(14px * var(--font-scale, 1));
+  font-weight: 600;
+}
+
+.rank-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.rank-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.rank-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--fg);
+  font-size: calc(13.5px * var(--font-scale, 1));
+}
+
+.rank-name > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rank-value {
+  flex: none;
+  color: var(--muted);
+  font-size: calc(12px * var(--font-scale, 1));
+  font-variant-numeric: tabular-nums;
+}
+
+.rank-meta {
+  color: var(--dim);
+  font-size: calc(11px * var(--font-scale, 1));
+  font-variant-numeric: tabular-nums;
+}
+
+.progress-track {
+  display: block;
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  overflow: hidden;
+}
+
+.progress-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+}
+
+html.is-portrait .section-card {
+  padding: 12px 14px;
+}
+
+html.is-portrait .stat-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
 /* ------------------------------------------------------------ 分段筛选 */
 
 /* 关注页标签与取值、记录页视图、同步页推送形式、登录与 SC 页签共用一套外观：

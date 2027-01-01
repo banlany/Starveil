@@ -829,13 +829,14 @@ pub(crate) fn local_midnight(date: NaiveDate) -> i64 {
     }
 }
 
-/// 时间范围的起点（本地零点）：week 按周一起算，all 返回 0 表示不过滤。
+/// 时间范围的起点（本地零点）：today 为当天零点，week 按周一起算，all 返回 0 表示不过滤。
 fn range_start(range: &str, now: i64) -> i64 {
     let Some(dt) = local_datetime(now) else {
         return 0;
     };
     let date = dt.date_naive();
     match range {
+        "today" => local_midnight(date),
         "week" => {
             let offset = date.weekday().num_days_from_monday() as i64;
             local_midnight(date - ChronoDuration::days(offset))
@@ -1786,6 +1787,7 @@ mod tests {
             .expect("本地时间")
             .timestamp_millis();
         let today = "2026-12-18";
+        let yesterday = "2026-12-17";
         let old_day = "2026-10-01";
         let seed = json!({
             "rooms": {
@@ -1793,6 +1795,7 @@ mod tests {
                     "platform": "bilibili", "room_id": "1", "user_name": "主播1", "cover": "", "last_at": 10,
                     "daily": {
                         today: { "dev": { "dev-local": { "ms": 600000, "visits": 3 }, "dev-other": { "ms": 4200, "visits": 2 } } },
+                        yesterday: { "dev": { "dev-local": { "ms": 9000, "visits": 1 } } },
                         old_day: { "dev": { "dev-local": { "ms": 5000, "visits": 1 } } }
                     }
                 },
@@ -1804,15 +1807,22 @@ mod tests {
         });
         let conn = db_with(&seed);
         let view = view_of(&conn, "month", Vec::new(), "dev-local", now).expect("月视图");
-        assert_eq!(view.total_ms, 611200);
-        assert_eq!(view.total_visits, 6);
-        assert_eq!(view.active_days, 1);
+        assert_eq!(view.total_ms, 620200);
+        assert_eq!(view.total_visits, 7);
+        assert_eq!(view.active_days, 2);
         assert_eq!(view.rooms.len(), 2);
         assert_eq!(view.rooms[0].room_id, "1");
         assert_eq!(view.devices.len(), 2);
         assert_eq!(view.devices[0].id, "dev-local");
-        assert_eq!(view.devices[0].ms, 607000);
+        assert_eq!(view.devices[0].ms, 616000);
         assert_eq!(view.devices[1].ms, 4200);
+
+        // 今天只算当天，昨天与更早的不计入。
+        let day_view = view_of(&conn, "today", Vec::new(), "dev-local", now).expect("今日视图");
+        assert_eq!(day_view.total_ms, 611200);
+        assert_eq!(day_view.total_visits, 6);
+        assert_eq!(day_view.active_days, 1);
+        assert_eq!(day_view.rooms.len(), 2);
 
         // 只选其他设备：只累加选中的设备。
         let view = view_of(

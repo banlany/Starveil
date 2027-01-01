@@ -60,19 +60,6 @@
   gap: 26px;
 }
 
-.report-section {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.report-heading {
-  margin: 0;
-  font-size: calc(15px * var(--font-scale, 1));
-  font-weight: 600;
-  color: var(--fg);
-}
-
 /* ------------------------------------------------------------ 封面 */
 
 .report-hero {
@@ -82,9 +69,7 @@
   padding: 22px 22px 18px;
   border: var(--card-border);
   border-radius: var(--card-radius);
-  background:
-    radial-gradient(120% 110% at 100% 0%, var(--accent-soft), transparent 62%),
-    var(--card-bg);
+  background: var(--card-bg);
   box-shadow: var(--card-shadow);
 }
 
@@ -155,39 +140,37 @@
 
 /* ------------------------------------------------------------ 总览 */
 
-.report-stats {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-  gap: 10px;
-}
-
-.report-stat {
+.report-overview {
   display: flex;
   flex-direction: column;
-  gap: 5px;
-  padding: 12px 14px;
-  background: var(--card-bg);
-  border: var(--card-border);
-  border-radius: var(--card-radius);
-  box-shadow: var(--card-shadow);
+  gap: 12px;
 }
 
-.report-stat span {
+.report-activity {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.report-activity-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
   color: var(--muted);
   font-size: calc(12px * var(--font-scale, 1));
 }
 
-.report-stat strong {
-  color: var(--fg);
-  font-size: calc(18px * var(--font-scale, 1));
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
-.report-stat small {
+.report-activity-days {
+  margin-right: auto;
   color: var(--dim);
   font-size: calc(11px * var(--font-scale, 1));
-  font-weight: 400;
+}
+
+.report-activity-head strong {
+  color: var(--accent);
+  font-size: calc(14px * var(--font-scale, 1));
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 .report-note {
@@ -209,101 +192,18 @@
   text-align: center;
 }
 
-/* ------------------------------------------------------------ 排行（平台 / 分区 / 设备） */
-
-.report-ranks {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.report-rank {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-}
-
-.report-rank-no {
-  flex: none;
-  width: 20px;
-  color: var(--dim);
-  font-size: calc(12px * var(--font-scale, 1));
-  font-variant-numeric: tabular-nums;
-  text-align: center;
-  line-height: 22px;
-}
-
-.report-rank-main {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.report-rank-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.report-rank-name {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  color: var(--fg);
-  font-size: calc(13.5px * var(--font-scale, 1));
-}
-
-.report-rank-name > span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.report-rank-name .platform-img {
-  flex: none;
-  width: 16px;
-  height: 16px;
-  border-radius: var(--platform-logo-radius);
-}
-
-.report-rank-value {
-  flex: none;
-  color: var(--muted);
-  font-size: calc(12px * var(--font-scale, 1));
-  font-variant-numeric: tabular-nums;
-}
-
-.report-track {
-  display: block;
-  height: 6px;
-  border-radius: var(--radius-pill);
-  background: var(--surface-2);
-  overflow: hidden;
-}
-
-.report-fill {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: linear-gradient(90deg, var(--accent), var(--accent-strong));
-  transition: width var(--dur-slow) var(--ease);
-}
-
 /* ------------------------------------------------------------ 常看主播 */
+
+.report-star-card {
+  display: flex;
+  flex-direction: column;
+  padding: 16px;
+}
 
 .report-star {
   display: flex;
   flex-direction: column;
   gap: 14px;
-  padding: 18px;
-  background: var(--card-bg);
-  border: var(--card-border);
-  border-radius: var(--card-radius);
-  box-shadow: var(--card-shadow);
 }
 
 .report-star-main {
@@ -359,22 +259,22 @@
 .report-rooms {
   display: flex;
   flex-direction: column;
+  margin-top: 12px;
+  padding-top: 2px;
+  border-top: 1px solid var(--line);
 }
 
 .report-room-row {
   display: flex;
   align-items: center;
   gap: 11px;
-  padding: 10px 2px;
+  padding: 10px 0;
   border-bottom: 1px solid var(--line);
 }
 
 .report-room-row:last-child {
   border-bottom: 0;
-}
-
-.report-room-row .report-rank-no {
-  line-height: 1;
+  padding-bottom: 0;
 }
 
 .report-room-text {
@@ -418,17 +318,21 @@
   font-size: calc(11px * var(--font-scale, 1));
 }
 
-/* ------------------------------------------------------------ 柱图 */
+/* ------------------------------------------------------------ 图表卡片（热力图 / 柱图） */
 
 .report-chart-card {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  padding: 14px 16px 10px;
-  background: var(--card-bg);
-  border: var(--card-border);
-  border-radius: var(--card-radius);
-  box-shadow: var(--card-shadow);
+}
+
+.report-chart-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  min-height: 18px;
 }
 
 .report-chart-title {
@@ -437,71 +341,427 @@
   font-weight: 500;
 }
 
+.report-chart-tip {
+  color: var(--dim);
+  font-size: calc(11px * var(--font-scale, 1));
+}
+
+.report-chart-tools {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+}
+
+.report-chart-avg {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--muted);
+  font-size: calc(11px * var(--font-scale, 1));
+  font-variant-numeric: tabular-nums;
+}
+
+.report-chart-avg-line {
+  display: inline-block;
+  width: 14px;
+  border-top: 1px dashed var(--accent);
+  opacity: 0.65;
+}
+
+/* ------------------------------------------------------------ 每日热力图 */
+
+.report-heatmap {
+  --heat-cell: 20px;
+  --heat-gap: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.report-heatmap.is-year {
+  --heat-cell: 12px;
+  --heat-gap: 3px;
+}
+
+.report-heat-body {
+  display: flex;
+  align-items: stretch;
+  gap: 16px;
+  min-width: 0;
+}
+
+.report-heat-scroll {
+  flex: 1;
+  min-width: 0;
+  padding: 4px;
+  margin: -4px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--surface-3) transparent;
+}
+
+.report-heat-inner {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  width: max-content;
+}
+
+.report-heat-inner.has-months {
+  display: grid;
+  grid-template-columns: auto auto;
+  column-gap: 6px;
+  row-gap: 4px;
+}
+
+.report-heat-inner.has-months .report-heat-months {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.report-heat-inner.has-months .report-heat-weekdays {
+  grid-column: 1;
+  grid-row: 2;
+}
+
+.report-heat-inner.has-months .report-heat-grid {
+  grid-column: 2;
+  grid-row: 2;
+}
+
+.report-heat-months {
+  display: grid;
+  column-gap: var(--heat-gap);
+  height: 14px;
+}
+
+.report-heat-month {
+  align-self: start;
+  justify-self: start;
+  height: 14px;
+  color: var(--dim);
+  font-size: calc(10px * var(--font-scale, 1));
+  line-height: 14px;
+  white-space: nowrap;
+}
+
+.report-heat-weekdays {
+  flex: none;
+  display: grid;
+  grid-template-rows: repeat(7, var(--heat-cell));
+  gap: var(--heat-gap);
+  width: 14px;
+  color: var(--dim);
+  font-size: calc(10px * var(--font-scale, 1));
+  line-height: var(--heat-cell);
+  text-align: center;
+}
+
+.report-heat-grid {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(7, var(--heat-cell));
+  grid-auto-columns: var(--heat-cell);
+  gap: var(--heat-gap);
+}
+
+.report-heat-blank,
+.report-heat-cell,
+.report-heat-swatch {
+  display: block;
+  width: var(--heat-cell);
+  height: var(--heat-cell);
+  border-radius: var(--radius-2xs);
+}
+
+.report-heat-cell {
+  position: relative;
+  appearance: none;
+  padding: 0;
+  border: 0;
+  background: var(--surface-2);
+  cursor: pointer;
+  transition: box-shadow var(--dur-fast) var(--ease);
+}
+
+.report-heat-cell:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.report-heat-cell.is-selected {
+  z-index: var(--z-raised);
+  box-shadow: 0 0 0 2px var(--card-bg), 0 0 0 4px var(--accent);
+}
+
+.report-heat-l0 {
+  background: var(--surface-2);
+}
+
+.report-heat-l1 {
+  background: color-mix(in srgb, var(--accent) 25%, var(--surface-2));
+}
+
+.report-heat-l2 {
+  background: color-mix(in srgb, var(--accent) 50%, var(--surface-2));
+}
+
+.report-heat-l3 {
+  background: color-mix(in srgb, var(--accent) 75%, var(--surface-2));
+}
+
+.report-heat-l4 {
+  background: var(--accent);
+}
+
+.report-heat-detail {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  width: 172px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--wash-1);
+}
+
+.report-heat-date {
+  color: var(--muted);
+  font-size: calc(11.5px * var(--font-scale, 1));
+}
+
+.report-heat-value {
+  color: var(--fg);
+  font-size: calc(16px * var(--font-scale, 1));
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.report-heat-meta {
+  color: var(--dim);
+  font-size: calc(11px * var(--font-scale, 1));
+  line-height: 1.5;
+}
+
+.report-heat-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  color: var(--muted);
+  font-size: calc(11px * var(--font-scale, 1));
+}
+
+.report-heat-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.report-heat-swatch {
+  width: 10px;
+  height: 10px;
+}
+
+.report-heat-summary {
+  color: var(--dim);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ------------------------------------------------------------ 柱图 */
+
 .report-bars {
+  --bars-h: 132px;
+  --bar-max: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.report-bars-body {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+
+.report-bars-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.report-bars-area {
+  position: relative;
+  height: var(--bars-h);
+}
+
+.report-bars-grid {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+.report-bars-grid span {
+  display: block;
+  border-top: 1px solid var(--line);
+}
+
+.report-bars-avg {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 1px dashed var(--accent);
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+.report-bars-cols {
+  position: absolute;
+  inset: 0;
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
-  align-items: end;
+  grid-template-rows: 100%;
+  align-items: stretch;
   gap: 5px;
-  height: 132px;
-}
-
-.report-bars.is-days {
-  gap: 2px;
-  height: 116px;
-}
-
-.report-bars.is-hours {
-  gap: 2px;
 }
 
 .report-bar-item {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 5px;
-  min-width: 0;
+  position: relative;
+  display: block;
+  width: 100%;
   height: 100%;
+  min-width: 0;
+}
+
+.report-bar-item:focus-visible {
+  outline: none;
 }
 
 .report-bar-col {
-  position: relative;
-  flex: 1;
-  width: 100%;
-  min-height: 0;
+  position: absolute;
+  inset: 0;
 }
 
+/* 细柱：列宽富裕时固定上限，列窄时按比例收细。 */
 .report-bar {
   position: absolute;
   left: 50%;
   bottom: 0;
-  width: 100%;
-  max-width: 22px;
+  width: min(32%, var(--bar-max));
+  min-width: 2px;
   transform: translateX(-50%);
-  border-radius: var(--radius-xs) var(--radius-xs) 0 0;
-  background: linear-gradient(180deg, var(--accent), var(--accent-strong));
+  border-radius: var(--radius-pill) var(--radius-pill) 0 0;
+  background: var(--accent);
+  transition: opacity var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease);
+}
+
+.report-bars.is-weekdays {
+  --bar-max: 8px;
+}
+
+.report-bars.is-hours {
+  --bar-max: 5px;
 }
 
 .report-bar.is-empty {
   height: 0;
 }
 
-.report-bar-axis {
-  flex: none;
+.report-bars-cols.has-selection .report-bar-item:not(.is-selected) .report-bar {
+  opacity: 0.38;
+}
+
+.report-bar-item:focus-visible .report-bar {
+  box-shadow: 0 0 0 2px var(--card-bg), 0 0 0 4px var(--accent);
+}
+
+.report-bars-axis {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 5px;
   height: 14px;
+}
+
+.report-bars-axis span {
   color: var(--dim);
   font-size: calc(10px * var(--font-scale, 1));
   line-height: 14px;
+  text-align: center;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
-.report-bars.is-hours .report-bar-axis {
+.report-bars.is-hours .report-bars-cols,
+.report-bars.is-hours .report-bars-axis {
+  gap: 2px;
+}
+
+.report-bars.is-hours .report-bars-axis span {
   font-size: calc(9px * var(--font-scale, 1));
 }
 
-.report-bars.is-days .report-bar-axis {
-  font-size: calc(9px * var(--font-scale, 1));
+.report-bars.is-weekdays .report-bars-cols,
+.report-bars.is-weekdays .report-bars-axis {
+  gap: 6px;
+}
+
+.report-bars-scale {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  height: var(--bars-h);
+  min-width: 28px;
+  color: var(--dim);
+  font-size: calc(10px * var(--font-scale, 1));
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.report-bars-detail {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--wash-1);
+}
+
+.report-bars-detail-label {
+  color: var(--muted);
+  font-size: calc(11.5px * var(--font-scale, 1));
+}
+
+.report-bars-detail-value {
+  color: var(--fg);
+  font-size: calc(15px * var(--font-scale, 1));
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.report-bars-detail-meta {
+  color: var(--dim);
+  font-size: calc(11px * var(--font-scale, 1));
+  font-variant-numeric: tabular-nums;
 }
 
 /* ------------------------------------------------------------ 纪录卡 */
@@ -517,10 +777,6 @@
   flex-direction: column;
   gap: 5px;
   padding: 12px 14px;
-  background: var(--card-bg);
-  border: var(--card-border);
-  border-radius: var(--card-radius);
-  box-shadow: var(--card-shadow);
 }
 
 .report-record span {
@@ -553,10 +809,6 @@
   flex-direction: column;
   gap: 10px;
   padding: 16px;
-  background: var(--card-bg);
-  border: var(--card-border);
-  border-radius: var(--card-radius);
-  box-shadow: var(--card-shadow);
 }
 
 .report-feature-main {
@@ -653,10 +905,6 @@
   flex-direction: column;
   gap: 4px;
   padding: 12px 16px;
-  background: var(--card-bg);
-  border: var(--card-border);
-  border-radius: var(--card-radius);
-  box-shadow: var(--card-shadow);
 }
 
 .report-tag strong {
@@ -668,6 +916,13 @@
 .report-tag small {
   color: var(--muted);
   font-size: calc(12px * var(--font-scale, 1));
+}
+
+.report-summary-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
 }
 
 .report-summary-text {
@@ -689,6 +944,14 @@
     color: var(--accent);
     background: var(--accent-soft);
   }
+
+  .report-heat-cell:not(.is-selected):hover {
+    box-shadow: 0 0 0 1px var(--line-strong);
+  }
+
+  .report-bar-item:not(.is-selected):hover .report-bar {
+    opacity: 0.72;
+  }
 }
 
 html:is(.is-mobile, .is-portrait) .report-body {
@@ -707,4 +970,42 @@ html.is-portrait .report-hero-number {
 
 html.is-portrait .report-star-values {
   gap: 6px;
+}
+
+html.is-portrait .report-heatmap {
+  --heat-cell: 18px;
+  --heat-gap: 3px;
+}
+
+html.is-portrait .report-heatmap.is-year {
+  --heat-cell: 11px;
+  --heat-gap: 3px;
+}
+
+html.is-portrait .report-heat-body {
+  flex-direction: column;
+  gap: 10px;
+}
+
+html.is-portrait .report-heat-detail {
+  flex: none;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 8px;
+  row-gap: 2px;
+  width: auto;
+  padding: 8px 10px;
+}
+
+html.is-portrait .report-heat-value {
+  font-size: calc(14px * var(--font-scale, 1));
+}
+
+html.is-portrait .report-heat-meta {
+  width: 100%;
+}
+
+html.is-portrait .report-bars {
+  --bars-h: 116px;
 }

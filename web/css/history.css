@@ -1,13 +1,17 @@
 /* ------------------------------------------------------------ 观看记录 */
 
-/* 报告入口卡片与下方顶栏分开。 */
+/* 报告入口区块与下方顶栏分开。 */
 .history-report:not([hidden]) + .settings-view-toolbar {
   margin-top: var(--card-gap);
 }
 
-/* 顶栏下的第一组：组名与顶栏之间留出分段组的高度，读起来才属于下面一组。 */
-.history-stats > .settings-group-label:first-child,
-.history-results > .settings-group-label:first-child {
+.history-report[hidden] {
+  display: none;
+}
+
+/* 顶栏下的第一组：留出间距，与报告区块节奏一致。 */
+.history-stats > .section-stack:first-child,
+.settings-view-pane > .section-stack:first-child {
   margin-top: 14px;
 }
 
@@ -15,46 +19,20 @@
   font-size: calc(14px * var(--font-scale, 1));
 }
 
-/* 卡片下的脚注：与卡片留出间距，后续分组的组名自带组间距。 */
-.history-note {
-  margin: 10px 2px 0;
-  padding: 0;
-}
-
-/* 报告入口：可看的年度与月报各一个快捷按钮。 */
-.history-report {
+.history-report-card {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 14px 16px;
-  background: var(--card-bg);
-  border: var(--card-border);
-  border-radius: var(--card-radius);
-  box-shadow: var(--card-shadow);
-}
-
-.history-report[hidden] {
-  display: none;
-}
-
-.history-report-head {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  min-width: 0;
-}
-
-.history-report-title {
-  color: var(--fg);
-  font-size: calc(14px * var(--font-scale, 1));
-  font-weight: 600;
+  gap: 10px 16px;
 }
 
 .history-report-desc {
+  flex: 1 1 200px;
+  margin: 0;
   color: var(--muted);
-  font-size: calc(12px * var(--font-scale, 1));
+  font-size: calc(12.5px * var(--font-scale, 1));
+  line-height: 1.6;
 }
 
 .history-report-actions {
@@ -88,7 +66,19 @@
 
 /* ------------------------------------------------------------ 观看统计 */
 
-/* 时间范围与设备筛选合成一组控件，放不下时换行。 */
+.history-stats,
+.history-results {
+  display: flex;
+  flex-direction: column;
+  gap: var(--group-gap);
+  min-width: 0;
+}
+
+/* 时间范围与设备筛选放在同一块里，放不下时换行。 */
+.history-filter-card {
+  padding: 10px 12px;
+}
+
 .history-filters {
   display: flex;
   flex-wrap: wrap;
@@ -96,114 +86,87 @@
   gap: 10px 12px;
 }
 
-.stats-summary {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+.history-overview {
+  display: flex;
+  flex-direction: column;
   gap: 10px;
 }
 
-.stats-card {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 14px 16px;
-  background: var(--card-bg);
-  border: var(--card-border);
-  border-radius: var(--card-radius);
-  box-shadow: var(--card-shadow);
-}
-
-.stats-card span {
+.history-note {
+  margin: 0;
   color: var(--muted);
   font-size: calc(12px * var(--font-scale, 1));
+  line-height: 1.6;
 }
 
-.stats-card strong {
-  font-size: calc(18px * var(--font-scale, 1));
-  font-weight: 600;
-  color: var(--fg);
+.history-rank-card {
+  padding: 8px 10px;
 }
 
 .stats-list {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 2px;
 }
 
 .stats-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 9px 14px;
+  width: 100%;
+  padding: 9px 8px;
+  border-radius: var(--radius-sm);
   text-align: left;
   color: var(--fg);
-  background: var(--card-bg);
-  border: var(--card-border);
-  border-radius: var(--card-radius);
-  transition: background var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease);
+  transition: background var(--dur-fast) var(--ease);
+}
+
+.stats-row > .avatar {
+  flex: none;
 }
 
 @media (hover: hover) {
   .stats-row:hover {
     background: var(--row-hover);
-    border-color: var(--line-strong);
   }
 }
 
-.stats-rank {
-  width: 20px;
-  flex: none;
-  color: var(--dim);
-  font-size: calc(12px * var(--font-scale, 1));
-  font-variant-numeric: tabular-nums;
-  text-align: center;
+.stats-row:active {
+  background: var(--wash-2);
 }
 
-.stats-main {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
-
-.stats-main b {
-  font-size: calc(13.5px * var(--font-scale, 1));
-  font-weight: 500;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.stats-bar {
-  height: 5px;
-  border-radius: var(--radius-pill);
-  background: var(--surface-3);
-  overflow: hidden;
-}
-
-.stats-bar i {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: var(--accent);
-}
-
-.stats-value {
-  flex: none;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 3px;
-}
-
-.stats-value b {
-  font-size: calc(13px * var(--font-scale, 1));
-  font-weight: 500;
-  color: var(--fg);
-}
-
-.stats-value small {
+.history-tip {
+  margin: 10px 0 2px;
+  padding: 0 8px;
   color: var(--dim);
   font-size: calc(11.5px * var(--font-scale, 1));
+  line-height: 1.6;
+}
+
+.history-rank-toggle {
+  display: block;
+  width: 100%;
+  height: var(--btn-small-h);
+  margin-top: 6px;
+  padding: 0 var(--btn-small-pad-x);
+  border-radius: var(--btn-small-radius);
+  color: var(--accent);
+  font-size: var(--btn-small-font);
+  font-weight: 600;
+  transition: background var(--dur-fast) var(--ease);
+}
+
+.history-rank-toggle[hidden] {
+  display: none;
+}
+
+.history-rank-toggle:active {
+  background: var(--accent-soft);
+}
+
+@media (hover: hover) {
+  .history-rank-toggle:hover {
+    background: var(--accent-soft);
+  }
+}
+
+.section-card > .empty-state {
+  padding: 40px 16px;
 }

@@ -573,9 +573,14 @@ pub fn build_play_url(
     codec: u32,
 ) -> Option<String> {
     let query = build_play_query(&line.anti_code, &line.stream_name, presenter_uid, now_ms)?;
+    // 页面给出的 sFlvUrl 是 http；虎牙 CDN 只接受 https，同路径 http 返回 404 Route Not Found。
+    let base = match line.flv_url.strip_prefix("http://") {
+        Some(rest) => format!("https://{rest}"),
+        None => line.flv_url.clone(),
+    };
     let mut url = format!(
         "{}/{}.flv?{query}&codec={codec}",
-        line.flv_url, line.stream_name
+        base, line.stream_name
     );
     if bitrate > 0 {
         url.push_str(&format!("&ratio={bitrate}"));
@@ -683,7 +688,7 @@ mod tests {
             ..Default::default()
         };
         let url = build_play_url(&line, 294636272, 0, 1_700_000_000_000, 264).unwrap();
-        assert!(url.starts_with("http://al.flv.huya.com/src/294636272-294636272-1.flv?"));
+        assert!(url.starts_with("https://al.flv.huya.com/src/294636272-294636272-1.flv?"));
         for key in [
             "wsSecret=",
             "wsTime=",
@@ -750,7 +755,7 @@ mod proxy_probe {
     #[test]
     #[ignore]
     fn huya_cdn_status() {
-        let url = "http://tx.flv.huya.com/src/294636272-294636272-1265453152455360512-589396000-10057-A-0-1-imgplus.flv?wsSecret=d32ff4b20ddfeda39aeaf29927a07ced&wsTime=6b0414d7&seqid=1795637828071&ctype=tars_mobile&ver=1&fs=bgct&fm=RFdxOEJjSjNoNkRKdDZUWV8kMF8kMV8kMl8kMw%3D%3D&t=103&uid=294636272&uuid=752618159&codec=264";
+        let url = "https://tx.flv.huya.com/src/294636272-294636272-1265453152455360512-589396000-10057-A-0-1-imgplus.flv?wsSecret=d32ff4b20ddfeda39aeaf29927a07ced&wsTime=6b0414d7&seqid=1795637828071&ctype=tars_mobile&ver=1&fs=bgct&fm=RFdxOEJjSjNoNkRKdDZUWV8kMF8kMV8kMl8kMw%3D%3D&t=103&uid=294636272&uuid=752618159&codec=264";
         let client = reqwest::blocking::Client::builder()
             .connect_timeout(std::time::Duration::from_secs(10))
             .build()
