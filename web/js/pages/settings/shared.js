@@ -1,7 +1,7 @@
 // 设置页分区共用：外部依赖重导出 + 共享常量与工具。
 
 export { api, formatCount, formatOnline, listFonts, roomUrl } from '../../data/api/index.js';
-export { ACCOUNT_PLATFORMS, statsView, applySkin, applyTheme, currentAccentValue, currentSkin, clearHistory, clearLogin, clearStats, collectAccounts, STATS_RANGES, getSetting, loadFollow, loadLogin, loadSearchHistory, loadStats, resetSettings, saveLogin, setAccent, setOverride, setSetting, skinAccentValue, state } from '../../data/store/index.js';
+export { ACCOUNT_PLATFORMS, statsView, applySkin, applyTheme, currentAccentValue, currentSkin, clearHistory, clearLogin, clearStats, collectAccounts, reloadHistory, STATS_RANGES, getSetting, loadFollow, loadLogin, loadSearchHistory, loadStats, resetSettings, saveLogin, setAccent, setOverride, setSetting, skinAccentValue, state } from '../../data/store/index.js';
 export { icon, PLATFORM_META, platformAsset } from '../../ui/icons.js';
 export { SKINS, accentForMode, skinAccents, skinAllowsAccent, skinAllowsFont, skinAllowsOverrides, skinModes, DEFAULT_SKIN_ID } from '../../theme/registry.js';
 export { OVERRIDE_GROUPS, formatOverride } from '../../theme/overrides.js';
@@ -17,7 +17,7 @@ import { escapeHtml } from '../../ui/components/index.js';
 import { icon, PLATFORM_META } from '../../ui/icons.js';
 
 // 兜底版本号，与 tauri.conf.json 一致；运行时优先用 app.getVersion()。
-export const FALLBACK_VERSION = '0.14.1';
+export const FALLBACK_VERSION = '0.15.0';
 // 本项目自己的仓库（「设置 → 开源主页」与关于页的「项目主页」都指向这里）。
 export const PROJECT_REPO = 'https://github.com/banlany/Starveil';
 // 参考项目（原版 dart_simple_live 的 fork），保留在关于页作为致敬入口。
@@ -62,6 +62,7 @@ export const SETTINGS_GROUPS = [
       { key: 'blocked', icon: 'ban', label: '屏蔽设置' },
       { key: 'account', icon: 'account', label: '账号管理' },
       { key: 'sync', icon: 'sync', label: '数据同步' },
+      { key: 'storage', icon: 'database', label: '数据管理' },
     ],
   },
   {
@@ -100,6 +101,7 @@ export const DETAIL_TITLES = {
   blocked: '屏蔽设置',
   account: '账号管理',
   sync: '数据同步',
+  storage: '数据管理',
   link: '链接解析',
   appearance: '外观设置',
   home: '主页设置',
@@ -111,6 +113,26 @@ export const DETAIL_TITLES = {
   licenses: '许可与致谢',
   about: '关于 Starveil',
 };
+/// 二级页区块：小标题在上、内容装在下方块里；返回承载内容的区块。
+export function createSection(parent, title, meta = '') {
+  const section = document.createElement('section');
+  section.className = 'section-stack';
+  const heading = document.createElement('h3');
+  heading.className = 'section-heading';
+  const label = document.createElement('span');
+  label.textContent = title;
+  heading.appendChild(label);
+  if (meta) {
+    const extra = document.createElement('span');
+    extra.className = 'section-heading-meta';
+    extra.textContent = meta;
+    heading.appendChild(extra);
+  }
+  section.appendChild(heading);
+  parent.appendChild(section);
+  return section;
+}
+
 /// 字节数转可读大小，小于 1 KB 用「字节」。
 export function formatBytes(bytes) {
   const value = Number(bytes) || 0;

@@ -16,6 +16,14 @@ export const statsApi = {
     if (!hasBackend()) return;
     await call('stats_clear');
   },
+  async dataUsage() {
+    if (!hasBackend()) return null;
+    return call('data_usage');
+  },
+  async cleanupOldData(cutoffDay, dryRun) {
+    if (!hasBackend()) return null;
+    return call('cleanup_old_data', { cutoffDay, dryRun: Boolean(dryRun) });
+  },
   async statsLoad() {
     if (!hasBackend()) return emptyStats();
     return (await call('stats_load')) || emptyStats();

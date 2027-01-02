@@ -87,6 +87,9 @@ const PATHS = {
   // 线路：一个源点分叉到两个终点
   route:
     '<circle cx="4.6" cy="12" r="1.7" fill="currentColor" stroke="none"/><circle cx="19.4" cy="6.4" r="1.7" fill="currentColor" stroke="none"/><circle cx="19.4" cy="17.6" r="1.7" fill="currentColor" stroke="none"/><path d="M6.3 12h2.1c3.2 0 3.4-5.6 9.3-5.6"/><path d="M6.3 12h2.1c3.2 0 3.4 5.6 9.3 5.6"/>',
+  // 本机数据：圆柱形数据库
+  database:
+    '<ellipse cx="12" cy="5.6" rx="7.5" ry="3"/><path d="M4.5 5.6v6.4c0 1.66 3.36 3 7.5 3s7.5-1.34 7.5-3V5.6"/><path d="M4.5 12v6.4c0 1.66 3.36 3 7.5 3s7.5-1.34 7.5-3V12"/>',
   // 播放统计：坐标轴 + 折线
   stats:
     '<path d="M4.6 3.8v16.4h15"/><path d="m8.2 14.4 3.1-4.2 3 3 3.5-4.7"/>',

@@ -57,6 +57,8 @@ export const DEFAULT_SETTINGS = {
     autoRefresh: true,
     scaleMode: 'contain',
     forceHttps: true,
+    // 音量增强百分比：100–200，只存本机。
+    volumeBoost: 100,
     superChatOverlay: false,
     superChatAutoRemove: true,
     // 悬浮层新卡的初始折叠状态。
@@ -232,6 +234,11 @@ export function loadSettings() {
   if (settings.sync.webdav?.path === 'starveil-sync.json') settings.sync.webdav.path = 'starveil-sync.json.gz';
   // 重复合并与重复过滤互斥，判定模式归到两档。
   normalizeRepeat(settings.danmaku);
+  // 音量增强限定在 100%–200%。
+  const volumeBoost = Number(settings.player.volumeBoost);
+  settings.player.volumeBoost = Number.isFinite(volumeBoost)
+    ? Math.min(200, Math.max(100, Math.round(volumeBoost)))
+    : 100;
   if (!CARD_SIZES.includes(settings.appearance.cardSize)) settings.appearance.cardSize = 'medium';
   if (!(settings.appearance.fontSize in FONT_SCALES)) settings.appearance.fontSize = 'normal';
   return settings;

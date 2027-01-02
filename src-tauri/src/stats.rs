@@ -601,6 +601,360 @@ fn clear_tables_in(conn: &mut Connection) -> Result<(), String> {
     Ok(())
 }
 
+/// 本机数据库占用：文件大小（含 WAL）、观看记录条数与统计日期范围。
+#[derive(Debug, Default, Serialize)]
+pub(crate) struct DataUsage {
+    db_bytes: u64,
+    wal_bytes: u64,
+    history_count: u64,
+    first_day: String,
+    last_day: String,
+}
+
+/// 按截止日期清理旧数据时各表的删除条数；`rooms`、`areas` 是随明细清空而移除的行数。
+#[derive(Debug, Default, Serialize)]
+pub(crate) struct CleanupCounts {
+    history: u64,
+    daily: u64,
+    hourly: u64,
+    area_daily: u64,
+    sessions: u64,
+    rooms: u64,
+    areas: u64,
+}
+
+/// 清理旧数据的预演与执行结果；预演时 `freed_bytes` 为预计释放空间。
+#[derive(Debug, Serialize)]
+pub(crate) struct CleanupResult {
+    cutoff: String,
+    delete: CleanupCounts,
+    freed_bytes: u64,
+}
+
+fn file_bytes(path: &Path) -> u64 {
+    fs::metadata(path).map(|meta| meta.len()).unwrap_or(0)
+}
+
+fn db_file_totals(db: &Path) -> u64 {
+    file_bytes(db) + file_bytes(&db::sidecar(db, "-wal"))
+}
+
+pub(crate) fn data_usage() -> DataUsage {
+    let Some(db) = db_path() else {
+        return DataUsage::default();
+    };
+    let mut usage = DataUsage {
+        db_bytes: file_bytes(&db),
+        wal_bytes: file_bytes(&db::sidecar(&db, "-wal")),
+        ..Default::default()
+    };
+    if !db.exists() {
+        return usage;
+    }
+    if let Ok((history_count, first_day, last_day)) = with_db(|conn| usage_in(conn)) {
+        usage.history_count = history_count;
+        usage.first_day = first_day;
+        usage.last_day = last_day;
+    }
+    usage
+}
+
+fn usage_in(conn: &Connection) -> Result<(u64, String, String), String> {
+    let history_count: i64 = conn
+        .query_row("SELECT COUNT(*) FROM history", [], |row| row.get(0))
+        .map_err(db_error)?;
+    let mut first = String::new();
+    let mut last = String::new();
+    for sql in [
+        "SELECT MIN(day), MAX(day) FROM daily",
+        "SELECT MIN(day), MAX(day) FROM hourly",
+        "SELECT MIN(day), MAX(day) FROM area_daily",
+    ] {
+        let (min, max): (Option<String>, Option<String>) = conn
+            .query_row(sql, [], |row| Ok((row.get(0)?, row.get(1)?)))
+            .map_err(db_error)?;
+        if let Some(day) = min {
+            if first.is_empty() || day < first {
+                first = day;
+            }
+        }
+        if let Some(day) = max {
+            if day > last {
+                last = day;
+            }
+        }
+    }
+    Ok((history_count.max(0) as u64, first, last))
+}
+
+fn cutoff_midnight(cutoff_day: &str) -> Result<i64, String> {
+    if !is_day_key(cutoff_day) {
+        return Err("截止日期格式应为 YYYY-MM-DD".to_string());
+    }
+    let date = NaiveDate::parse_from_str(cutoff_day, "%Y-%m-%d")
+        .map_err(|_| "截止日期无效".to_string())?;
+    let today = local_datetime(now_ms())
+        .map(|dt| dt.date_naive())
+        .ok_or_else(|| "读取当前日期失败".to_string())?;
+    if date > today {
+        return Err("截止日期不能晚于今天".to_string());
+    }
+    Ok(local_midnight(date))
+}
+
+/// 某本地日期最后一毫秒；没有会话明细的旧数据用日期末尾作为最近时间。
+fn day_end_ms(day: &str) -> i64 {
+    match NaiveDate::parse_from_str(day, "%Y-%m-%d") {
+        Ok(date) => local_midnight(date + ChronoDuration::days(1)).saturating_sub(1),
+        Err(_) => 0,
+    }
+}
+
+fn count_one<T: rusqlite::ToSql>(conn: &Connection, sql: &str, value: T) -> Result<u64, String> {
+    let count: i64 = conn
+        .query_row(sql, params![value], |row| row.get(0))
+        .map_err(db_error)?;
+    Ok(count.max(0) as u64)
+}
+
+fn count_old_in(conn: &Connection, cutoff_day: &str, cutoff_ms: i64) -> Result<CleanupCounts, String> {
+    Ok(CleanupCounts {
+        history: count_one(conn, "SELECT COUNT(*) FROM history WHERE watched_at < ?1", cutoff_ms)?,
+        daily: count_one(conn, "SELECT COUNT(*) FROM daily WHERE day < ?1", cutoff_day)?,
+        hourly: count_one(conn, "SELECT COUNT(*) FROM hourly WHERE day < ?1", cutoff_day)?,
+        area_daily: count_one(conn, "SELECT COUNT(*) FROM area_daily WHERE day < ?1", cutoff_day)?,
+        sessions: count_one(conn, "SELECT COUNT(*) FROM sessions WHERE started_at < ?1", cutoff_ms)?,
+        rooms: count_one(
+            conn,
+            "SELECT COUNT(*) FROM rooms r WHERE NOT EXISTS (
+                 SELECT 1 FROM daily d
+                 WHERE d.platform = r.platform AND d.room_id = r.room_id AND d.day >= ?1)",
+            cutoff_day,
+        )?,
+        areas: count_one(
+            conn,
+            "SELECT COUNT(*) FROM areas a WHERE NOT EXISTS (
+                 SELECT 1 FROM area_daily d
+                 WHERE d.platform = a.platform AND d.area = a.area AND d.day >= ?1)",
+            cutoff_day,
+        )?,
+    })
+}
+
+fn total_rows(conn: &Connection) -> Result<u64, String> {
+    let mut total = 0;
+    for table in ["rooms", "areas", "area_daily", "daily", "hourly", "sessions", "history"] {
+        let count: i64 = conn
+            .query_row(&format!("SELECT COUNT(*) FROM {table}"), [], |row| row.get(0))
+            .map_err(db_error)?;
+        total += count.max(0) as u64;
+    }
+    Ok(total)
+}
+
+fn estimate_freed(file_bytes: u64, total: u64, delete: &CleanupCounts) -> u64 {
+    let deleted = delete.history
+        + delete.daily
+        + delete.hourly
+        + delete.area_daily
+        + delete.sessions
+        + delete.rooms
+        + delete.areas;
+    if total == 0 || deleted == 0 {
+        return 0;
+    }
+    ((file_bytes as u128 * deleted as u128) / total as u128).min(file_bytes as u128) as u64
+}
+
+/// 按截止日期清理旧数据：删除截止日零时之前的观看记录、统计明细与对应会话，
+/// 再按剩余明细重建主播与分区的累计和最近时间，没有剩余明细的一并移除。
+/// `dry_run` 为真时只统计将删除的条数并估算释放空间，不改动数据。
+pub(crate) fn cleanup_old_data(cutoff_day: &str, dry_run: bool) -> Result<CleanupResult, String> {
+    let cutoff_ms = cutoff_midnight(cutoff_day)?;
+    let empty = |delete| CleanupResult {
+        cutoff: cutoff_day.to_string(),
+        delete,
+        freed_bytes: 0,
+    };
+    let Some(db) = db_path() else {
+        return Ok(empty(CleanupCounts::default()));
+    };
+    if !db.exists() {
+        return Ok(empty(CleanupCounts::default()));
+    }
+    let before = db_file_totals(&db);
+    let (delete, freed_bytes) = if dry_run {
+        with_db(|conn| {
+            let delete = count_old_in(conn, cutoff_day, cutoff_ms)?;
+            let freed = estimate_freed(before, total_rows(conn)?, &delete);
+            Ok((delete, freed))
+        })?
+    } else {
+        let delete = with_db(|conn| cleanup_in(conn, cutoff_day, cutoff_ms))?;
+        (delete, before.saturating_sub(db_file_totals(&db)))
+    };
+    Ok(CleanupResult {
+        cutoff: cutoff_day.to_string(),
+        delete,
+        freed_bytes,
+    })
+}
+
+fn cleanup_in(
+    conn: &mut Connection,
+    cutoff_day: &str,
+    cutoff_ms: i64,
+) -> Result<CleanupCounts, String> {
+    let tx = conn
+        .transaction_with_behavior(TransactionBehavior::Immediate)
+        .map_err(db_error)?;
+    let history = tx
+        .execute("DELETE FROM history WHERE watched_at < ?1", params![cutoff_ms])
+        .map_err(db_error)? as u64;
+    let sessions = tx
+        .execute("DELETE FROM sessions WHERE started_at < ?1", params![cutoff_ms])
+        .map_err(db_error)? as u64;
+    let daily = tx
+        .execute("DELETE FROM daily WHERE day < ?1", params![cutoff_day])
+        .map_err(db_error)? as u64;
+    let hourly = tx
+        .execute("DELETE FROM hourly WHERE day < ?1", params![cutoff_day])
+        .map_err(db_error)? as u64;
+    let area_daily = tx
+        .execute("DELETE FROM area_daily WHERE day < ?1", params![cutoff_day])
+        .map_err(db_error)? as u64;
+
+    let areas = tx
+        .execute(
+            "DELETE FROM areas WHERE NOT EXISTS (
+                 SELECT 1 FROM area_daily d
+                 WHERE d.platform = areas.platform AND d.area = areas.area)",
+            [],
+        )
+        .map_err(db_error)? as u64;
+    tx.execute(
+        "UPDATE areas SET
+            total_ms = COALESCE((SELECT SUM(d.ms) FROM area_daily d
+                                 WHERE d.platform = areas.platform AND d.area = areas.area), 0),
+            visits = COALESCE((SELECT SUM(d.visits) FROM area_daily d
+                               WHERE d.platform = areas.platform AND d.area = areas.area), 0)",
+        [],
+    )
+    .map_err(db_error)?;
+    rebuild_area_last_at(&tx)?;
+
+    let rooms = tx
+        .execute(
+            "DELETE FROM rooms WHERE NOT EXISTS (
+                 SELECT 1 FROM daily d
+                 WHERE d.platform = rooms.platform AND d.room_id = rooms.room_id)",
+            [],
+        )
+        .map_err(db_error)? as u64;
+    tx.execute(
+        "UPDATE rooms SET
+            total_ms = COALESCE((SELECT SUM(d.ms) FROM daily d
+                                 WHERE d.platform = rooms.platform AND d.room_id = rooms.room_id), 0),
+            visits = COALESCE((SELECT SUM(d.visits) FROM daily d
+                               WHERE d.platform = rooms.platform AND d.room_id = rooms.room_id), 0)",
+        [],
+    )
+    .map_err(db_error)?;
+    rebuild_room_last_at(&tx)?;
+
+    tx.commit().map_err(db_error)?;
+    conn.execute_batch("VACUUM; PRAGMA wal_checkpoint(TRUNCATE);")
+        .map_err(db_error)?;
+    crate::report::invalidate();
+    Ok(CleanupCounts {
+        history,
+        daily,
+        hourly,
+        area_daily,
+        sessions,
+        rooms,
+        areas,
+    })
+}
+
+fn rebuild_room_last_at(conn: &Connection) -> Result<(), String> {
+    let rows: Vec<(String, String, String, i64)> = {
+        let mut stmt = conn
+            .prepare(
+                "SELECT r.platform, r.room_id,
+                        COALESCE((SELECT MAX(d.day) FROM daily d
+                                  WHERE d.platform = r.platform AND d.room_id = r.room_id), ''),
+                        COALESCE((SELECT MAX(s.started_at) FROM sessions s
+                                  WHERE s.platform = r.platform AND s.room_id = r.room_id), 0)
+                 FROM rooms r",
+            )
+            .map_err(db_error)?;
+        let rows = stmt
+            .query_map([], |row| {
+                Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?))
+            })
+            .map_err(db_error)?;
+        let mut list = Vec::new();
+        for row in rows {
+            list.push(row.map_err(db_error)?);
+        }
+        list
+    };
+    let mut update = conn
+        .prepare("UPDATE rooms SET last_at = ?3 WHERE platform = ?1 AND room_id = ?2")
+        .map_err(db_error)?;
+    for (platform, room_id, last_day, last_session) in rows {
+        let last_at = if last_session > 0 {
+            last_session
+        } else {
+            day_end_ms(&last_day)
+        };
+        update
+            .execute(params![platform, room_id, last_at])
+            .map_err(db_error)?;
+    }
+    Ok(())
+}
+
+fn rebuild_area_last_at(conn: &Connection) -> Result<(), String> {
+    let rows: Vec<(String, String, String, i64)> = {
+        let mut stmt = conn
+            .prepare(
+                "SELECT a.platform, a.area,
+                        COALESCE((SELECT MAX(d.day) FROM area_daily d
+                                  WHERE d.platform = a.platform AND d.area = a.area), ''),
+                        COALESCE((SELECT MAX(s.started_at) FROM sessions s
+                                  WHERE s.platform = a.platform AND s.area = a.area), 0)
+                 FROM areas a",
+            )
+            .map_err(db_error)?;
+        let rows = stmt
+            .query_map([], |row| {
+                Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?))
+            })
+            .map_err(db_error)?;
+        let mut list = Vec::new();
+        for row in rows {
+            list.push(row.map_err(db_error)?);
+        }
+        list
+    };
+    let mut update = conn
+        .prepare("UPDATE areas SET last_at = ?3 WHERE platform = ?1 AND area = ?2")
+        .map_err(db_error)?;
+    for (platform, area, last_day, last_session) in rows {
+        let last_at = if last_session > 0 {
+            last_session
+        } else {
+            day_end_ms(&last_day)
+        };
+        update
+            .execute(params![platform, area, last_at])
+            .map_err(db_error)?;
+    }
+    Ok(())
+}
+
 pub(crate) fn load_snapshot() -> Stats {
     with_db(|conn| snapshot_of(conn)).unwrap_or_default()
 }
@@ -1624,6 +1978,127 @@ mod tests {
             .expect("观看记录保留");
         assert_eq!(history_rows, 1);
         fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn 按截止日期清理旧数据并重建累计与分区() {
+        let mut conn = memory_db();
+        let cutoff_day = "2026-01-01";
+        let cutoff_ms = local_midnight(NaiveDate::from_ymd_opt(2026, 1, 1).expect("截止日"));
+        let old_ms = cutoff_ms - 5_000;
+        let new_ms = cutoff_ms + 5_000;
+        conn.execute_batch(
+            "INSERT INTO rooms (platform, room_id, user_name, area, total_ms, visits, last_at) VALUES
+                ('bilibili', 'old', '旧主播', '旧分区', 999, 9, 1),
+                ('bilibili', 'keep', '保留主播', '新分区', 999, 9, 1),
+                ('bilibili', 'daily_only', '无会话', '', 999, 9, 1);
+             INSERT INTO daily (platform, room_id, day, device, ms, visits) VALUES
+                ('bilibili', 'old', '2025-12-31', 'dev-a', 1000, 1),
+                ('bilibili', 'keep', '2025-12-31', 'dev-a', 2000, 2),
+                ('bilibili', 'keep', '2026-01-01', 'dev-a', 3000, 3),
+                ('bilibili', 'daily_only', '2026-01-02', 'dev-a', 400, 1);
+             INSERT INTO hourly (platform, room_id, day, hour, device, ms, visits) VALUES
+                ('bilibili', 'old', '2025-12-31', 10, 'dev-a', 1000, 1),
+                ('bilibili', 'keep', '2025-12-31', 10, 'dev-a', 2000, 2),
+                ('bilibili', 'keep', '2026-01-01', 11, 'dev-a', 3000, 3);
+             INSERT INTO sessions (platform, room_id, device, started_at, ms, area) VALUES
+                ('bilibili', 'old', 'dev-a', 100, 1000, '旧分区'),
+                ('bilibili', 'keep', 'dev-a', 200, 2000, '旧分区'),
+                ('bilibili', 'keep', 'dev-a', 3000, 3000, '新分区');
+             INSERT INTO areas (platform, area, total_ms, visits, last_at) VALUES
+                ('bilibili', '旧分区', 999, 9, 1),
+                ('bilibili', '新分区', 999, 9, 1);
+             INSERT INTO area_daily (platform, area, day, device, ms, visits) VALUES
+                ('bilibili', '旧分区', '2025-12-31', 'dev-a', 3000, 3),
+                ('bilibili', '新分区', '2026-01-01', 'dev-a', 3000, 3);
+             INSERT INTO history (platform, room_id, title, watched_at) VALUES
+                ('bilibili', 'old', '旧记录', 100),
+                ('bilibili', 'keep', '新记录', 9000);",
+        )
+        .expect("写入种子数据");
+        // 会话时间戳改到截止日前后，验证按毫秒时间戳删除。
+        conn.execute(
+            "UPDATE sessions SET started_at = ?1 WHERE started_at IN (100, 200)",
+            params![old_ms],
+        )
+        .expect("旧会话时间");
+        conn.execute(
+            "UPDATE sessions SET started_at = ?1 WHERE started_at = 3000",
+            params![new_ms],
+        )
+        .expect("新会话时间");
+        conn.execute(
+            "UPDATE history SET watched_at = ?1 WHERE room_id = 'old'",
+            params![old_ms],
+        )
+        .expect("旧记录时间");
+        conn.execute(
+            "UPDATE history SET watched_at = ?1 WHERE room_id = 'keep'",
+            params![new_ms],
+        )
+        .expect("新记录时间");
+
+        let preview = count_old_in(&conn, cutoff_day, cutoff_ms).expect("预演计数");
+        assert_eq!(
+            (
+                preview.history,
+                preview.daily,
+                preview.hourly,
+                preview.area_daily,
+                preview.sessions,
+                preview.rooms,
+                preview.areas
+            ),
+            (1, 2, 2, 1, 2, 1, 1)
+        );
+
+        let deleted = cleanup_in(&mut conn, cutoff_day, cutoff_ms).expect("清理旧数据");
+        assert_eq!(
+            (
+                deleted.history,
+                deleted.daily,
+                deleted.hourly,
+                deleted.area_daily,
+                deleted.sessions,
+                deleted.rooms,
+                deleted.areas
+            ),
+            (1, 2, 2, 1, 2, 1, 1)
+        );
+
+        let snapshot = snapshot_of(&conn).expect("清理后快照");
+        assert!(!snapshot.rooms.contains_key("bilibili:old"), "没有剩余明细的主播移除");
+        assert!(snapshot.rooms.contains_key("bilibili:daily_only"), "无会话但有日明细的主播保留");
+        let keep = snapshot.rooms.get("bilibili:keep").expect("保留主播");
+        assert_eq!((keep.total_ms, keep.visits, keep.last_at), (3000, 3, new_ms as u64));
+        let daily_only = snapshot.rooms.get("bilibili:daily_only").expect("无会话主播");
+        assert_eq!(
+            (daily_only.total_ms, daily_only.visits, daily_only.last_at),
+            (400, 1, day_end_ms("2026-01-02") as u64)
+        );
+        assert!(!snapshot.areas.contains_key("bilibili:旧分区"), "旧分区移除");
+        let area = snapshot.areas.get("bilibili:新分区").expect("新分区保留");
+        assert_eq!((area.total_ms, area.visits, area.last_at), (3000, 3, new_ms as u64));
+
+        let history_rows: i64 = conn
+            .query_row("SELECT COUNT(*) FROM history", [], |row| row.get(0))
+            .expect("剩余观看记录");
+        assert_eq!(history_rows, 1);
+        let old_hourly: i64 = conn
+            .query_row("SELECT COUNT(*) FROM hourly WHERE day < ?1", [cutoff_day], |row| row.get(0))
+            .expect("旧小时统计");
+        assert_eq!(old_hourly, 0);
+
+        // 同一截止日期再清一次不再删除任何行。
+        let again = cleanup_in(&mut conn, cutoff_day, cutoff_ms).expect("再次清理");
+        assert_eq!(
+            again.history + again.daily + again.hourly + again.area_daily + again.sessions + again.rooms + again.areas,
+            0
+        );
+        assert!(cutoff_midnight("2026/01/01").is_err());
+        assert!(cutoff_midnight("2026-02-31").is_err());
+        assert!(cutoff_midnight("2999-01-01").is_err());
+        assert!(cutoff_midnight(&day_key(now_ms())).is_ok());
     }
 
     #[test]

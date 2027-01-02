@@ -371,6 +371,8 @@ pub fn run() {
             stats_bump_visit,
             stats_add_watch_time,
             stats_clear,
+            data_usage,
+            cleanup_old_data,
             stats_load,
             stats_view,
             stats_follow_activity,

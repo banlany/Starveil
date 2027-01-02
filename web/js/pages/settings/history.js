@@ -10,6 +10,7 @@ import {
   buttonHtml,
   confirmDialog,
   createEmptyState,
+  createSection,
   escapeHtml,
   createRoomGrid,
   createLoadMore,
@@ -24,26 +25,6 @@ import { loadReleasedPeriods } from '../../report/service.js';
 const RECORDS_STEP = 120;
 const RANK_PREVIEW = 5;
 const STATS_DEBOUNCE = 80;
-
-/// 分区：小标题 + 内容，与报告页同一套风格；返回承载内容的区块。
-function createSection(parent, title, meta = '') {
-  const section = document.createElement('section');
-  section.className = 'section-stack';
-  const heading = document.createElement('h3');
-  heading.className = 'section-heading';
-  const label = document.createElement('span');
-  label.textContent = title;
-  heading.appendChild(label);
-  if (meta) {
-    const extra = document.createElement('span');
-    extra.className = 'section-heading-meta';
-    extra.textContent = meta;
-    heading.appendChild(extra);
-  }
-  section.appendChild(heading);
-  parent.appendChild(section);
-  return section;
-}
 
 /// 空态装进块里，与其他分区保持同一外观。
 function emptyBlock(section, options) {

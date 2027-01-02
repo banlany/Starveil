@@ -8,6 +8,7 @@ import { initTitlebar } from './ui/titlebar.js';
 import { icon } from './ui/icons.js';
 import { flvBufferOptions, hlsBufferOptions } from './player/buffer.js';
 import { supportsHevc } from './player/codec.js';
+import { attachVolumeBoost } from './player/volume-boost.js';
 
 const RETRY_DELAYS = [600, 1200, 2500];
 const MAX_RETRIES = 3;
@@ -56,6 +57,7 @@ export async function startPlayerWindow() {
   document.title = info.title || 'Starveil';
   volumeInput.value = '80';
   video.volume = 0.8;
+  attachVolumeBoost(video);
 
   const session = {
     lines: [],

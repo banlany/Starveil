@@ -2,6 +2,7 @@
 import { DETAIL_TITLES, SECTION_PARENT, SETTINGS_GROUPS, createActionRow, escapeHtml, icon, openSection, setWideSectionSelector } from './settings/shared.js';
 import { isPortraitLayout } from '../core/layout.js';
 import { paintHistory } from './settings/history.js';
+import { paintStorage } from './settings/storage.js';
 import { paintBlocked } from './settings/blocked.js';
 import { paintLink } from './settings/link.js';
 import { paintAbout, paintDisclaimer, paintLicenses } from './settings/about.js';
@@ -224,6 +225,10 @@ function paintDetail(key, content, ctx, scroller) {
   }
   if (key === 'blocked') {
     paintBlocked(content, ctx);
+    return done();
+  }
+  if (key === 'storage') {
+    paintStorage(content, ctx);
     return done();
   }
   if (key === 'sync') {

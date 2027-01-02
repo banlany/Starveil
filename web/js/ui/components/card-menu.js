@@ -1,7 +1,7 @@
 // 卡片菜单：桌面右键、触屏长按与键盘菜单键共用一份菜单。
 import { motionDelay } from '../../core/motion.js';
 import { isFollowing, toggleFollow } from '../../data/store/follow.js';
-import { toggleBlock, toggleBlockArea } from '../../cards/blocked.js';
+import { isAreaBlocked, isBlocked, toggleBlock, toggleBlockArea } from '../../cards/blocked.js';
 import { showToast } from './feedback.js';
 import { confirmDialog, openMenu } from './overlay.js';
 
@@ -61,6 +61,18 @@ async function blockAreaFromCard(card, room) {
   leaveCard(card);
 }
 
+/// 解除屏蔽直接生效，不再弹确认；确认框只用于屏蔽。
+function unblockAnchor(room) {
+  const label = room.user_name || room.title || '这个主播';
+  toggleBlock(room);
+  showToast(`已解除对「${label}」的屏蔽`, 'success');
+}
+
+function unblockArea(room, area) {
+  toggleBlockArea(room.platform, area);
+  showToast(`已解除分区「${area}」的屏蔽`, 'success');
+}
+
 function leaveCard(card) {
   // 卡片当场退场：留着一张刚被屏蔽的卡，看起来像没生效。
   card.classList.add('card-leave');
@@ -86,9 +98,21 @@ function buildItems(card, room, options) {
   ];
   const name = room.user_name || room.title || '未知主播';
   const area = String(room.area || '').trim();
+  const anchorBlocked = isBlocked(room);
+  const areaBlocked = area ? isAreaBlocked(room.platform, area) : false;
   items.push({ separator: true });
-  items.push({ label: `不看主播：${name}`, icon: 'ban', onClick: () => blockAnchorFromCard(card, room) });
-  if (area) items.push({ label: `不看分区：${area}`, icon: 'ban', onClick: () => blockAreaFromCard(card, room) });
+  items.push({
+    label: anchorBlocked ? `解除屏蔽主播：${name}` : `不看主播：${name}`,
+    icon: 'ban',
+    onClick: () => (anchorBlocked ? unblockAnchor(room) : blockAnchorFromCard(card, room)),
+  });
+  if (area) {
+    items.push({
+      label: areaBlocked ? `解除屏蔽分区：${area}` : `不看分区：${area}`,
+      icon: 'ban',
+      onClick: () => (areaBlocked ? unblockArea(room, area) : blockAreaFromCard(card, room)),
+    });
+  }
   return items;
 }
 

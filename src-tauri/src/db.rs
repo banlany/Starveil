@@ -162,7 +162,7 @@ pub(crate) fn legacy_path_for(db: &Path) -> PathBuf {
     db.with_file_name(LEGACY_JSON)
 }
 
-fn sidecar(path: &Path, suffix: &str) -> PathBuf {
+pub(crate) fn sidecar(path: &Path, suffix: &str) -> PathBuf {
     let mut name = path.as_os_str().to_os_string();
     name.push(suffix);
     PathBuf::from(name)

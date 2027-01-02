@@ -115,7 +115,7 @@ function areaSet() {
 }
 
 /// 房间是否来自被屏蔽的主播。
-function isBlocked(room, platform = room?.platform) {
+export function isBlocked(room, platform = room?.platform) {
   const id = normalizePlatform(platform || '');
   if (!id) return false;
   return keySet().has(blockKey(id, room?.user_name, room?.room_id));

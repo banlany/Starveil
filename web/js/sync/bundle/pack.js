@@ -147,6 +147,8 @@ export async function buildBundle() {
   delete settings.firstRun;
   // 内存管理等级按设备内存定，不跟着包走。
   delete settings.other?.memoryLevel;
+  // 音量增强是当前设备的听感设定，只存本机。
+  delete settings.player?.volumeBoost;
 
   const {
     includeFollows,

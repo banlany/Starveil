@@ -5,6 +5,7 @@ import { loadLogin, recordHistory, state, touchFollowVisit, updateFollow } from 
 import { buttonHtml, showToast } from '../ui/components/index.js';
 import * as cfg from './config.js';
 import { initVolume } from './volume.js';
+import { attachVolumeBoost, detachVolumeBoost } from '../player/volume-boost.js';
 const { QUALITY_KEY, REFRESH_INFO_INTERVAL } = cfg;
 
 export function registerBoot(S) {
@@ -237,6 +238,8 @@ export function initBoot(S) {
   document.addEventListener('fullscreenchange', S.onFullscreenChange);
 
   initVolume(S);
+  attachVolumeBoost(S.video);
+  attachVolumeBoost(S.videoB);
   S.applyScaleMode(state.settings.player.scaleMode);
   S.updateVolumeIcon();
   S.updatePlayIcon();
@@ -333,6 +336,8 @@ export function initBoot(S) {
       S.statusFadeTimer = 0;
     }
     api.leaveRoom(S.session.key || '').catch(() => {});
+    detachVolumeBoost(S.video);
+    detachVolumeBoost(S.videoB);
     S.destroyPlayer();
     // 同屏的 B 路是独立播放器，需单独收掉。
     S.dual.destroy();

@@ -18,6 +18,7 @@ import { initShortcuts } from './app/shortcuts.js';
 import { initPullRefresh } from './app/pull-refresh.js';
 import { showDisclaimer } from './app/disclaimer.js';
 import { currentFollowRefresh } from './app/handlers.js';
+import { checkUpdateNotice } from './app/update-notice.js';
 
 const view = document.getElementById('view');
 
@@ -101,6 +102,8 @@ async function init() {
   }
   // 启动时自动拉取云端同步包（默认关闭，需在设置里显式打开）。
   setTimeout(autoPullSync, 1500);
+  // 静默检查新版本：24 小时内最多一次，有更新时以统一提示条告知。
+  setTimeout(() => void checkUpdateNotice(), 5000);
   // 启动刷新关注状态（默认关闭）：等登录 Cookie 恢复完再发请求。
   // 关注页已挂载时走页面入口，按钮转起来、完成后就地更新；否则静默拉取。
   setTimeout(() => {

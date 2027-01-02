@@ -224,6 +224,10 @@ async function importBundle(data, options = {}) {
       // 内存管理等级按设备定，包里的值不采用。
       delete patch.other.memoryLevel;
     }
+    if (patch.player && typeof patch.player === 'object') {
+      // 音量增强只存本机，包里的值不采用。
+      delete patch.player.volumeBoost;
+    }
     if (patch.sync && typeof patch.sync === 'object') {
       // 同步通道配置只属于本机：包里可能带着对端的 WebDAV 地址与内容开关，
       // 合并进来会让本机拿自己的口令去连别人的服务器，或把 Cookie 一起发出去。

@@ -6,8 +6,8 @@
 
 观看统计与观看记录同库存于 `stats.db`，统计占 `rooms` / `daily` / `hourly` / `sessions` / `areas` /
 `area_daily` 六张表，观看记录占 `history` 表，写入、清空与同步语义互不影响。`rooms` / `history` 均保存主播
-头像地址，供记录、统计排行与报告优先显示头像。统计与观看记录都不裁剪、不设条数上限：统计保留全部日期、房间、
-小时、会话与分区，观看记录保留每个房间最近一次进房。年度 / 月度报告由 `report_load` 实时聚合，不落库；结果缓存在进程内，统计写入、合并或清空后失效。
+头像地址，供记录、统计排行与报告优先显示头像。统计与观看记录都不自动裁剪、不设条数上限：统计保留全部日期、房间、
+小时、会话与分区，观看记录保留每个房间最近一次进房；用户可在「设置 → 数据管理」按截止日期手动清理旧数据。年度 / 月度报告由 `report_load` 实时聚合，不落库；结果缓存在进程内，统计写入、合并或清空后失效。
 
 ## 文件与连接
 
@@ -143,7 +143,7 @@
 
 - 主键 `(platform, room_id)`，`WITHOUT ROWID`：一个房间只保留一条，重进时覆盖为最新信息并刷新 `watched_at`。
 - 索引 `idx_history_watched(watched_at DESC)`：按时间倒序读取（同时间戳再按平台、房间号排序）。
-- 不设条数上限，不裁剪；`clear` 是观看记录唯一的删除入口。
+- 不设条数上限，不自动裁剪；`clear` 与按日期清理 `cleanup_old_data` 是观看记录的删除入口。
 - 不复制统计的 `total_ms/visits/daily`，也不存设备名；设备名仍由前端 `starveil.devices.v1` 维护，随同步包
   `devices` 段交换。
 - 与 `buildBundle()` / 同步包 v3 的 `h` 表、本机备份的 `history` 数组字段一一对应，字段名仍是蛇形
@@ -164,7 +164,7 @@
   `rooms.area` 仍只保留最近一次非空值。
 - **观看记录独立一张表**：只在进房时写一次，按房间去重并维护最近时间；观看记录页、备份、同步包都从这张表
   对应的内存列表取数，与统计的按天明细互不耦合。
-- **不裁剪**：统计与观看记录都没有天数、房间数、文件大小或条数上限。
+- **不自动裁剪**：统计与观看记录都没有天数、房间数、文件大小或条数上限；只有用户主动清理。
 
 ## 写入与同步合并
 
@@ -210,6 +210,17 @@
   并令报告缓存失效；同时删除迁移后保留的旧 `stats.json`。
 - **清空观看记录** `history_clear`：只 `DELETE FROM history`，保留统计表；库文件不存在时直接返回。
 - **清除本机信息** `db::clear_all`：删除 `stats.db`、`-wal`、`-shm`、`-journal` 与旧 `stats.json`。
+- **占用查询** `data_usage`：返回 `stats.db` 与 `-wal` 的文件大小、`history` 条数，以及 `daily` / `hourly` /
+  `area_daily` 中最早与最晚的 `day`。
+- **按日期清理** `cleanup_old_data(cutoff_day, dry_run)`：`cutoff_day` 为本地日期 `YYYY-MM-DD`，不能晚于今天。
+  - 删除 `watched_at < 截止日零时` 的 `history`、`started_at < 截止日零时` 的 `sessions`、`day < cutoff_day` 的
+    `daily` / `hourly` / `area_daily`。
+  - `areas` 按剩余 `area_daily` 重建 `total_ms` / `visits`，`last_at` 取剩余 `sessions` 中该分区最大的
+    `started_at`（无会话时取最后一天本地日末）；没有剩余明细的分区删除（`area_daily` 级联清理）。
+  - `rooms` 按剩余 `daily` 重建 `total_ms` / `visits`，`last_at` 取该房间剩余 `sessions` 最大 `started_at`
+    （无会话时取最后一天本地日末）；没有剩余明细的房间删除。
+  - 提交后执行 `VACUUM` 与 `PRAGMA wal_checkpoint(TRUNCATE)` 并令报告缓存失效。`dry_run = true` 时只统计
+    各表将删除的行数，按删除行数占比估算释放空间，不改动数据。
 
 ## 查询
 

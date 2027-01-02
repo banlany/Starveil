@@ -24,7 +24,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const WEB = path.join(ROOT, 'web');
 const COMPONENT_FILES = [
   'css/styles.css', 'css/pages.css', 'css/settings.css', 'css/search.css',
-  'css/history.css', 'css/account.css', 'css/sync.css',   'css/pages-tail.css', 'css/report.css',
+  'css/history.css', 'css/account.css', 'css/sync.css', 'css/storage.css', 'css/pages-tail.css', 'css/report.css',
   'css/room-stage.css', 'css/room-chat.css', 'css/room-panel.css', 'css/mobile.css',
 ];
 const VERBOSE = process.argv.includes('--verbose');

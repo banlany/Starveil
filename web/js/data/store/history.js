@@ -91,6 +91,13 @@ export async function mergeHistory(list, options = {}) {
   return count;
 }
 
+/// 从数据库重新载入观看记录到内存（清理旧数据后同步界面）。
+export async function reloadHistory() {
+  if (!hasBackend()) return state.history;
+  state.history = await api.historyLoad().catch(() => state.history);
+  return state.history;
+}
+
 export async function clearHistory() {
   state.history = [];
   if (!hasBackend()) {

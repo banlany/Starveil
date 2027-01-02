@@ -1,5 +1,19 @@
-// 维护：清除本机信息（登录态、数据库、日志、GPU 模式与 WebView 浏览数据）。
+// 维护：清除本机信息、本机数据库占用与按日期清理旧数据。
 use crate::*;
+use crate::stats;
+
+#[tauri::command]
+pub(crate) fn data_usage() -> stats::DataUsage {
+    stats::data_usage()
+}
+
+#[tauri::command]
+pub(crate) fn cleanup_old_data(
+    cutoff_day: String,
+    dry_run: bool,
+) -> Result<stats::CleanupResult, String> {
+    traced("cleanup_old_data", stats::cleanup_old_data(&cutoff_day, dry_run))
+}
 
 #[tauri::command]
 pub(crate) async fn clear_local_data(
